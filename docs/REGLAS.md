@@ -219,10 +219,16 @@ No las cambies sin preguntarle.
     empujón hacia arriba (nunca hace falta); de canto, un **giro** (se llamaba «tonel» y, con los barriles de los premios,
     se entendía como un barril que no estaba). Los otros mandos, para comparar en «Vuelo: mando de altura»: **posición** (tu altura sale de tu pecho; la pica sube) y **aleteo** (cada flexión, un aletazo; abajo quieto,
     el picado).
-  - **Acelerar y frenar con la línea de las manos** (propuesto por el usuario: «las gafas detectan las manos que están en el
-    suelo»): con las dos manos apoyadas y a la vista, **la cabeza por delante de la línea que las une acelera** (cuanto más
-    adelante, más deprisa: hasta la mitad más que la máxima, sin necesidad de flexiones, como el peso adelante en una plancha)
-    y **por detrás frena** (la pica también, porque echa la cabeza atrás: sigue valiendo). **Se lee lo que te echas adelante o
+  - **Acelerar con marchas y frenar con la línea de las manos** (propuesto por el usuario: «las gafas detectan las manos que
+    están en el suelo»): con las dos manos apoyadas y a la vista, **la cabeza por detrás de la línea que las une frena** (la
+    pica también, porque echa la cabeza atrás), **aguantándolo un instante** (un cuarto de segundo: retrasarte un momento
+    para coger impulso no frena). **Para acelerar, las marchas** (propuesto por el usuario: con la cabeza por delante de la
+    línea había que retrasarse para coger impulso y el juego lo leía como frenar; «un empujón brusco hacia delante manteniendo
+    el plano de la flexión, sin bajar ni subir demasiado, para acumular marchas»): **cada empujón brusco de la cabeza hacia
+    delante** (al menos 7 cm, deprisa y sin subir ni bajar casi: una flexión no cuenta), **desde donde estés**, es **una
+    marcha más** (hasta 5; «¡Impulso! Marcha 3», con un golpe de aire y vibración): cada marcha, un 15 % más que la máxima,
+    sin necesidad de flexiones; se van perdiendo despacio (una cada 8 s más o menos) y de golpe al frenar. Sobre el mapa, el
+    mismo empujón es su marcha. Volando ya no hay acelerón de la plancha (el peso adelante): el empujón es la marcha. **Se lee lo que te echas adelante o
     atrás respecto a como sueles estar** (con la caja negra del usuario: con una referencia tomada una sola vez, bastaba
     recolocarse un palmo para que el juego leyera «atrás» y frenara del todo durante minutos, sin dejar subir): la referencia
     te sigue despacio (unos 8 s), así que recolocarte se olvida solo y un gesto se lee siempre. El vaivén de cada flexión no
@@ -253,11 +259,14 @@ No las cambies sin preguntarle.
   - **C, la pica**: subir la cadera (la cabeza atrás) frena en el aire y remonta, en proporción.
   - Los retos: **aros de luz** que flotan bajos (por dentro, en picado; **grandes, y al pasar por uno se abre a tu alrededor y
     se desvanece, con chispas doradas delante, sonido y vibración**: pedido del usuario, era poco satisfactorio), **columnas** de roca (escorarse al otro lado),
-    **puentes** de roca (picar para pasar por debajo), **grietas** en una pared de roca (de canto, por la raja), **corrientes
+    **puentes** de roca (picar para pasar por debajo), **grietas** en una pared de roca (de canto, por la raja; **de canto, el
+    vuelo sigue recto**: corregido por el usuario, «al ponerme de canto la cabeza siempre se desplaza y nunca se mantiene la
+    trayectoria recta»: mientras ladeas la cabeza y un instante después, no te deslizas de lado), **corrientes
     de aire** (te suben sin aletear) y **frutas en fila**. Las columnas, los puentes y las grietas, si fallas: frenas a la mitad
     y se rompe la racha, sin vidas; los aros, las corrientes y las frutas son premios. Sin jefe ni barriles.
   - **Aterrizas tú** (pedido del usuario: el juego tomaba el control demasiado pronto y te bajaba a la pasarela): ante cada
-    cofre, un **marco verde tumbado en el suelo** marca dónde posarte; sobre esa zona (los últimos 22 m) puedes bajar hasta el
+    cofre, un **marco verde tumbado en la pasarela** marca dónde posarte (corregido por el usuario: a ras de la hierba
+    quedaba enterrado bajo las tablas y no se veía); sobre esa zona (los últimos 22 m) puedes bajar hasta el
     suelo y, al tocarlo, te posas («¡Buen aterrizaje!», con puntos). Solo si llegas a los últimos 5 m aún en el aire, te baja
     el juego. **El portal entre mundos, a tu altura** (pedido del usuario: quedaba abajo y nunca se cruzaba): volando, se
     pone delante de ti y sigue tu altura, suave, para que lo atravieses. **Las frutas suenan al cogerlas** (pedido del

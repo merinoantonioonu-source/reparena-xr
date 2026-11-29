@@ -39,7 +39,7 @@ import { PORTAL_AT, worldLenFor, worldNo, WORLD_LEN, WORLDS } from './worlds.js'
 import { formText } from './texts.js';
 import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
 import { BodyMoves, WAVE_BACK, LUNGE_FWD, LUNGE_SIDE_K, moveCfg, PRONE_FWD, PRONE_SIDE_K, PRONE_SIDE_MIN, type MoveCfg } from './moves.js';
-import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, HL, type FlyIn } from './fly.js';
+import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, type FlyIn } from './fly.js';
 import { FlyCoach, type CoachAnswer } from './fly-coach.js';
 import { ARCH_CLEAR, BERRY_R, CRACK_W, FLY_TUTO, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
 
@@ -54,6 +54,11 @@ const COACH_WAIT = 1.2, FLY_FAR = 0.35, FLY_FAR_T = 1.5;
 /** El aterrizaje: lo que queda del recorrido en que te baja el juego si llegas en el aire (m) y lo bajo que hay que estar para
  * posarte tú (m). */
 const LAND_HELP = 5, LAND_TOUCH = 0.7;
+/** Volando, las marchas: cuántas, lo que suma cada una a la máxima, lo que se pierde por segundo (y frenando del todo) y lo
+ * deprisa que se gana su velocidad (de la máxima por segundo). */
+const FLY_GEARS = 5, GEAR_K = 0.15, GEAR_LOSS = 0.12, GEAR_BRAKE = 2, GEAR_ACC = 1.2;
+/** Volando, de canto: desde cuánto ladeas la cabeza (rad) el lado se queda quieto, y lo que sigue quieto al enderezarte (s). */
+const ROLL_LOCK = 0.3, ROLL_HOLD = 0.4;
 /** Cada salto: cuánto baja el mundo en lo más alto (m: como si te elevara) y lo que dura en el aire si no hay hueco (s). */
 export const JUMP_LIFT = 0.45, AIR_T = 0.55;
 /** El salto del hueco: lo que dura como poco y como mucho (s; si tu velocidad no te lleva al otro lado en HOP_MAX, el
@@ -254,7 +259,7 @@ export class Runner {
   /** El cuerpo en el vuelo (su centro, fijo en el aire), la flexión hecha que aún no ha leído el vuelo (1; 2, perfecta) y cuánto
    * llevan a la vista las dos muñecas (s: la tabla solo cuenta si se ven estables). */
   readonly flyBody = new FlyBody();
-  /** La línea de las manos apoyadas: la cabeza por delante acelera; por detrás, frena (fly.ts). */
+  /** La línea de las manos apoyadas: un empujón brusco adelante, una marcha; echado atrás, frena (fly.ts). */
   readonly handLine = new HandLine();
   private flyRepN = 0;
   private wristsT = 0;
@@ -293,6 +298,10 @@ export class Runner {
   private dtNow = 0;
   /** En plancha: el acelerón (lo que le queda y lo que falta para poder hacer otro, s). */
   dashT = 0;
+  /** Volando, la marcha (de 0 a `FLY_GEARS`; cada impulso, una más, y se va perdiendo). */
+  flyGear = 0;
+  /** Volando: lo que falta para volver a deslizarte de lado tras ponerte de canto (s). */
+  private rollT = 0;
   private dashCd = 0;
   /** En zancada: la pierna que va delante (0 la derecha, 1 la izquierda), las bajadas con ella, el tiempo con ella y si ya se
    * dijo con cuál empezar. */
@@ -378,7 +387,7 @@ export class Runner {
     this.bosses = 0;
     this.world = 0;
     this.time = 0;
-    this.dashT = this.dashCd = 0;
+    this.dashT = this.dashCd = this.flyGear = 0;
     this.leg = this.legReps = this.legT = 0;
     this.legAsked = false;
     this.fork = null;
@@ -629,14 +638,22 @@ export class Runner {
     if (this.fly && st === 'play' && !this.stop) {
       if (this.glider.diving) tk.v = Math.max(tk.v, this.vmax);
       else if (this.glider.braking) tk.v *= Math.max(0, 1 - FLY.brake * this.glider.brakeK * dt);
-      else {
-        // la cabeza por delante de la línea de las manos: aceleras, hasta la mitad más que la máxima (como el peso adelante en
-        // una plancha: cuesta más)
-        const k = this.handLine.push;
-        if (k > 0) {
-          const want = this.vmax * (1 + HL.boost * k);
-          if (tk.v < want) tk.v = Math.min(want, tk.v + HL.acc * this.vmax * dt);
-        }
+      // las marchas (propuesto por el usuario: antes había que estar por delante de la línea de las manos, y retrasarse para
+      // coger impulso se leía como frenar): cada empujón brusco de la cabeza hacia delante, en el plano de la flexión, es una
+      // marcha más (hasta `FLY_GEARS`), que se va perdiendo despacio (`GEAR_LOSS` por segundo) y de golpe al frenar
+      if (this.glider.braking) this.flyGear = Math.max(0, this.flyGear - GEAR_BRAKE * this.glider.brakeK * dt);
+      else this.flyGear = Math.max(0, this.flyGear - GEAR_LOSS * dt);
+      if (this.handLine.kick && !this.glider.braking) {
+        // (la que llevabas, aunque se haya ido gastando un poco, más una)
+        this.flyGear = Math.min(FLY_GEARS, Math.ceil(this.flyGear - 1e-6) + 1);
+        const g = this.flyGear;
+        this.cheer(`¡Impulso! Marcha ${g}`, COL_OK, 1);
+        this.snd('whoosh', null, 'arc');
+        this.ev.push({ t: 'haptic', k: Math.min(1, 0.4 + 0.1 * g), ms: 90 });
+      }
+      if (!this.glider.diving && !this.glider.braking && this.flyGear > 0) {
+        const want = this.vmax * (1 + GEAR_K * this.flyGear);
+        if (tk.v < want) tk.v = Math.min(want, tk.v + GEAR_ACC * this.vmax * dt);
       }
     }
     // el acelerón (en plancha): como poco DASH_K la máxima, mientras dura
@@ -883,7 +900,8 @@ export class Runner {
   private dashStep(dt: number, st: string): void {
     this.dashT = Math.max(0, this.dashT - dt);
     this.dashCd = Math.max(0, this.dashCd - dt);
-    if (!(this.prone || this.lunge) || st !== 'play' || this.stop || this.hop || this.dashCd > 0 || this.moves.fwd < (this.prone ? PRONE_FWD : LUNGE_FWD)) return;
+    // (volando no: allí el empujón adelante es una marcha)
+    if (!(this.prone || this.lunge) || this.fly || st !== 'play' || this.stop || this.hop || this.dashCd > 0 || this.moves.fwd < (this.prone ? PRONE_FWD : LUNGE_FWD)) return;
     this.dashT = DASH_T;
     this.dashCd = DASH_CD;
     this.snd('whoosh', null, 'arc');
@@ -1303,11 +1321,14 @@ export class Runner {
     // la tabla: las dos muñecas a la vista y estables un instante
     this.wristsT = A.l.ok && A.r.ok ? this.wristsT + dt : 0;
     const tilt = board && this.wristsT > 0.15 ? boardSide(boardTilt(A.l, A.r)) : 0;
-    I.side = live ? B.side + tilt : 0;
+    // de canto (la grieta), el lado se queda quieto (pedido del usuario: «al ponerme de canto la cabeza siempre se desplaza y
+    // nunca se mantiene la trayectoria recta»): mientras la cabeza va ladeada y un instante después, no te deslizas
+    this.rollT = Math.abs(this.moves.roll) > ROLL_LOCK ? ROLL_HOLD : Math.max(0, this.rollT - dt);
+    I.side = live && this.rollT <= 0 ? B.side + tilt : 0;
     // adelante y atrás: lo que te has echado respecto a como sueles estar (la línea de las manos si están apoyadas y a la
     // vista; si no, el centro del vuelo): recolocarte se olvida solo
     const L = this.handLine;
-    L.step(dt, hx, hz, A.l, A.r, B.fx, B.fz, B.fwd);
+    L.step(dt, hx, hz, A.l, A.r, B.fx, B.fz, B.fwd, H.y);
     I.back = live ? -L.lean : 0;
     I.down = live ? Math.max(M.down, board ? B.fwd - 0.02 : 0) : 0;
     // (los recorridos, los de los ajustes «Vuelo: recorrido para bajar / para subir / de lado», que pone a tu gusto el asistente)
@@ -1374,7 +1395,7 @@ export class Runner {
   private flyHow(m: FlyIn['model']): string {
     // (sobre el mapa manda la flexión entera: lo de las marchas lo dice el mapa después)
     if (this.mapMode) return 'Brazos estirados: subes · Media flexión: recto · Al suelo: picado';
-    const go = ' · Cabeza más allá de las manos: aceleras';
+    const go = ' · Empujón adelante: una marcha más';
     return (m === 'mid' ? 'Brazos estirados: subes · Media flexión: recto · Más abajo: bajas' : m === 'pos' ? 'Escórate: a un lado · Pecho abajo: bajas · Cadera arriba: subes' : 'Escórate: a un lado · Cada flexión, un aletazo · Abajo quieto: picas') + go;
   }
 

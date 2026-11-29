@@ -1594,6 +1594,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   (`types.ts`, 3): `Runner.flyV` multiplica lo que avanzas volando sobre el recorrido (el `Trek` de `path.ts`, sin tocarlo:
   se escala lo que avanza tras su paso), el largo del tramo y la `vmax` con la que `buildCourse` separa los retos (el mismo
   tiempo, el triple de metros), y la zona de aterrizaje (`LAND_D`, `LAND_HELP`); `Runner.v` da lo que corre el mundo.
+- **Volando: las marchas, el canto y el marco de aterrizaje** (el usuario, tras probarlo): `HandLine.kick` (`fly.ts`) es ahora
+  un empujón brusco de la cabeza hacia delante en el plano de la flexión, desde donde estés (`kickD`, `kickV`, `kickFlat`; la
+  lectura sin suavizar), para el recorrido (`Runner.flyGear`: `FLY_GEARS`, `GEAR_K`, `GEAR_LOSS`; sustituye a acelerar por
+  estar por delante de la línea, `HL.push`, y al acelerón de la plancha, `dashStep`, volando) y para el mapa; la pica pide
+  aguantarse `FLY.pikeHold`. De canto (`moves.roll` > `ROLL_LOCK`), `I.side` = 0 (el desliz es por velocidad: cero es
+  quedarse). El marco de aterrizaje (`FlyLook.pad`), a la altura de la pasarela (`PAD_Y`), no de la hierba.
 - **7 tramos de serie en la Travesía**: `MODE_DEF.trek.waves` (`settings.ts`: solo en ese modo) y, una vez
   (`reparenaxr-tramos7`), los ejercicios de la Travesía guardados con los 5 de antes pasan a 7 (`tramosMigrate`).
 - **El remo explosivo del parapente, menos sensible** (el usuario hacía la subida brusca con remos normales): `BurstJudge`
