@@ -1600,6 +1600,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   estar por delante de la línea, `HL.push`, y al acelerón de la plancha, `dashStep`, volando) y para el mapa; la pica pide
   aguantarse `FLY.pikeHold`. De canto (`moves.roll` > `ROLL_LOCK`), `I.side` = 0 (el desliz es por velocidad: cero es
   quedarse). El marco de aterrizaje (`FlyLook.pad`), a la altura de la pasarela (`PAD_Y`), no de la hierba.
+- **La segunda caja negra del vuelo** (acelerones y parones sin querer): el picado (`Glider.diving`) ya no pone de golpe
+  `tk.v = vmax` (solo con el aleteo, `flyIn.model === 'flap'`, y poco a poco); `HandLine.step(…, hold)` deja la referencia
+  donde estás posado, despegando o fuera del tramo; `HL.adapt` de 8 a 4 s. **El portal, en un muro de nubes**
+  (`portalWall`, `PORTAL_WALL_W/H` en `trek-system.ts`: un plano de 90 × 70 m con nubes de ruido, opaco en el camino y con
+  un hueco del aro; el remolino, opaco). Ojo en los sombreadores: `smoothstep` con el primer borde mayor que el segundo no
+  vale en todas las tarjetas (en el emulador el muro salía transparente): `1.0 - smoothstep(a, b, x)` con a < b.
 - **7 tramos de serie en la Travesía**: `MODE_DEF.trek.waves` (`settings.ts`: solo en ese modo) y, una vez
   (`reparenaxr-tramos7`), los ejercicios de la Travesía guardados con los 5 de antes pasan a 7 (`tramosMigrate`).
 - **El remo explosivo del parapente, menos sensible** (el usuario hacía la subida brusca con remos normales): `BurstJudge`

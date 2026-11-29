@@ -71,7 +71,7 @@ describe('la línea de las manos', () => {
     run(L, 0.3, 0, -0.3); // (ahora se ven: otra medida, la misma lectura)
     expect(L.hands).toBe(true);
     expect(Math.abs(L.lean - lean)).toBeLessThan(0.02);
-    expect(HL.adapt).toBeGreaterThan(4);
+    expect(HL.adapt).toBeGreaterThanOrEqual(3); // (despacio: un gesto se lee entero; con 8 s, recolocarse frenaba demasiado rato)
   });
   it('mide hasta la línea aunque las manos no estén de frente', () => {
     const L = new HandLine();

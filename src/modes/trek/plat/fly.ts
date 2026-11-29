@@ -459,7 +459,8 @@ export function boardSide(tilt: number): number {
  *
  * Lo que se lee es **cuánto te has echado adelante o atrás respecto a como sueles estar** (caja negra del usuario: con una
  * referencia tomada una vez, al calibrar o al volver a poner el centro, bastaba con recolocarse un palmo para que el juego
- * leyera «atrás» —la pica, frenando del todo— durante minutos): la referencia sigue despacio a donde estás (`adapt` s), así
+ * leyera «atrás» —la pica, frenando del todo— durante minutos): la referencia sigue despacio a donde estás (`adapt` s; con 8 s, recolocarse un poco hacia atrás frenaba varios segundos sin
+ * querer: segunda caja negra del usuario), así
  * que recolocarte se olvida solo y un gesto (un impulso adelante, echarte atrás para frenar) se lee siempre.
  * Con las dos manos apoyadas y a la vista se mide hasta su línea (no cambia si te recolocas con ellas); si no, respecto al
  * centro del vuelo.
@@ -473,7 +474,7 @@ export function boardSide(tilt: number): number {
  * venga (no hace falta estar por delante de nada: un empujón desde donde estés). Uno por gesto: para otro, hay que pararse.
  * `boost`: lo que se pasa de la máxima echado adelante del todo y `acc`: lo deprisa que se gana (de la máxima por segundo).
  */
-export const HL = { floor: 0.5, wMin: 0.18, wMax: 1, stable: 0.2, tau: 0.2, adapt: 8, dead: 0.05, span: 0.1, kickD: 0.07, kickV: 0.3, kickFlat: 0.7, boost: 0.5, acc: 0.6 } as const;
+export const HL = { floor: 0.5, wMin: 0.18, wMax: 1, stable: 0.2, tau: 0.2, adapt: 4, dead: 0.05, span: 0.1, kickD: 0.07, kickV: 0.3, kickFlat: 0.7, boost: 0.5, acc: 0.6 } as const;
 
 type Wrist = { ok: boolean; x: number; y: number; z: number };
 
@@ -516,7 +517,7 @@ export class HandLine {
    * Un fotograma: la cabeza, las muñecas, hacia dónde mira el cuerpo (fx, fz) y lo que va la cabeza adelante respecto al
    * centro del vuelo (`fwd`, m: lo que se usa sin manos).
    */
-  step(dt: number, hx: number, hz: number, l: Wrist, r: Wrist, fx: number, fz: number, fwd: number, hy = 0): void {
+  step(dt: number, hx: number, hz: number, l: Wrist, r: Wrist, fx: number, fz: number, fwd: number, hy = 0, hold = false): void {
     this.kick = false;
     if (dt <= 0) return;
     const w = Math.hypot(r.x - l.x, r.z - l.z);
@@ -541,6 +542,14 @@ export class HandLine {
       this.going = false;
     }
     this.hands = hands;
+    if (hold) {
+      // (quieto: la referencia, donde estás; nada que leer)
+      this.base = d;
+      this.lean = this.vel = this.rv = 0;
+      this.rawPrev = d;
+      this.going = false;
+      return;
+    }
     const raw = d - this.base;
     this.base += raw * (1 - Math.exp(-dt / HL.adapt));
     const was = this.lean;

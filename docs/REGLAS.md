@@ -120,7 +120,11 @@ No las cambies sin preguntarle.
 - Travesía de plataformas, **los mundos** («pasar de pantalla», decidido por el usuario): cada mundo dura **«Tramos por mundo»**
   (un ajuste del usuario, de 1 a 10; 3 de serie) y se **empieza siempre en el primero** (pasado el último, vuelta a empezar).
   El jefe sale en el último tramo de cada mundo y, tras su cofre, se pasa al siguiente cruzando un **portal de luz** (un aro
-  brillante con un remolino; al cruzarlo, destello blanco y el aviso «MUNDO 2 · El risco»). Cada mundo, su suelo, sus paisajes,
+  brillante con un remolino; al cruzarlo, destello blanco y el aviso «MUNDO 2 · El risco»). **El portal, en un muro de nubes**
+  (pedido del usuario: detrás del aro se veía seguir el mismo mundo; «el portal debería estar en una pared de roca, nube o lo
+  que sea para que quede claro que el escenario cambiará»): un banco de nubes espeso cruza todo el camino, de lado a lado y de
+  arriba abajo, con el aro como única puerta, teñido de la luz del portal cerca del aro; el remolino, opaco (no se ve a
+  través). Vale en los cuatro mundos y volando (sube y baja con el portal). Cada mundo, su suelo, sus paisajes,
   sus retos propios y su jefe. El orden lo eligió la IA (el usuario le dejó elegir): **el bosque** (la pasarela de siempre),
   **el risco**, las islas en el cielo y la costa pirata.
   **En una partida corta** (opción A del usuario, en todos los ejercicios): si la partida no tiene más tramos que «Tramos por
@@ -228,7 +232,13 @@ No las cambies sin preguntarle.
     delante** (al menos 7 cm, deprisa y sin subir ni bajar casi: una flexión no cuenta), **desde donde estés**, es **una
     marcha más** (hasta 5; «¡Impulso! Marcha 3», con un golpe de aire y vibración): cada marcha, un 15 % más que la máxima,
     sin necesidad de flexiones; se van perdiendo despacio (una cada 8 s más o menos) y de golpe al frenar. Sobre el mapa, el
-    mismo empujón es su marcha. Volando ya no hay acelerón de la plancha (el peso adelante): el empujón es la marcha. **Se lee lo que te echas adelante o
+    mismo empujón es su marcha. Volando ya no hay acelerón de la plancha (el peso adelante): el empujón es la marcha. **Sin
+    acelerones ni parones que no pidas** (segunda caja negra del usuario: «cada cierto tiempo el vuelo da acelerones y parones
+    que no corresponden a ningún movimiento»): con la media flexión, bajar el pecho es solo bajar (el picado ya no da un
+    acelerón de golpe a la máxima; con el aleteo, aguantar abajo quieto sigue ganando marcha, poco a poco); posado,
+    despegando o entre tramos, lo que te muevas no cuenta como echarte adelante o atrás (al despegar se leían 30 cm adelante
+    que tardaban medio minuto en olvidarse); y la referencia te sigue en unos 4 s (con 8, recolocarte un poco hacia atrás
+    frenaba varios segundos). **Se lee lo que te echas adelante o
     atrás respecto a como sueles estar** (con la caja negra del usuario: con una referencia tomada una sola vez, bastaba
     recolocarse un palmo para que el juego leyera «atrás» y frenara del todo durante minutos, sin dejar subir): la referencia
     te sigue despacio (unos 8 s), así que recolocarte se olvida solo y un gesto se lee siempre. El vaivén de cada flexión no

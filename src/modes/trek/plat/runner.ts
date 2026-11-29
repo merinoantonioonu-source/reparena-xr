@@ -636,7 +636,10 @@ export class Runner {
     }
     // el vuelo: en picado, como poco la máxima; frenando en pica, cada vez más despacio
     if (this.fly && st === 'play' && !this.stop) {
-      if (this.glider.diving) tk.v = Math.max(tk.v, this.vmax);
+      // (con el aleteo, aguantar abajo quieto es picar y ganar marcha, poco a poco; con media flexión —de serie— bajar el pecho
+      // es solo bajar: el picado ya no da un acelerón de golpe, que en la caja negra del usuario salía al ir a bajar y no
+      // respondía a nada que quisiera)
+      if (this.glider.diving && this.flyIn.model === 'flap' && tk.v < this.vmax) tk.v = Math.min(this.vmax, tk.v + GEAR_ACC * this.vmax * dt);
       else if (this.glider.braking) tk.v *= Math.max(0, 1 - FLY.brake * this.glider.brakeK * dt);
       // las marchas (propuesto por el usuario: antes había que estar por delante de la línea de las manos, y retrasarse para
       // coger impulso se leía como frenar): cada empujón brusco de la cabeza hacia delante, en el plano de la flexión, es una
@@ -1328,7 +1331,10 @@ export class Runner {
     // adelante y atrás: lo que te has echado respecto a como sueles estar (la línea de las manos si están apoyadas y a la
     // vista; si no, el centro del vuelo): recolocarte se olvida solo
     const L = this.handLine;
-    L.step(dt, hx, hz, A.l, A.r, B.fx, B.fz, B.fwd, H.y);
+    // (posado, despegando o fuera del tramo, la referencia te sigue: al echar a volar, lo que te hayas movido en el suelo no
+    // cuenta como echado adelante o atrás; en la caja negra del usuario, al despegar se leían 30 cm adelante que tardaban medio
+    // minuto en olvidarse)
+    L.step(dt, hx, hz, A.l, A.r, B.fx, B.fz, B.fwd, H.y, !play || G.rising || G.alt < 0.3);
     I.back = live ? -L.lean : 0;
     I.down = live ? Math.max(M.down, board ? B.fwd - 0.02 : 0) : 0;
     // (los recorridos, los de los ajustes «Vuelo: recorrido para bajar / para subir / de lado», que pone a tu gusto el asistente)
