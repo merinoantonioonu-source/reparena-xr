@@ -1,7 +1,7 @@
 // El vuelo de la Travesía (src/modes/trek/plat/fly.ts y su juicio en el corredor): el planeador responde al cuerpo
 // (escorarse, picar, aletear, frenar en pica, la tabla) y los retos del aire se pasan como se espera.
 import { describe, expect, it } from 'vitest';
-import { boardSide, boardTilt, fastK, FLY, FlyBody, flyIn, flyModel, Glider, sideTarget, type FlyIn } from '../../src/modes/trek/plat/fly.js';
+import { boardSide, boardTilt, fastK, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, sideTarget, type FlyIn } from '../../src/modes/trek/plat/fly.js';
 import { FLY_KINDS, FLY_V, type PieceKind } from '../../src/modes/trek/plat/types.js';
 import { course, DT, piece as mk, Sim } from './plat-sim.js';
 
@@ -195,9 +195,15 @@ describe('la altura, media flexión (de serie, elegido por el usuario)', () => {
   });
   it('la pica frena y no sube ni baja; «Vuelo: velocidad al subir y bajar» la cambia', () => {
     const p = new Glider();
-    run(p, 2, IN({ ...M, down: 0.13, back: 0.14 }));
+    // (la pica manda tras aguantarla un instante, FLY.pikeHold: retrasarse un momento no frena)
+    run(p, FLY.pikeHold * 0.6, IN({ ...M, down: 0.13, back: 0.14 }));
+    expect(p.braking).toBe(false);
+    run(p, 0.5, IN({ ...M, down: 0.13, back: 0.14 }));
     expect(p.braking).toBe(true);
-    expect(p.alt).toBeCloseTo(FLY.alt0, 6);
+    run(p, 1, IN({ ...M, down: 0.13, back: 0.14 })); // (lo que bajaba antes se apaga suave)
+    const alt = p.alt;
+    run(p, 1, IN({ ...M, down: 0.13, back: 0.14 }));
+    expect(Math.abs(p.alt - alt)).toBeLessThan(0.02);
     const a = new Glider(), b = new Glider();
     run(a, 1, IN({ ...M, down: 0, rateK: 1 }));
     run(b, 1, IN({ ...M, down: 0, rateK: 2 }));
@@ -614,5 +620,90 @@ describe('el risco, volando', () => {
       for (let i = 0; i < walk.length; i++) expect(flying[i].u).toBeCloseTo(walk[i].u - CLIFF_FLY_OFF, 6);
     }
     expect(CLIFF_FLY_OFF - 0.5).toBeGreaterThan(FLY.uMax);
+  });
+});
+
+describe('las marchas: el impulso, un empujón brusco adelante en el plano de la flexión (propuesto por el usuario)', () => {
+  const NO = { ok: false, x: 0, y: 0, z: 0 };
+  /** La cabeza: adelante `f(t)` (m) y su altura `y(t)` (m), durante `secs`; cuántos impulsos. */
+  const go = (L: HandLine, secs: number, f: (t: number) => number, y: (t: number) => number = () => 0.45): number => {
+    let n = 0;
+    for (let t = 0; t < secs; t += DT) {
+      L.step(DT, 0, 0, NO, NO, 0, -1, f(t), y(t));
+      if (L.kick) n++;
+    }
+    return n;
+  };
+  it('un empujón brusco adelante, sin subir ni bajar: una marcha; para otra, otro empujón', () => {
+    const L = new HandLine();
+    go(L, 1, () => 0);
+    expect(go(L, 0.3, (t) => Math.min(0.12, t * 0.8))).toBe(1);
+    expect(go(L, 0.6, () => 0.12)).toBe(0); // (quieto adelante: no suma)
+    expect(go(L, 0.6, (t) => 0.12 - Math.min(0.12, t * 0.3))).toBe(0); // (volver atrás despacio: tampoco)
+    expect(go(L, 0.3, (t) => Math.min(0.12, t * 0.8))).toBe(1);
+  });
+  it('vale aunque antes te hayas retrasado para coger impulso (y retrasarte no es un impulso)', () => {
+    const L = new HandLine();
+    go(L, 1, () => 0);
+    expect(go(L, 0.5, (t) => -Math.min(0.08, t * 0.3))).toBe(0);
+    expect(go(L, 0.3, (t) => -0.08 + Math.min(0.14, t * 0.9))).toBe(1);
+  });
+  it('una flexión (sobre todo arriba y abajo) o adelantarse despacio no son impulsos', () => {
+    const L = new HandLine();
+    go(L, 1, () => 0);
+    expect(go(L, 0.4, (t) => Math.min(0.08, t * 0.4), (t) => 0.45 - Math.min(0.15, t * 0.75))).toBe(0);
+    const M = new HandLine();
+    go(M, 1, () => 0);
+    expect(go(M, 2, (t) => t * 0.06)).toBe(0);
+  });
+});
+
+describe('las marchas en la Travesía volando', () => {
+  it('cada empujón, una marcha más (con su aviso) y más velocidad; se van perdiendo despacio', () => {
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    s.env.ex = 'pushup';
+    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.calibRef = s.head.y = 0.45;
+    s.r.calibrate(0.45, 0, 0);
+    s.load(course([mk(1, 'chest', 2000, 0)]));
+    s.until(() => false, 72 * 6);
+    const v0 = s.r.v;
+    for (let k = 0; k < 3; k++) {
+      const z0 = s.head.z;
+      for (let i = 0; i < 12; i++) {
+        s.head.z = z0 - Math.min(0.12, (i + 1) * 0.012);
+        s.frame();
+      }
+      s.until(() => false, 36);
+      s.head.z = z0;
+      s.until(() => false, 72);
+    }
+    expect(s.r.flyGear).toBeGreaterThan(2);
+    expect(s.of('cheer').some((e) => e.text === '¡Impulso! Marcha 3')).toBe(true);
+    s.until(() => false, 72 * 3);
+    expect(s.r.v).toBeGreaterThan(v0 * 1.2);
+    const g = s.r.flyGear;
+    s.until(() => false, 72 * 10);
+    expect(s.r.flyGear).toBeLessThan(g);
+  });
+});
+
+describe('de canto por la grieta, sin desviarte (corregido por el usuario)', () => {
+  it('ladeando la cabeza, aunque se desplace a un lado, el vuelo sigue recto; enderezado, vuelves a deslizarte', () => {
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    s.env.ex = 'pushup';
+    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.calibRef = s.head.y = 0.45;
+    s.r.calibrate(0.45, 0, 0);
+    s.load(course([mk(1, 'chest', 3000, 0)]));
+    s.until(() => false, 72 * 6);
+    const u0 = s.r.glider.u;
+    s.head.roll = 0.9;
+    s.head.x = 0.12; // (al ponerse de canto, la cabeza se va a un lado)
+    s.until(() => false, 72 * 2);
+    expect(Math.abs(s.r.glider.u - u0)).toBeLessThan(0.05);
+    s.head.roll = 0;
+    s.until(() => false, 72 * 2);
+    expect(s.r.glider.u - u0).toBeGreaterThan(0.3);
   });
 });

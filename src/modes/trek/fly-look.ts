@@ -24,6 +24,8 @@ import { WORLDS } from './plat/worlds.js';
 const SEE = 70, WIN_COL = 0x39ff88, WIN_DARK = 0x06301a, WIN_T = 0.14, ARROW = 0.7;
 /** Las reglillas: lo que miden (m), por delante de la cabeza (m) y la de la altura, a un lado (m). */
 const G_W = 0.5, G_L = 0.4, G_AHEAD = 0.55, G_SIDE = 0.34;
+/** Lo que flota el marco de aterrizaje sobre la pasarela (m: donde pisas, la altura 0 del recorrido). */
+const PAD_Y = 0.06;
 
 /** La silueta de un ave con las alas abiertas (vista desde arriba: el pico hacia −v), dibujada una vez. */
 function birdTex(): DataTexture {
@@ -212,10 +214,12 @@ export class FlyLook {
     let chest: Piece | null = null;
     for (const p of R.live) if (p.k === 'chest' && !p.judged && (!chest || p.at < chest.at)) chest = p;
     const padAt = chest ? chest.at - STOP_AT : 0;
-    this.pad.g.visible = !!chest && padAt - d < LAND_D + 25 && G.alt > 0.3;
+    this.pad.g.visible = !!chest && padAt - d < (LAND_D + 25) * R.flyV && G.alt > 0.3;
     if (chest && this.pad.g.visible) {
       const r = bend(padAt, -R.uShift, this.bp);
-      this.pad.g.position.set(this.bp.x, GROUND_Y + gy(padAt) + 0.08, this.bp.z);
+      // (encima de la pasarela, donde está el cofre y te posas: a ras de la hierba, `GROUND_Y`, quedaba enterrado bajo las
+      // tablas; corregido por el usuario)
+      this.pad.g.position.set(this.bp.x, gy(padAt) + PAD_Y, this.bp.z);
       this.pad.g.rotation.set(-Math.PI / 2, r, 0);
       this.pad.set(2.6, 2.6, clock);
     }

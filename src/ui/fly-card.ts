@@ -51,8 +51,8 @@ export function flyCardOf(I: FlyCardIn): FlyCard | null {
       rows: [
         ['Escórate a un lado', 'vas a ese lado'],
         ...alt,
-        ['Cabeza adelante', 'aceleras · atrás, frenas'],
-        ['Cadera arriba', 'frenas'],
+        ['Empujón adelante', 'una marcha más'],
+        ['Atrás o cadera arriba', 'frenas (aguantando)'],
         ['De canto', 'un giro (las grietas)'],
       ],
     };

@@ -72,6 +72,8 @@ export const FLY = {
    * (m de cabeza → `pikeAlt` m de vuelo en P; en A, hasta `pikeV` m/s de subida). */
   pikeOn: 0.04,
   pikeOff: 0.025,
+  /** Lo que hay que aguantar atrás para que frene (s: retrasarse un momento para coger impulso no frena; pedido del usuario). */
+  pikeHold: 0.25,
   pikeFrom: 0.06,
   pikeTo: 0.18,
   pikeAlt: 3,
@@ -207,6 +209,7 @@ export class Glider {
   diving = false;
   pike = false;
   brakeK = 0;
+  private pikeT = 0;
   private lowT = 0;
   private lastDown = NaN;
   private vDown = 0;
@@ -226,7 +229,7 @@ export class Glider {
     this.alt = alt;
     this.tgtAlt = this.cruise = FLY.alt0;
     this.diving = this.pike = this.flapped = false;
-    this.brakeK = this.lowT = this.dip = this.vDown = 0;
+    this.brakeK = this.lowT = this.dip = this.vDown = this.pikeT = 0;
     this.lastDown = NaN;
     this.rising = alt < FLY.alt0;
   }
@@ -258,8 +261,10 @@ export class Glider {
       this.vU = this.vA = 0;
     }
     // la pica (la cabeza atrás) manda sobre el picado, con su margen para no parpadear entre los dos
+    // (y aguantada un instante: echarte atrás un momento para coger impulso no frena)
+    this.pikeT = I.back >= FLY.pikeOn ? this.pikeT + dt : 0;
     if (this.pike) this.pike = I.back >= FLY.pikeOff;
-    else this.pike = I.back >= FLY.pikeOn;
+    else this.pike = this.pikeT >= FLY.pikeHold;
     const b = this.pike ? clamp((I.back - FLY.pikeFrom) / Math.max(0.03, I.backTo - FLY.pikeFrom), 0, 1) : 0;
     const depth = Math.max(0.04, I.depth);
     this.dip = this.pike ? 0 : clamp((I.down - FLY.downDead) / (depth - FLY.downDead), 0, 1);
@@ -461,10 +466,14 @@ export function boardSide(tilt: number): number {
  * `floor`: lo más alto que se ve una muñeca apoyada (m); `wMin`/`wMax`: lo separadas que están (m); `stable`: lo que tienen que
  * verse antes de contar (s); `tau`: el suavizado (s: la flexión mueve la cabeza adelante y atrás); `adapt`: lo que tarda la
  * referencia en seguirte (s); `dead` y `span`: desde cuánto por delante se acelera y cuánto más hace falta para el todo (m);
- * `kick` y `kickV`: el impulso (m por delante y m/s hacia delante: un gesto brusco); `boost`: lo que se pasa de la máxima con
- * el todo y `acc`: lo deprisa que se gana (de la máxima por segundo).
+ * El **impulso** (pedido del usuario: «para acelerar tenía que retrasar el cuerpo como preparación y el juego lo leía como
+ * frenada»; propuesto por él: «un empujón brusco hacia delante manteniendo el plano de la flexión, sin bajar ni subir
+ * demasiado, para acumular marchas»): la cabeza adelanta al menos `kickD` m, deprisa (a más de `kickV` m/s), sin subir ni bajar
+ * más de `kickFlat` × lo que adelanta (más 2 cm: una flexión, que va sobre todo arriba y abajo, no cuenta), venga de donde
+ * venga (no hace falta estar por delante de nada: un empujón desde donde estés). Uno por gesto: para otro, hay que pararse.
+ * `boost`: lo que se pasa de la máxima echado adelante del todo y `acc`: lo deprisa que se gana (de la máxima por segundo).
  */
-export const HL = { floor: 0.5, wMin: 0.18, wMax: 1, stable: 0.2, tau: 0.2, adapt: 8, dead: 0.05, span: 0.1, kick: 0.05, kickV: 0.12, boost: 0.5, acc: 0.6 } as const;
+export const HL = { floor: 0.5, wMin: 0.18, wMax: 1, stable: 0.2, tau: 0.2, adapt: 8, dead: 0.05, span: 0.1, kickD: 0.07, kickV: 0.3, kickFlat: 0.7, boost: 0.5, acc: 0.6 } as const;
 
 type Wrist = { ok: boolean; x: number; y: number; z: number };
 
@@ -479,6 +488,12 @@ export class HandLine {
   private base = NaN;
   private armed = true;
   private t = 0;
+  // (el impulso: la lectura sin suavizar y su velocidad, y dónde empezó el gesto)
+  private rawPrev = NaN;
+  private rv = 0;
+  private going = false;
+  private d0 = 0;
+  private y0 = 0;
 
   /** Otra vez de cero (al calibrar). */
   reset(): void {
@@ -487,6 +502,9 @@ export class HandLine {
     this.kick = this.hands = false;
     this.armed = true;
     this.t = 0;
+    this.rawPrev = NaN;
+    this.rv = 0;
+    this.going = false;
   }
 
   /** Lo que acelera (0 a 1): echado adelante, pasada la zona muerta. */
@@ -498,7 +516,7 @@ export class HandLine {
    * Un fotograma: la cabeza, las muñecas, hacia dónde mira el cuerpo (fx, fz) y lo que va la cabeza adelante respecto al
    * centro del vuelo (`fwd`, m: lo que se usa sin manos).
    */
-  step(dt: number, hx: number, hz: number, l: Wrist, r: Wrist, fx: number, fz: number, fwd: number): void {
+  step(dt: number, hx: number, hz: number, l: Wrist, r: Wrist, fx: number, fz: number, fwd: number, hy = 0): void {
     this.kick = false;
     if (dt <= 0) return;
     const w = Math.hypot(r.x - l.x, r.z - l.z);
@@ -517,17 +535,37 @@ export class HandLine {
     }
     // (al cambiar de medida —se ven o se dejan de ver las manos—, la lectura sigue donde estaba: sin saltos)
     if (Number.isNaN(this.base)) this.base = d;
-    else if (hands !== this.hands) this.base = d - this.lean;
+    else if (hands !== this.hands) {
+      this.base = d - this.lean;
+      this.rawPrev = NaN; // (la medida cambia: no es un gesto)
+      this.going = false;
+    }
     this.hands = hands;
     const raw = d - this.base;
     this.base += raw * (1 - Math.exp(-dt / HL.adapt));
     const was = this.lean;
     this.lean += (raw - this.lean) * (1 - Math.exp(-dt / HL.tau));
     this.vel += ((this.lean - was) / dt - this.vel) * Math.min(1, dt / 0.08);
-    // el impulso: un gesto brusco hacia delante, uno por gesto (hay que volver para dar otro)
-    if (this.armed && this.lean > HL.kick && this.vel > HL.kickV) {
-      this.kick = true;
-      this.armed = false;
-    } else if (this.lean < HL.kick / 2) this.armed = true;
+    // el impulso: un empujón brusco de la cabeza hacia delante, en el plano de la flexión, desde donde estés
+    const rv = Number.isNaN(this.rawPrev) ? 0 : (d - this.rawPrev) / dt;
+    this.rawPrev = d;
+    this.rv += (rv - this.rv) * Math.min(1, dt / 0.05);
+    if (!this.going) {
+      if (this.armed && this.rv > HL.kickV) {
+        this.going = true;
+        this.d0 = d - this.rv * dt;
+        this.y0 = hy;
+      }
+    } else {
+      const tr = d - this.d0;
+      if (tr > HL.kickD) {
+        this.going = false;
+        if (Math.abs(hy - this.y0) < HL.kickFlat * tr + 0.02) {
+          this.kick = true;
+          this.armed = false;
+        }
+      } else if (this.rv < HL.kickV * 0.3) this.going = false;
+    }
+    if (!this.armed && this.rv < 0.05) this.armed = true;
   }
 }
