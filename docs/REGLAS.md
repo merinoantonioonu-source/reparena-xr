@@ -115,6 +115,8 @@ No las cambies sin preguntarle.
   cíclope y demonio, desde el tercero. **La onda del cíclope se ve** (pedido del usuario: solo con humo no se sabía cuándo
   saltar): una cresta de rocas al rojo que revientan las tablas y corre por la pasarela hacia ti, con polvo detrás; se salta
   cuando llega a tus pies.
+- Travesía: **7 tramos de serie** (pedido del usuario; en los demás modos, las 5 oleadas de siempre). La Travesía que ya tenías
+  con los 5 de antes pasa a 7 una vez; si los habías cambiado, se quedan.
 - Travesía de plataformas, **los mundos** («pasar de pantalla», decidido por el usuario): cada mundo dura **«Tramos por mundo»**
   (un ajuste del usuario, de 1 a 10; 3 de serie) y se **empieza siempre en el primero** (pasado el último, vuelta a empezar).
   El jefe sale en el último tramo de cada mundo y, tras su cofre, se pasa al siguiente cruzando un **portal de luz** (un aro
@@ -184,7 +186,11 @@ No las cambies sin preguntarle.
   uvas, seta), no frenan.
 - Travesía de plataformas, **volando** (elegido por el usuario de las propuestas: A, B y C; «Volando», con «Flexiones»): vuelas
   por encima del recorrido (unos 6 m; los árboles, debajo) como un planeador, sin pasarela salvo al salir y ante cada cofre,
-  donde te posas. Lo que hay que ver va **por debajo de ti o sube desde abajo** (en plancha se mira al suelo).
+  donde te posas. Lo que hay que ver va **por debajo de ti o sube desde abajo** (en plancha se mira al suelo). **De vuelo, no
+  de flotar** (pedido del usuario: «el vuelo es muy lento en comparación con el de los mapas… los objetivos están demasiado
+  cerca… sensación de vuelo y no meramente de flotación»): volando, el mundo pasa **el triple de deprisa** que a pie con las
+  mismas flexiones (hasta unos 35 km/h), y los retos, el tramo y la zona de aterrizaje se separan lo mismo (el triple de
+  metros entre uno y otro, con el mismo tiempo para cada gesto).
   - **A, en plancha** (la base; afinado con `docs/PLAN-VUELO.md`, «aplica todas tus sugerencias»): **la cabeza es la palanca**,
     respecto a un centro que no se mueve en el aire. **De lado, como sobre el mapa** (elegido por el usuario: «la mecánica
     del vuelo es distinta a la de los mapas: una ligerísima inclinación hacia izquierda o derecha hace que el vuelo cambie

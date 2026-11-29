@@ -129,6 +129,21 @@ describe('cada modo con cada ejercicio', () => {
     setSetting('mode', 'bars');
     expect(settings.exercise).toBe('row');
   });
+
+  it('la Travesía empieza con 7 tramos; la que tenías con los 5 de antes pasa a 7 una vez (si los cambiaste, no)', () => {
+    initSettings();
+    setSetting('mode', 'trek');
+    expect(num('waves')).toBe(7);
+    localStorage.clear();
+    localStorage.setItem(COMBO_KEY, JSON.stringify({ 'trek|pushup': { waves: 5 }, 'trek|squat': { waves: 9 }, 'combat|squat': { waves: 5 } }));
+    initSettings();
+    const c = saved(COMBO_KEY);
+    expect([c['trek|pushup'].waves, c['trek|squat'].waves, c['combat|squat'].waves]).toEqual([7, 9, 5]);
+    c['trek|pushup'].waves = 5;
+    localStorage.setItem(COMBO_KEY, JSON.stringify(c));
+    initSettings();
+    expect(saved(COMBO_KEY)['trek|pushup'].waves).toBe(5); // (una sola vez)
+  });
 });
 
 describe('rangos', () => {

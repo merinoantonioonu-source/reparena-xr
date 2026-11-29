@@ -79,6 +79,11 @@ export const RING_R = 1.25, PILLAR_W = 1.4, ARCH_CLEAR = 0.6, CRACK_W = 0.7, UPD
  * En el primer tramo, `FLY_FIRST` × más. */
 export const FLY_GAP: Partial<Record<PieceKind, number>> = { crack: 4, arch: 3, ring: 3, pillar: 2.4, updraft: 2.4, berries: 2.4 };
 export const FLY_FIRST = 1.4;
+/** Volando sobre el recorrido, lo deprisa que va el mundo: × lo que te lleva cada flexión a pie (pedido del usuario: «el
+ * vuelo es muy lento en comparación con el de los mapas… sensación de vuelo y no meramente de flotación»; a la marcha de la
+ * pasarela, unos 3 m/s, se flotaba). Los retos, el tramo y la zona de aterrizaje se separan lo mismo: el tiempo para cada
+ * gesto no cambia. */
+export const FLY_V = 3;
 /** Los retos del vuelo que salen desde cada tramo de la primera partida (los premios desde el primero; columnas y puentes
  * desde el segundo; las grietas desde el tercero). */
 export const FLY_FROM: Partial<Record<PieceKind, number>> = { pillar: 1, arch: 1, crack: 2 };

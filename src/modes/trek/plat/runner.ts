@@ -41,7 +41,7 @@ import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
 import { BodyMoves, WAVE_BACK, LUNGE_FWD, LUNGE_SIDE_K, moveCfg, PRONE_FWD, PRONE_SIDE_K, PRONE_SIDE_MIN, type MoveCfg } from './moves.js';
 import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, HL, type FlyIn } from './fly.js';
 import { FlyCoach, type CoachAnswer } from './fly-coach.js';
-import { ARCH_CLEAR, BERRY_R, CRACK_W, FLY_TUTO, FLY_KINDS, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
+import { ARCH_CLEAR, BERRY_R, CRACK_W, FLY_TUTO, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
 
 /** La Travesía de plataformas va más deprisa que la clásica (la «Velocidad de avance» por esto) y acelera antes (m/s² de
  * más mientras empuja una repetición). */
@@ -428,8 +428,11 @@ export class Runner {
     if (this.ends.length > i) return;
     while (this.ends.length < i) this.addTramo(this.ends.length, len); // (los de antes, por orden)
     const start = this.ends.length ? this.ends[this.ends.length - 1] + 0.5 : this.tk.dist;
+    // (volando sobre el recorrido, el mundo va `FLY_V` × más deprisa: el tramo y la separación entre retos, igual)
+    const fv = this.flyV;
+    len *= fv;
     // (en zancada no hay túnel ni burpee: no se pasa echado)
-    const c = buildCourse({ vmax: platVmax(this.env), len, rnd: () => this.env.rnd(), tune: platTune((k) => this.env.s(k)), worldLen: this.worldLen, skip: this.lunge ? LUNGE_SKIP : undefined, extra: this.prone ? proneExtra(i) : undefined, fly: this.fly }, i, this.env.rank, start, this.id);
+    const c = buildCourse({ vmax: platVmax(this.env) * fv, len, rnd: () => this.env.rnd(), tune: platTune((k) => this.env.s(k)), worldLen: this.worldLen, skip: this.lunge ? LUNGE_SKIP : undefined, extra: this.prone ? proneExtra(i) : undefined, fly: this.fly }, i, this.env.rank, start, this.id);
     // en plancha, lo que pasa por encima de la cabeza (la viga, el picado, el tajo, la bala alta), a la altura de la flexión: se
     // ve justo por encima de la cabeza abajo (el juicio, `BodyMoves.under`, pide estar abajo)
     if (this.prone) {
@@ -463,6 +466,10 @@ export class Runner {
   /** ¿Volando? (la Travesía con flexiones y «Volando»: src/modes/trek/plat/fly.ts) */
   get fly(): boolean {
     return this.prone && this.env.s('trekFly') > 0;
+  }
+  /** Lo que se multiplica lo que avanzas (volando sobre el recorrido, `FLY_V`; a pie y sobre el mapa, 1). */
+  get flyV(): number {
+    return this.fly && !this.mapMode ? FLY_V : 1;
   }
   /** La altura del vuelo (m sobre el sendero; 0 sin volar): el mundo baja eso bajo ti. */
   get flyAlt(): number {
@@ -639,6 +646,9 @@ export class Runner {
       this.superT = Math.max(0, this.superT - dt);
       if (!this.stop && !this.hop) tk.v = Math.max(tk.v, this.vmax * SUPER_K);
     }
+    // volando sobre el recorrido, el mundo pasa `FLY_V` × más deprisa (de vuelo, no de flotar); la marcha y lo que la mueve
+    // (las flexiones, la línea de las manos, el picado y la pica) son los de siempre
+    if (this.flyV > 1 && st === 'play' && !this.stop) tk.dist = d0 + (tk.dist - d0) * this.flyV;
     // sobre el mapa se vuela libre: el recorrido de la Travesía no avanza (ni tramos ni cofres); la marcha es solo el gas
     if (this.mapMode) tk.dist = d0;
     this.stepHop(dt);
@@ -1326,7 +1336,7 @@ export class Runner {
     // suelo) puedes bajar hasta el suelo; al tocarlo, te posas. Solo si llegas al final aún en el aire, te baja él (lo que dura
     // `LAND_HELP` m)
     const c = this.nextHalt(), room = c ? c.at - STOP_AT - this.tk.dist : Infinity;
-    I.zone = play && !!c && room < LAND_D && !this.mapMode;
+    I.zone = play && !!c && room < LAND_D * this.flyV && !this.mapMode;
     if (I.zone && !this.landed && G.alt < LAND_TOUCH) {
       this.landed = true;
       this.score(100);
@@ -1338,7 +1348,7 @@ export class Runner {
       this.say('Baja hasta el marco verde', COL_ASK, 2.5, false);
     }
     // (antes de empezar —colocándote y calibrando—, en el suelo: se despega al empezar el tramo)
-    I.land = this.stop || st === 'ready' || this.landed ? 1 : st !== 'play' && st !== 'rest' ? 0 : Math.max(0, Math.min(1, 1 - room / LAND_HELP));
+    I.land = this.stop || st === 'ready' || this.landed ? 1 : st !== 'play' && st !== 'rest' ? 0 : Math.max(0, Math.min(1, 1 - room / (LAND_HELP * this.flyV)));
     // (sobre el mapa no se aterriza: en los cofres te quedas en el aire, quieto, hasta el tramo siguiente)
     if (this.mapMode) I.land = st === 'ready' ? 1 : 0;
     // (con el asistente, vuelas en el sitio para notar cada movimiento; al acabar, sigues ahí hasta que empiece el tramo)
@@ -2192,7 +2202,7 @@ export class Runner {
 
   /** La velocidad de la marcha ahora (m/s) y la más alta posible con los ajustes. */
   get v(): number {
-    return this.tk.v;
+    return this.tk.v * this.flyV; // (volando sobre el recorrido, lo que corre el mundo)
   }
   get vmax(): number {
     return TREK_VMAX * trekK(this.tk.env) * TREK_TURBO_V;

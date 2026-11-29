@@ -1590,6 +1590,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   velocidad de lado pasa por dos suavizados (`vA` y `vU`), sin `fastK` (daba tirones), frena cerca del borde (`edgeSoft`) y
   da `bank`, con el que `TrekSystem.draw` ladea `root` alrededor de los ojos (`bankRoll`, con «Volando: ladearse al virar»,
   `flyMapBank`, que ahora vale también sin mapa).
+- **El vuelo de la Travesía, de vuelo y no de flotar** (el usuario: «muy lento… los objetivos demasiado cerca»): `FLY_V`
+  (`types.ts`, 3): `Runner.flyV` multiplica lo que avanzas volando sobre el recorrido (el `Trek` de `path.ts`, sin tocarlo:
+  se escala lo que avanza tras su paso), el largo del tramo y la `vmax` con la que `buildCourse` separa los retos (el mismo
+  tiempo, el triple de metros), y la zona de aterrizaje (`LAND_D`, `LAND_HELP`); `Runner.v` da lo que corre el mundo.
+- **7 tramos de serie en la Travesía**: `MODE_DEF.trek.waves` (`settings.ts`: solo en ese modo) y, una vez
+  (`reparenaxr-tramos7`), los ejercicios de la Travesía guardados con los 5 de antes pasan a 7 (`tramosMigrate`).
 - **El remo explosivo del parapente, menos sensible** (el usuario hacía la subida brusca con remos normales): `BurstJudge`
   (`para.ts`) compara la subida con lo que sueles tardar (`fastRel`, aprendido de tus remos normales) y con `fastT` (0,3 s).
 - **El vuelo de la Travesía, más ágil** (pedido del usuario: «reducir al menos un 50 % la inercia», rasantes y subidas
