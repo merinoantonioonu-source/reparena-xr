@@ -346,7 +346,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         GAME.combo++;
         GAME.bestCombo = Math.max(GAME.bestCombo, GAME.combo);
       },
-      fwd: GAME.fwd,
+      lock: (e) => this.locks.show(e),
       bolt: (side, o, d, tg, dmg, perfect) => this.fireFromHand(side, o, d, tg, { dmg, perfect, pow: 1 }),
     };
     this.stIn = { hands, head, fwd: new Vector3(0, 0, -1), play: false }; // (delante, en la arena: hacia las compuertas)
@@ -2206,7 +2206,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     env.byGaze = str('throwPick') !== 'hand';
     env.assist = num('assist');
     throwStep(dt, time, env);
-    if (playing && mode === 'gaze') {
+    if (playing && mode === 'gaze' && !this.swSides.length) { // (con espadas, la diana la pone la espada cargada)
       const e = gazeLockStep(time, head.p, this.gaze, this.enemies.targets, num('assist')) as FoeTarget | null;
       if (e) this.locks.show(e);
     }

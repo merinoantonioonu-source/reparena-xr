@@ -170,16 +170,17 @@ export const pushAngle = (push: number, lever: number): number => Math.atan2(pus
 
 /**
  * El lanzamiento con la espada (pedido del usuario: «al cargar, lanzar rayos con las espadas haciendo un gesto de lanzamiento,
- * para no esperar a que lleguen los enemigos»): una estocada o un lanzamiento hacia delante, rápido (la mano, a más de
- * `on` m/s y casi toda hacia delante, la de tu cuerpo) y de al menos `len` m; al frenar (la mitad de lo más rápido que iba)
- * sale el rayo en la dirección del gesto. Un tajo a un lado no lo es. Lo que decide si hay a quién (y que esté fuera del
- * alcance de la hoja: de cerca, se corta), en src/combat/swords.ts.
+ * para no esperar a que lleguen los enemigos»; y luego: «el rayo es errático y no siempre sale aunque haga una sacudida»):
+ * una sacudida de la hoja, que se mide en su **punta** (la muñeca sola ya la mueve deprisa; con la mano, una sacudida corta
+ * no llegaba): la punta, a más de `on` m/s alejándose de los ojos (hacia fuera: un tajo de lado por delante, no), al
+ * menos `len` m; sale al frenar un instante. A quién va no lo decide el gesto: va a la diana (`swordAim`).
  */
-export const SWORD_THROW = { on: 1.5, fwd: 0.6, len: 0.2, cool: 0.5, maxT: 0.45, settle: 0.06 } as const;
+export const SWORD_THROW = { on: 2.6, out: 0.35, len: 0.22, cool: 0.35, maxT: 0.4, settle: 0.04 } as const;
 export class SwordThrow {
   private readonly prev = new Vector3();
   private readonly v = new Vector3();
   private readonly from = new Vector3();
+  private readonly r = new Vector3();
   private have = false;
   private going = false;
   private peak = 0;
@@ -190,39 +191,73 @@ export class SwordThrow {
     this.have = this.going = false;
     this.cool = 0;
   }
-  /** Un fotograma: la mano y hacia dónde mira tu cuerpo (horizontal). ¿Ha lanzado? (la dirección, en `out`) */
-  step(dt: number, hand: Vector3, fwd: Vector3, out: Vector3): boolean {
+  /** Un fotograma: la punta de la hoja y los ojos. ¿Ha lanzado? (la dirección de la sacudida, en `out`) */
+  step(dt: number, tip: Vector3, eye: Vector3, out: Vector3): boolean {
     if (dt <= 0) return false;
     this.cool = Math.max(0, this.cool - dt);
     if (!this.have) {
-      this.prev.copy(hand);
+      this.prev.copy(tip);
       this.have = true;
       return false;
     }
-    const vx = (hand.x - this.prev.x) / dt, vy = (hand.y - this.prev.y) / dt, vz = (hand.z - this.prev.z) / dt;
-    this.prev.copy(hand);
+    const vx = (tip.x - this.prev.x) / dt, vy = (tip.y - this.prev.y) / dt, vz = (tip.z - this.prev.z) / dt;
+    this.prev.copy(tip);
     this.v.set(this.v.x * 0.4 + vx * 0.6, this.v.y * 0.4 + vy * 0.6, this.v.z * 0.4 + vz * 0.6);
-    const sp = this.v.length(), fw = this.v.x * fwd.x + this.v.z * fwd.z;
+    const sp = this.v.length();
     if (!this.going) {
-      if (this.cool <= 0 && sp > SWORD_THROW.on && fw > SWORD_THROW.fwd * sp) {
+      const outV = this.v.dot(this.r.subVectors(tip, eye).normalize());
+      if (this.cool <= 0 && sp > SWORD_THROW.on && outV > SWORD_THROW.out * sp) {
         this.going = true;
         this.peak = sp;
         this.t = this.slow = 0;
-        this.from.copy(hand).addScaledVector(this.v, -dt);
+        this.from.copy(tip).addScaledVector(this.v, -dt);
       }
       return false;
     }
     this.t += dt;
     this.peak = Math.max(this.peak, sp);
-    // (frenado un instante, no un fotograma suelto: las gafas dan a veces una postura repetida y la velocidad cae a cero)
+    // (frenada un instante, no un fotograma suelto: las gafas dan a veces una postura repetida y la velocidad cae a cero)
     if (sp > this.peak * 0.5) this.slow = 0;
     else this.slow += dt;
     if (this.slow < SWORD_THROW.settle && this.t < SWORD_THROW.maxT) return false;
     this.going = false;
-    out.subVectors(hand, this.from);
-    if (out.length() < SWORD_THROW.len || out.x * fwd.x + out.z * fwd.z < SWORD_THROW.fwd * out.length()) return false;
+    out.subVectors(tip, this.from);
+    if (out.length() < SWORD_THROW.len) return false;
     out.normalize();
     this.cool = SWORD_THROW.cool;
     return true;
   }
+}
+
+/** Lo que se apunta: vivo, con su centro y su tamaño. */
+export interface AimTarget {
+  alive: boolean;
+  radius: number;
+  center(out: Vector3): Vector3;
+}
+
+/**
+ * La diana de la espada cargada (pedido del usuario: «el rayo ha de golpear al enemigo que tenga la diana, no de forma
+ * aleatoria»): el enemigo al que miras (hasta `cone`°; el más centrado), sin cambiar mientras lo sigas mirando (hasta
+ * `keep`°), y solo los que están fuera del alcance de la hoja (`near` m de los ojos: a esos se les corta).
+ */
+export const SWORD_AIM = { cone: 30, keep: 42, near: 1.6 } as const;
+const _ad = new Vector3(), _ac = new Vector3();
+export function swordAim<T extends AimTarget>(eye: Vector3, fwd: Vector3, targets: Iterable<T>, cur: T | null): T | null {
+  const ang = (e: T): number => {
+    const v = e.center(_ac).sub(eye), d = v.length();
+    if (d < SWORD_AIM.near) return 999;
+    return (Math.acos(Math.max(-1, Math.min(1, v.dot(_ad.copy(fwd).normalize()) / d))) - Math.atan(e.radius / d)) * (180 / Math.PI);
+  };
+  if (cur && cur.alive && ang(cur) < SWORD_AIM.keep) return cur;
+  let best: T | null = null, ba: number = SWORD_AIM.cone;
+  for (const e of targets) {
+    if (!e.alive) continue;
+    const a = ang(e);
+    if (a < ba) {
+      ba = a;
+      best = e;
+    }
+  }
+  return best;
 }

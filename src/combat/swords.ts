@@ -9,13 +9,12 @@
  */
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Quaternion, Vector3, type Object3D } from '@iwsdk/core';
 import { loopSound, SND, type SoundLoop } from '../audio/sound.js';
-import { throwTarget } from '../input/throw.js';
-import { hands, head, SIDES, type Side } from '../input/hand-model.js';
+import { hands, head, headFwd, SIDES, type Side } from '../input/hand-model.js';
 import { haptic } from '../input/hand-system.js';
 import { WEAPON_GRIP } from '../input/skin-hand.js';
 import { fistFrame } from '../input/controller-hand.js';
 import { comicPatch } from '../style/comic.js';
-import { BLADE_N, BLOCK_Z, BladeContact, SwordThrow, bladeBase, blockHolds, cutOf, HIT_COOL, pickZone, PUSH_MAX, pushAngle, segSeg, SwordCharge, swordLen, type BlockZone } from './sword-logic.js';
+import { BLADE_N, BLOCK_Z, BladeContact, SwordThrow, swordAim, bladeBase, blockHolds, cutOf, HIT_COOL, pickZone, PUSH_MAX, pushAngle, segSeg, SwordCharge, swordLen, type BlockZone } from './sword-logic.js';
 import type { FoeTarget } from './enemies.js';
 
 const SWORD_COL: Record<Side, number> = { left: 0x4aa8ff, right: 0xff7a2a };
@@ -40,8 +39,8 @@ export interface SwordEnv {
   say(text: string, color: string, secs: number): void;
   /** Un bloqueo: sus puntos y su combo. */
   blocked(at: Vector3): void;
-  /** Hacia dónde mira tu cuerpo (horizontal): el lanzamiento va hacia delante. */
-  fwd: Vector3;
+  /** La diana de la espada cargada: este enemigo está apuntado en este fotograma. */
+  lock(t: FoeTarget): void;
   /** El rayo lanzado con la espada: desde la punta, hacia el gesto, al enemigo con su daño. */
   bolt(side: Side, from: Vector3, dir: Vector3, to: FoeTarget, dmg: number, perfect: boolean): void;
 }
@@ -154,6 +153,10 @@ export class Swords {
   private readonly fq = new Quaternion();
   private touching = false;
   private hum: SoundLoop | null = null;
+  /** La diana de la espada cargada (al que va el rayo) y cada cuánto se recuerda cómo apuntar. */
+  private aim: FoeTarget | null = null;
+  private aimHintT = 0;
+  private readonly hf = new Vector3();
   private readonly steel0 = new Color(0xdfe5ec);
   private readonly tint = new Color();
   private readonly td = new Vector3();
@@ -280,6 +283,12 @@ export class Swords {
     this.clashT -= dt;
     this.hintT -= dt;
     const t = this.clock;
+    // la diana: con carga, el enemigo al que miras (fuera del alcance de la hoja); el rayo irá a él
+    this.aimHintT -= dt;
+    if (E.playing && this.charge.charged && (this.held('left') || this.held('right'))) {
+      this.aim = swordAim(head.p, headFwd(this.hf), E.targets, this.aim);
+      if (this.aim) E.lock(this.aim);
+    } else this.aim = null;
     for (const side of SIDES) {
       const B = this.blades[side], on = this.held(side), h = hands[side];
       B.g.visible = on;
@@ -324,7 +333,7 @@ export class Swords {
       this.stepArcs(B, dt, E);
       // el lanzamiento: con carga, una estocada o un lanzamiento hacia delante saca el rayo de la punta hacia un enemigo
       // fuera del alcance de la hoja (de cerca, se corta)
-      if (B.throwW.step(dt, h.wrist, E.fwd, this.td) && E.playing) this.throwBolt(B, tip, E);
+      if (B.throwW.step(dt, tip, head.p, this.td) && E.playing) this.throwBolt(B, tip, E);
       for (const [e, c] of B.hitCool) if (t - c > 0.6) B.hitCool.delete(e);
     }
     // con carga, el mando zumba (una vibración suave y seguida) y suena el zumbido eléctrico
@@ -397,10 +406,18 @@ export class Swords {
   // el rayo lanzado con la espada (gasta su carga), al enemigo hacia el que va el gesto
   private throwBolt(B: Blade, tip: Vector3, E: SwordEnv): void {
     if (!this.charge.charged) return;
-    const tg = throwTarget(tip, this.td, E.targets) as FoeTarget | null;
-    if (!tg) return;
-    const reach = swordLen(E.laser) + 0.6;
-    if (tg.center(this.w).distanceTo(B.hp) < reach) return; // (a su alcance: es un tajo, no un lanzamiento)
+    // (con un enemigo al alcance de la hoja, la sacudida es un tajo: no gasta la carga en un rayo)
+    const reach = swordLen(E.laser) + 0.5;
+    for (const e of E.targets) if (e.alive && !e.flyer && e.center(this.w).distanceTo(B.hp) < reach) return;
+    const tg = this.aim;
+    if (!tg) {
+      haptic(B.side, 0.15, 25);
+      if (this.aimHintT <= 0) {
+        this.aimHintT = 4;
+        E.say('Mira al enemigo: la diana', '#ff8a3d', 1.1);
+      }
+      return;
+    }
     const dmg = this.charge.spend();
     E.bolt(B.side, tip, this.td, tg, dmg, this.charge.lastPerfect);
     haptic(B.side, 0.8, 60);
