@@ -162,14 +162,19 @@ export function comboSave(id = comboId()): void {
 }
 /** ¿Ya se ha jugado (o tocado) este modo con este ejercicio? (sus ajustes, como los dejaste) */
 export const comboKnown = (id = comboId()): boolean => !!(store<Combos>(COMBO_KEY) || {})[id];
-// Lo de serie de cada modo cuando aún no lo has tocado (y, en los demás, lo de serie del ajuste): Arcos va «Al fallo»
-const MODE_DEF: Record<string, Record<string, SettingValue>> = { arcs: { toFail: 1 } }, MODE_DEF_KEYS = ['toFail'];
+// Lo de serie de cada modo cuando aún no lo has tocado (y, en los demás, lo de serie del ajuste): Arcos va «Al fallo»; la
+// Travesía, 7 tramos (pedido del usuario: «el número de tramos predeterminado debería ser 7»). «Al fallo» se pone en todos;
+// lo demás, solo en el modo que lo cambia (en los otros se queda lo que tenías)
+const MODE_DEF: Record<string, Record<string, SettingValue>> = { arcs: { toFail: 1 }, trek: { waves: 7 } }, MODE_DEF_KEYS = ['toFail', 'waves'], MODE_DEF_ALL = new Set(['toFail']);
+/** Los tramos de serie de la Travesía. */
+export const TREK_TRAMOS = 7;
 /** Carga los de este modo y ejercicio; devuelve los ajustes que cambian. */
 export function comboLoad(id = comboId()): string[] {
   const ch = comboLoadXr(id), o = (store<Combos>(COMBO_KEY) || {})[id];
   if (!o) {
     const d = MODE_DEF[id.split('|')[0]] || {};
     for (const k of MODE_DEF_KEYS) {
+      if (!(k in d) && !MODE_DEF_ALL.has(k)) continue;
       const v = k in d ? d[k] : FIELD[k].def;
       if (v !== settings[k]) {
         settings[k] = v;
@@ -407,6 +412,7 @@ export function initSettings(): void {
   DEV.on = devOn;
   loadSettings();
   rankMigrate();
+  tramosMigrate();
   if (!started) {
     started = true;
     // al cambiar el rango, sus valores (solo en este modo y ejercicio)
@@ -477,6 +483,19 @@ function loadSettings(): void {
 }
 
 // Los rangos de antes eran uno para todo: el que tenías pasa a cada modo y ejercicio ya guardado (una vez)
+// (una vez: la Travesía que tenías con los 5 tramos de serie de antes pasa a los 7 de ahora; si los habías cambiado, no)
+const TRAMOS_KEY = 'reparenaxr-tramos7';
+function tramosMigrate(): void {
+  if (store(TRAMOS_KEY)) return;
+  const all = store<Combos>(COMBO_KEY) || {};
+  for (const id in all) if (id.startsWith('trek|') && all[id] && all[id].waves === 5) all[id].waves = TREK_TRAMOS;
+  store(COMBO_KEY, all);
+  if (settings.mode === 'trek' && settings.waves === 5) {
+    settings.waves = TREK_TRAMOS;
+    store(STORE_KEY, splitXr(settings, false));
+  }
+  store(TRAMOS_KEY, 1);
+}
 function rankMigrate(): void {
   if (settings.rankV === 2) return;
   const all = store<Combos>(COMBO_KEY) || {};

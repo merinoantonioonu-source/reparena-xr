@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FB, fbParse, flyReplay } from '../../src/core/flybox.js';
 import { course, DT, piece as mk, Sim } from '../unit/plat-sim.js';
+import { FLY_V } from '../../src/modes/trek/plat/types.js';
 
 const TOP = 0.45;
 
@@ -17,15 +18,16 @@ function flight(): { text: string; s: Sim } {
   s.env.calibRef = TOP;
   s.head.y = TOP;
   s.r.calibrate(TOP, 0, 0);
-  const R = mk(1, 'ring', 50, 0, { u: 1, h: 6 }), A = mk(2, 'arch', 80, 0, { h: 4.5, len: 2 }), P = mk(3, 'pillar', 110, 0, { u: 0.4, side: 1, h: 14, len: 1.2 });
-  s.load(course([R, A, P, mk(4, 'chest', 400, 0)]));
+  // (volando, el mundo va FLY_V × más deprisa: los retos, FLY_V × más separados, con el mismo tiempo para cada gesto)
+  const V = FLY_V, R = mk(1, 'ring', 50 * V, 0, { u: 1, h: 6 }), A = mk(2, 'arch', 80 * V, 0, { h: 4.5, len: 2 }), P = mk(3, 'pillar', 110 * V, 0, { u: 0.4, side: 1, h: 14, len: 1.2 });
+  s.load(course([R, A, P, mk(4, 'chest', 400 * V, 0)]));
   FB.clear(s.env.now);
   let after = 72;
   for (let i = 0; i < 72 * 60 && after > 0; i++) {
     if (P.judged) after--;
     const room = (p: typeof R): number => p.at - s.r.dist;
-    s.head.x = room(R) < 12 && !R.judged ? 0.05 : room(P) < 12 && room(A) < 0 ? -0.12 : 0;
-    s.head.y = room(A) < 9 && !A.judged ? TOP - 0.11 : TOP;
+    s.head.x = room(R) < 12 * V && !R.judged ? 0.05 : room(P) < 12 * V && room(A) < 0 ? -0.12 : 0;
+    s.head.y = room(A) < 9 * V && !A.judged ? TOP - 0.11 : TOP;
     s.frame();
     FB.rec(s.env.now, DT, s.r, s.head, s.env.hands, false);
   }

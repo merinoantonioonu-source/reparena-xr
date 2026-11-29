@@ -2,7 +2,7 @@
 // (escorarse, picar, aletear, frenar en pica, la tabla) y los retos del aire se pasan como se espera.
 import { describe, expect, it } from 'vitest';
 import { boardSide, boardTilt, fastK, FLY, FlyBody, flyIn, flyModel, Glider, sideTarget, type FlyIn } from '../../src/modes/trek/plat/fly.js';
-import { FLY_KINDS, type PieceKind } from '../../src/modes/trek/plat/types.js';
+import { FLY_KINDS, FLY_V, type PieceKind } from '../../src/modes/trek/plat/types.js';
 import { course, DT, piece as mk, Sim } from './plat-sim.js';
 
 const IN = (o: Partial<FlyIn> = {}): FlyIn => ({ ...flyIn(), ...o });
@@ -341,6 +341,17 @@ describe('la Travesía volando', () => {
     expect(g.r.pieces.some((p) => FLY_KINDS.includes(p.k))).toBe(false);
   });
 
+  it('de vuelo, no de flotar: el tramo y la separación entre retos, FLY_V × los de a pie (el mismo tiempo para cada gesto)', () => {
+    const s = fly();
+    s.r.addTramo(0, 100);
+    const ps = s.r.pieces.filter((p) => FLY_KINDS.includes(p.k)).sort((a, b) => a.at - b.at);
+    const chest = s.r.pieces.find((p) => p.k === 'chest')!;
+    expect(chest.at - 0).toBeGreaterThan(100 * FLY_V * 0.95);
+    for (let i = 1; i < ps.length; i++) expect(ps[i].at - ps[i - 1].at).toBeGreaterThan(2.4 * 2 * FLY_V); // (más de 2,4 s a 2 m/s, triplicado)
+    expect(s.r.flyV).toBe(FLY_V);
+    expect(new Sim().r.flyV).toBe(1);
+  });
+
   it('al empezar despega solo y el mundo baja bajo ti (la altura de vuelo)', () => {
     const s = fly();
     s.load(course([mk(1, 'chest', 300, 0)]));
@@ -461,10 +472,11 @@ describe('el aterrizaje ante el cofre (aterrizas tú)', () => {
   });
   it('bajando tú sobre la zona de aterrizaje, pasas por debajo de la altura mínima y te posas: «¡Buen aterrizaje!»', () => {
     const { s, C } = setup();
-    expect(s.until(() => C.at - 1 - s.r.dist < 20, 72 * 120)).toBe(true);
+    // (volando, el mundo va FLY_V × más deprisa: la zona de aterrizaje y la ayuda del final, lo mismo)
+    expect(s.until(() => C.at - 1 - s.r.dist < 20 * FLY_V, 72 * 120)).toBe(true);
     s.head.y = 0.45 - 0.13; // (abajo del todo: bajas deprisa)
     expect(s.until(() => s.of('cheer').some((e) => e.text === '¡Buen aterrizaje!'), 72 * 15)).toBe(true);
-    expect(C.at - 1 - s.r.dist).toBeGreaterThan(3); // (antes de que el juego te bajara)
+    expect(C.at - 1 - s.r.dist).toBeGreaterThan(5 * FLY_V); // (antes de que el juego te bajara)
   });
 });
 
