@@ -87,6 +87,8 @@ function aliasClips(acts: Map<string, AnimationAction>): void {
 const FLY: readonly Look[] = ['bee', 'bat'];
 /** El destello al cruzar un portal (s) y lo que mide el portal (m: el radio del aro). */
 const FLASH_T = 0.9, PORTAL_R = 1.55;
+/** El muro de nubes del portal (m: de lado a lado y de arriba abajo, centrado en el aro). */
+const PORTAL_WALL_W = 90, PORTAL_WALL_H = 70;
 /** Las ondas del cíclope a la vez, las bolas de fuego del demonio y lo alto del arco de cada cosa que se lanza (m). */
 const WAVE_POOL = 2, FIRE_POOL = 2, FIRE_ARC = 1.3, SPIT_ARC = 0.25;
 /** La cresta de la onda del cíclope: las rocas de cada fila (dos: la que revienta delante y la que se hunde detrás), lo que
@@ -245,6 +247,7 @@ export class TrekSystem extends createSystem({}) {
    * usuario: el portal quedaba abajo, en la pasarela, y nunca se pasaba por él). */
   private readonly portalY = new Map<number, number>();
   private portalMat!: ShaderMaterial;
+  private portalWall!: ShaderMaterial;
   private flash!: Mesh;
   private flashT = 0;
   private readonly falls: { p: Piece | null; t: number; dur: number; rocks: Mesh[]; shade: Mesh }[] = [];
@@ -464,25 +467,60 @@ export class TrekSystem extends createSystem({}) {
           float sw = sin(a * 5.0 + r * 9.0 - uTime * 4.0) * 0.5 + 0.5, sw2 = sin(a * 3.0 - r * 14.0 + uTime * 2.6) * 0.5 + 0.5;
           vec3 c = mix(vec3(0.25, 0.85, 1.0), vec3(1.0, 0.55, 0.95), sw) * (0.55 + 0.6 * sw2);
           c += vec3(1.0) * smoothstep(0.35, 0.0, r) * 0.9;
-          float al = smoothstep(1.0, 0.82, r) * (0.55 + 0.35 * sw);
-          gl_FragColor = vec4(c * al, al); }`,
+          float al = 1.0 - smoothstep(0.9, 1.0, r);
+          gl_FragColor = vec4(c, al); }`,
+      // (opaco: por el portal no se ve lo de detrás, que sigue siendo este mundo; pedido del usuario)
       transparent: true,
       depthWrite: false,
-      blending: AdditiveBlending,
       side: DoubleSide,
       toneMapped: false,
     });
+    // el muro de nubes del portal (pedido del usuario: detrás del aro se veía seguir el mismo mundo, «el portal debería estar en
+    // una pared de roca, nube o lo que sea para que quede claro que el escenario cambiará»): un banco de nubes espeso que
+    // cruza todo el camino, de lado a lado y de arriba abajo, con el aro como única puerta; vale en todos los mundos y volando
+    this.portalWall = new ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; varying vec2 vP;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { v += a * n(p); p *= 2.03; a *= 0.5; } return v; }
+        void main(){
+          vec2 p = vP; float r = length(p);
+          float d = fbm(p * 0.09 + vec2(uTime * 0.04, -uTime * 0.02)), d2 = fbm(p * 0.25 - vec2(uTime * 0.07, 0.0));
+          // (opaco en todo el camino; solo se deshace muy a los lados y arriba, donde ya manda la niebla)
+          float edge = (1.0 - smoothstep(${(PORTAL_WALL_W * 0.32).toFixed(1)}, ${(PORTAL_WALL_W / 2).toFixed(1)}, abs(p.x))) * (1.0 - smoothstep(${(PORTAL_WALL_H * 0.3).toFixed(1)}, ${(PORTAL_WALL_H / 2).toFixed(1)}, abs(p.y)));
+          float hole = smoothstep(${(PORTAL_R * 0.95).toFixed(2)}, ${(PORTAL_R * 1.25).toFixed(2)}, r);
+          float al = edge * hole * clamp(0.92 + 0.3 * (d - 0.5), 0.0, 1.0);
+          // nubes de cómic: claras arriba, sombreadas en los huecos, y la luz del portal que las tiñe cerca del aro
+          vec3 c = mix(vec3(0.66, 0.66, 0.82), vec3(1.0, 0.97, 0.99), smoothstep(0.35, 0.7, d * 0.7 + d2 * 0.3));
+          float glow = exp(-max(0.0, r - ${PORTAL_R.toFixed(2)}) * 0.45);
+          c = mix(c, mix(vec3(0.45, 0.9, 1.0), vec3(1.0, 0.6, 0.95), 0.5 + 0.5 * sin(uTime * 1.3 + atan(p.y, p.x) * 2.0)), glow * 0.55);
+          gl_FragColor = vec4(c, al); }`,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+      fog: false,
+    });
     const ringMat = new MeshBasicMaterial({ color: 0xbff4ff, toneMapped: false }), ringGeo = new TorusGeometry(PORTAL_R, 0.09, 10, 48), discGeo = new CircleGeometry(PORTAL_R, 48);
+    const wallGeo = new PlaneGeometry(PORTAL_WALL_W, PORTAL_WALL_H, 1, 1);
     for (let i = 0; i < 2; i++) {
-      const g = new Group(), ring = new Mesh(ringGeo, ringMat), disc = new Mesh(discGeo, this.portalMat);
-      ring.userData.noInk = disc.userData.noInk = true;
-      g.add(ring, disc);
+      const g = new Group(), ring = new Mesh(ringGeo, ringMat), disc = new Mesh(discGeo, this.portalMat), wall = new Mesh(wallGeo, this.portalWall);
+      ring.userData.noInk = disc.userData.noInk = wall.userData.noInk = true;
+      // (un palmo detrás del aro; el remolino, por encima de él)
+      wall.position.z = -0.15;
+      wall.renderOrder = 3;
+      disc.renderOrder = 4;
+      g.add(wall, ring, disc);
       g.visible = false;
       this.root.add(g);
       this.portals.push(g);
     }
     warmKeep(new Mesh(ringGeo, ringMat));
     warmKeep(new Mesh(discGeo, this.portalMat));
+    warmKeep(new Mesh(wallGeo, this.portalWall));
     // el destello al cruzarlo: una esfera blanca alrededor de la cabeza que se apaga
     this.flash = new Mesh(new SphereGeometry(0.6, 16, 10), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: BackSide, toneMapped: false, fog: false }));
     this.flash.renderOrder = 60;
@@ -1909,6 +1947,7 @@ export class TrekSystem extends createSystem({}) {
   private stepWorld(dt: number): void {
     const R = this.runner, lite = LITE.on, playing = GAME.phase === 'playing';
     this.portalMat.uniforms.uTime.value = this.clock;
+    this.portalWall.uniforms.uTime.value = this.clock;
     let n = 0;
     for (let j = 0; j < R.ends.length && n < this.portals.length; j++) {
       if (!worldEnd(j, R.worldLen)) continue;

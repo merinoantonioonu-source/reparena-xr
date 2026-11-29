@@ -707,3 +707,27 @@ describe('de canto por la grieta, sin desviarte (corregido por el usuario)', () 
     expect(s.r.glider.u - u0).toBeGreaterThan(0.3);
   });
 });
+
+describe('sin acelerones ni parones que no pidas (caja negra del usuario)', () => {
+  it('posado o despegando, lo que te muevas no cuenta: al echar a volar, nada echado adelante ni atrás', () => {
+    const L = new HandLine(), NO = { ok: false, x: 0, y: 0, z: 0 };
+    for (let t = 0; t < 1; t += DT) L.step(DT, 0, 0, NO, NO, 0, -1, 0, 0.45);
+    for (let t = 0; t < 2; t += DT) L.step(DT, 0, 0, NO, NO, 0, -1, Math.min(0.3, t * 0.3), 0.45, true); // (posado: te recolocas 30 cm)
+    L.step(DT, 0, 0, NO, NO, 0, -1, 0.3, 0.45);
+    expect(Math.abs(L.lean)).toBeLessThan(0.01);
+  });
+  it('con media flexión, bajar el pecho no da un acelerón (el picado solo acelera con el aleteo)', () => {
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    s.env.ex = 'pushup';
+    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.calibRef = s.head.y = 0.45;
+    s.r.calibrate(0.45, 0, 0);
+    s.load(course([mk(1, 'chest', 3000, 0)]));
+    s.until(() => false, 72 * 6);
+    const v0 = s.r.v;
+    s.head.y = 0.45 - 0.12; // (abajo: bajas)
+    let vmax = 0;
+    s.until(() => ((vmax = Math.max(vmax, s.r.v)), false), 72 * 3);
+    expect(vmax).toBeLessThan(v0 * 1.1);
+  });
+});
