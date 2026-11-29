@@ -711,9 +711,13 @@ No las cambies sin preguntarle.
   su mano (azul la izquierda, naranja la derecha) y le brillan los filos, la recorren **filamentos eléctricos** que
   chisporrotean y saltan fuera de ella (más cuanto más fuerte la carga), con alguna chispa; suena un **zumbido eléctrico**
   (`espada-cargada`, sustituible) y los mandos **zumban** con una vibración suave y seguida. Aguantando abajo (×2-×4), la
-  carga quita más, como el rayo. **Lanzar el rayo con la espada** (para no esperar a que lleguen): con carga, una **estocada o
-  un lanzamiento rápido hacia delante** hacia un enemigo que está fuera del alcance de la hoja saca el rayo de la punta y
-  gasta esa carga (de cerca, se corta; un tajo a un lado no lanza). **Sin la bola roja**: con espadas, la carga va en la
+  carga quita más, como el rayo. **Lanzar el rayo con la espada** (para no esperar a que lleguen): con carga, **una sacudida de
+  la hoja hacia fuera** (basta una de muñeca: se mide en la punta) saca el rayo de la punta y gasta esa carga. **Va siempre a
+  la diana** (corregido por el usuario: «el rayo es errático y no siempre sale aunque haga una sacudida; ha de golpear al
+  enemigo que tenga la diana, no de forma aleatoria»): con la espada cargada, la diana se pone en el enemigo al que miras
+  (fuera del alcance de la hoja) y no cambia mientras lo sigas mirando; sin diana, la sacudida no lanza (vibra flojo y
+  avisa «Mira al enemigo»). Con un enemigo al alcance de la hoja, la sacudida es un tajo y no gasta la carga en un rayo; un
+  tajo de lado por delante tampoco lanza. **Sin la bola roja**: con espadas, la carga va en la
   hoja.
 - **Los puños** (pedido del usuario: «cuando uso los mandos el puñetazo sí es preciso y exacto»; elegido «cargas y
   golpeas»; «Puños», en Rivales y armas): en Combate y solo con los brazos libres (sentadilla, zancada, zancada lateral y

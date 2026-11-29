@@ -61,22 +61,32 @@ describe('las espadas', () => {
 });
 
 describe('el lanzamiento con la espada', () => {
-  const run = (vel: Vector3, secs: number, stop = 0.25): number => {
-    const { SwordThrow } = SW;
-    const T = new SwordThrow(), h = new Vector3(0.2, 1.2, -0.3), fwd = new Vector3(0, 0, -1), out = new Vector3();
+  const eye = new Vector3(0, 1.6, 0);
+  const run = (tip0: Vector3, vel: Vector3, secs: number): number => {
+    const T = new SW.SwordThrow(), p = tip0.clone(), out = new Vector3();
     let n = 0;
-    for (let t = 0; t < 1; t += 1 / 72) T.step(1 / 72, h, fwd, out); // (quieta)
+    for (let t = 0; t < 0.5; t += 1 / 72) T.step(1 / 72, p, eye, out); // (quieta)
     for (let t = 0; t < secs; t += 1 / 72) {
-      h.addScaledVector(vel, 1 / 72);
-      if (T.step(1 / 72, h, fwd, out)) n++;
+      p.addScaledVector(vel, 1 / 72);
+      if (T.step(1 / 72, p, eye, out)) n++;
     }
-    for (let t = 0; t < stop; t += 1 / 72) if (T.step(1 / 72, h, fwd, out)) n++;
+    for (let t = 0; t < 0.3; t += 1 / 72) if (T.step(1 / 72, p, eye, out)) n++;
     return n;
   };
-  it('una estocada rápida hacia delante lanza; un tajo a un lado o un gesto lento, no', () => {
-    expect(run(new Vector3(0, 0.3, -2.4), 0.18)).toBe(1);
-    expect(run(new Vector3(2.6, 0, -0.4), 0.2)).toBe(0);
-    expect(run(new Vector3(0, 0, -0.9), 0.4)).toBe(0);
-    expect(run(new Vector3(0, 0, -2.4), 0.05)).toBe(0); // (muy corto)
+  it('una sacudida de la hoja hacia fuera lanza (también una corta de muñeca); un tajo de lado por delante o lento, no', () => {
+    expect(run(new Vector3(0.2, 1.4, -0.6), new Vector3(0, 0.5, -3.5), 0.12)).toBe(1);
+    expect(run(new Vector3(0.3, 1.5, -0.7), new Vector3(0.6, 0, -4.5), 0.07)).toBe(1); // (corta, de muñeca: 30 cm)
+    expect(run(new Vector3(-0.4, 1.3, -0.8), new Vector3(4, 0, 0), 0.2)).toBe(0);
+    expect(run(new Vector3(0.2, 1.4, -0.6), new Vector3(0, 0, -1.2), 0.4)).toBe(0);
+    expect(run(new Vector3(0.2, 1.4, -0.6), new Vector3(0, 0, -3.5), 0.03)).toBe(0); // (muy corta)
+  });
+  it('la diana: el enemigo al que miras, fuera del alcance de la hoja, y no cambia mientras lo sigas mirando', () => {
+    const T = (x: number, z: number) => ({ alive: true, radius: 0.4, p: new Vector3(x, 1.2, z), center(o: Vector3) { return o.copy(this.p); } });
+    const a = T(-3, -8), b = T(2, -8), c = T(0.2, -1), fwd = new Vector3(-0.3, -0.05, -1).normalize();
+    expect(SW.swordAim(eye, fwd, [a, b, c], null)).toBe(a); // (c, demasiado cerca)
+    const f2 = new Vector3(0.12, -0.05, -1).normalize();
+    expect(SW.swordAim(eye, f2, [a, b, c], a)).toBe(a); // (sigue en a)
+    expect(SW.swordAim(eye, new Vector3(0.5, -0.05, -1).normalize(), [a, b, c], a)).toBe(b);
+    expect(SW.swordAim(eye, new Vector3(1, 0, 0), [a, b, c], null)).toBeNull();
   });
 });

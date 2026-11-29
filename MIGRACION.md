@@ -1579,6 +1579,10 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
     instante) y `Swords.throwBolt`, que elige el blanco con `throwTarget` (fuera del alcance de la hoja) y dispara con
     `SwordEnv.bolt` (`fireFromHand`). Con espadas, `GameSystem` no enciende la bola. Comprobado en el emulador: una estocada
     hacia un enemigo a 12 m le lanza el rayo y gasta una carga.
+  - Después (el usuario: errático y no siempre salía): `SwordThrow` mide la **punta** (no la mano) hacia fuera de los ojos, y
+    el blanco es la diana de `swordAim` (el enemigo al que miras, pegajoso; la enseña `SwordEnv.lock` con la diana de
+    Combate), no la dirección del gesto. Con espadas, la diana de la mirada de la partida no se pone. Comprobado en el
+    emulador: mirando a uno de dos enemigos, una sacudida de muñeca le lanza el rayo a ese.
 - **La chuleta del vuelo** (pedido del usuario: la caricatura era «demasiado genérica» para volar): `src/ui/fly-card.ts`
   (`flyCardOf`, pura, con `tests/unit/fly-card.test.ts`; `flyCardDraw`) la pinta una vez en el lienzo de la caricatura
   (`ViewSystem.stepDemo`) en la Travesía volando (recorrido o mapa: `mapWanted`) y en el parapente (`paraWanted`).
