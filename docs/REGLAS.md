@@ -833,6 +833,12 @@ No las cambies sin preguntarle.
 - Arcos: **los orbes, gemas doradas talladas** (pedido del usuario: «más atractivos, más relieve, más sombreado»): con caras
   de varios tonos que giran y atrapan la luz, un núcleo de luz, un halo con destello y sus dos aros; al cogerlos, muchos más
   destellos (oro, blanco y turquesa) y el sonido más fuerte.
+- Arcos: **los orbes, solo donde se pueden coger** (pedido del usuario: «a veces aparecen sobre una de las rejas o de los
+  láseres, cuando el usuario tiene que estar agachado… y cuando ha terminado la ronda»): un orbe solo sale si te llega en un
+  hueco de verdad, con al menos tres cuartos de segundo libres antes y después (ni a la vez que un arco, un láser, una reja o
+  una cuchilla, ni pegado al arco de plancha, que va más despacio); si no cabe, espera un instante al hueco y, si no lo hay, no
+  sale. Tras el último arco de la oleada no sale ninguno (llegaría con la oleada acabada), y al acabar la oleada o la ronda,
+  los que quedaban se esfuman con unas chispas.
 - Arcos: las paredes de los obstáculos con hueco, rojas casi opacas con franjas, y el canto del hueco en verde: que no haya
   duda de hacia dónde volcar el cuerpo. **La de los arcos inclinados, un campo de fuerza** (elegido por el usuario entre cuatro
   modelos: el rojo liso era «horrible»): una lámina translúcida con panal de hexágonos y una onda que la recorre, bajo el lado

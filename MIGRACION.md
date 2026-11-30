@@ -1606,6 +1606,11 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   (`portalWall`, `PORTAL_WALL_W/H` en `trek-system.ts`: un plano de 90 × 70 m con nubes de ruido, opaco en el camino y con
   un hueco del aro; el remolino, opaco). Ojo en los sombreadores: `smoothstep` con el primer borde mayor que el segundo no
   vale en todas las tarjetas (en el emulador el muro salía transparente): `1.0 - smoothstep(a, b, x)` con a < b.
+- **Los orbes de Arcos, con sentido** (el usuario: salían sobre una reja o un láser, o con la ronda acabada): `orbFits`
+  (`obstacles.ts`, pura, `tests/unit/arcs-orbs.test.ts`) mira cuándo te llega cada arco, obstáculo y cuchilla y el siguiente
+  de la cola (`spawnT`); `ArcsSystem.tryOrb` saca el orbe solo si cabe (si no, `arx.orbT` vuelve a 1e-4 hasta `ORB_SAFE` s) y
+  `dropOrbs` quita los que quedan entre oleadas y al acabar la ronda. Cambia lo de RepArena (`arxStep` sigue igual: lo comparan
+  sus pruebas).
 - **Los voladores enemigos del vuelo** (el usuario: «enemigos volantes… el dragón oriental de barras el jefe final… la misma
   dinámica que en plancha a un brazo»): `plat/fly-foes.ts` (lógica pura, `tests/unit/fly-foes.test.ts`): `FlyFoes` en el marco
   del vuelo (`u`, `a` como `Glider`, `z` por delante), con sus estados (`in`, `hold`, `wind`, `go`, `back`, `fall`, `leave`) y
