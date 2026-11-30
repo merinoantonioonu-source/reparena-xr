@@ -124,7 +124,7 @@ No las cambies sin preguntarle.
   (pedido del usuario: detrás del aro se veía seguir el mismo mundo; «el portal debería estar en una pared de roca, nube o lo
   que sea para que quede claro que el escenario cambiará»): un banco de nubes espeso cruza todo el camino, de lado a lado y de
   arriba abajo, con el aro como única puerta, teñido de la luz del portal cerca del aro; el remolino, opaco (no se ve a
-  través). Vale en los cuatro mundos y volando (sube y baja con el portal). Cada mundo, su suelo, sus paisajes,
+  través). Vale en los cuatro mundos y volando (allí, uno al final de cada tramo: «Sin cofres ni aterrizar»). Cada mundo, su suelo, sus paisajes,
   sus retos propios y su jefe. El orden lo eligió la IA (el usuario le dejó elegir): **el bosque** (la pasarela de siempre),
   **el risco**, las islas en el cielo y la costa pirata.
   **En una partida corta** (opción A del usuario, en todos los ejercicios): si la partida no tiene más tramos que «Tramos por
@@ -189,8 +189,7 @@ No las cambies sin preguntarle.
   Los retos (viga, valla, rendija, manos), si fallas: frenas a la mitad y se rompe la racha, sin vidas; los premios (frutas,
   uvas, seta), no frenan.
 - Travesía de plataformas, **volando** (elegido por el usuario de las propuestas: A, B y C; «Volando», con «Flexiones»): vuelas
-  por encima del recorrido (unos 6 m; los árboles, debajo) como un planeador, sin pasarela salvo al salir y ante cada cofre,
-  donde te posas. Lo que hay que ver va **por debajo de ti o sube desde abajo** (en plancha se mira al suelo). **De vuelo, no
+  por encima del recorrido (unos 6 m; los árboles, debajo) como un planeador, sin pasarela salvo al salir. Lo que hay que ver va **por debajo de ti o sube desde abajo** (en plancha se mira al suelo). **De vuelo, no
   de flotar** (pedido del usuario: «el vuelo es muy lento en comparación con el de los mapas… los objetivos están demasiado
   cerca… sensación de vuelo y no meramente de flotación»): volando, el mundo pasa **el triple de deprisa** que a pie con las
   mismas flexiones (hasta unos 35 km/h), y los retos, el tramo y la zona de aterrizaje se separan lo mismo (el triple de
@@ -284,13 +283,15 @@ No las cambies sin preguntarle.
     de aire** (te suben sin aletear; **una columna de luz turquesa en espiral**, como las térmicas del parapente, de 12 m a lo
     largo del camino: antes eran remolinos de polvo blanco que, de lejos, el usuario veía como «humaradas» sin sentido) y **frutas en fila**. Las columnas, los puentes y las grietas, si fallas: frenas a la mitad
     y se rompe la racha, sin vidas; los aros, las corrientes y las frutas son premios. Sin jefe ni barriles.
-  - **Aterrizas tú** (pedido del usuario: el juego tomaba el control demasiado pronto y te bajaba a la pasarela): ante cada
-    cofre, un **marco verde tumbado en la pasarela** marca dónde posarte (corregido por el usuario: a ras de la hierba
-    quedaba enterrado bajo las tablas y no se veía); sobre esa zona (los últimos 22 m) puedes bajar hasta el
-    suelo y, al tocarlo, te posas («¡Buen aterrizaje!», con puntos). Solo si llegas a los últimos 5 m aún en el aire, te baja
-    el juego. **El portal entre mundos, a tu altura** (pedido del usuario: quedaba abajo y nunca se cruzaba): volando, se
-    pone delante de ti y sigue tu altura, suave, para que lo atravieses. **Las frutas suenan al cogerlas** (pedido del
-    usuario: sin sonido no se sabía si se habían cogido), también en la Travesía a pie.
+  - **Sin cofres ni aterrizar: el portal de cada tramo** (pedido del usuario: «no hará falta bajar ni abrir cofres, sino
+    únicamente pasar por el portal»; sustituye a aterrizar ante cada cofre): cada tramo acaba en un **portal en su muro de
+    nubes**, en un sitio fijo (a un lado y a una altura distintos en cada tramo: hay que apuntar a él, con la ventana verde de
+    las reglillas). Por dentro, «¡Por el portal!», un destello y puntos; los premios del cofre (la llave, la gema…) salen
+    flotando delante de ti, y te quedas en el aire tras el portal hasta el tramo siguiente (el del último tramo de cada mundo
+    lleva al mundo nuevo). **Si no atinas, chocas** con el muro de nubes: un reventón de nubes, frenas en seco, se rompe la
+    racha (sin vidas) y el choque te echa unos 14 m atrás para que vuelvas a intentarlo (el aviso dice hacia dónde: «El
+    portal, más arriba»). A la tercera, el portal viene a ti (la pelea siempre se acaba). **Las frutas suenan al cogerlas**
+    (pedido del usuario: sin sonido no se sabía si se habían cogido), también en la Travesía a pie.
   - **Sobre el mapa** (pedido del usuario: «volar por Google Maps 3D» con los movimientos del vuelo; vía A, Cesium ion, con su
     cuenta gratuita): con una ciudad en «Volando: sobre el mapa» (Madrid, París, Nueva York o Roma) y la clave de Cesium ion del
     jugador en la página («Volar sobre el mapa»: cada jugador, la suya; no va dentro del juego publicado), en vez del recorrido
@@ -963,7 +964,7 @@ No las cambies sin preguntarle.
   lanzador de Combate (avisa con su gesto y su voz); lo que hay dentro de los cofres, en el marcador.
 - **El panel de indicaciones** (pedido del usuario: los avisos de lo que hay que hacer salían y se iban sin dar tiempo a
   leerlos): de pie, lo que pide hacer algo ya sale en un panel grande y fijo, al menos 4 s: con compuertas, encima de la del
-  centro (con el marcador en «Compuertas», en su hueco de mensajes); en la Travesía, un letrero sobre el sendero, alto y lejos.
+  centro (con el marcador en «Compuertas», en su hueco de mensajes); en la Travesía, un letrero sobre el sendero, alto y lejos (**siempre por delante del muro de nubes de un portal**: pedido del usuario, al llegar al cofre quedaba detrás de las nubes y no se leía; con el muro cerca, el letrero se acerca, más bajo y más pequeño, y se ve igual de grande).
   Arriba, tenue, lo que hay que hacer en ese ejercicio; abajo, grande, la corrección o la orden. Tumbado y en plancha, en el
   aviso breve de la vista (en el suelo bajo la cara). En plancha y en zancada, los textos dicen lo de esa forma (nada de
   sentadillas ni brazos en cruz en plancha). Según la postura (ergonomía, aplicada por el usuario; `docs/ERGONOMIA.md`):

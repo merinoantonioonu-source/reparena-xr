@@ -245,9 +245,6 @@ export class TrekSystem extends createSystem({}) {
   /** Los portales (un aro de luz con su remolino; dos: el que viene y el que dejas atrás), el destello al cruzarlo, las rocas
    * de los desprendimientos y lo que lleva soplando cada racha (s). */
   private readonly portals: Group[] = [];
-  /** Volando, a qué altura va cada portal (m, por su tramo): sigue la tuya, suave, para que lo cruces de verdad (pedido del
-   * usuario: el portal quedaba abajo, en la pasarela, y nunca se pasaba por él). */
-  private readonly portalY = new Map<number, number>();
   private portalMat!: ShaderMaterial;
   private portalWall!: ShaderMaterial;
   private flash!: Mesh;
@@ -720,6 +717,19 @@ export class TrekSystem extends createSystem({}) {
     return WORLDS[this.runner.worldAt(s) % WORLDS.length].floor;
   }
 
+  /** A cuánto queda por delante el muro de nubes del portal más cercano (m; Infinity, ninguno): el letrero de indicaciones se
+   * queda por delante de él. */
+  wallAhead(): number {
+    const R = this.runner;
+    let best = Infinity;
+    for (let j = 0; j < R.ends.length; j++) {
+      if (!R.gates[j] && !worldEnd(j, R.worldLen)) continue;
+      const d = R.gateS[j] - R.dist;
+      if (d > 0 && d < best) best = d;
+    }
+    return best;
+  }
+
   /** ¿Queda tramo? Se acaba al llegar a su cofre (nunca a mitad de un paso). */
   waveLeft(i: number): boolean {
     return !this.runner.atChest(i);
@@ -934,6 +944,7 @@ export class TrekSystem extends createSystem({}) {
   }
 
   private apply(e: PlatEv): void {
+    const R = this.runner;
     switch (e.t) {
       case 'say':
         HOOKS.say(e.text, e.col, e.dur, true);
@@ -961,7 +972,9 @@ export class TrekSystem extends createSystem({}) {
         GAME.ptsK = e.on ? 2 : 1; // (en el turbo, los puntos de cada repetición valen el doble)
         break;
       case 'show':
-        if (e.p.k === 'boss') this.takeBoss(e.p);
+        // (volando sobre el recorrido, el cofre no se ve: se pasa el portal y sus premios salen delante de ti)
+        if (e.p.k === 'chest' && R.flyGate) this.looks.set(e.p.id, []);
+        else if (e.p.k === 'boss') this.takeBoss(e.p);
         else if (lookOf(e.p)) this.takeRig(e.p);
         else this.looks.set(e.p.id, piecePuts(e.p, this.calibRef, []));
         break;
@@ -1019,6 +1032,24 @@ export class TrekSystem extends createSystem({}) {
         // la seta, el cangrejo, la calavera o el picado echan a andar (o a volar) hacia ti: su voz
         const L = FOE_LOOK[lookOf(e.p) ?? 'foe'];
         SND.hiss(this.world3({ s: e.p.at + e.p.walk, u: e.p.k === 'side' ? e.p.side * CRAB_U : 0, y: 0.3 }, this.at), 1, L.voice);
+        break;
+      }
+      case 'gate': {
+        if (e.ok) {
+          // por el portal: el destello (en el portal de un mundo nuevo, también su paisaje: 'world')
+          this.flashT = FLASH_T;
+          haptic('left', 0.7, 160);
+          haptic('right', 0.7, 160);
+          SND.orb(this.at.copy(head.p), true);
+        } else {
+          // contra el muro de nubes: un reventón de nubes delante y el golpe (el choque ya suena y vibra)
+          const V = vfx();
+          for (let i = 0; i < 14; i++) {
+            this.world3({ s: e.p.at - 0.6, u: R.uShift + (Math.random() - 0.5) * 3, y: R.glider.alt + this.calibRef + (Math.random() - 0.5) * 2.4 }, this.at);
+            V.puffs(this.at, 1, 0.9, 2.4, PAL.snow, 0.5, 1.6, 2, 0.5);
+          }
+          this.flashT = FLASH_T * 0.5;
+        }
         break;
       }
       case 'world': {
@@ -1126,7 +1157,9 @@ export class TrekSystem extends createSystem({}) {
         ];
         if (e.goldsOf) items.push({ icon: 'perk', text: `Doradas ${e.golds}/${e.goldsOf}`, color: '#ffd166' });
         if (e.treasure) items.push({ icon: 'treasure', text: `¡Tesoro! +${e.treasure}`, color: '#ff9a3c' });
-        HOOKS.prize(this.world3({ s: e.p.at + 0.6, u: 0, y: 0.75 }, this.at), items);
+        // (volando, el cofre no se ve: delante de ti, a tu altura)
+        if (R.flyGate) HOOKS.prize(this.world3({ s: R.dist + 2.2, u: R.uShift, y: R.glider.alt + this.calibRef - 0.3 }, this.at), items);
+        else HOOKS.prize(this.world3({ s: e.p.at + 0.6, u: 0, y: 0.75 }, this.at), items);
         break;
       }
       case 'trophy':
@@ -1365,9 +1398,10 @@ export class TrekSystem extends createSystem({}) {
       this.floorN = R.pieces.length;
       this.holes.length = 0;
       // (volando, sin pasarela: solo al salir y ante cada cofre, para despegar y posarse)
+      // (volando sobre el recorrido no hay cofres en los que posarse: la pasarela, solo al salir)
       if (R.fly)
         for (let j = 0; j <= R.ends.length; j++) {
-          const a = (j ? R.ends[j - 1] : 0) + FLY_PAD, b = j < R.ends.length ? R.ends[j] - FLY_PAD * 1.6 : 1e9;
+          const a = (j ? R.ends[j - 1] : 0) + FLY_PAD, b = j < R.ends.length && !R.flyGate ? R.ends[j] - FLY_PAD * 1.6 : 1e9;
           if (b > a) this.holes.push([a, b]);
         }
       for (const p of R.pieces) if ((p.k === 'gap' || p.k === 'glide' || p.k === 'fork' || p.k === 'bob') && p.at + p.len + BOB_ISLE + BOB_CRACK > s0 && p.at < s0 + BACK + AHEAD + DOCK_LEN) {
@@ -1379,7 +1413,7 @@ export class TrekSystem extends createSystem({}) {
       // por mundos: de portal en portal, las tablas o la roca del risco (cortadas justo en el portal)
       const s1 = s0 + BACK + AHEAD + DOCK_LEN, cuts = [s0];
       for (let j = 0; j < R.ends.length; j++) if (worldEnd(j, R.worldLen)) {
-        const P = R.ends[j] + PORTAL_AT;
+        const P = R.gateS[j];
         if (P > s0 && P < s1) cuts.push(P);
       }
       cuts.push(s1);
@@ -1984,25 +2018,21 @@ export class TrekSystem extends createSystem({}) {
     this.portalWall.uniforms.uTime.value = this.clock;
     let n = 0;
     for (let j = 0; j < R.ends.length && n < this.portals.length; j++) {
-      if (!worldEnd(j, R.worldLen)) continue;
-      const P = R.ends[j] + PORTAL_AT;
+      // (volando sobre el recorrido, uno al final de cada tramo, en su sitio: hay que apuntar a él; a pie, tras el cofre del
+      // último tramo de cada mundo)
+      const gate = R.gates[j];
+      if (!gate && !worldEnd(j, R.worldLen)) continue;
+      const P = R.gateS[j];
       if (P < R.dist - BACK || P > R.dist + AHEAD) continue;
-      // (volando, a tu altura y delante de ti: tu lado es el que lleva el mundo desplazado, `uShift`)
-      const fly = R.fly && R.glider.alt > 0.3, want = R.glider.alt + this.calibRef;
-      let py = PORTAL_R + 0.05;
-      if (fly) {
-        const was = this.portalY.get(j) ?? want;
-        py = was + (want - was) * Math.min(1, dt / 0.8);
-        this.portalY.set(j, py);
-      } else this.portalY.delete(j);
-      const g = this.portals[n++], ry = R.tk.bend(P, fly ? 0 : -R.uShift, this.bp);
+      const py = gate ? gate.h + this.calibRef : PORTAL_R + 0.05, pu = (gate ? gate.u : 0) - R.uShift;
+      const g = this.portals[n++], ry = R.tk.bend(P, pu, this.bp);
       g.position.set(this.bp.x, py + this.gy(P), this.bp.z);
       g.rotation.set(0, ry, 0);
       g.visible = !lite;
       // (chispas que suben por el aro)
       if (playing && !GAME.paused && !lite && Math.random() < dt * 30) {
         const a = Math.random() * 6.283;
-        R.tk.bend(P, Math.cos(a) * PORTAL_R - (fly ? 0 : R.uShift), this.bp);
+        R.tk.bend(P, Math.cos(a) * PORTAL_R + pu, this.bp);
         HOOKS.sparks(this.at.set(this.bp.x, py + Math.sin(a) * PORTAL_R + R.dip + this.gy(P), this.bp.z), 2, Math.random() < 0.5 ? 0x8ff0ff : 0xff9cf0);
       }
     }

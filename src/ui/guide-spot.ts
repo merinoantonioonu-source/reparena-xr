@@ -34,19 +34,23 @@ const SEAT_EYE = 1.1, GATE_MOUTH = 3.15;
 export const GUIDE_TOAST_EX = ['curl', 'curl2', 'fraise', 'twist', 'swing', 'dlrow'];
 /** Los que se hacen sentados. */
 const SEATED_EX = ['dips'];
-/** En la Travesía: a cuánto va el letrero y su altura (m), y su ancho. */
-const TREK_D = 8.5, TREK_Y = 3.6, TREK_W = 3.4;
+/** En la Travesía: a cuánto va el letrero y su altura (m), y su ancho; y lo que se queda por delante del muro de nubes de un
+ * portal (m; pedido del usuario: al llegar al cofre, el letrero quedaba detrás de las nubes y no se leía) y lo más cerca. */
+const TREK_D = 8.5, TREK_Y = 3.6, TREK_W = 3.4, TREK_WALL = 1.2, TREK_MIN = 3;
 
-/** Dónde va con el modo `mode`, tumbado o no (`lying`), con el marcador en `board` y la compuerta del centro a `gateZ`. */
-export function guideSpot(mode: string, lying: boolean, board: string, gateZ = -GATE_D, out: GuideSpot, ex = ''): GuideSpot | null {
+/** Dónde va con el modo `mode`, tumbado o no (`lying`), con el marcador en `board` y la compuerta del centro a `gateZ`; en la
+ * Travesía, `wall`: a cuánto queda el muro de nubes de un portal (m; si está más cerca que el letrero, el letrero se acerca,
+ * más bajo y más pequeño: se ve igual de grande). */
+export function guideSpot(mode: string, lying: boolean, board: string, gateZ = -GATE_D, out: GuideSpot, ex = '', wall = Infinity): GuideSpot | null {
   if (lying) return null;
   if (mode !== 'trek' && GUIDE_TOAST_EX.includes(ex)) return null;
   if (mode === 'trek') {
+    const d = Math.max(TREK_MIN, Math.min(TREK_D, wall - TREK_WALL)), k = d / TREK_D, y = EYE + (TREK_Y - EYE) * k;
     out.x = 0;
-    out.y = TREK_Y;
-    out.z = -TREK_D;
-    out.rx = Math.atan((TREK_Y - EYE) / TREK_D) * 0.8;
-    out.w = TREK_W;
+    out.y = y;
+    out.z = -d;
+    out.rx = Math.atan((y - EYE) / d) * 0.8;
+    out.w = TREK_W * k;
     return out;
   }
   if (mode !== 'combat' && mode !== 'touch' && mode !== 'arcs') return null;

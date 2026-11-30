@@ -16,7 +16,7 @@ import { warmKeep } from '../../style/warm.js';
 import { FLY } from './plat/fly.js';
 import type { Runner } from './plat/runner.js';
 import { GROUND_Y } from './plat/pieces.js';
-import { ARCH_CLEAR, BERRY_R, CRACK_W, LAND_D, PILLAR_W, RING_R, STOP_AT, UPDRAFT_W, type Piece } from './plat/types.js';
+import { GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, LAND_D, PILLAR_W, RING_R, STOP_AT, UPDRAFT_W, type Piece } from './plat/types.js';
 import { WORLDS } from './plat/worlds.js';
 
 /** Lo que se ve de lejos (m), el verde de las ventanas y su contorno oscuro, el grueso del marco (m) y lo que miden sus
@@ -214,7 +214,7 @@ export class FlyLook {
     let chest: Piece | null = null;
     for (const p of R.live) if (p.k === 'chest' && !p.judged && (!chest || p.at < chest.at)) chest = p;
     const padAt = chest ? chest.at - STOP_AT : 0;
-    this.pad.g.visible = !!chest && padAt - d < (LAND_D + 25) * R.flyV && G.alt > 0.3;
+    this.pad.g.visible = !R.flyGate && !!chest && padAt - d < (LAND_D + 25) * R.flyV && G.alt > 0.3;
     if (chest && this.pad.g.visible) {
       const r = bend(padAt, -R.uShift, this.bp);
       // (encima de la pasarela, donde está el cofre y te posas: a ras de la hierba, `GROUND_Y`, quedaba enterrado bajo las
@@ -259,6 +259,14 @@ export function winOf(p: Piece | null): typeof WIN | null {
   W.u0 = -U;
   W.u1 = U;
   W.a0 = W.a1 = 0;
+  if (p.k === 'gate') {
+    // el portal del final del tramo: por su hueco
+    W.u0 = p.u - GATE_R * 0.7;
+    W.u1 = p.u + GATE_R * 0.7;
+    W.a0 = p.h - GATE_R * 0.7;
+    W.a1 = p.h + GATE_R * 0.7;
+    return W;
+  }
   if (p.k === 'ring') {
     W.u0 = p.u - RING_R;
     W.u1 = p.u + RING_R;

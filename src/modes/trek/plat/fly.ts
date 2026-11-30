@@ -238,6 +238,11 @@ export class Glider {
     this.rising = alt < FLY.alt0;
   }
 
+  /** Te paras de lado de golpe (al chocar con el muro de nubes de un portal). */
+  stopSide(): void {
+    this.vU = this.vA = 0;
+  }
+
   /** Un fotograma. */
   step(dt: number, I: FlyIn): void {
     if (dt <= 0) return;
