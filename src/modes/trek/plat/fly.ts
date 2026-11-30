@@ -30,7 +30,8 @@ export const FLY = {
   altMin: 2,
   altMax: 11,
   /** Lo que te puedes apartar del centro (a cada lado). */
-  uMax: 2.4,
+  // (3 m: más sitio, como sobre el mapa, al responder más deprisa; antes, 2,4)
+  uMax: 3,
   /** El lado: la zona muerta (m de cabeza), el recorrido de serie (m), la curva (exponente: más de 1, suave cerca del centro y
    * más fuerte hacia el borde; el usuario lo notaba hipersensible), la rapidez del muelle (rad/s: amortiguado justo, sin
    * rebote; arranca y se para suave, como un ala: antes iba a tirones de velocidad fija, «brusco y lineal», dijo el usuario) y
@@ -48,17 +49,19 @@ export const FLY = {
    * inclinación hacia izquierda o derecha hace que el vuelo cambie bruscamente»; elegido «como el mapa»): escorarte te
    * desliza hacia ese lado, más deprisa cuanto más te escoras (m/s, escorado del todo), y al volver al centro te quedas donde
    * estás; lo que tarda en coger esa velocidad (s: la inercia, la mitad que antes). */
-  slideV: 2.2,
-  slideTau: 0.2,
+  // (pedido del usuario: «no es tan responsivo como con los mapas, ni a los lados ni al subir y bajar»: con el mundo al triple,
+  // 2,2 m/s de lado se notaba lento y blando; ahora el doble de deprisa y con menos de dos tercios de inercia)
+  slideV: 4.5,
+  slideTau: 0.12,
   /** Suave, en curvas (pedido del usuario: «va como en líneas rectas, a saltos, en vez de suave como con mapas»): la
    * velocidad de lado pasa por dos suavizados seguidos (sin quiebros: el camino traza curvas, como un ala), lo rápido de la
    * cabeza ya no la multiplica (daba tirones), cerca del borde frena poco a poco (antes chocaba y se paraba en seco: m) y el
    * horizonte se ladea con lo que te deslizas (rad del todo, como sobre el mapa: «Ladearse al virar»). */
-  edgeSoft: 0.7,
-  bankRoll: 0.12,
+  edgeSoft: 1,
+  bankRoll: 0.16,
   /** Lo que se suaviza lo que lees de la cabeza antes del muelle (s): el vaivén de cada flexión movía la cabeza unos
    * centímetros y el vuelo daba sacudidas a los lados (vídeo del usuario: costaba alinearse con las frutas). */
-  sideIn: 0.15,
+  sideIn: 0.08,
   /** Rápido, rápido (pedido del usuario: para esquivar algo deprisa): cuanto más deprisa mueves la cabeza, menos se suaviza y
    * más deprisa responde el vuelo, como el filtro «1 €» (quieto, suave; deprisa, al momento). La velocidad de la cabeza
    * (m/s) a la que ya responde el doble y lo más que se aviva (veces). */
@@ -134,7 +137,8 @@ export function flyModel(setting: number, _auto: boolean): FlyModel {
 // (tau: lo que tarda en coger la velocidad de subir o bajar; con 0,3 s cada flexión daba un tirón de altura)
 // (0,7 s y sin avivarse apenas con la cabeza: subir y bajar también eran bruscos; el vaivén de la flexión no da tirones)
 // (la mitad de inercia, pedido del usuario: «reducir al menos un 50 % la inercia… dificulta mucho el vuelo»)
-export const MID = { dead: 0.15, up: 2.2, down: 3, tau: 0.35, fast: 1.3 } as const;
+// (como sobre el mapa, pedido del usuario: subir y bajar, casi el doble de deprisa y con poco más de media inercia)
+export const MID = { dead: 0.12, up: 4, down: 5, tau: 0.2, fast: 1.3 } as const;
 
 /** Lo que manda el cuerpo en este fotograma (de `FlyBody`, la marcha y las muñecas). */
 export interface FlyIn {

@@ -229,7 +229,8 @@ export function buildCourse(env: CourseEnv, tramo: number, rank: number, start: 
     } else if (k === 'crack') {
       seg.push(piece(id, k, 0, tramo, { u: rand(-1, 1), len: rand(1.2, 2) }));
     } else if (k === 'updraft') {
-      seg.push(piece(id, k, 0, tramo, { u: rand(-1.5, 1.5), len: 6 }));
+      // (12 m: con el vuelo al triple, en 6 m se cruzaba en medio segundo y ni se notaba que subía)
+      seg.push(piece(id, k, 0, tramo, { u: rand(-1.5, 1.5), len: 12 }));
     } else if (k === 'berries') {
       seg.push(piece(id, k, 0, tramo, { u: rand(-1.6, 1.6), h: rand(FLY_LO, FLY_HI), n: 4, len: 3 }));
     } else if (k === 'gust') {
