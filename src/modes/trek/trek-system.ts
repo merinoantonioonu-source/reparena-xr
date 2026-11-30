@@ -612,8 +612,11 @@ export class TrekSystem extends createSystem({}) {
       this.ringPops.push({ m, t0: -1 });
     }
     this.flyLook = new FlyLook();
-    this.ffLook = new FlyFoesLook(this.runner.ffoes, (u, a, z, out) => this.world3({ s: this.runner.dist + z, u, y: a + this.calibRef }, out));
+    this.ffLook = new FlyFoesLook(this.runner.ffoes, (u, a, z, out) => this.world3({ s: this.runner.dist + z, u, y: a + this.calibRef }, out), this.root);
     this.root.add(this.ffLook.root);
+    // (la diana, los rayos, las bolas y las cuentas de vida, en la sala: el mundo de la Travesía, volando, baja y se ladea)
+    this.world.createTransformEntity(this.ffLook.fx);
+    this.world.createTransformEntity(this.ffLook.life.points);
     this.root.add(this.flyLook.inWorld);
     this.world.createTransformEntity(this.flyLook.inRoom);
   }
@@ -844,7 +847,7 @@ export class TrekSystem extends createSystem({}) {
     {
       const R = this.runner;
       if (R.flyGate) this.ffLook.build();
-      this.ffLook.step(dt, R.flyGate && GAME.phase === 'playing' && !LITE.on, head.p, R.glider.u, R.glider.alt);
+      this.ffLook.step(dt, R.flyGate && GAME.phase === 'playing' && !LITE.on, head.p, R.glider.u, R.glider.alt, this.world.renderer);
     }
     this.stepWorld(dt);
     // planeando de verdad (con los brazos en cruz), las alas

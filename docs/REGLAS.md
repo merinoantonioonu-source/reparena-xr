@@ -293,7 +293,10 @@ No las cambies sin preguntarle.
     te dan, frenas a la mitad y se rompe la racha, sin vidas; esquivado, unos puntos. **Tu rayo, como en la plancha a un
     brazo**: levantar una mano (más de 18 cm sobre donde se apoya, un tercio de segundo, con la otra apoyada) lanza un rayo
     desde ella al que va a atacar o, si no, al más cercano (con la diana de Combate encima); con las dos arriba, no. La abeja y
-    el murciélago caen de uno; el pulpo, de dos. Al cruzar el portal, los que quedan se van. **El jefe, el dragón oriental de
+    el murciélago caen de uno; el pulpo, de dos. **Como en la plancha a un brazo de Combate** (corregido por el usuario: «ni
+    la diana está bien colocada alrededor del enemigo, ni aparecen las vidas que le quedan, ni el rayo sale de la mano»): la
+    diana, rodeándolo; encima, **sus cuentas de vida** (las bolitas doradas de Combate, más grandes cuanto más lejos: a 10 m,
+    las de siempre eran un punto); y el rayo, con su fogonazo, desde la mano que levantas hasta él. Al cruzar el portal, los que quedan se van. **El jefe, el dragón oriental de
     Barras** (rojo y oro, algo más pequeño que el del cielo): en el último tramo de la partida (sin fin, cada cinco), a media
     altura del tramo, **te corta el paso** (el mundo espera) y escupe ráfagas de tres bolas de fuego, algo abiertas; con ocho
     rayos, derrotado («¡DRAGÓN DERROTADO!») y sigues hasta el portal. En la chuleta, «Levanta un brazo → rayo a los voladores».

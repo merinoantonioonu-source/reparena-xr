@@ -1613,7 +1613,10 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   los saca repartidos por el tramo (`flyFoes`, `xr: true`), el jefe en `ffBossAt` (te para: `ffBossHold`), lee el brazo y
   pasa sus sucesos como `PlatEv` `ff` (los golpes, como `hit`: sin vidas). Lo que se ve, `fly-foes-look.ts` (`FlyFoesLook`:
   los modelos de `FOE_DEF`, el dragón con `SerpentLook` de Barras, `LockLines`, `Missile` y `Bolts`), con `toRoom` de la
-  Travesía (`world3`). El portal (`judgeGate`) los despide (`leaveAll`).
+  Travesía (`world3`). El portal (`judgeGate`) los despide (`leaveAll`). **Ojo**: el mundo de la Travesía (`TrekSystem.root`)
+  volando baja `flyAlt` y se ladea; la diana, los rayos, las bolas y las cuentas de vida (`LifeBeads`, con su tamaño `k` por
+  la distancia) van en la sala (`FlyFoesLook.fx`, `life.points`, con `createTransformEntity`) y sus sitios pasan por
+  `root.localToWorld` (`toWorld`): dentro del mundo, la diana salía descolocada y el rayo lejos de la mano.
 - **Volando sobre el recorrido, sin cofres: el portal de cada tramo** (el usuario: «no hará falta bajar ni abrir cofres,
   sino únicamente pasar por el portal»): `buildCourse` pone con `env.fly` una pieza `gate` (en `u` y `h`, `GATE_*` de
   `types.ts`) justo antes del cofre, que se queda (sin verse: `TrekSystem` le da `looks` vacíos) como la parada del final del

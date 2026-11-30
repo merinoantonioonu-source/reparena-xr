@@ -25,6 +25,8 @@ interface BeadSet {
   seen: boolean;
   hp: number;
   max: number;
+  /** Su tamaño (× el de siempre: los lejanos, más grandes para que se vean). */
+  k: number;
 }
 
 const beadD = (b: Bead): number => DIA * (b.k ? 1.45 : 1);
@@ -76,10 +78,12 @@ export class LifeBeads {
     for (const S of this.sets.values()) S.seen = false;
   }
 
-  /** Un enemigo en pie (key: lo que lo identifica), con sus bolitas en (x, y, z): le quedan hp de max. */
-  add(key: object, x: number, y: number, z: number, hp: number, max: number): void {
+  /** Un enemigo en pie (key: lo que lo identifica), con sus bolitas en (x, y, z): le quedan hp de max; `k`, su tamaño (× el de
+   * siempre: los voladores lejanos de la Travesía, más grandes). */
+  add(key: object, x: number, y: number, z: number, hp: number, max: number, k = 1): void {
     let S = this.sets.get(key);
-    if (!S) this.sets.set(key, (S = { b: [], at: new Vector3(), seen: false, hp: 0, max: 0 }));
+    if (!S) this.sets.set(key, (S = { b: [], at: new Vector3(), seen: false, hp: 0, max: 0, k: 1 }));
+    S.k = k;
     S.at.set(x, y, z);
     S.seen = true;
     S.hp = hp;
@@ -103,14 +107,14 @@ export class LifeBeads {
         for (let i = on.length; i < want; i++) S.b.push({ k, x: 0, y: 0, s: 0, die: false, pop: 0, fresh: true }); // (salen creciendo)
       }
       // su sitio: centradas, en filas de 6 (las grandes primero, arriba), cada fila tan ancha como sus bolitas
-      const on = S.b.filter((b) => !b.die).sort((p, q) => q.k - p.k), gap = DIA * LIFE_GAP;
+      const on = S.b.filter((b) => !b.die).sort((p, q) => q.k - p.k), gap = DIA * LIFE_GAP * S.k, bd = (b: Bead): number => beadD(b) * S.k;
       let y0 = 0;
       for (let r0 = Math.floor((on.length - 1) / LIFE_ROW) * LIFE_ROW; r0 >= 0; r0 -= LIFE_ROW) {
-        const R = on.slice(r0, r0 + LIFE_ROW), w = R.reduce((a, b) => a + beadD(b), 0) + gap * (R.length - 1), h = Math.max(...R.map(beadD));
+        const R = on.slice(r0, r0 + LIFE_ROW), w = R.reduce((a, b) => a + bd(b), 0) + gap * (R.length - 1), h = Math.max(...R.map(bd));
         let x = -w / 2;
         for (const b of R) {
-          const tx = x + beadD(b) / 2, ty = y0 + h / 2;
-          x += beadD(b) + gap;
+          const tx = x + bd(b) / 2, ty = y0 + h / 2;
+          x += bd(b) + gap;
           if (b.fresh) {
             b.x = tx;
             b.y = ty;
@@ -140,7 +144,7 @@ export class LifeBeads {
       this.r.normalize();
       for (const b of S.b) {
         if (n >= LIFE_N) break;
-        const d = beadD(b) * (b.die ? 1 + 0.35 * (1 - b.s) : 1) * Math.max(0, b.s); // (al irse, crece un poco mientras se apaga)
+        const d = beadD(b) * S.k * (b.die ? 1 + 0.35 * (1 - b.s) : 1) * Math.max(0, b.s); // (al irse, crece un poco mientras se apaga)
         this.a.copy(S.at).addScaledVector(this.r, b.x);
         this.a.y += b.y;
         this.pos[n * 3] = this.a.x;
