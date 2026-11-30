@@ -30,6 +30,7 @@ import { haptic } from '../../input/hand-system.js';
 import { hands, head, headFwd, type Hand } from '../../input/hand-model.js';
 import { Wings } from './wings.js';
 import { Vapor } from './vapor.js';
+import { FlyFoesLook } from './fly-foes-look.js';
 import { thermalTexture } from './thermal-tex.js';
 import { CloudSea } from './cloud-sea.js';
 import { Sea } from './sea.js';
@@ -278,6 +279,8 @@ export class TrekSystem extends createSystem({}) {
   private wind!: InstancedMesh;
   /** Las estelas de vapor del vuelo (van contigo, en la habitación). */
   private vapor!: Vapor;
+  /** Los voladores enemigos del vuelo (`plat/fly-foes.ts`), lo que se ve de ellos. */
+  private ffLook!: FlyFoesLook;
   /** Las corrientes de aire del vuelo: columnas de luz en espiral (unas pocas, reutilizadas) y su textura (sube). */
   private readonly flyCols: Mesh[] = [];
   private colTex!: CanvasTexture;
@@ -609,6 +612,8 @@ export class TrekSystem extends createSystem({}) {
       this.ringPops.push({ m, t0: -1 });
     }
     this.flyLook = new FlyLook();
+    this.ffLook = new FlyFoesLook(this.runner.ffoes, (u, a, z, out) => this.world3({ s: this.runner.dist + z, u, y: a + this.calibRef }, out));
+    this.root.add(this.ffLook.root);
     this.root.add(this.flyLook.inWorld);
     this.world.createTransformEntity(this.flyLook.inRoom);
   }
@@ -836,6 +841,11 @@ export class TrekSystem extends createSystem({}) {
     this.drawBoss(dt);
     this.stepSpits(dt);
     this.stepWind(dt);
+    {
+      const R = this.runner;
+      if (R.flyGate) this.ffLook.build();
+      this.ffLook.step(dt, R.flyGate && GAME.phase === 'playing' && !LITE.on, head.p, R.glider.u, R.glider.alt);
+    }
     this.stepWorld(dt);
     // planeando de verdad (con los brazos en cruz), las alas
     // (en plancha no hay brazos en cruz: sin alas, con las estelas de viento)
@@ -904,6 +914,7 @@ export class TrekSystem extends createSystem({}) {
     this.wind.visible = false;
     (this.wind.material as MeshBasicMaterial).opacity = 0; // (al volver, sin estelas que se apagan)
     this.vapor.hide();
+    this.ffLook.clear();
     if (this.flyLook) this.flyLook.inRoom.visible = false; // (las reglillas del vuelo van en la habitación)
   }
 
@@ -1032,6 +1043,12 @@ export class TrekSystem extends createSystem({}) {
         // la seta, el cangrejo, la calavera o el picado echan a andar (o a volar) hacia ti: su voz
         const L = FOE_LOOK[lookOf(e.p) ?? 'foe'];
         SND.hiss(this.world3({ s: e.p.at + e.p.walk, u: e.p.k === 'side' ? e.p.side * CRAB_U : 0, y: 0.3 }, this.at), 1, L.voice);
+        break;
+      }
+      case 'ff': {
+        // los voladores del vuelo: lo que se ve y se oye (tu rayo sale de la mano que levantas)
+        const h = e.hand === 0 ? hands.left : e.hand === 1 ? hands.right : null;
+        this.ffLook.event(e.k, e.id, e.kind, e.u, e.a, e.z, e.big, h?.ok ? h.wrist : null, head.p);
         break;
       }
       case 'gate': {

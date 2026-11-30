@@ -35,6 +35,7 @@
 import { HEAD_TOP, type TrekEnv, type TrekEv } from '../env.js';
 import { Trek, TREK_TURBO_V, TREK_VMAX, trekK } from '../path.js';
 import { buildCourse } from './course.js';
+import { ArmShot, FlyFoes, type FfKind } from './fly-foes.js';
 import { PORTAL_AT, worldLenFor, worldNo, WORLD_LEN, WORLDS } from './worlds.js';
 import { formText } from './texts.js';
 import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
@@ -236,6 +237,13 @@ export class Runner {
   gateS: number[] = [];
   /** Volando, el portal de cada tramo (su pieza; si no, null). */
   gates: (Piece | null)[] = [];
+  /** Volando, los voladores enemigos y tu rayo al levantar un brazo (pedido del usuario); los que han salido en cada tramo, si
+   * ha salido ya su jefe y dónde te para mientras vuela (m del sendero; NaN, no te para). */
+  readonly ffoes = new FlyFoes(() => this.env.rnd());
+  readonly armShot = new ArmShot();
+  private ffSpawned: number[] = [];
+  private ffBossDone: boolean[] = [];
+  private ffBossHold = NaN;
   /** Superadas y chocadas en la ronda, y las frutas cogidas (cuentan en `passed`). */
   passed = 0;
   hits = 0;
@@ -386,6 +394,11 @@ export class Runner {
     this.ends = [];
     this.gateS = [];
     this.gates = [];
+    this.ffoes.reset();
+    this.armShot.reset();
+    this.ffSpawned = [];
+    this.ffBossDone = [];
+    this.ffBossHold = NaN;
     this.passed = this.hits = this.fruits = this.keys = this.boxes = 0;
     this.golds = [];
     this.spits.length = 0;
@@ -685,6 +698,7 @@ export class Runner {
     if (this.flyV > 1 && st === 'play' && !this.stop) tk.dist = d0 + (tk.dist - d0) * this.flyV;
     // sobre el mapa se vuela libre: el recorrido de la Travesía no avanza (ni tramos ni cofres); la marcha es solo el gas
     if (this.mapMode) tk.dist = d0;
+    if (this.flyGate) this.ffStep(dt, st === 'play');
     this.stepHop(dt);
     this.stepAir(dt);
     this.stepLev(dt);
@@ -1461,6 +1475,79 @@ export class Runner {
   }
 
   /** Lo del vuelo, al pasar (z: lo que le falta para llegar a ti, m). */
+  /** ¿Cuántos voladores por tramo? («Volando: enemigos por tramo».) */
+  private get ffCount(): number {
+    return Math.max(0, Math.round(this.env.s('flyFoes')));
+  }
+  /** ¿Sale el jefe (el dragón oriental) en el tramo j? En el último de la partida (sin fin, cada cinco). */
+  private ffBossAt(j: number): boolean {
+    const n = this.env.s('toFail') ? 0 : this.env.s('waves');
+    return n > 0 ? j === n - 1 : (j + 1) % 5 === 0;
+  }
+
+  /** Volando, los voladores enemigos (`fly-foes.ts`): salen repartidos por el tramo (un par, «Volando: enemigos por tramo»), el
+   * jefe en el último (te para hasta derribarlo) y tu rayo sale al levantar un brazo (como en la plancha a un brazo). */
+  private ffStep(dt: number, play: boolean): void {
+    const G = this.glider, F = this.ffoes, tk = this.tk;
+    F.step(dt, { u: G.u, a: G.alt, vu: G.vU, va: G.vAlt, fight: play && !this.stop });
+    let j = 0;
+    while (j < this.gates.length && this.gates[j]?.judged) j++;
+    const g = this.gates[j];
+    if (play && g && !this.stop) {
+      const s0 = j ? this.ends[j - 1] : 0, prog = (tk.dist - s0) / Math.max(1, g.at - s0), n = this.ffCount, done = this.ffSpawned[j] ?? 0;
+      // (repartidos por el tramo, nunca más de dos a la vez)
+      if (done < n && prog > ((done + 1) / (n + 1)) * 0.85 && F.alive - (F.boss ? 1 : 0) < 2) {
+        const pool: FfKind[] = j === 0 ? ['bee', 'bat'] : ['bee', 'bat', 'cthulhu'];
+        if (F.spawn(pool[Math.floor(this.env.rnd() * pool.length) % pool.length])) this.ffSpawned[j] = done + 1;
+      }
+      // el jefe: a media altura del tramo te corta el paso y espera hasta que lo derribas
+      if (this.ffBossAt(j) && !this.ffBossDone[j] && prog > 0.45 && F.spawn('boss')) {
+        this.ffBossDone[j] = true;
+        this.ffBossHold = tk.dist;
+        this.ev.push({ t: 'trophy', title: '¡EL DRAGÓN!', sub: 'Levanta un brazo: rayo' });
+        this.say('Esquiva su fuego · levanta un brazo', COL_ASK, 3, false);
+      }
+    }
+    if (F.boss && !Number.isNaN(this.ffBossHold)) {
+      if (tk.dist > this.ffBossHold) tk.dist = this.ffBossHold;
+      tk.v = 0;
+    }
+    this.ffEvents();
+    // tu rayo: levantar un brazo (la otra mano apoyada)
+    const A = this.env.hands, hand = play ? this.armShot.step(dt, A.l, A.r) : -1;
+    if (hand >= 0) {
+      F.shoot(1);
+      this.ffEvents(hand);
+    }
+  }
+
+  // lo que pasa con los voladores: al marcador, al sonido y a lo que se ve
+  private ffEvents(hand = -1): void {
+    for (const E of this.ffoes.ev) {
+      if (E.k === 'hurt') {
+        this.hits++;
+        this.tk.v *= HIT_KEEP;
+        this.ev.push({ t: 'combo0' });
+        this.tk.turboSet(false);
+        this.ev.push({ t: 'haptic', k: 0.9, ms: 160 });
+        this.say(E.big ? '¡Te ha quemado! Apártate al rugir' : '¡Te ha dado! Apártate al rugir', COL_WARN, 1.8, true);
+      } else if (E.k === 'dodge') {
+        this.score(60);
+        this.cheer('¡Esquivado!', COL_OK, 0.8);
+      } else if (E.k === 'kill') {
+        this.score(E.n);
+        this.passed++;
+        if (E.big) {
+          this.ffBossHold = NaN;
+          this.ev.push({ t: 'trophy', title: '¡DRAGÓN DERROTADO!', sub: `+${E.n}` });
+          this.snd('victory', null);
+        } else this.cheer('¡Derribado!', COL_OK, 1);
+      }
+      this.ev.push({ t: 'ff', k: E.k, id: E.id, kind: E.kind, u: E.u, a: E.a, z: E.z, n: E.n, big: E.big, hand: E.k === 'shot' ? hand : -1 });
+    }
+    this.ffoes.ev.length = 0;
+  }
+
   /** Volando, el portal del final del tramo (pedido del usuario: sin cofres ni aterrizar, «únicamente pasar por el portal»):
    * por dentro, al tramo siguiente (o al mundo siguiente); si no, chocas con su muro de nubes: frenas en seco, se rompe la
    * racha y el choque te echa `GATE_BOUNCE` m atrás para que vuelvas a intentarlo. Tras `GATE_HELP` choques, el portal se te
@@ -1484,6 +1571,8 @@ export class Runner {
       this.score(200);
       this.snd('whoosh', at, 'arc');
       this.cheer(p.got ? '¡Por el portal!' : '¡Por el portal a la primera!', COL_OK, 1.2);
+      this.ffoes.leaveAll(); // (los voladores no te siguen al tramo siguiente)
+      this.ffEvents();
       return;
     }
     p.got++;

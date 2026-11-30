@@ -1606,6 +1606,14 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   (`portalWall`, `PORTAL_WALL_W/H` en `trek-system.ts`: un plano de 90 × 70 m con nubes de ruido, opaco en el camino y con
   un hueco del aro; el remolino, opaco). Ojo en los sombreadores: `smoothstep` con el primer borde mayor que el segundo no
   vale en todas las tarjetas (en el emulador el muro salía transparente): `1.0 - smoothstep(a, b, x)` con a < b.
+- **Los voladores enemigos del vuelo** (el usuario: «enemigos volantes… el dragón oriental de barras el jefe final… la misma
+  dinámica que en plancha a un brazo»): `plat/fly-foes.ts` (lógica pura, `tests/unit/fly-foes.test.ts`): `FlyFoes` en el marco
+  del vuelo (`u`, `a` como `Glider`, `z` por delante), con sus estados (`in`, `hold`, `wind`, `go`, `back`, `fall`, `leave`) y
+  bolas (`FfShot`), y `ArmShot` (el brazo levantado de `plank1` en `src/exercise/floor.ts`). `Runner.ffStep` (con `flyGate`)
+  los saca repartidos por el tramo (`flyFoes`, `xr: true`), el jefe en `ffBossAt` (te para: `ffBossHold`), lee el brazo y
+  pasa sus sucesos como `PlatEv` `ff` (los golpes, como `hit`: sin vidas). Lo que se ve, `fly-foes-look.ts` (`FlyFoesLook`:
+  los modelos de `FOE_DEF`, el dragón con `SerpentLook` de Barras, `LockLines`, `Missile` y `Bolts`), con `toRoom` de la
+  Travesía (`world3`). El portal (`judgeGate`) los despide (`leaveAll`).
 - **Volando sobre el recorrido, sin cofres: el portal de cada tramo** (el usuario: «no hará falta bajar ni abrir cofres,
   sino únicamente pasar por el portal»): `buildCourse` pone con `env.fly` una pieza `gate` (en `u` y `h`, `GATE_*` de
   `types.ts`) justo antes del cofre, que se queda (sin verse: `TrekSystem` le da `looks` vacíos) como la parada del final del

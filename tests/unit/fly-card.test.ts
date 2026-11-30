@@ -13,7 +13,8 @@ describe('la chuleta del vuelo', () => {
 
   it('cada forma, sus gestos', () => {
     const t = (I: Partial<FlyCardIn>): string => JSON.stringify(flyCardOf({ ...base, ...I }));
-    expect(t({})).toContain('Media flexión');
+    expect(t({})).toContain('a media, recto');
+    expect(t({})).toContain('Levanta un brazo');
     expect(t({ flyAlt: 2 })).toContain('aletazo');
     expect(t({ flyMap: 'map' })).toContain('subida brusca');
     expect(t({ mode: 'bars', exercise: 'row', barPara: 'madrid' })).toContain('acelerón');
