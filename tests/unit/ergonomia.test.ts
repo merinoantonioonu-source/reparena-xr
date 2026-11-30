@@ -101,3 +101,15 @@ describe('la plancha lateral, solo con la mirada', () => {
     expect(b.z).toBeGreaterThan(a.z + 0.05); // (con la coronilla, se iba a un costado)
   });
 });
+
+describe('el letrero de la Travesía, delante del muro de nubes del portal (pedido del usuario)', () => {
+  it('lejos del muro, a 8,5 m; con el muro a 7 m, se acerca por delante de él y se ve igual de grande', () => {
+    const far = { ...guideSpot('trek', false, 'right', -11, {} as GuideSpot, 'squat')! };
+    const near = guideSpot('trek', false, 'right', -11, {} as GuideSpot, 'squat', 7)!;
+    expect(far.z).toBeCloseTo(-8.5, 6);
+    expect(-near.z).toBeLessThan(7 - 1);
+    // (lo mismo a la vista: su ancho y su altura sobre los ojos, en proporción a lo lejos que está)
+    expect(near.w / -near.z).toBeCloseTo(far.w / -far.z, 6);
+    expect(near.y).toBeLessThan(far.y);
+  });
+});

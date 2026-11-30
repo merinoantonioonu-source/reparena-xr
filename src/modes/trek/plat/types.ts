@@ -54,13 +54,14 @@ export type PieceKind =
   | 'crack' // una pared de roca con una grieta vertical en `u`: de canto (el tonel), por la grieta
   | 'updraft' // una corriente de aire que sube en `u`: te sube sin aletear (un premio)
   | 'berries' // una fila de frutas en el aire en `u` y `h`: se cogen pasando por ellas (un premio)
+  | 'gate' // volando sobre el recorrido, el portal del final del tramo, en `u` y `h`: se pasa por dentro; si no, chocas con su muro de nubes y vuelves atrás (`got`, las veces)
   | 'boss' // el jefe del mundo, al final de cada mundo («Tramos por mundo») y antes del cofre (paso): esquivar y supersalto encima
   | 'chest'; // fin del tramo (paso)
 
 /** Los que se pasan sin parar (el avance siempre sigue: se entrenan los reflejos, pedido del usuario tras probar el PR A):
  * si fallas, chocas o tropiezas (frenas y pierdes la racha, sin perder vidas, y sigues). El hueco también: si no saltas a
  * tiempo, tropiezas al cruzarlo (nunca se cae). */
-export const FLUID: readonly PieceKind[] = ['gap', 'step', 'crawl', 'low', 'side', 'log', 'fruit', 'foe', 'gems', 'box', 'glide', 'spring', 'fork', 'dive', 'skull', 'quake', 'fire', 'ledge', 'gust', 'rockfall', 'bob', 'sink', 'cannon', 'lane', 'tilt', 'wave', 'slit', 'reach', 'paw', 'slap', 'grip', 'ring', 'pillar', 'arch', 'crack', 'updraft', 'berries'];
+export const FLUID: readonly PieceKind[] = ['gap', 'step', 'crawl', 'low', 'side', 'log', 'fruit', 'foe', 'gems', 'box', 'glide', 'spring', 'fork', 'dive', 'skull', 'quake', 'fire', 'ledge', 'gust', 'rockfall', 'bob', 'sink', 'cannon', 'lane', 'tilt', 'wave', 'slit', 'reach', 'paw', 'slap', 'grip', 'ring', 'pillar', 'arch', 'crack', 'updraft', 'berries', 'gate'];
 /** El paso lateral en plancha (elegido por el usuario: caminar con las manos, no con los pies, a un lado): lo que mide (m) y
  * lo que hay que llevar la cabeza al otro lado mientras dura (m, desde el centro: más que escorarse). */
 export const LANE_MIN = 3, LANE_MAX = 5, LANE_NEED = 0.26;
@@ -84,6 +85,12 @@ export const FLY_FIRST = 1.4;
  * pasarela, unos 3 m/s, se flotaba). Los retos, el tramo y la zona de aterrizaje se separan lo mismo: el tiempo para cada
  * gesto no cambia. */
 export const FLY_V = 3;
+/** El portal de cada tramo volando (pedido del usuario: «no hará falta bajar ni abrir cofres, sino únicamente pasar por el
+ * portal; si no atina, chocará y tendrá que acometer de nuevo la trayectoria»): lo que mide el hueco por el que se pasa (m,
+ * de su centro a tu cabeza: el aro se ve de 1,55 m), dónde se pone (a un lado, m; su altura sobre el sendero, m, entre las
+ * dos), lo que te echa atrás el choque (m), el tiempo para colocarte antes de él (s de vuelo) y, tras cuántos choques, se
+ * te acerca solo (la pelea siempre se acaba). */
+export const GATE_R = 1.45, GATE_U = 1.8, GATE_LO = 3.2, GATE_HI = 8.5, GATE_BOUNCE = 14, GATE_GAP_S = 3, GATE_HELP = 2;
 /** Los retos del vuelo que salen desde cada tramo de la primera partida (los premios desde el primero; columnas y puentes
  * desde el segundo; las grietas desde el tercero). */
 export const FLY_FROM: Partial<Record<PieceKind, number>> = { pillar: 1, arch: 1, crack: 2 };
@@ -461,7 +468,9 @@ export type PlatEv =
   /** La costa: el barco dispara la bala del cañonazo `p` (llega a ti cuando la pieza llega a tu cabeza). */
   | { t: 'cannon'; p: Piece }
   /** Has cruzado el portal: otro mundo (su número desde 0). */
-  | { t: 'world'; w: number };
+  | { t: 'world'; w: number }
+  /** Volando, el portal del final del tramo: lo has cruzado (`ok`) o has chocado con su muro de nubes. */
+  | { t: 'gate'; p: Piece; ok: boolean };
 
 /** Los colores de los avisos (los de la Travesía): pedir algo, lo que se ha hecho mal y lo conseguido. */
 export const COL_ASK = '#ffd166';

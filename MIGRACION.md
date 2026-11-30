@@ -1606,6 +1606,15 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   (`portalWall`, `PORTAL_WALL_W/H` en `trek-system.ts`: un plano de 90 × 70 m con nubes de ruido, opaco en el camino y con
   un hueco del aro; el remolino, opaco). Ojo en los sombreadores: `smoothstep` con el primer borde mayor que el segundo no
   vale en todas las tarjetas (en el emulador el muro salía transparente): `1.0 - smoothstep(a, b, x)` con a < b.
+- **Volando sobre el recorrido, sin cofres: el portal de cada tramo** (el usuario: «no hará falta bajar ni abrir cofres,
+  sino únicamente pasar por el portal»): `buildCourse` pone con `env.fly` una pieza `gate` (en `u` y `h`, `GATE_*` de
+  `types.ts`) justo antes del cofre, que se queda (sin verse: `TrekSystem` le da `looks` vacíos) como la parada del final del
+  tramo. `Runner.judgeGate`: por dentro (`GATE_R`), al tramo siguiente; si no, `hit`, `tk.v = 0` y `tk.dist` atrás
+  `GATE_BOUNCE` (la pieza sigue sin juzgar), y tras `GATE_HELP` choques se acerca sola. `Runner.flyGate` quita el aterrizaje
+  (`I.zone`, `I.land` como sobre el mapa) y el marco (`FlyLook.pad`); `Runner.gateS`/`gates` dicen dónde está el portal de
+  cada tramo (a pie, `ends + PORTAL_AT`): `worldAt` y `TrekSystem.stepWorld` los usan, y el cambio de mundo se mira tras
+  juzgar (chocar te deja antes del portal). La frenada ante la parada, entre `flyV` (sin parón en seco). **El letrero de la
+  Travesía, delante del muro de nubes**: `guideSpot(…, wall)` con `TrekSystem.wallAhead()`.
 - **El vuelo de la Travesía, tan vivo como sobre el mapa** (el usuario: «no es tan responsivo… ni a los lados ni al subir y
   bajar»): `FLY.slideV` 2,2 → 4,5, `slideTau` 0,2 → 0,12, `sideIn` 0,15 → 0,08, `uMax` 2,4 → 3, `edgeSoft` 0,7 → 1,
   `bankRoll` 0,12 → 0,16 (el `roll` del mapa); `MID` sube 4 y baja 5 m/s (antes 2,2 y 3), `tau` 0,2 y `dead` 0,12. `flyModel`
@@ -1613,7 +1622,7 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   «humaradas»): una columna de luz alargada (`TrekSystem.flyCols`, con la textura de las térmicas, ahora en
   `thermal-tex.ts`, que comparte `map-system.ts`) en vez de `vfx().puffs`; su largo, 12 m (`course.ts`). **Las estelas de
   vapor** (`vapor.ts`, `Vapor`: una malla instanciada de dos tiras cruzadas, en la habitación, con el brillo por instancia en
-  `instanceColor` y mezcla aditiva; `VAPOR.glow` 0,13 lo tenue); volando, `stepWind` ya no enciende las del turbo.
+  `instanceColor` y mezcla aditiva; `VAPOR.glow` 0,08 lo tenue); volando, `stepWind` ya no enciende las del turbo.
 - **7 tramos de serie en la Travesía**: `MODE_DEF.trek.waves` (`settings.ts`: solo en ese modo) y, una vez
   (`reparenaxr-tramos7`), los ejercicios de la Travesía guardados con los 5 de antes pasan a 7 (`tramosMigrate`).
 - **El remo explosivo del parapente, menos sensible** (el usuario hacía la subida brusca con remos normales): `BurstJudge`

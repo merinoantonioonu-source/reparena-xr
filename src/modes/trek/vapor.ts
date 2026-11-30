@@ -10,7 +10,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color
 /** Cuántas, lo cerca y lo lejos de tu eje que pasan (m: nunca a menos de `rMin` de la cabeza, como las chispas), dónde nacen
  * y por dónde se van (m por delante, −, y por detrás, +), su largo (m), lo que sube su brillo del todo (de 0 a 1: muy tenue)
  * y lo que corren respecto al vuelo (veces). */
-export const VAPOR = { n: 40, rMin: 1.6, rMax: 6, z0: -55, z1: 6, lMin: 3, lMax: 9, glow: 0.13, run: 1.15, below: 3.2 } as const;
+export const VAPOR = { n: 40, rMin: 1.6, rMax: 6, z0: -55, z1: 6, lMin: 3, lMax: 9, glow: 0.08, run: 1.15, below: 3.2 } as const;
 
 interface Puff {
   a: number;
@@ -61,7 +61,7 @@ export class Vapor {
 
   constructor() {
     const M = new MeshBasicMaterial({ map: vaporTexture(), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: DoubleSide });
-    this.mesh = new InstancedMesh(crossGeometry(0.22), M, VAPOR.n);
+    this.mesh = new InstancedMesh(crossGeometry(0.16), M, VAPOR.n);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.mesh.userData.noInk = true;

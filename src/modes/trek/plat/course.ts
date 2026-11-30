@@ -19,7 +19,7 @@
  * Lógica pura, sin IWSDK.
  */
 import { worldOf, WORLDS, type World } from './worlds.js';
-import { FLY_FIRST, FLY_FROM, FLY_GAP, FLY_LO, FLY_HI, ARCH_LO, ARCH_HI, FLY_GAP_S, FLY_KINDS, isPirate, LANE_MAX, LANE_MIN, REACH_N, SLIT_MAX, SLIT_MIN, GRIP_LEN, BOB_CRACK, BOB_ISLE, SINK_MAX, SINK_MIN, CLIFF_WALL, GUST_MAX, GUST_MIN, LEDGE_MAX, LEDGE_MIN, ROCKFALL_AT, FIRE_AT, QUAKE_AT, WALKERS, BOSS_LEN, bossOf, bossTramo, FORK_RAMP, SPRING_MAX, SPRING_MIN, SPRING_N, ARC_MAX, ARC_MIN, GLIDE_MAX, GLIDE_MIN, GLIDE_NMAX, GLIDE_NMIN, GOLD_N, isJump, BURPEE_GAP_S, DROP_ROOM, FOE_WALK, TUNE_DEF, TUNE_UP, type PlatTune, FLOOR_UP_S, FLOORS, HALT_BRAKE, JUMP_GAP_S, JUMPS, MIN_GAP, RUN_UP, SIDE_BACK_S, STOP_AT, HALT, LAND_PAST, piece, type Course, type CourseEnv, type Piece, type PieceKind } from './types.js';
+import { GATE_GAP_S, GATE_HI, GATE_LO, GATE_U, FLY_FIRST, FLY_FROM, FLY_GAP, FLY_LO, FLY_HI, ARCH_LO, ARCH_HI, FLY_GAP_S, FLY_KINDS, isPirate, LANE_MAX, LANE_MIN, REACH_N, SLIT_MAX, SLIT_MIN, GRIP_LEN, BOB_CRACK, BOB_ISLE, SINK_MAX, SINK_MIN, CLIFF_WALL, GUST_MAX, GUST_MIN, LEDGE_MAX, LEDGE_MIN, ROCKFALL_AT, FIRE_AT, QUAKE_AT, WALKERS, BOSS_LEN, bossOf, bossTramo, FORK_RAMP, SPRING_MAX, SPRING_MIN, SPRING_N, ARC_MAX, ARC_MIN, GLIDE_MAX, GLIDE_MIN, GLIDE_NMAX, GLIDE_NMIN, GOLD_N, isJump, BURPEE_GAP_S, DROP_ROOM, FOE_WALK, TUNE_DEF, TUNE_UP, type PlatTune, FLOOR_UP_S, FLOORS, HALT_BRAKE, JUMP_GAP_S, JUMPS, MIN_GAP, RUN_UP, SIDE_BACK_S, STOP_AT, HALT, LAND_PAST, piece, type Course, type CourseEnv, type Piece, type PieceKind } from './types.js';
 
 /** Las clases de la lista de cada tramo: la primera, lo básico (el tronco, la viga y el hueco); desde el segundo, también
  * la fruta, la plataforma alta y la seta (que se pisa); desde el tercero, el túnel, el burpee y el cangrejo (que se esquiva
@@ -70,6 +70,7 @@ export function minGap(prev: Piece, next: Piece, vmax: number, flyK = 1): number
   if (next.k === 'quake') g += QUAKE_AT;
   if (next.k === 'fire') g += FIRE_AT;
   if (next.k === 'crawl') g = Math.max(g, CRAWL_WARN_S * vmax); // (echarse al suelo con tiempo)
+  if (next.k === 'gate') g = Math.max(g, GATE_GAP_S * vmax); // (colocarte ante el portal con tiempo)
   if (next.k === 'glide') g = Math.max(g, GLIDE_WARN_S * vmax); // (abrir los brazos con tiempo)
   if (prev.k === 'step') g += DROP_ROOM; // (lo último, encima de todo lo demás: se baja de la plataforma al acabarla)
   // (en el vuelo, tiempo para el gesto del reto que viene: el suyo; y el doble si pasa de arriba a abajo o al revés)
@@ -117,7 +118,10 @@ export function buildCourse(env: CourseEnv, tramo: number, rank: number, start: 
     probe.at = end;
     boss.at = end - tail;
   }
-  const lim = boss ?? probe;
+  // volando, el portal del final del tramo (sin cofre que abrir: el cofre se queda, sin verse, donde te paras tras él)
+  const gate = env.fly ? piece(0, 'gate', 0, tramo, { u: rand(-GATE_U, GATE_U), h: rand(GATE_LO, GATE_HI) }) : null;
+  if (gate) gate.at = end - minGap(gate, probe, env.vmax);
+  const lim = boss ?? gate ?? probe;
   // Primero cada clase una vez, en orden aleatorio (Fisher-Yates); agotadas, al azar entre ellas.
   const queue = kinds.slice();
   for (let i = queue.length - 1; i > 0; i--) {
@@ -301,6 +305,10 @@ export function buildCourse(env: CourseEnv, tramo: number, rank: number, start: 
   if (boss) {
     boss.id = id0 + pieces.length;
     pieces.push(boss);
+  }
+  if (gate) {
+    gate.id = id0 + pieces.length;
+    pieces.push(gate);
   }
   pieces.push(piece(id0 + pieces.length, 'chest', end, tramo));
   return { pieces, end };

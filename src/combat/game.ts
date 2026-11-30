@@ -568,7 +568,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   /** Dónde va ahora el panel de indicaciones (null: no hay; ver src/ui/guide-spot.ts). */
   private guideAt(): GuideSpot | null {
-    return guideSpot(settings.mode, lyingEx() || VIEW.prone, str('board'), -11, this.guideS, settings.exercise);
+    return guideSpot(settings.mode, lyingEx() || VIEW.prone, str('board'), -11, this.guideS, settings.exercise, settings.mode === 'trek' ? (this.trek()?.wallAhead() ?? Infinity) : Infinity);
   }
 
   private guideShow(text: string, color: string, secs: number): void {

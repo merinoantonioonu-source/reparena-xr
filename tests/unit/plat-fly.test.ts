@@ -336,12 +336,17 @@ describe('la Travesía volando', () => {
   /** Hasta que la pieza llegue a `z` m (con lo que haga `each` en cada fotograma). */
   const until = (s: Sim, cond: () => boolean, each: () => void = () => {}): boolean => s.until(() => (each(), cond()), 72 * 60);
 
-  it('el recorrido volando solo trae lo del aire (y el cofre); sin volar, nada del aire', () => {
+  it('el recorrido volando solo trae lo del aire, su portal y el cofre (sin verse); sin volar, nada del aire', () => {
     const s = fly();
     s.r.addTramo(0, 300);
     const ks = new Set(s.r.pieces.map((p) => p.k));
-    for (const k of ks) expect([...FLY_KINDS, 'chest'] as PieceKind[]).toContain(k);
+    for (const k of ks) expect([...FLY_KINDS, 'gate', 'chest'] as PieceKind[]).toContain(k);
     expect(ks.size).toBeGreaterThan(3);
+    // (el portal, justo antes del cofre: uno por tramo, con sitio para colocarse delante)
+    const P = s.r.pieces, n = P.length;
+    expect(P[n - 2].k).toBe('gate');
+    expect(P.filter((p) => p.k === 'gate').length).toBe(1);
+    expect(P[n - 2].at - (P[n - 3].at + P[n - 3].len)).toBeGreaterThan(2.5 * s.r.vmax * FLY_V);
     const g = new Sim();
     g.r.addTramo(0, 300);
     expect(g.r.pieces.some((p) => FLY_KINDS.includes(p.k))).toBe(false);
@@ -416,13 +421,13 @@ describe('la Travesía volando', () => {
     expect(B.got).toBe(4);
   });
 
-  it('ante el cofre te posas en él (la altura llega a 0)', () => {
+  it('ante el cofre ya no te posas: te quedas en el aire hasta el tramo siguiente', () => {
     const s = fly();
     const c = mk(1, 'chest', 60, 0);
     s.load(course([c]));
     expect(until(s, () => s.r.atChest(0))).toBe(true);
     s.until(() => false, 72 * 2);
-    expect(s.r.flyAlt).toBeLessThan(0.05);
+    expect(s.r.flyAlt).toBeGreaterThan(2);
   });
 
   it('en la dura, con flexiones normales, vuelas a la altura de los retos (no te quedas pegado abajo)', () => {
@@ -458,33 +463,40 @@ describe('la Travesía volando', () => {
 });
 
 
-describe('el aterrizaje ante el cofre (aterrizas tú)', () => {
-  const setup = (): { s: Sim; C: ReturnType<typeof mk> } => {
+describe('el portal de cada tramo, volando (sin cofres ni aterrizar: pedido del usuario)', () => {
+  const setup = (u: number, h: number): { s: Sim; G: ReturnType<typeof mk>; C: ReturnType<typeof mk> } => {
     const TOP = 0.45, s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyDown: 13 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-flytuto2', 1);
     s.env.calibRef = TOP;
     s.head.y = TOP - 0.065; // (a media flexión: recto)
-    const C = mk(2, 'chest', 70, 0);
-    s.load(course([C]));
+    const G = mk(1, 'gate', 150, 0), C = mk(2, 'chest', 190, 0);
+    G.u = u;
+    G.h = h;
+    s.load(course([G, C]));
     s.r.calibrate(TOP, 0, 0);
-    return { s, C };
+    return { s, G, C };
   };
-  it('sin bajar, el juego no te baja hasta el final (los últimos metros)', () => {
-    const { s, C } = setup();
-    expect(s.until(() => C.at - 1 - s.r.dist < 12, 72 * 120)).toBe(true);
-    expect(s.r.flyAlt).toBeGreaterThan(4); // (a 12 m del cofre, aún volando: antes te bajaba desde 22 m)
-    expect(s.until(() => s.r.flyAlt < 0.05, 72 * 20)).toBe(true);
+  it('a su altura y en su sitio, lo cruzas y llegas al final del tramo, en el aire', () => {
+    const { s, G } = setup(0, FLY.alt0);
+    expect(s.until(() => s.r.atChest(0), 72 * 120)).toBe(true);
+    expect(G.ok).toBe(true);
+    expect(s.of('gate').some((e) => e.ok)).toBe(true);
+    expect(s.r.hits).toBe(0);
+    expect(s.r.flyAlt).toBeGreaterThan(2);
   });
-  it('bajando tú sobre la zona de aterrizaje, pasas por debajo de la altura mínima y te posas: «¡Buen aterrizaje!»', () => {
-    const { s, C } = setup();
-    // (volando, el mundo va FLY_V × más deprisa: la zona de aterrizaje y la ayuda del final, lo mismo)
-    expect(s.until(() => C.at - 1 - s.r.dist < 20 * FLY_V, 72 * 120)).toBe(true);
-    s.head.y = 0.45 - 0.13; // (abajo del todo: bajas deprisa)
-    expect(s.until(() => s.of('cheer').some((e) => e.text === '¡Buen aterrizaje!'), 72 * 15)).toBe(true);
-    expect(C.at - 1 - s.r.dist).toBeGreaterThan(5 * FLY_V); // (antes de que el juego te bajara)
+  it('si no atinas, chocas con su muro: atrás, sin racha, y otra vez; a la tercera, el portal viene a ti', () => {
+    const { s, G } = setup(2.6, FLY.alt0);
+    expect(s.until(() => s.of('gate').some((e) => !e.ok), 72 * 120)).toBe(true);
+    expect(G.judged).toBe(false);
+    expect(s.r.hits).toBe(1);
+    expect(G.at - s.r.dist).toBeGreaterThan(10); // (el choque te echa atrás)
+    expect(s.until(() => s.r.atChest(0), 72 * 240)).toBe(true);
+    expect(G.ok).toBe(true);
+    expect(G.got).toBe(2); // (dos choques y, a la tercera, viene a ti)
   });
 });
+
 
 describe('el asistente del vuelo', () => {
   const setup = (over: Record<string, number> = {}): Sim => {

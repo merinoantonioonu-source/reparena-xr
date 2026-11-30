@@ -41,7 +41,7 @@ import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
 import { BodyMoves, WAVE_BACK, LUNGE_FWD, LUNGE_SIDE_K, moveCfg, PRONE_FWD, PRONE_SIDE_K, PRONE_SIDE_MIN, type MoveCfg } from './moves.js';
 import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, type FlyIn } from './fly.js';
 import { FlyCoach, type CoachAnswer } from './fly-coach.js';
-import { ARCH_CLEAR, BERRY_R, CRACK_W, FLY_TUTO, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
+import { GATE_BOUNCE, GATE_HELP, GATE_LO, GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, FLY_TUTO, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
 
 /** La Travesía de plataformas va más deprisa que la clásica (la «Velocidad de avance» por esto) y acelera antes (m/s² de
  * más mientras empuja una repetición). */
@@ -232,6 +232,10 @@ export class Runner {
   readonly grades: Grade[] = [];
   /** Los tramos montados: dónde acaba cada uno (su cofre). */
   ends: number[] = [];
+  /** Dónde está el portal tras cada tramo (m del sendero): volando, el del final del tramo (`gate`); si no, tras el cofre. */
+  gateS: number[] = [];
+  /** Volando, el portal de cada tramo (su pieza; si no, null). */
+  gates: (Piece | null)[] = [];
   /** Superadas y chocadas en la ronda, y las frutas cogidas (cuentan en `passed`). */
   passed = 0;
   hits = 0;
@@ -380,6 +384,8 @@ export class Runner {
     this.levTo = null;
     this.onStep = null;
     this.ends = [];
+    this.gateS = [];
+    this.gates = [];
     this.passed = this.hits = this.fruits = this.keys = this.boxes = 0;
     this.golds = [];
     this.spits.length = 0;
@@ -476,6 +482,11 @@ export class Runner {
   get fly(): boolean {
     return this.prone && this.env.s('trekFly') > 0;
   }
+  /** ¿Volando sobre el recorrido? (Sin cofres que abrir ni aterrizar: cada tramo acaba en su portal.) */
+  get flyGate(): boolean {
+    return this.fly && !this.mapMode;
+  }
+
   /** Lo que se multiplica lo que avanzas (volando sobre el recorrido, `FLY_V`; a pie y sobre el mapa, 1). */
   get flyV(): number {
     return this.fly && !this.mapMode ? FLY_V : 1;
@@ -509,7 +520,7 @@ export class Runner {
   worldAt(s: number): number {
     if (this.mapMode) return 0; // (sobre el mapa no hay mundos: siempre la misma ciudad)
     let k = 0;
-    while (k < this.ends.length && s > this.ends[k] + PORTAL_AT) k++;
+    while (k < this.gateS.length && s > this.gateS[k]) k++;
     return worldNo(k, this.worldLen);
   }
 
@@ -518,6 +529,9 @@ export class Runner {
     for (const p of c.pieces) this.id = Math.max(this.id, p.id + 1);
     this.pieces.push(...c.pieces);
     this.ends.push(c.end);
+    const g = c.pieces.find((p) => p.k === 'gate');
+    this.gateS.push(g ? g.at : c.end + PORTAL_AT);
+    this.gates.push(g ?? null);
     this.reveal();
   }
 
@@ -677,7 +691,7 @@ export class Runner {
     // ante un paso, frenas suave hasta quedarte a STOP_AT de su borde (nunca lo pasas sin haberlo cruzado)
     const h = this.nextHalt();
     if (h && !this.hop && this.stop !== h) {
-      const room = h.at - STOP_AT - tk.dist, vcap = Math.sqrt(2 * HALT_BRAKE * Math.max(0, room));
+      const room = h.at - STOP_AT - tk.dist, vcap = Math.sqrt((2 * HALT_BRAKE * Math.max(0, room)) / this.flyV); // (volando, el mundo va `flyV` × más deprisa: la misma frenada, más larga, sin parón en seco)
       if (tk.v > vcap) tk.v = vcap;
       if (room < 0.02) {
         tk.dist = h.at - STOP_AT;
@@ -700,15 +714,6 @@ export class Runner {
       this.spit(dt);
       if (this.moves.takeoff && !this.hop && !this.stop && !this.fly) this.takeoff(H.z); // (volando, una explosiva es un aletazo)
       this.forkStep();
-      // el portal: al cruzarlo, otro mundo
-      const w = this.worldAt(tk.dist - H.z);
-      if (w !== this.world) {
-        this.world = w;
-        const W = WORLDS[w % WORLDS.length];
-        this.ev.push({ t: 'world', w });
-        this.snd('victory', null);
-        this.ev.push({ t: 'trophy', title: `MUNDO ${w + 1}`, sub: W.name });
-      }
       for (const p of this.live) {
         if (p.judged || !FLUID.includes(p.k) || p === this.hop?.p) continue;
         const z = p.at + p.walk - tk.dist + H.z;
@@ -718,6 +723,15 @@ export class Runner {
           continue;
         }
         this.judge(p, z);
+      }
+      // el portal: al cruzarlo, otro mundo (tras juzgar: volando, chocar con su muro te deja antes de él)
+      const w = this.worldAt(tk.dist - H.z);
+      if (w !== this.world) {
+        this.world = w;
+        const W = WORLDS[w % WORLDS.length];
+        this.ev.push({ t: 'world', w });
+        this.snd('victory', null);
+        this.ev.push({ t: 'trophy', title: `MUNDO ${w + 1}`, sub: W.name });
       }
       // el fantasma: dónde vas, cada GHOST_DT s
       this.tlT += dt;
@@ -736,7 +750,7 @@ export class Runner {
     const d = this.tk.dist;
     for (const p of this.live) {
       // el cofre dice al aparecer (o al empezar el tramo, si ya se veía) qué hay dentro (regla del usuario)
-      if (p.k === 'chest' && !p.warned && !p.judged && p !== this.chest) {
+      if (p.k === 'chest' && !p.warned && !p.judged && p !== this.chest && !this.flyGate) {
         p.warned = true;
         // (lo que hay dentro, al marcador: no es lo que viene, es información; decidido por el usuario)
         this.cheer(`Al final del tramo, un cofre: dentro, una llave (${this.keys + 1} de ${TREASURE_KEYS}: con ${TREASURE_KEYS}, el tesoro) y una gema`, COL_ASK, 3);
@@ -1003,6 +1017,10 @@ export class Runner {
     }
     if (ARMS_KINDS.includes(p.k)) {
       this.judgeArms(p, z);
+      return;
+    }
+    if (p.k === 'gate') {
+      this.judgeGate(p, z);
       return;
     }
     if (FLY_KINDS.includes(p.k)) {
@@ -1363,7 +1381,7 @@ export class Runner {
     // suelo) puedes bajar hasta el suelo; al tocarlo, te posas. Solo si llegas al final aún en el aire, te baja él (lo que dura
     // `LAND_HELP` m)
     const c = this.nextHalt(), room = c ? c.at - STOP_AT - this.tk.dist : Infinity;
-    I.zone = play && !!c && room < LAND_D * this.flyV && !this.mapMode;
+    I.zone = play && !!c && room < LAND_D * this.flyV && !this.mapMode && !this.flyGate;
     if (I.zone && !this.landed && G.alt < LAND_TOUCH) {
       this.landed = true;
       this.score(100);
@@ -1377,7 +1395,8 @@ export class Runner {
     // (antes de empezar —colocándote y calibrando—, en el suelo: se despega al empezar el tramo)
     I.land = this.stop || st === 'ready' || this.landed ? 1 : st !== 'play' && st !== 'rest' ? 0 : Math.max(0, Math.min(1, 1 - room / (LAND_HELP * this.flyV)));
     // (sobre el mapa no se aterriza: en los cofres te quedas en el aire, quieto, hasta el tramo siguiente)
-    if (this.mapMode) I.land = st === 'ready' ? 1 : 0;
+    // (volando sobre el recorrido, tampoco: se pasa el portal y, hasta el tramo siguiente, te quedas en el aire tras él)
+    if (this.mapMode || this.flyGate) I.land = st === 'ready' ? 1 : 0;
     // (con el asistente, vuelas en el sitio para notar cada movimiento; al acabar, sigues ahí hasta que empiece el tramo)
     if (coach || (this.coachHover && !play)) I.land = 0;
     // (con el asistente, la altura solo responde en su paso, el de subir y bajar: en los demás vuelas recto, sin que te suba
@@ -1442,6 +1461,42 @@ export class Runner {
   }
 
   /** Lo del vuelo, al pasar (z: lo que le falta para llegar a ti, m). */
+  /** Volando, el portal del final del tramo (pedido del usuario: sin cofres ni aterrizar, «únicamente pasar por el portal»):
+   * por dentro, al tramo siguiente (o al mundo siguiente); si no, chocas con su muro de nubes: frenas en seco, se rompe la
+   * racha y el choque te echa `GATE_BOUNCE` m atrás para que vuelvas a intentarlo. Tras `GATE_HELP` choques, el portal se te
+   * acerca solo (la pelea siempre se acaba). */
+  private judgeGate(p: Piece, z: number): void {
+    const G = this.glider;
+    if (z > 0) {
+      if (p.got >= GATE_HELP && z < 40) {
+        const k = Math.min(1, this.dtNow * 1.2);
+        p.u += (G.u - p.u) * k;
+        p.h += (Math.max(GATE_LO, G.alt) - p.h) * k;
+      }
+      return;
+    }
+    const at = this.pos(p, 0, G.alt + this.env.calibRef);
+    if (Math.hypot(G.u - p.u, G.alt - p.h) < GATE_R) {
+      p.judged = true;
+      p.ok = true;
+      this.passed++;
+      this.ev.push({ t: 'gate', p, ok: true });
+      this.score(200);
+      this.snd('whoosh', at, 'arc');
+      this.cheer(p.got ? '¡Por el portal!' : '¡Por el portal a la primera!', COL_OK, 1.2);
+      return;
+    }
+    p.got++;
+    this.hit(p, at);
+    this.tk.v = 0;
+    this.tk.dist = p.at + this.env.head.z - GATE_BOUNCE;
+    G.stopSide();
+    this.ev.push({ t: 'gate', p, ok: false });
+    this.ev.push({ t: 'haptic', k: 1, ms: 220 });
+    const dir = Math.abs(G.u - p.u) > Math.abs(G.alt - p.h) ? (p.u > G.u ? 'a la derecha' : 'a la izquierda') : p.h > G.alt ? 'más arriba' : 'más abajo';
+    this.say(p.got >= GATE_HELP ? '¡Chocas! El portal viene a ti' : `¡Chocas! El portal, ${dir}`, COL_WARN, 2.2, true);
+  }
+
   private judgeFly(p: Piece, z: number): void {
     const G = this.glider;
     const fail = (text: string): void => {
