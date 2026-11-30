@@ -470,7 +470,12 @@ export type PlatEv =
   /** Has cruzado el portal: otro mundo (su número desde 0). */
   | { t: 'world'; w: number }
   /** Volando, el portal del final del tramo: lo has cruzado (`ok`) o has chocado con su muro de nubes. */
-  | { t: 'gate'; p: Piece; ok: boolean };
+  | { t: 'gate'; p: Piece; ok: boolean }
+  /** Volando, los voladores enemigos (`fly-foes.ts`): su suceso (`k`), quién, dónde (m, en el marco del vuelo: a un lado, la
+   * altura sobre el sendero y lo que va por delante), su número (puntos, daño) y, en tu rayo, la mano que lo lanza (0, 1). */
+  | { t: 'ff'; k: FfEvKind; id: number; kind: FfKind | ''; u: number; a: number; z: number; n: number; big: boolean; hand: number };
+
+import type { FfEvKind, FfKind } from './fly-foes.js';
 
 /** Los colores de los avisos (los de la Travesía): pedir algo, lo que se ha hecho mal y lo conseguido. */
 export const COL_ASK = '#ffd166';

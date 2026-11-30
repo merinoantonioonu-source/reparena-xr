@@ -282,7 +282,21 @@ No las cambies sin preguntarle.
     trayectoria recta»: mientras ladeas la cabeza y un instante después, no te deslizas de lado), **corrientes
     de aire** (te suben sin aletear; **una columna de luz turquesa en espiral**, como las térmicas del parapente, de 12 m a lo
     largo del camino: antes eran remolinos de polvo blanco que, de lejos, el usuario veía como «humaradas» sin sentido) y **frutas en fila**. Las columnas, los puentes y las grietas, si fallas: frenas a la mitad
-    y se rompe la racha, sin vidas; los aros, las corrientes y las frutas son premios. Sin jefe ni barriles.
+    y se rompe la racha, sin vidas; los aros, las corrientes y las frutas son premios. Sin barriles.
+  - **Los voladores enemigos** (pedido del usuario: «añadamos también enemigos volantes, siendo el dragón oriental de barras el
+    jefe final… la misma dinámica que en plancha a un brazo: cuando el usuario levante el brazo salga un rayo… solo un par por
+    tramo, configurable»): en cada tramo salen **«Volando: enemigos por tramo»** (2 de serie, de 0 a 6), repartidos por él y
+    como mucho dos a la vez: la abeja y el murciélago y, desde el segundo tramo, el pulpo volador (los del catálogo). Se te
+    ponen **delante y algo por debajo** (en plancha se mira al suelo) y te siguen a tu lado; **de uno en uno, se echan atrás y
+    rugen** (el aviso) y atacan: los pequeños **se lanzan a por ti** y el pulpo **escupe plasma**, adonde vas a estar si sigues
+    igual. **Se esquiva cambiando de lado o de altura al verlos lanzarse o escupir** (al echarse atrás todavía te apuntan). Si
+    te dan, frenas a la mitad y se rompe la racha, sin vidas; esquivado, unos puntos. **Tu rayo, como en la plancha a un
+    brazo**: levantar una mano (más de 18 cm sobre donde se apoya, un tercio de segundo, con la otra apoyada) lanza un rayo
+    desde ella al que va a atacar o, si no, al más cercano (con la diana de Combate encima); con las dos arriba, no. La abeja y
+    el murciélago caen de uno; el pulpo, de dos. Al cruzar el portal, los que quedan se van. **El jefe, el dragón oriental de
+    Barras** (rojo y oro, algo más pequeño que el del cielo): en el último tramo de la partida (sin fin, cada cinco), a media
+    altura del tramo, **te corta el paso** (el mundo espera) y escupe ráfagas de tres bolas de fuego, algo abiertas; con ocho
+    rayos, derrotado («¡DRAGÓN DERROTADO!») y sigues hasta el portal. En la chuleta, «Levanta un brazo → rayo a los voladores».
   - **Sin cofres ni aterrizar: el portal de cada tramo** (pedido del usuario: «no hará falta bajar ni abrir cofres, sino
     únicamente pasar por el portal»; sustituye a aterrizar ante cada cofre): cada tramo acaba en un **portal en su muro de
     nubes**, en un sitio fijo (a un lado y a una altura distintos en cada tramo: hay que apuntar a él, con la ventana verde de

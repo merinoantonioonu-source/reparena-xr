@@ -45,7 +45,7 @@ export function flyCardOf(I: FlyCardIn): FlyCard | null {
         ? [['Brazos estirados', 'vuelas alto'], ['Baja el pecho', 'bajas (tanto como bajes)']]
         : I.flyAlt === 2
           ? [['Cada flexión', 'un aletazo: subes'], ['Abajo, quieto', 'picado']]
-          : [['Brazos estirados', 'subes'], ['Media flexión', 'recto'], ['Pecho abajo', 'bajas']];
+          : [['Brazos estirados', 'subes · a media, recto'], ['Pecho abajo', 'bajas']];
     return {
       title: 'VOLAR EN PLANCHA',
       rows: [
@@ -54,6 +54,7 @@ export function flyCardOf(I: FlyCardIn): FlyCard | null {
         ['Empujón adelante', 'una marcha más'],
         ['Atrás o cadera arriba', 'frenas (aguantando)'],
         ['De canto', 'un giro (las grietas)'],
+        ['Levanta un brazo', 'rayo a los voladores'],
       ],
     };
   }

@@ -1,0 +1,296 @@
+/**
+ * Lo que se ve y se oye de los voladores del vuelo sobre el recorrido (la lógica, `plat/fly-foes.ts`): los del catálogo (la
+ * abeja, el murciélago y el pulpo volador, con sus animaciones: vuelan, se echan atrás al atacar, se quejan al recibir y caen
+ * derribados) y el jefe, el dragón oriental de Barras (hecho por piezas: `SerpentLook`), algo más pequeño que en el cielo de
+ * Barras (allí, a 30 m; aquí, a 16); la diana de Combate en el que recibirá tu rayo; sus bolas (src/style/missile-fx.ts) y tus
+ * rayos (los de Combate, src/combat/bolt.ts), que salen de la mano que levantas.
+ *
+ * Dónde va cada uno lo dice `toRoom` (de la Travesía: del marco del vuelo al de su mundo). Hecho al empezar y reutilizado: en
+ * plena partida no se crea nada.
+ */
+import { AnimationMixer, AssetManager, Group, LoopOnce, LoopRepeat, Vector3, type AnimationAction, type Object3D, type SkinnedMesh } from '@iwsdk/core';
+import { SND } from '../../audio/sound.js';
+import { Bolts, type Lightning } from '../../combat/bolt.js';
+import { FOE_DEF } from '../../combat/foes.js';
+import { boltColor } from '../../combat/fx.js';
+import { LockLines, type LockTarget } from '../../combat/lockline.js';
+import { HOOKS } from '../../core/state.js';
+import { Missile, type MissileKind } from '../../style/missile-fx.js';
+import { warmKeep } from '../../style/warm.js';
+import { SERPENT_BOSS, SerpentLook } from '../bars/serpent-look.js';
+import { FF_KIND, type FfFoe, type FfKind, type FlyFoes } from './plat/fly-foes.js';
+
+/** Cuántos de cada volador se preparan (el jefe, uno). */
+const POOL: Record<Exclude<FfKind, 'boss'>, number> = { bee: 2, bat: 2, cthulhu: 2 };
+/** El jefe: el dragón oriental de Barras, rojo y oro, a la medida de la Travesía (la cabeza y el largo, m). */
+const BOSS_LOOK = { ...SERPENT_BOSS, hs: 2.2, len: 22, rings: 48 };
+/** Lo que escupe cada uno y el tamaño de su bola (m). */
+const BALL: Partial<Record<FfKind, { kind: MissileKind; size: number }>> = { cthulhu: { kind: 'plasma', size: 0.25 }, boss: { kind: 'fire', size: 0.4 } };
+/** Su voz (las de Combate). */
+const VOICE: Record<FfKind, string> = { bee: 'bee', bat: 'bat', cthulhu: 'cthulhu', boss: 'dragon' };
+/** Los rayos: lo que tardan en llegar (s, más la distancia a 1/`BOLT_V` s por m). */
+const BOLT_T = 0.06, BOLT_V = 60;
+
+interface Critter {
+  kind: FfKind;
+  g: Group;
+  mixer: AnimationMixer | null;
+  serp: SerpentLook | null;
+  fly: AnimationAction | null;
+  bite: AnimationAction | null;
+  hit: AnimationAction | null;
+  die: AnimationAction | null;
+  id: number;
+  spin: number;
+  lock: LockTarget & { scale: number; live: boolean };
+}
+
+export class FlyFoesLook {
+  readonly root = new Group();
+  private readonly critters: Critter[] = [];
+  private readonly missiles: Missile[] = [];
+  private readonly wasOn: boolean[] = [];
+  private readonly bolts: Bolts;
+  private readonly flying: { lt: Lightning; id: number; t: number; dur: number }[] = [];
+  private readonly lock = new LockLines();
+  private built = false;
+  private readonly v = new Vector3();
+  private readonly w = new Vector3();
+  private readonly from = new Vector3();
+
+  /** `toRoom`: dónde está en el mundo de la Travesía lo que va en `u`, `a`, `z` del vuelo. */
+  constructor(private readonly F: FlyFoes, private readonly toRoom: (u: number, a: number, z: number, out: Vector3) => Vector3) {
+    this.root.name = 'voladores-travesia';
+    for (let i = 0; i < F.shots.length; i++) {
+      const M = new Missile({ kind: 'fire', size: 0.3 });
+      this.root.add(M.group);
+      this.missiles.push(M);
+      this.wasOn.push(false);
+    }
+    this.bolts = new Bolts({ sparks: (p, n, hex) => HOOKS.sparks(p, n, hex), zap: (p) => SND.zap(p) }, 6);
+    this.root.add(this.bolts.group, this.lock.group);
+  }
+
+  /** Los voladores, en cuanto sus modelos estén cargados (¿ya?). */
+  build(): boolean {
+    if (this.built) return true;
+    for (const k of Object.keys(POOL) as (keyof typeof POOL)[]) if (!AssetManager.getGLTF(FOE_DEF[k].asset, { shared: true })) return false;
+    for (const k of Object.keys(POOL) as (keyof typeof POOL)[]) {
+      for (let i = 0; i < POOL[k]; i++) this.critters.push(this.critter(k));
+      warmKeep(AssetManager.getGLTF(FOE_DEF[k].asset)!.scene); // (uno más, para precompilarlo en el menú)
+    }
+    this.critters.push(this.serpent());
+    this.built = true;
+    return true;
+  }
+
+  private lockOf(g: Group, root: Object3D, radius: number): Critter['lock'] {
+    const lock = {
+      scale: 1,
+      live: false,
+      radius,
+      root,
+      get alive(): boolean {
+        return lock.live;
+      },
+      get lockScale(): number {
+        return lock.scale;
+      },
+      center: (out: Vector3): Vector3 => g.getWorldPosition(out),
+    };
+    return lock;
+  }
+
+  // uno del catálogo, a su tamaño, con su vuelo y sus gestos (atacar, recibir, caer)
+  private critter(kind: keyof typeof POOL): Critter {
+    const d = FOE_DEF[kind], gltf = AssetManager.getGLTF(d.asset)!, model = gltf.scene, g = new Group();
+    const S = FF_KIND[kind].size;
+    model.scale.setScalar(S / (d.h / d.k));
+    model.position.y = -S * d.ctr;
+    model.traverse((o) => {
+      const m = o as SkinnedMesh;
+      if (m.isSkinnedMesh) m.frustumCulled = false;
+    });
+    g.add(model);
+    g.visible = false;
+    this.root.add(g);
+    const mixer = new AnimationMixer(model), clip = (n: string) => gltf.animations.find((c) => c.name === n);
+    const act = (n: string, loop: boolean): AnimationAction | null => {
+      const c = clip(n);
+      if (!c) return null;
+      const A = mixer.clipAction(c);
+      if (loop) {
+        A.setLoop(LoopRepeat, Infinity);
+        A.play();
+      } else {
+        A.setLoop(LoopOnce, 1);
+        A.clampWhenFinished = true;
+      }
+      return A;
+    };
+    return { kind, g, mixer, serp: null, fly: act(d.clips.walk, true), bite: act(d.clips.attack, false), hit: act(d.clips.hit, false), die: act(d.clips.death, false), id: 0, spin: 0, lock: this.lockOf(g, model, S / 2) };
+  }
+
+  // el jefe: el dragón oriental; su cabeza es `g` (la diana va a ella) y el cuerpo lo rehace `SerpentLook` en cada fotograma
+  private serpent(): Critter {
+    const S = new SerpentLook(this.root, BOSS_LOOK), g = S.g;
+    S.visible = false;
+    warmKeep(S.body.clone());
+    return { kind: 'boss', g, mixer: null, serp: S, fly: null, bite: null, hit: null, die: null, id: 0, spin: 0, lock: this.lockOf(g, g, BOSS_LOOK.hs * 0.7) };
+  }
+
+  private gesture(C: Critter, A: AnimationAction | null): void {
+    if (!A) return;
+    A.reset().play();
+    if (C.fly) A.crossFadeFrom(C.fly, 0.12, false);
+  }
+
+  /** Lo que se ve y se oye de un suceso (`k`, del volador `id` en `u`, `a`, `z`); tu rayo sale de `hand` (la mano levantada). */
+  event(k: string, id: number, kind: FfKind | '', u: number, a: number, z: number, big: boolean, hand: Vector3 | null, eye: Vector3): void {
+    const at = this.toRoom(u, a, z, this.v);
+    const near = this.near(at, eye);
+    const C = id ? this.critters.find((c) => c.id === id) : undefined;
+    if (k === 'wind') {
+      if (C) this.gesture(C, C.bite);
+      if (kind) SND.roar(near, kind === 'boss' ? 0.8 : 1, VOICE[kind]);
+    } else if (k === 'fire' || k === 'go') SND.whoosh(near, k === 'fire' ? 'throw' : 'flyer');
+    else if (k === 'shot') {
+      // tu rayo: de la mano que levantas (sin ella, de delante de tu cara) hasta él (sin nadie, hacia delante)
+      this.from.copy(hand ?? this.w.set(eye.x, eye.y - 0.3, eye.z - 0.4));
+      const to = id ? at : this.w.set(this.from.x, this.from.y - 1, this.from.z - 12), d = this.from.distanceTo(to);
+      const lt = this.bolts.start(this.from, to, 1, boltColor(false, 1), 1.4 * (1 + d / 30));
+      this.flying.push({ lt, id, t: 0, dur: BOLT_T + d / BOLT_V });
+      SND.bolt(this.from, 1);
+    } else if (k === 'hit' || k === 'kill') {
+      if (C) this.gesture(C, k === 'kill' ? C.die : C.hit);
+      HOOKS.sparks(at, k === 'kill' ? (big ? 60 : 26) : 10, k === 'kill' ? 0xffd166 : 0x9fe8ff);
+      SND.boltHit(near, k === 'kill' ? 2 : 0);
+    }
+  }
+
+  // un sitio para oír algo lejano: a 4 m de tus ojos, hacia allí
+  private readonly nearV = new Vector3();
+  private near(at: Vector3, eye: Vector3): Vector3 {
+    const d = this.nearV.copy(at).sub(eye), m = d.length();
+    return m > 4 ? d.multiplyScalar(4 / m).add(eye) : this.nearV.copy(at);
+  }
+
+  /** Un fotograma: dónde está cada uno, sus bolas, tus rayos y la diana; `you`: dónde vas (m, en el marco del vuelo). */
+  step(dt: number, show: boolean, eye: Vector3, youU: number, youA: number): void {
+    this.root.visible = show;
+    if (!this.built) return;
+    const F = this.F;
+    // (los que ya no vuelan, libres)
+    for (const C of this.critters)
+      if (C.id && !F.foes.some((f) => f.id === C.id && f.st !== 'off')) {
+        C.id = 0;
+        C.g.visible = false;
+        if (C.serp) C.serp.visible = false;
+      }
+    const you = this.toRoom(youU, youA, 0, this.w);
+    const ex = you.x, ey = you.y, ez = you.z;
+    for (const f of F.foes) {
+      if (f.st === 'off') continue;
+      let C = this.critters.find((c) => c.id === f.id);
+      if (!C) {
+        C = this.critters.find((c) => !c.id && c.kind === f.kind);
+        if (!C) continue;
+        C.id = f.id;
+        C.spin = 0;
+        C.fly?.reset().play();
+        if (C.serp) {
+          this.toRoom(f.u, f.a, f.z, C.g.position);
+          C.serp.reset(ex, ey, ez);
+        }
+      }
+      C.g.visible = true;
+      C.mixer?.update(dt);
+      this.toRoom(f.u, f.a, f.z, C.g.position);
+      const lx = ex - C.g.position.x, ly = ey - C.g.position.y, lz = ez - C.g.position.z;
+      if (C.serp) {
+        // la cabeza, hacia ti; el cuerpo la sigue serpenteando, estirado hacia delante (te mira de frente)
+        C.g.rotation.set(-Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(lx, lz), f.st === 'fall' ? (C.spin += dt * 2) : 0, 'YXZ');
+        C.serp.visible = true;
+        C.serp.flash(f.flash > 0 ? Math.min(1, f.flash * 5) : 0);
+        C.serp.update(dt, ex, ey, ez, 0, -1, f.st === 'wind' || f.salvo > 0 ? 1 : 0);
+        continue;
+      }
+      C.g.rotation.set(0, Math.atan2(lx, lz), 0);
+      if (f.st === 'fall') {
+        C.spin += dt * 5;
+        C.g.rotation.z = C.spin;
+      }
+    }
+    this.stepShots(dt, eye, youU, youA);
+    this.stepBolts(dt, eye);
+    this.stepLock(dt, eye);
+  }
+
+  // sus bolas: vuelan y, al acabar, estallan delante de ti (si te dan) o siguen de largo
+  private stepShots(dt: number, eye: Vector3, youU: number, youA: number): void {
+    const F = this.F;
+    for (let i = 0; i < F.shots.length; i++) {
+      const S = F.shots[i], M = this.missiles[i];
+      M.update(dt);
+      if (S.on) {
+        if (!this.wasOn[i]) M.setLook(BALL[F.foes.find((f) => f.id === S.from)?.kind ?? 'boss'] ?? BALL.boss!);
+        M.fly(this.toRoom(S.u, S.a, S.z, this.v), dt, eye);
+      } else if (this.wasOn[i]) {
+        // (te ha dado si acabó donde estás: estalla delante, a más de un metro; si no, sigue de largo)
+        if (Math.hypot(S.tu - youU, S.ta - youA) < 1.1) M.hit(this.v.set(eye.x, eye.y - 0.4, eye.z - 1.3), S.big);
+        else M.coast(0.4);
+      }
+      this.wasOn[i] = S.on;
+    }
+  }
+
+  // tus rayos en camino: la cabeza sigue al blanco (que se mueve)
+  private stepBolts(dt: number, eye: Vector3): void {
+    for (let i = this.flying.length - 1; i >= 0; i--) {
+      const B = this.flying[i];
+      B.t += dt;
+      const f = B.id ? this.F.foes.find((q) => q.id === B.id && q.st !== 'off') : null;
+      if (f) this.toRoom(f.u, f.a, f.z, B.lt.to);
+      const k = Math.min(1, B.t / B.dur);
+      B.lt.k = Math.max(B.lt.k, k);
+      if (k < 1) continue;
+      B.lt.arrive();
+      this.flying.splice(i, 1);
+    }
+    this.bolts.update(dt, eye);
+  }
+
+  // la diana (la de Combate) en el que recibirá tu rayo: el que va a atacar o, si no, el más cercano
+  private stepLock(dt: number, eye: Vector3): void {
+    for (const C of this.critters) C.lock.live = false;
+    let best: FfFoe | null = null, bk = Infinity;
+    for (const f of this.F.foes) {
+      if (f.st === 'off' || f.st === 'fall' || f.st === 'leave' || f.z > 40) continue;
+      const k = (f.st === 'wind' || f.st === 'go' ? 0 : 100) + f.z;
+      if (k < bk) {
+        bk = k;
+        best = f;
+      }
+    }
+    const b = best, C = b && this.critters.find((c) => c.id === b.id);
+    if (C) {
+      C.lock.live = true;
+      C.lock.scale = Math.min(6, Math.max(1, C.g.getWorldPosition(this.v).distanceTo(eye) / 5));
+      this.lock.show(C.lock);
+    }
+    this.lock.step(dt, eye);
+  }
+
+  /** Al acabar la ronda: nadie, sin bolas ni rayos. */
+  clear(): void {
+    for (const C of this.critters) {
+      C.id = 0;
+      C.g.visible = false;
+      if (C.serp) C.serp.visible = false;
+    }
+    for (const M of this.missiles) M.stop();
+    this.wasOn.fill(false);
+    this.flying.length = 0;
+    this.bolts.clear();
+  }
+}
