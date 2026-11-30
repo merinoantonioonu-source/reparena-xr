@@ -5,14 +5,17 @@
  * Barras (allí, a 30 m; aquí, a 16); la diana de Combate en el que recibirá tu rayo; sus bolas (src/style/missile-fx.ts) y tus
  * rayos (los de Combate, src/combat/bolt.ts), que salen de la mano que levantas.
  *
- * Dónde va cada uno lo dice `toRoom` (de la Travesía: del marco del vuelo al de su mundo). Hecho al empezar y reutilizado: en
- * plena partida no se crea nada.
+ * Dónde va cada uno lo dice `toRoom` (de la Travesía: del marco del vuelo al de su mundo, que volando baja y se ladea). Los
+ * voladores van en ese mundo (`root`); la diana, las cuentas de vida, tus rayos y sus bolas, en la sala (`fx` y `life`), como
+ * en la plancha a un brazo de Combate: el usuario veía la diana descolocada y el rayo lejos de su mano cuando iban en el mundo
+ * de la Travesía, que volando está unos metros más abajo. Hecho al empezar y reutilizado: en plena partida no se crea nada.
  */
-import { AnimationMixer, AssetManager, Group, LoopOnce, LoopRepeat, Vector3, type AnimationAction, type Object3D, type SkinnedMesh } from '@iwsdk/core';
+import { AnimationMixer, AssetManager, Group, LoopOnce, LoopRepeat, Vector3, type AnimationAction, type Object3D, type SkinnedMesh, type WebGLRenderer } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { Bolts, type Lightning } from '../../combat/bolt.js';
 import { FOE_DEF } from '../../combat/foes.js';
 import { boltColor } from '../../combat/fx.js';
+import { LifeBeads } from '../../combat/life.js';
 import { LockLines, type LockTarget } from '../../combat/lockline.js';
 import { HOOKS } from '../../core/state.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
@@ -46,7 +49,11 @@ interface Critter {
 }
 
 export class FlyFoesLook {
+  /** Los voladores (en el mundo de la Travesía). */
   readonly root = new Group();
+  /** Lo que va en la sala: la diana, tus rayos y sus bolas; y las cuentas de vida (las de Combate). */
+  readonly fx = new Group();
+  readonly life = new LifeBeads();
   private readonly critters: Critter[] = [];
   private readonly missiles: Missile[] = [];
   private readonly wasOn: boolean[] = [];
@@ -58,17 +65,23 @@ export class FlyFoesLook {
   private readonly w = new Vector3();
   private readonly from = new Vector3();
 
-  /** `toRoom`: dónde está en el mundo de la Travesía lo que va en `u`, `a`, `z` del vuelo. */
-  constructor(private readonly F: FlyFoes, private readonly toRoom: (u: number, a: number, z: number, out: Vector3) => Vector3) {
+  /** `toRoom`: dónde está en el mundo de la Travesía (`space`) lo que va en `u`, `a`, `z` del vuelo. */
+  constructor(private readonly F: FlyFoes, private readonly toRoom: (u: number, a: number, z: number, out: Vector3) => Vector3, private readonly space: Object3D) {
     this.root.name = 'voladores-travesia';
+    this.fx.name = 'voladores-travesia-fx';
     for (let i = 0; i < F.shots.length; i++) {
       const M = new Missile({ kind: 'fire', size: 0.3 });
-      this.root.add(M.group);
+      this.fx.add(M.group);
       this.missiles.push(M);
       this.wasOn.push(false);
     }
     this.bolts = new Bolts({ sparks: (p, n, hex) => HOOKS.sparks(p, n, hex), zap: (p) => SND.zap(p) }, 6);
-    this.root.add(this.bolts.group, this.lock.group);
+    this.fx.add(this.bolts.group, this.lock.group);
+  }
+
+  /** Lo de `u`, `a`, `z` del vuelo, en la sala. */
+  private toWorld(u: number, a: number, z: number, out: Vector3): Vector3 {
+    return this.space.localToWorld(this.toRoom(u, a, z, out));
   }
 
   /** Los voladores, en cuanto sus modelos estén cargados (¿ya?). */
@@ -147,9 +160,10 @@ export class FlyFoesLook {
 
   /** Lo que se ve y se oye de un suceso (`k`, del volador `id` en `u`, `a`, `z`); tu rayo sale de `hand` (la mano levantada). */
   event(k: string, id: number, kind: FfKind | '', u: number, a: number, z: number, big: boolean, hand: Vector3 | null, eye: Vector3): void {
-    const at = this.toRoom(u, a, z, this.v);
-    const near = this.near(at, eye);
+    this.space.updateWorldMatrix(true, false);
     const C = id ? this.critters.find((c) => c.id === id) : undefined;
+    const at = C?.g.visible ? C.g.getWorldPosition(this.v) : this.toWorld(u, a, z, this.v);
+    const near = this.near(at, eye);
     if (k === 'wind') {
       if (C) this.gesture(C, C.bite);
       if (kind) SND.roar(near, kind === 'boss' ? 0.8 : 1, VOICE[kind]);
@@ -158,8 +172,10 @@ export class FlyFoesLook {
       // tu rayo: de la mano que levantas (sin ella, de delante de tu cara) hasta él (sin nadie, hacia delante)
       this.from.copy(hand ?? this.w.set(eye.x, eye.y - 0.3, eye.z - 0.4));
       const to = id ? at : this.w.set(this.from.x, this.from.y - 1, this.from.z - 12), d = this.from.distanceTo(to);
-      const lt = this.bolts.start(this.from, to, 1, boltColor(false, 1), 1.4 * (1 + d / 30));
+      // (como el de Combate: el fogonazo en la mano y el rayo que sigue al blanco hasta alcanzarlo)
+      const col = boltColor(false, 1), lt = this.bolts.start(this.from, to, 1, col, 1 + d / 40);
       this.flying.push({ lt, id, t: 0, dur: BOLT_T + d / BOLT_V });
+      HOOKS.sparks(this.from, 8, col);
       SND.bolt(this.from, 1);
     } else if (k === 'hit' || k === 'kill') {
       if (C) this.gesture(C, k === 'kill' ? C.die : C.hit);
@@ -175,10 +191,20 @@ export class FlyFoesLook {
     return m > 4 ? d.multiplyScalar(4 / m).add(eye) : this.nearV.copy(at);
   }
 
-  /** Un fotograma: dónde está cada uno, sus bolas, tus rayos y la diana; `you`: dónde vas (m, en el marco del vuelo). */
-  step(dt: number, show: boolean, eye: Vector3, youU: number, youA: number): void {
-    this.root.visible = show;
-    if (!this.built) return;
+  /** Un fotograma: dónde está cada uno, sus bolas, tus rayos, la diana y sus cuentas de vida; `you`: dónde vas (m, en el
+   * marco del vuelo). */
+  step(dt: number, show: boolean, eye: Vector3, youU: number, youA: number, renderer: WebGLRenderer): void {
+    this.root.visible = this.fx.visible = show;
+    this.life.points.visible = show && this.life.points.visible;
+    if (!this.built || !show) {
+      if (this.built) {
+        this.life.begin();
+        this.life.end(dt, eye, renderer);
+        this.life.points.visible = false;
+      }
+      return;
+    }
+    this.space.updateWorldMatrix(true, false);
     const F = this.F;
     // (los que ya no vuelan, libres)
     for (const C of this.critters)
@@ -224,6 +250,17 @@ export class FlyFoesLook {
     this.stepShots(dt, eye, youU, youA);
     this.stepBolts(dt, eye);
     this.stepLock(dt, eye);
+    // las cuentas de vida (las de Combate): encima de cada uno, una bolita por rayo que le queda
+    this.life.begin();
+    for (const f of F.foes) {
+      if (f.st === 'off' || f.st === 'fall' || f.st === 'leave') continue;
+      const C = this.critters.find((c) => c.id === f.id);
+      if (!C) continue;
+      // (más grandes cuanto más lejos, como la diana: a 10 m, las de 6,5 cm de Combate eran un punto)
+      const p = C.g.getWorldPosition(this.w), top = C.serp ? BOSS_LOOK.hs * 0.9 : FF_KIND[f.kind].size * 0.75, k = Math.min(5, Math.max(1, p.distanceTo(eye) / 4));
+      this.life.add(f, p.x, p.y + top, p.z, f.hp, f.hpMax, k);
+    }
+    this.life.end(dt, eye, renderer);
   }
 
   // sus bolas: vuelan y, al acabar, estallan delante de ti (si te dan) o siguen de largo
@@ -234,7 +271,7 @@ export class FlyFoesLook {
       M.update(dt);
       if (S.on) {
         if (!this.wasOn[i]) M.setLook(BALL[F.foes.find((f) => f.id === S.from)?.kind ?? 'boss'] ?? BALL.boss!);
-        M.fly(this.toRoom(S.u, S.a, S.z, this.v), dt, eye);
+        M.fly(this.toWorld(S.u, S.a, S.z, this.v), dt, eye);
       } else if (this.wasOn[i]) {
         // (te ha dado si acabó donde estás: estalla delante, a más de un metro; si no, sigue de largo)
         if (Math.hypot(S.tu - youU, S.ta - youA) < 1.1) M.hit(this.v.set(eye.x, eye.y - 0.4, eye.z - 1.3), S.big);
@@ -249,8 +286,8 @@ export class FlyFoesLook {
     for (let i = this.flying.length - 1; i >= 0; i--) {
       const B = this.flying[i];
       B.t += dt;
-      const f = B.id ? this.F.foes.find((q) => q.id === B.id && q.st !== 'off') : null;
-      if (f) this.toRoom(f.u, f.a, f.z, B.lt.to);
+      const C = B.id ? this.critters.find((c) => c.id === B.id && c.g.visible) : null;
+      if (C) C.g.getWorldPosition(B.lt.to);
       const k = Math.min(1, B.t / B.dur);
       B.lt.k = Math.max(B.lt.k, k);
       if (k < 1) continue;
@@ -289,6 +326,8 @@ export class FlyFoesLook {
       if (C.serp) C.serp.visible = false;
     }
     for (const M of this.missiles) M.stop();
+    this.life.begin();
+    this.life.points.visible = false;
     this.wasOn.fill(false);
     this.flying.length = 0;
     this.bolts.clear();
