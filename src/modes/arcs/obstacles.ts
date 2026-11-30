@@ -299,6 +299,27 @@ export interface OrbOutcome {
 
 export type OrbBand = 'high' | 'mid' | 'low';
 
+/**
+ * ¿Cabe un orbe que te llegará en `tOrb` s? (Pedido del usuario: «a veces los orbes aparecen donde es imposible tocarlos,
+ * sobre una de las rejas o de los láseres, cuando hay que estar agachado»; RepArena lo sacaba a medio camino entre dos arcos
+ * sin mirar nada más, y con el arco de plancha más lento, los láseres o las cuchillas, a veces llegaba a la vez que uno.) Solo
+ * si nada de lo que viene (`hz`: dónde está y a qué velocidad) te llega `safe` s antes ni después que él, ni lo que acaba de
+ * pasar te tiene aún echado o agachado, y si el siguiente arco (sale dentro de `nextIn` s; −1, ninguno: el orbe llegaría con
+ * la oleada ya acabada) no le pisa los talones. Lógica pura, con pruebas en `tests/unit/arcs-orbs.test.ts`.
+ */
+// (0,75 s a cada lado: para ponerse de pie tras agacharse o volver al centro; con 1 s, en los rangos altos —un arco cada
+// menos de 2 s— no habría salido ninguno)
+export const ORB_SAFE = 0.75;
+export function orbFits(tOrb: number, hz: readonly { z: number; speed: number }[], headZ: number, nextIn: number, safe = ORB_SAFE): boolean {
+  if (nextIn < 0 || nextIn < safe) return false;
+  for (const h of hz) {
+    const t = (headZ - h.z) / Math.max(0.1, h.speed);
+    if (t < -safe) continue; // (pasó hace rato)
+    if (Math.abs(t - tOrb) < safe) return false;
+  }
+  return true;
+}
+
 export class ArcOrbCore {
   alive = true;
   band: OrbBand;

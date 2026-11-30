@@ -21,7 +21,7 @@ import { warmKeep } from '../../style/warm.js';
 import { createLaser, createMace, createOrb, createWalls, type LaserParts, type MaceParts, type OrbParts, type WallsParts } from '../../scene-assets/arc-extras.scene-asset.js';
 import { ArcCore, arxHard, arxSpeed, type ArcOutcome } from './arc.js';
 import { HEAD_TOP, type ArcsEnv } from './env.js';
-import { ArcObsCore, ArcOrbCore, type ObsOutcome } from './obstacles.js';
+import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './obstacles.js';
 import { BladeCore, bladeMix, type BladeKind } from './blades.js';
 import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
@@ -93,6 +93,9 @@ export class ArcsSystem extends createSystem({}) {
   private blades: BladeEntry[] = [];
   private throwers: Thrower[] | null = null;
   private orbs: OrbEntry[] = [];
+  /** Lo que lleva esperando el orbe que toca a que haya hueco (s) y lo que mira dónde va cada cosa (reutilizado). */
+  private orbWait = 0;
+  private readonly hz: { z: number; speed: number }[] = [];
   private queue: ArcSpec[] = [];
   private spawnT = 0;
   private spawnInterval = 5;
@@ -256,6 +259,8 @@ export class ArcsSystem extends createSystem({}) {
       this.jumpFast = this.vy > 0.6 ? 0 : this.jumpFast + dt;
     }
     if (!live) {
+      // (la ronda ha acabado: los orbes que quedaban, fuera; ya no se podrían coger)
+      if (this.orbs.length) this.dropOrbs();
       this.track.grp.visible = false;
       if (this.throwers) for (const T of this.throwers) T.root.visible = false;
       return;
@@ -289,7 +294,9 @@ export class ArcsSystem extends createSystem({}) {
     const frame: ArxFrame = { play, winOpen: GAME.between && false, speed: arxSpeed(this.env, this.arx), score: GAME.score, beatNow: BEAT.now() };
     const out = arxStep(this.arx, this.env, dt, frame);
     if (out.event) this.apply(out.event);
-    if (out.spawnOrb) this.addOrb();
+    if (out.spawnOrb) this.tryOrb(dt);
+    // (entre oleadas no se coge nada: los que quedaban se esfuman)
+    if (!play && this.orbs.length) this.dropOrbs();
     this.stepOrbs(dt, play);
     this.stepFever(dt);
     this.stepTrack(dt, play);
@@ -561,6 +568,36 @@ export class ArcsSystem extends createSystem({}) {
   }
 
   // ---------------------------------------------------------------- los orbes
+
+  /** Toca un orbe: solo si llega en un hueco de verdad (`orbFits`): ni encima de un arco, un láser, una reja o una cuchilla,
+   * ni con la oleada acabada. Si no cabe ahora, espera (al siguiente pulso, con música) hasta `ORB_SAFE` s y, si no, se pierde. */
+  private tryOrb(dt: number): void {
+    const speed = arxSpeed(this.env, this.arx), headZ = this.env.head.z, z0 = -this.env.arenaDepth + 0.9;
+    const H = this.hz;
+    H.length = 0;
+    for (const e of this.arcs) H.push(e.arc);
+    for (const e of this.obstacles) H.push(e.obs);
+    for (const e of this.blades) H.push(e.blade);
+    // (el siguiente arco sale dentro de `spawnT` s; sin cola, la oleada se acaba con el último que ya va de camino)
+    const nextIn = this.queue.length ? Math.max(0, this.spawnT) : -1;
+    if (orbFits((headZ - z0) / Math.max(0.1, speed), H, headZ, nextIn)) {
+      this.orbWait = 0;
+      this.addOrb();
+      return;
+    }
+    this.orbWait += dt;
+    if (nextIn >= 0 && this.orbWait < ORB_SAFE) this.arx.orbT = 1e-4; // (otra vez en cuanto haya hueco)
+    else this.orbWait = 0;
+  }
+
+  // los orbes que quedan, fuera: se esfuman con unas chispas
+  private dropOrbs(): void {
+    for (const e of this.orbs) {
+      HOOKS.sparks(this.tmp.set(e.orb.at.x, e.orb.at.y, e.orb.at.z), 8, 0xffd166);
+      this.freeOrb(e);
+    }
+    this.orbs.length = 0;
+  }
 
   private addOrb(): void {
     const orb = new ArcOrbCore(this.env, arxSpeed(this.env, this.arx)), parts = createOrb();
