@@ -731,3 +731,24 @@ describe('sin acelerones ni parones que no pidas (caja negra del usuario)', () =
     expect(vmax).toBeLessThan(v0 * 1.1);
   });
 });
+
+describe('responsivo como sobre el mapa (pedido del usuario: «ni a los lados ni al subir y bajar»)', () => {
+  it('escorado del todo, en medio segundo ya vas de lado a más de 3 m/s y en un segundo has cruzado más de 2 m', () => {
+    const g = new Glider();
+    run(g, 0.5, IN({ side: 0.3 }));
+    expect(g.vU).toBeGreaterThan(3);
+    run(g, 0.5, IN({ side: 0.3 }));
+    expect(g.u).toBeGreaterThan(2);
+    // (y al volver al centro se para pronto: en medio segundo, casi quieto)
+    run(g, 0.5, IN({ side: 0 }));
+    expect(Math.abs(g.vU)).toBeLessThan(0.5);
+  });
+  it('con media flexión: los brazos estirados suben más de 2,5 m en un segundo y el pecho abajo baja más de 3', () => {
+    const M = { model: 'mid' as const, depth: 0.13 };
+    const up = new Glider(), dn = new Glider();
+    run(up, 1, IN({ ...M, down: 0 }));
+    run(dn, 1, IN({ ...M, down: 0.13 }));
+    expect(up.alt - FLY.alt0).toBeGreaterThan(2.5);
+    expect(FLY.alt0 - dn.alt).toBeGreaterThan(3);
+  });
+});

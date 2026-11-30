@@ -199,7 +199,7 @@ No las cambies sin preguntarle.
     respecto a un centro que no se mueve en el aire. **De lado, como sobre el mapa** (elegido por el usuario: «la mecánica
     del vuelo es distinta a la de los mapas: una ligerísima inclinación hacia izquierda o derecha hace que el vuelo cambie
     bruscamente»; antes, «tanto te escoras, tanto te apartas»): lo que te escoras es **lo deprisa que te deslizas** a ese
-    lado (una escora pequeña, un desliz lento; del todo, unos 2 m/s) y, al volver al centro, **te quedas donde estás**; el
+    lado (una escora pequeña, un desliz lento; del todo, unos 4,5 m/s) y, al volver al centro, **te quedas donde estás**; el
     mundo se desplaza a tu lado. **La mitad de inercia** (pedido del usuario: «reducir al menos un 50 % la inercia… dificulta
     mucho el vuelo»): de lado, al subir y al bajar, todo responde el doble de pronto. **Sin sacudidas** (pedido del usuario: costaba alinearse con las frutas): lo que pide la cabeza se suaviza y el vuelo
     arranca y frena suave, a los lados y al subir y bajar; las frutas del aire, algo más fáciles de coger. **Con inercia**
@@ -210,12 +210,21 @@ No las cambies sin preguntarle.
     gesto (hasta un 60 % más vivo; con el triple de antes, cada gesto era un latigazo). **En curvas, como sobre el mapa**
     (pedido del usuario: «va como en líneas rectas, a saltos, en vez de suave como con mapas»): el desliz no da quiebros (traza
     curvas, como un ala; lo rápido de la cabeza ya no lo acelera de golpe), cerca del borde del recorrido frena poco a poco en
-    vez de pararse en seco, y **el horizonte se ladea** con lo que te deslizas (unos 7°, girando alrededor de tus ojos, como
+    vez de pararse en seco, y **el horizonte se ladea** con lo que te deslizas (unos 9°, girando alrededor de tus ojos, como
     al virar sobre el mapa; «Volando: ladearse al virar» lo quita si marea). **Suave cerca del centro** (corregido por el usuario:
     «hipersensible»): 2,5 cm sin efecto y del todo a un lado con lo que diga «Vuelo: recorrido de lado» (15 cm de serie, de 8
     a 30: más, menos sensible); el asistente lo cambia a tu gusto. **La sensibilidad de cada eje, en los ajustes** (pedido del
     usuario como desarrollador): «Vuelo: recorrido de lado», «Vuelo: recorrido para bajar» (13 cm de serie), «Vuelo: recorrido
     para subir» (la pica, 18 cm), «Vuelo: fuerza del aletazo» (100 %) y «Vuelo: velocidad al subir y bajar» (100 %).
+    **Tan vivo como sobre el mapa** (pedido del usuario: «no es tan responsivo como en el caso de los mapas, ni a los lados ni
+    al subir y bajar»; «Avance solo» no tiene que ver: solo cambia lo que avanzas): de lado, el doble de deprisa (escorado del
+    todo, a más de 3 m/s en medio segundo) y con menos inercia; el sitio de lado, de 2,4 a 3 m por cada lado; el horizonte se
+    ladea algo más al deslizarte (unos 9°, como sobre el mapa); y subir y bajar, casi el doble de deprisa (con los brazos
+    estirados, más de 2,5 m en un segundo; con el pecho abajo, más de 3), con poco más de media inercia.
+    **Estelas de vapor** (pedido del usuario: «para darle sensación de velocidad… una muy tenue estela como de vapor blanco,
+    como el que dejan los aviones»): volando sobre el recorrido, hilos blancos muy tenues pasan a tu alrededor (por delante,
+    arriba, abajo y a los lados; nunca a menos de 1,6 m de la cabeza), nacen lejos y corren a la velocidad del vuelo, más
+    visibles cuanto más deprisa vas. Sustituyen, volando, a las estelas verdes del turbo.
     **La altura, con media flexión** (elegido por el usuario entre tres: la reglilla de altura no respondía a la cabeza con el
     aleteo): **aguantando a media flexión vuelas recto**; con los brazos estirados (la cabeza arriba), **subes**; con el pecho
     más abajo de la mitad, **bajas**, más deprisa cuanto más lejos (la mitad, la de «Vuelo: recorrido para bajar»). Al
@@ -272,7 +281,8 @@ No las cambies sin preguntarle.
     **puentes** de roca (picar para pasar por debajo), **grietas** en una pared de roca (de canto, por la raja; **de canto, el
     vuelo sigue recto**: corregido por el usuario, «al ponerme de canto la cabeza siempre se desplaza y nunca se mantiene la
     trayectoria recta»: mientras ladeas la cabeza y un instante después, no te deslizas de lado), **corrientes
-    de aire** (te suben sin aletear) y **frutas en fila**. Las columnas, los puentes y las grietas, si fallas: frenas a la mitad
+    de aire** (te suben sin aletear; **una columna de luz turquesa en espiral**, como las térmicas del parapente, de 12 m a lo
+    largo del camino: antes eran remolinos de polvo blanco que, de lejos, el usuario veía como «humaradas» sin sentido) y **frutas en fila**. Las columnas, los puentes y las grietas, si fallas: frenas a la mitad
     y se rompe la racha, sin vidas; los aros, las corrientes y las frutas son premios. Sin jefe ni barriles.
   - **Aterrizas tú** (pedido del usuario: el juego tomaba el control demasiado pronto y te bajaba a la pasarela): ante cada
     cofre, un **marco verde tumbado en la pasarela** marca dónde posarte (corregido por el usuario: a ras de la hierba

@@ -11,7 +11,7 @@
  * (el aro va por encima). Los mapas, sin el estilo cómic ni niebla (son fotos de verdad), con solo el cielo alrededor
  * (`MAPVIEW`: lo pone EnvSystem, más oscuro cuanto más alto) y con sus créditos de Google a la vista (lo exigen).
  */
-import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
 import type { Material, PerspectiveCamera, WebGLRenderer } from '@iwsdk/core';
 // (el descompresor de los modelos de Google: el mismo paquete de Three que reexporta IWSDK —IWSDK lo importa igual—)
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -26,6 +26,7 @@ import { head } from '../../../input/hand-model.js';
 import { haptic } from '../../../input/hand-system.js';
 import { FLY } from '../plat/fly.js';
 import { TrekSystem } from '../trek-system.js';
+import { thermalTexture } from '../thermal-tex.js';
 import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, setMapLast } from './map-key.js';
 import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
 import { DETAIL, fallDist, farFactor, MEM, nearRelax, squeezeFar, squeezeNear, squeezeStep } from './map-detail.js';
@@ -65,28 +66,6 @@ const AX_Y = new Vector3(0, 1, 0), AX_Z = new Vector3(0, 0, 1);
 /** La flecha al aro que viene: desde cuánto de lado sale y hasta cuánto se queda (rad), lo adelante que va (m por delante de
  * ti, en el suelo) y su tamaño (× el de antes). Los créditos del mapa: lo atrás que van (m hacia los pies) y su tamaño. */
 const ARROW_ON = 0.6, ARROW_OFF = 0.35, ARROW_AT = 1.1, ARROW_K = 0.5, CREDITS_AT = 0.5, CREDITS_K = 0.5;
-
-/** La textura de una térmica: franjas en diagonal (al girar la columna, suben en espiral) que se apagan hacia arriba. */
-function thermalTexture(): CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = 128;
-  cv.height = 256;
-  const g = cv.getContext('2d')!;
-  g.clearRect(0, 0, 128, 256);
-  for (let y = 0; y < 256; y++) {
-    const fade = Math.pow(y / 255, 1.4); // (arriba del lienzo es lo alto de la columna: se desvanece)
-    for (let k = 0; k < 4; k++) {
-      const x = ((y * 0.5 + k * 32) % 128 + 128) % 128;
-      g.fillStyle = `rgba(255,255,255,${(0.75 * fade).toFixed(3)})`;
-      g.fillRect(x, y, 9, 1);
-    }
-    g.fillStyle = `rgba(255,255,255,${(0.12 * fade).toFixed(3)})`;
-    g.fillRect(0, y, 128, 1);
-  }
-  const t = new CanvasTexture(cv);
-  t.wrapS = RepeatWrapping;
-  return t;
-}
 
 /** La sombra de la vela: su silueta en arco, blanda. */
 function wingShadowTexture(): CanvasTexture {

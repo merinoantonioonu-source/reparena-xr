@@ -12,7 +12,7 @@
  * vista (de 20 m detrás a 88 m delante), sin crear objetos. La partida (GameSystem) lo engancha como Arcos: `begin`,
  * `startWave`, `waveLeft`, `rep`, `hud`, `end` y `clear`.
  */
-import { AdditiveBlending, BackSide, BufferAttribute, DoubleSide, ShaderMaterial, SphereGeometry, TorusGeometry, CircleGeometry, AnimationMixer, AssetManager, BoxGeometry, CanvasTexture, Color, createSystem, DataTexture, DomeTexture, Euler, Group, InstancedMesh, LinearFilter, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RGBAFormat, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, BackSide, BufferAttribute, DoubleSide, ShaderMaterial, SphereGeometry, TorusGeometry, CircleGeometry, AnimationMixer, AssetManager, BoxGeometry, CanvasTexture, Color, createSystem, CylinderGeometry, DataTexture, DomeTexture, Euler, Group, InstancedMesh, LinearFilter, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RGBAFormat, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
 import { bodyDir, headRoll } from '../../input/body-dir.js';
 import { FB } from '../../core/flybox.js';
 import { FlyLook } from './fly-look.js';
@@ -29,6 +29,8 @@ import { FLY as GLIDE } from './plat/fly.js';
 import { haptic } from '../../input/hand-system.js';
 import { hands, head, headFwd, type Hand } from '../../input/hand-model.js';
 import { Wings } from './wings.js';
+import { Vapor } from './vapor.js';
+import { thermalTexture } from './thermal-tex.js';
 import { CloudSea } from './cloud-sea.js';
 import { Sea } from './sea.js';
 import { groundTexture, kitParts, type Part } from '../../env/scenery.js';
@@ -40,7 +42,7 @@ import { TREK_BIOMES, TREK_CH } from './path.js';
 import { SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
 import { PORTAL_AT, tramoBiome, tramoDeco, worldEnd, worldStart, WORLDS, type FloorStyle } from './plat/worlds.js';
 import { Runner, TREASURE_KEYS, tramoLen, type PlatEnd } from './plat/runner.js';
-import { PAW_U, RING_R, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, FOE_WALK, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos } from './plat/types.js';
+import { PAW_U, RING_R, UPDRAFT_W, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, FOE_WALK, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos } from './plat/types.js';
 
 /** Lo que se pinta por detrás de ti (m) y lo que más se ve por delante (m, entre la niebla). */
 const BACK = 20, AHEAD = PLAT_SEE + 8;
@@ -277,6 +279,11 @@ export class TrekSystem extends createSystem({}) {
   private readonly shotFx: BossShotFx = { on: false, shot: 'high', from: new Vector3(), to: new Vector3(), t: 0, wind: 1, dur: 1 };
   /** Las estelas del turbo y las alas de planear. */
   private wind!: InstancedMesh;
+  /** Las estelas de vapor del vuelo (van contigo, en la habitación). */
+  private vapor!: Vapor;
+  /** Las corrientes de aire del vuelo: columnas de luz en espiral (unas pocas, reutilizadas) y su textura (sube). */
+  private readonly flyCols: Mesh[] = [];
+  private colTex!: CanvasTexture;
   private wings!: Wings;
   /** El mar de nubes bajo el risco y las islas (el vacío). */
   private sea!: CloudSea;
@@ -413,6 +420,9 @@ export class TrekSystem extends createSystem({}) {
     this.wind.userData.noInk = true;
     for (let i = 0; i < WIND_N; i++) this.winds.push({ x: (Math.random() < 0.5 ? 1 : -1) * (0.7 + 2.5 * Math.random()), y: 0.15 + 2.45 * Math.random(), z: -14 + 18 * Math.random(), l: 0.8 + 1.4 * Math.random(), k: 0.7 + 0.6 * Math.random() });
     this.world.createTransformEntity(this.wind);
+    this.vapor = new Vapor();
+    this.world.createTransformEntity(this.vapor.mesh);
+    warmKeep(new InstancedMesh(this.vapor.mesh.geometry, this.vapor.mesh.material, 1));
     // las alas de luz al planear (en la arena, junto a tus brazos)
     this.wings = new Wings();
     this.world.createTransformEntity(this.wings.group);
@@ -579,6 +589,20 @@ export class TrekSystem extends createSystem({}) {
       this.flyRings.push(m);
     }
     warmKeep(new Mesh(flyGeo, flyMat));
+    // las corrientes de aire: una columna de luz turquesa en espiral que sube (como las térmicas del parapente; antes, unos
+    // remolinos de polvo blanco que, de lejos, parecían humaredas)
+    this.colTex = thermalTexture();
+    const colGeo = new CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0);
+    const colMat = new MeshBasicMaterial({ map: this.colTex, color: 0x9fffe8, transparent: true, opacity: 0.42, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: DoubleSide });
+    for (let i = 0; i < 3; i++) {
+      const m = new Mesh(colGeo, colMat);
+      m.userData.noInk = true;
+      m.renderOrder = 6;
+      m.visible = false;
+      this.root.add(m);
+      this.flyCols.push(m);
+    }
+    warmKeep(new Mesh(colGeo, colMat));
     for (let i = 0; i < 3; i++) {
       const m = new Mesh(flyGeo, flyMat.clone());
       m.userData.noInk = true;
@@ -869,6 +893,7 @@ export class TrekSystem extends createSystem({}) {
     this.pano = TREK_BIOMES[0].pano;
     this.wind.visible = false;
     (this.wind.material as MeshBasicMaterial).opacity = 0; // (al volver, sin estelas que se apagan)
+    this.vapor.hide();
     if (this.flyLook) this.flyLook.inRoom.visible = false; // (las reglillas del vuelo van en la habitación)
   }
 
@@ -1258,7 +1283,7 @@ export class TrekSystem extends createSystem({}) {
    * (remolinos de polvo claro que suben). */
   private drawFly(lite: boolean): void {
     const R = this.runner;
-    let ri = 0;
+    let ri = 0, ci = 0;
     if (R.fly && !lite)
       for (const p of R.live) {
         if (p.k === 'ring' && !p.judged && ri < this.flyRings.length) {
@@ -1267,13 +1292,22 @@ export class TrekSystem extends createSystem({}) {
           g.rotation.set(0, ry, this.clock * 0.6);
           (g.material as MeshBasicMaterial).opacity = 0.75 + 0.2 * Math.sin(this.clock * 4 + p.id);
           g.visible = true;
-        } else if (p.k === 'updraft' && !p.judged && !GAME.paused && Math.random() < 0.5) {
-          // (la corriente: remolinos claros que suben por ella)
-          const at = this.world3({ s: p.at + Math.random() * p.len, u: p.u + (Math.random() - 0.5) * 1.6, y: GROUND_Y + Math.random() * 9 }, this.at);
-          vfx().puffs(at, 1, 0.45, 1.4, PAL.snow, 0.15, 2.4, 2, 0.32);
+        } else if (p.k === 'updraft' && !p.judged && ci < this.flyCols.length) {
+          // (la corriente: una columna alargada a lo largo del camino, del suelo hasta por encima de lo más alto del vuelo)
+          const g = this.flyCols[ci++], mid = p.at + p.len / 2, ry = R.tk.bend(mid, p.u - R.uShift, this.bp);
+          g.position.set(this.bp.x, GROUND_Y + R.dip + this.gy(mid), this.bp.z);
+          g.rotation.set(0, ry, 0);
+          g.scale.set(UPDRAFT_W, GLIDE.altMax + 4 - GROUND_Y, p.len / 2);
+          g.visible = true;
         }
       }
     for (let i = ri; i < this.flyRings.length; i++) this.flyRings[i].visible = false;
+    for (let i = ci; i < this.flyCols.length; i++) this.flyCols[i].visible = false;
+    if (ci > 0 && !GAME.paused) {
+      // (las franjas suben y giran: el aire sube en espiral)
+      this.colTex.offset.y = (this.clock * -0.35) % 1;
+      this.colTex.offset.x = (this.clock * 0.08) % 1;
+    }
     // los aros conseguidos: se abren (hasta casi 3 veces) y se desvanecen en 0,7 s
     for (const P of this.ringPops) {
       if (P.t0 < 0) continue;
@@ -2048,7 +2082,10 @@ export class TrekSystem extends createSystem({}) {
   private stepWind(dt: number): void {
     const M = this.wind.material as MeshBasicMaterial, R = this.runner;
     // (con el turbo y planeando sobre un barranco)
-    const want = (R.tk.turbo || (!!R.hop?.glide && R.hop.won) || (R.fly && R.flyAlt > 1)) && GAME.phase === 'playing' && !GAME.between && !GAME.paused ? 0.7 : 0;
+    // (volando sobre el recorrido, en su lugar, las estelas de vapor: `Vapor`)
+    const flying = R.fly && !R.mapMode && R.flyAlt > 1 && GAME.phase === 'playing' && !GAME.between && !GAME.paused;
+    this.vapor.step(dt, flying, R.v, Math.min(1, Math.max(0, (R.v - 2) / 10)), head.p.x, head.p.y, head.p.z);
+    const want = (!R.fly && (R.tk.turbo || (!!R.hop?.glide && R.hop.won))) && GAME.phase === 'playing' && !GAME.between && !GAME.paused ? 0.7 : 0;
     M.opacity += (want - M.opacity) * Math.min(1, dt * 3);
     this.wind.visible = M.opacity > 0.01 && !this.runner.mapMode; // (sobre el mapa, solo el cielo y el mapa)
     if (!this.wind.visible) return;
