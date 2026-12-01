@@ -1660,6 +1660,13 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   `taiStep`), `speed` 2,4, `ahead` 5 y la ondulación (`TAI.wave`, en `taiAt`); medida solo la primera vez
   (`reparenaxr-taispan`). El picado de pie: `STAND.lowY` 0,55 (la sentadilla al máximo no es burpee), `diveHold` 0,5 y el
   diagnóstico «mapa de pie: abajo…» si bajas sin picar.
+- **Tras el segundo vídeo del usuario** (Flow y el vuelo de pie): el golpe del bastón, tolerante (`BAT.slack`, nueve puntos
+  del bastón, la dirección con la punta suavizada `tipU`/`tipY` y `dirMin` 0; `r` 0,19 y `rPower` 0,29); el triángulo, en
+  todo su paso (`triFrom`/`triTo`); la medida en cruz al empezar cada ronda en los dos modos (`SpanCal.reset(true)`,
+  `FlowSystem.stepSpan`, `spanDone` hace la coreografía) y las dianas a tu alcance (`BatBody.arm`, `REACH`). El vuelo de pie,
+  con la postura (`STAND.ski`, `skiDead`, `upFull`, `lungeDrop`; sin aletazos: `rep` ya no sube), la zancada atrás frena
+  (`backNeed`, `brake`, `StandOut.braking`); los voladores, por encima de los tejados (`FfFoe.minA`/`minS`, `FlyFoes.floor`,
+  `MapSystem.foeFloors` con `TrekSystem.ffRoom`).
 - **Barras: el aparato, al colgarte** (el usuario: la barra se desplazaba entre sesiones; elegido «al colgarte, cada vez»):
   `GripFix` y `gripOk` (`src/modes/bars/place.ts`, puros, en `tests/unit/bars-place.test.ts`): en la fase `place` de
   `BarDetector.mountStep`, `BarsSystem` espera a las dos manos agarradas y quietas `GRIP.hold` s y llama a

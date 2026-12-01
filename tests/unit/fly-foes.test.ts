@@ -229,3 +229,20 @@ describe('los voladores sobre el mapa (vuelo libre)', () => {
     expect(z.r.ffoes.alive).toBe(0);
   });
 });
+
+describe('los voladores sobre el mapa no se meten en los edificios', () => {
+  it('con un tejado más alto debajo, suben por encima de él y no bajan de ahí', () => {
+    const F = new FlyFoes(rng(3));
+    F.spawn('bee');
+    const f = F.foes.find((q) => q.st !== 'off')!;
+    run(F, 5, you({ fight: false }));
+    const a0 = f.a;
+    F.floor(f.id, a0 + 4);
+    run(F, 1.5, you({ fight: false }));
+    expect(f.a).toBeGreaterThan(a0 + 3.8);
+    // (sin tejado debajo, vuelve a su sitio)
+    F.floor(f.id, -Infinity);
+    run(F, 3, you({ fight: false }));
+    expect(f.a).toBeLessThan(a0 + 1);
+  });
+});

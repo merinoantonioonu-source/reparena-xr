@@ -537,7 +537,7 @@ export class Runner {
     return this.fly ? this.glider.alt : 0;
   }
   /** ¿En zancada? (la Travesía con zancadas: de pie, con una pierna delante; elegido por el usuario, en sus dos formas) */
-  /** ¿Volando sobre el mapa de pie? (con sentadillas o zancadas: cada bajada, un aletazo) */
+  /** ¿Volando sobre el mapa de pie? (con sentadillas o zancadas: la altura, con la postura) */
   get standMap(): boolean {
     return this.mapMode && !this.prone;
   }
@@ -612,7 +612,7 @@ export class Runner {
   /** Una repetición del ejercicio. Empuja si vas en marcha; parado ante un paso, recuerda lo que toca (y no empuja); en
    * el aire, no empuja. Devuelve si ha empujado (las de una parada no cuentan para el tramo). */
   rep(perfect: boolean): boolean {
-    if (this.standMap && this.env.state === 'play') this.stand.rep(perfect, this.lunge); // (de pie sobre el mapa, un aletazo)
+    if (this.standMap && this.env.state === 'play') this.stand.rep(perfect, this.lunge); // (de pie sobre el mapa: ya no es un aletazo, la altura va con la postura)
     if (this.fly && this.env.state === 'play') this.flyRepN = Math.max(this.flyRepN, perfect ? 2 : 1); // (volando, un aletazo)
     if (this.env.state !== 'play' || (this.moves.plank && !this.prone)) return false; // (echado, no empujas: llevas la inercia)
     if (this.lunge) this.legRep();

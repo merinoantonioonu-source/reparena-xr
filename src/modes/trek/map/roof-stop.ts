@@ -5,7 +5,7 @@
  * (sentadillas: cardio) con fuerza en el suelo.
  *
  * - **El combustible** se gasta volando (`ROOF.drain`); por debajo de `padAt`, sale un **helipuerto** por delante (su altura
- *   la mide quien pinta el mapa: lo más alto que haya debajo, una azotea o el suelo). Vacío, los aletazos suben la mitad (nunca
+ *   la mide quien pinta el mapa: lo más alto que haya debajo, una azotea o el suelo). Vacío, se sube la mitad de deprisa (nunca
  *   te caes).
  * - **Aterrizar**: pasar por encima, cerca y bajo (`padR`, `padH`): te posas en él y el vuelo se para.
  * - **La tanda**, por turnos: `push` (flexiones: al suelo, cada bajada y subida de la cabeza), `burpee` (al suelo y otra vez de
@@ -20,7 +20,7 @@ export type RoofKind = 'push' | 'burpee' | 'jsquat';
 /** Los números de las paradas. */
 export const ROOF = {
   /** El combustible: lo que se gasta por segundo volando (lleno, en `1 / drain` s), cuándo sale el helipuerto y con cuánto
-   * los aletazos suben a medias. */
+   * se sube a medias. */
   drain: 1 / 240, padAt: 0.35, empty: 0.02,
   /** El helipuerto: a cuánto sale por delante (s de vuelo, entre estos m), lo que se tuerce (rad), su radio para posarse
    * (m), lo alto que puedes ir sobre él para posarte (m), a cuánto se da por perdido (m) y en cuánto (s); la altura de los
@@ -89,7 +89,7 @@ export class RoofStop {
   get grounded(): boolean {
     return this.phase !== 'fly';
   }
-  /** Lo que suben los aletazos (vacío, la mitad). */
+  /** Lo que se sube (vacío, la mitad). */
   get power(): number {
     return this.fuel > ROOF.empty ? 1 : 0.5;
   }

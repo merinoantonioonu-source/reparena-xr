@@ -362,7 +362,7 @@ export class TaiRun {
 export const SPAN = {
   /** Lo que tienen que estar de quietas (s, m/s), separadas en cruz (× tu altura de los ojos), a la altura de los hombros (m,
    * por debajo de los ojos, más o menos) y, arriba, por encima de los ojos (m); lo que se espera a las manos (s). */
-  still: 1.2, slow: 0.12, wide: 0.75, shoulder: 0.2, shoulderTol: 0.3, up: 0.12, wait: 9,
+  still: 1, slow: 0.12, wide: 0.75, shoulder: 0.2, shoulderTol: 0.3, up: 0.12, wait: 9,
   /** Lo que la mano pasa de la muñeca (m, a cada lado). */
   hand: 0.08,
 } as const;
@@ -379,7 +379,11 @@ export class SpanCal {
   private acc = 0;
   private n = 0;
 
-  reset(): void {
+  /** Solo los brazos en cruz (`crossOnly`: al empezar cada ronda del Flow, pedido del usuario: «vale con brazos en cruz»). */
+  private crossOnly = false;
+
+  reset(crossOnly = false): void {
+    this.crossOnly = crossOnly;
     this.step = 'cross';
     this.t = this.hold = this.acc = this.n = 0;
     this.span = this.top = 0;
@@ -421,7 +425,8 @@ export class SpanCal {
     if (this.hold < SPAN.still) return false;
     if (this.step === 'cross') {
       this.span = this.acc / this.n;
-      this.step = 'up';
+      this.step = this.crossOnly ? 'done' : 'up';
+      this.measured = this.crossOnly;
       this.t = 0;
     } else {
       this.top = this.acc / this.n;

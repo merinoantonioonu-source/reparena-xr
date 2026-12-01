@@ -66,6 +66,8 @@ export const FF = {
   uMax: 3,
   aMin: 2,
   aMax: 11,
+  /** Lo deprisa que sube por encima de un tejado (1/s). */
+  climbK: 6,
 } as const;
 
 export type FfState = 'off' | 'in' | 'hold' | 'wind' | 'go' | 'back' | 'fall' | 'leave';
@@ -95,6 +97,10 @@ export interface FfFoe {
   ta: number;
   /** El golpe que acaba de recibir (s: un destello). */
   flash: number;
+  /** Lo más bajo que puede ir (m, en el marco del vuelo): sobre el mapa, por encima de los tejados que tiene debajo (pedido
+   * del usuario: «los edificios han de ser sólidos, los enemigos no pueden meterse dentro»); −Infinity, sin límite. */
+  minA: number;
+  minS: number;
 }
 export interface FfShot {
   on: boolean;
@@ -151,7 +157,7 @@ export class FlyFoes {
   private pa = 0;
 
   constructor(private readonly rnd: () => number = Math.random) {
-    for (let i = 0; i < FOES; i++) this.foes.push({ id: 0, kind: 'bee', st: 'off', hp: 0, hpMax: 0, u: 0, a: 0, z: 0, t: 0, cool: 0, salvo: 0, du: 0, da: 0, dz: 0, ph: 0, fu: 0, fa: 0, fz: 0, tu: 0, ta: 0, flash: 0 });
+    for (let i = 0; i < FOES; i++) this.foes.push({ id: 0, kind: 'bee', st: 'off', hp: 0, hpMax: 0, u: 0, a: 0, z: 0, t: 0, cool: 0, salvo: 0, du: 0, da: 0, dz: 0, ph: 0, fu: 0, fa: 0, fz: 0, tu: 0, ta: 0, flash: 0, minA: -Infinity, minS: -Infinity });
     for (let i = 0; i < SHOTS; i++) this.shots.push({ on: false, from: 0, big: false, u: 0, a: 0, z: 0, fu: 0, fa: 0, fz: 0, tu: 0, ta: 0, t: 0, dur: 1 });
     for (let i = 0; i < EVS; i++) this.evPool.push({ k: 'spawn', id: 0, kind: '', u: 0, a: 0, z: 0, n: 0, big: false });
   }
@@ -206,6 +212,7 @@ export class FlyFoes {
     F.st = 'in';
     F.t = 0;
     F.flash = 0;
+    F.minA = F.minS = -Infinity;
     F.salvo = 0;
     F.ph = R() * 6.28;
     F.cool = boss ? r01(R, FF.bossCool[0], FF.bossCool[1]) : r01(R, FF.coolFirst[0], FF.coolFirst[1]);
@@ -243,7 +250,24 @@ export class FlyFoes {
     for (const F of this.foes) if (F.st === 'wind' || F.st === 'go' || (F.kind === 'boss' && F.salvo > 0)) busy = true;
     for (const S of this.shots) if (S.on) busy = true;
     for (const F of this.foes) if (F.st !== 'off') busy = this.foeStep(F, dt, I, busy);
+    // (sin meterse en los edificios: por debajo de lo que tienen debajo, suben suave hasta pasar por encima)
+    for (const F of this.foes) {
+      if (F.st === 'off' || F.st === 'fall' || F.minA === -Infinity) {
+        F.minS = -Infinity;
+        continue;
+      }
+      // (el suelo que sube, suave: sin saltos al llegar a un edificio alto; el que baja, enseguida)
+      if (F.minS === -Infinity) F.minS = Math.min(F.a, F.minA);
+      F.minS = F.minA > F.minS ? F.minS + (F.minA - F.minS) * Math.min(1, dt * FF.climbK) : F.minA;
+      if (F.a < F.minS) F.a = F.minS;
+    }
     for (const S of this.shots) if (S.on) this.shotStep(S, dt, I);
+  }
+
+  /** Lo más bajo que puede ir el volador `id` ahora (m, en el marco del vuelo). */
+  floor(id: number, minA: number): void {
+    const F = this.foes.find((q) => q.id === id && q.st !== 'off');
+    if (F) F.minA = minA;
   }
 
   private foeStep(F: FfFoe, dt: number, I: FfIn, busy: boolean): boolean {

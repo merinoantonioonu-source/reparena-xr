@@ -42,9 +42,11 @@ export const BAT = {
   lead: 2.2, speed: 8,
   /** El plano del golpe (m por delante), el radio de la diana y de la fuerte (m), cuándo se puede dar (m por delante y por
    * detrás del plano) y cuándo se da por perdida (m por detrás). */
-  hitZ: 0.55, r: 0.16, rPower: 0.24, near: 1.4, far: -0.45, lost: -0.9,
-  /** La dirección del golpe: lo que tiene que parecerse a la del capirote (coseno: unos 70° de margen). */
-  dirMin: 0.34,
+  hitZ: 0.55, r: 0.19, rPower: 0.29, near: 1.4, far: -0.45, lost: -0.9,
+  /** Lo que se perdona alrededor de la diana (m: vale darle con cualquier parte de ella, y un poco más; pedido del usuario: «no
+   * se debe ser tan exacto: que golpee cualquier parte de la pelota») y la dirección del golpe, más o menos la del capirote
+   * (coseno: hasta 90° de desvío), medida con lo que se movió la punta en las últimas décimas (no en un fotograma). */
+  slack: 0.07, dirMin: 0, dirTau: 0.08,
   /** El bastón: su largo (m) y dónde empieza (m del puño hacia delante). */
   len: 0.72, base: 0.06,
   /** Lo deprisa que tiene que ir la punta para romper una diana (m/s), la fuerte (m/s, «Flow: fuerza de las fuertes») y la
@@ -54,7 +56,9 @@ export const BAT = {
   pts: 50, ptsPower: 150, ptsTri: 100, fast: 1,
   /** El triángulo: lo que hay que bajar (× la bajada de tu sentadilla) y apartarte en el de zancada (m), y dónde se mira (m
    * al pasar por tu cabeza). */
-  triDown: 0.55, triSide: 0.18,
+  triDown: 0.4, triSide: 0.12,
+  /** Mientras pasa el triángulo (m por delante y por detrás de ti), basta estar dentro en algún momento. */
+  triFrom: 0.7, triTo: -0.35,
   /** Una racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4). */
   comboStep: 8, comboMax: 4,
 } as const;
@@ -63,7 +67,11 @@ export const BAT = {
 export interface BatBody {
   ref: number;
   depth: number;
+  /** Medio brazo en cruz (m, de tu medida: de la mano al centro); sin medir, de tu altura. */
+  arm?: number;
 }
+/** Lo que se abren las dianas a los lados con tu medida (× las de un brazo de 85 cm), entre esto. */
+const REACH = { arm: 0.85, min: 0.8, max: 1.2 };
 
 /** Las figuras de un compás. */
 type Fig = 'alt' | 'pair' | 'power' | 'tri';
@@ -72,7 +80,9 @@ type Fig = 'alt' | 'pair' | 'power' | 'tri';
  * el golpe (la tangente del arco: los golpes seguidos de una mano barren, ida y vuelta). */
 function arcPoint(hand: 0 | 1, a: number, s: number, B: BatBody, low: boolean, out: { u: number; y: number; dx: number; dy: number }): void {
   const sh = B.ref - 0.18, side = hand ? 1 : -1, R = low ? 0.42 : 0.55;
-  out.u = Math.max(-0.95, Math.min(0.95, side * (0.32 + R * Math.sin(a) * 0.9)));
+  // (a tu alcance: con los brazos más largos, más abiertas; con los cortos, más cerradas)
+  const k = B.arm ? Math.max(REACH.min, Math.min(REACH.max, B.arm / REACH.arm)) : 1;
+  out.u = Math.max(-0.95 * k, Math.min(0.95 * k, side * (0.32 + R * Math.sin(a) * 0.9) * k));
   out.y = Math.max(0.55, Math.min(B.ref + 0.3, (low ? sh - B.depth * 0.9 : sh) + R * Math.cos(a) * 0.75 - 0.18));
   const du = side * R * 0.9 * Math.cos(a) * s, dv = -R * 0.75 * Math.sin(a) * s, L = Math.hypot(du, dv) || 1;
   out.dx = du / L;
@@ -187,6 +197,9 @@ export class BatRun {
   private readonly prev = [new Float32Array(6), new Float32Array(6)];
   private readonly had = [false, false];
   readonly tipV = [0, 0];
+  /** Hacia dónde se ha movido la punta (m/s en tu plano, suavizado: la dirección del golpe). */
+  private readonly tipU = [0, 0];
+  private readonly tipY = [0, 0];
   combo = 0;
   best = 0;
   hits = 0;
@@ -228,20 +241,24 @@ export class BatRun {
     for (let s = 0; s < 2; s++) {
       const p = P[s], q = this.prev[s];
       if (p.ok && this.had[s] && dt > 0) {
-        const v = Math.hypot(p.tx - q[3], p.ty - q[4], p.tz - q[5]) / dt;
+        const v = Math.hypot(p.tx - q[3], p.ty - q[4], p.tz - q[5]) / dt, k = Math.min(1, dt / BAT.dirTau);
         this.tipV[s] += (v - this.tipV[s]) * Math.min(1, dt / 0.03);
-      } else this.tipV[s] = 0;
+        this.tipU[s] += ((p.tx - q[3]) / dt - this.tipU[s]) * k;
+        this.tipY[s] += ((p.ty - q[4]) / dt - this.tipY[s]) * k;
+      } else this.tipV[s] = this.tipU[s] = this.tipY[s] = 0;
     }
     for (const n of this.live) {
       if (n.done) continue;
       n.z = BAT.hitZ + (n.t - t) * BAT.speed;
       if (n.k === 'tri') {
-        // el triángulo: al pasar por ti, la cabeza dentro
-        if (n.z < 0) {
-          n.done = true;
+        // el triángulo: mientras pasa por ti, la cabeza dentro en algún momento (no en un instante justo)
+        if (n.z < BAT.triFrom && !n.ok) {
           const down = B.ref - hy >= B.depth * BAT.triDown;
           const side = n.tri === 'squat' || (n.tri === 'lungeL' ? hu < -BAT.triSide : hu > BAT.triSide);
-          n.ok = down && side;
+          if (down && side) n.ok = true;
+        }
+        if (n.z < BAT.triTo) {
+          n.done = true;
           if (n.ok) {
             this.good();
             const pts = BAT.ptsTri * this.mult;
@@ -265,10 +282,10 @@ export class BatRun {
       // su bastón (el de su mano): el barrido de este fotograma contra la diana
       const p = P[n.hand], q = this.prev[n.hand];
       if (!p.ok || !this.had[n.hand]) continue;
-      const r = (n.k === 'power' ? BAT.rPower : BAT.r) + 0.03, r2 = r * r;
+      const r = (n.k === 'power' ? BAT.rPower : BAT.r) + BAT.slack, r2 = r * r;
       let touch = false;
-      for (let i = 0; i <= 4 && !touch; i++) {
-        const k = i / 4;
+      for (let i = 0; i <= 8 && !touch; i++) {
+        const k = i / 8;
         // (un punto del bastón ahora y en el fotograma anterior: el tramo que ha barrido)
         const ax = q[0] + (q[3] - q[0]) * k, ay = q[1] + (q[4] - q[1]) * k, az = q[2] + (q[5] - q[2]) * k;
         const bx = p.bx + (p.tx - p.bx) * k, by = p.by + (p.ty - p.by) * k, bz = p.bz + (p.tz - p.bz) * k;
@@ -277,8 +294,8 @@ export class BatRun {
       if (!touch) continue;
       const v = this.tipV[n.hand];
       if (v < BAT.minV) continue; // (apoyar el bastón no la rompe: hay que golpear)
-      // hacia la punta del capirote (en tu plano: lo que se movió la punta del bastón en este fotograma)
-      const mu = p.tx - q[3], my = p.ty - q[4], ml = Math.hypot(mu, my);
+      // más o menos hacia la punta del capirote (en tu plano: hacia dónde va la punta del bastón estas últimas décimas)
+      const mu = this.tipU[n.hand], my = this.tipY[n.hand], ml = Math.hypot(mu, my);
       if (ml > 1e-4 && (mu * n.dx + my * n.dy) / ml < BAT.dirMin) {
         if (!n.cracked && !n.wrong) {
           n.wrong = true;

@@ -22,7 +22,7 @@ import { WEAPON_GRIP } from '../../input/skin-hand.js';
 import { warmKeep } from '../../style/warm.js';
 import { BAT, batChart, BatRun, type BatEv, type BatPose } from './bat.js';
 import { FLOW_COL, makeBat, makeFlash, makeOrb, makeTri, POWER_COL, Shards, type OrbLook } from './flow-look.js';
-import { fitFrom, SpanCal, TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
+import { fitFrom, fitOf, SpanCal, TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
 
 /** La medida de tus brazos de la última vez (por si las gafas no ven las manos al medir): envergadura y lo que llegan por
  * encima de los ojos (m). */
@@ -78,6 +78,10 @@ export class FlowSystem extends createSystem({}) {
   private readonly span = new SpanCal();
   private spanOn = false;
   private taiSteps = 12;
+  /** Los compases de la oleada de bastones (se hace al acabar la medida) y tu medio brazo en cruz (m; 0, sin medir). */
+  private batBars = 12;
+  private spanSay = 0;
+  private arm = 0;
   private lastMove = -1;
   private offT = [0, 0];
   private readonly f = { u: 0, y: 0, z: 0 };
@@ -172,27 +176,23 @@ export class FlowSystem extends createSystem({}) {
     const b0 = BEAT.beat0 || now, tStart = b0 + Math.ceil((want - b0) / P) * P;
     const t0 = this.clk + (tStart - now);
     const rnd = Math.random, rank = rankIdx();
-    if (this.isBat) {
-      this.bat.powerV = num('flowPower') || BAT.powerV;
-      // (una oleada, como una canción corta: un compás por cada repetición pedida, unas tres o cuatro dianas en cada uno)
-      this.bat.load(batChart(t0, P, Math.max(12, reps), rank, this.body(), rnd));
-    } else {
+    // (una oleada, como una canción corta: un compás por cada repetición pedida, unas tres o cuatro dianas en cada uno)
+    if (this.isBat) this.bat.powerV = num('flowPower') || BAT.powerV;
+    else {
       this.tai.tol = (num('flowTol') || TAI.tol * 100) / 100;
       this.taiSteps = Math.max(12, reps);
-      const saved = i === 0 ? store<{ span: number; top: number }>(SPAN_KEY) : null;
-      if (saved && saved.span > 0.8) {
-        // (ya te midió otra vez: las cintas, a tu medida y en marcha desde el principio; pedido del usuario: «el flujo tarda
-        // muchísimo en empezar»)
-        this.tai.fit = fitFrom(saved.span, this.ref + saved.top);
-        this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), rnd));
-      } else if (i === 0) {
-        // la primera vez: antes, la medida de tus brazos (las cintas se abren hasta donde llegas)
-        this.span.reset();
-        this.spanOn = true;
-        this.tai.load([]);
-        HOOKS.say('Abre los brazos en cruz y quédate quieto', '#9fe8ff', 6, false);
-      } else this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), rnd));
     }
+    if (i === 0) {
+      // al empezar cada ronda, en los dos modos, los brazos en cruz (pedido del usuario: «no veo que se pida calibrar»): las
+      // dianas, a tu alcance, y las cintas, abiertas a tu medida
+      this.span.reset(true);
+      this.spanOn = true;
+      this.batBars = Math.max(12, reps);
+      this.bat.load([]);
+      this.tai.load([]);
+      this.spanSay = 0;
+    } else if (this.isBat) this.bat.load(batChart(t0, P, Math.max(12, reps), rank, this.body(), rnd));
+    else this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), rnd));
     this.waveOn = true;
   }
 
@@ -200,13 +200,50 @@ export class FlowSystem extends createSystem({}) {
   private spanDone(): void {
     this.spanOn = false;
     const S = this.span, saved = store<{ span: number; top: number }>(SPAN_KEY);
-    let fit = S.fit(this.ref);
-    if (S.measured) store(SPAN_KEY, { span: Math.round(S.span * 100) / 100, top: Math.round((S.top - this.ref) * 100) / 100 });
-    else if (saved && saved.span > 0.8) fit = fitFrom(saved.span, this.ref + saved.top);
-    this.tai.fit = fit;
-    const P = this.beat(), now = performance.now() / 1000, b0 = BEAT.beat0 || now, tStart = b0 + Math.ceil((now + 1 - b0) / P) * P;
-    this.tai.load(taiChart(this.clk + (tStart - now), P, this.taiSteps, on('flowLegs'), Math.random));
-    HOOKS.say(S.measured ? '¡Listo! Respira y sigue las cintas' : 'Sigue las cintas con las manos', '#9fe8ff', 3, false);
+    const span = S.measured && S.span > 0.8 ? S.span : saved && saved.span > 0.8 ? saved.span : 0;
+    const top = saved && saved.top > 0 ? saved.top : 0.42;
+    if (S.measured && S.span > 0.8) store(SPAN_KEY, { span: Math.round(S.span * 100) / 100, top: Math.round(top * 100) / 100 });
+    this.arm = span ? span / 2 : 0;
+    this.tai.fit = span ? fitFrom(span, this.ref + top) : fitOf(this.ref);
+    // (la primera nota, en un pulso: las dianas salen ya, de lejos)
+    const P = this.beat(), now = performance.now() / 1000, b0 = BEAT.beat0 || now, lead = this.isBat ? BAT.lead : 0;
+    const tStart = b0 + Math.ceil((now + lead + 1 - b0) / P) * P, t0 = this.clk + (tStart - now);
+    if (this.isBat) this.bat.load(batChart(t0, P, this.batBars, rankIdx(), this.body(), Math.random));
+    else this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), Math.random));
+    HOOKS.say(!S.measured ? (this.isBat ? 'Golpea las dianas de tu color' : 'Sigue las cintas con las manos') : this.isBat ? '¡Listo! A golpear' : '¡Listo! Respira y sigue las cintas', '#9fe8ff', 3, false);
+  }
+
+  // las manos, en el marco del Flow (para la medida y el taichí)
+  private readHands(): void {
+    const f = this.f;
+    for (let s = 0; s < 2; s++) {
+      const h = hands[SIDES[s]], H = s ? this.HR : this.HL;
+      H.ok = h.ok && !h.est;
+      if (H.ok) {
+        this.toFlow(h.wrist, f);
+        H.u = f.u;
+        H.y = f.y;
+      }
+    }
+  }
+
+  // antes de empezar, los brazos en cruz (true mientras se mide)
+  private stepSpan(dt: number): boolean {
+    if (!this.spanOn) return false;
+    this.ribbons?.hide();
+    // (lo que hay que hacer, en el panel de indicaciones y otra vez cada poco mientras no se haga)
+    this.spanSay -= dt;
+    if (this.spanSay <= 0) {
+      this.spanSay = 4.5;
+      HOOKS.say('Brazos en cruz y quieto', '#9fe8ff', 4.5, true);
+    }
+    this.readHands();
+    if (this.span.update(dt, this.HL, this.HR, this.ref)) {
+      haptic('left', 0.3, 60);
+      haptic('right', 0.3, 60);
+      this.spanDone();
+    }
+    return true;
   }
 
   /** ¿Queda algo de esta oleada? */
@@ -237,8 +274,8 @@ export class FlowSystem extends createSystem({}) {
     this.ribbons?.hide();
   }
 
-  private body(): { ref: number; depth: number } {
-    return { ref: this.ref, depth: Math.max(0.15, (num('squatDepth') || 26) / 100) };
+  private body(): { ref: number; depth: number; arm?: number } {
+    return { ref: this.ref, depth: Math.max(0.15, (num('squatDepth') || 26) / 100), arm: this.arm || undefined };
   }
 
   // ---------------------------------------------------------------- el marco
@@ -280,6 +317,7 @@ export class FlowSystem extends createSystem({}) {
     this.clk += dt;
     this.shards.step(dt);
     this.stepFlash(dt);
+    if (this.stepSpan(dt)) return;
     if (this.isBat) this.stepBat(dt);
     else this.stepTai(dt);
   }
@@ -479,27 +517,8 @@ export class FlowSystem extends createSystem({}) {
   // ---------------------------------------------------------------- taichí
 
   private stepTai(dt: number): void {
-    const T = this.tai, f = this.f;
-    for (let s = 0; s < 2; s++) {
-      const h = hands[SIDES[s]], H = s ? this.HR : this.HL;
-      H.ok = h.ok && !h.est;
-      if (H.ok) {
-        this.toFlow(h.wrist, f);
-        H.u = f.u;
-        H.y = f.y;
-      }
-    }
-    // antes de empezar, la medida de tus brazos: en cruz y luego arriba
-    if (this.spanOn) {
-      this.ribbons?.hide();
-      if (this.span.update(dt, this.HL, this.HR, this.ref)) {
-        haptic('left', 0.3, 60);
-        haptic('right', 0.3, 60);
-        if (this.span.step === 'up') HOOKS.say('Ahora los brazos arriba, por encima de la cabeza', '#9fe8ff', 6, false);
-        else this.spanDone();
-      }
-      return;
-    }
+    const T = this.tai;
+    this.readHands();
     const evs = T.update(this.clk, dt, this.HL, this.HR, head.p.y, this.ref, this.body().depth);
     for (const e of evs) this.taiEvent(e);
     // las cintas: lo que viene por delante y un poco de lo pasado; las perlas respiran contigo (crecen al tomar el aire)
