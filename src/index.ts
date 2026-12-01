@@ -29,6 +29,7 @@ import { FitTextSystem } from './ui/fit-text.js';
 import { PerfStartSystem, PerfSystem } from './ui/perf-system.js';
 import { ComicSystem } from './style/comic-system.js';
 import { SoundSystem } from './audio/sound.js';
+import { EchoSystem } from './ui/echo-system.js';
 import { ViewSystem } from './ui/view-panels.js';
 import { PrizeSystem } from './ui/prize-system.js';
 import { GoalsSystem } from './ui/goals-intro.js';
@@ -66,6 +67,7 @@ World.create(document.getElementById('scene-container') as HTMLDivElement, proje
   world.registerSystem(VfxSystem, { priority: 7 }); // (las partículas: llamas, humo, polvo… src/style/vfx.ts)
   world.registerSystem(RaMenuSystem, { priority: 6 }); // (los menús de RepArena: opción B del usuario, PR 31)
   world.registerSystem(ViewSystem, { priority: 6 });
+  world.registerSystem(EchoSystem, { priority: 7 }); // (lo que entiende el mando de los vuelos, en el suelo)
   world.registerSystem(PrizeSystem, { priority: 6 }); // (los premios que salen de los cofres)
   world.registerSystem(GoalsSystem, { priority: 6 });
   world.registerSystem(GloveSystem, { priority: 7 }); // (detrás de la partida: el mundo ya está en su sitio)
