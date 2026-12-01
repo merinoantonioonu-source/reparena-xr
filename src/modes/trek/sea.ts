@@ -73,7 +73,8 @@ export class Sea {
   readonly mesh: Mesh;
   private readonly mat: ShaderMaterial;
 
-  constructor() {
+  /** Lo que mide (m: de serie, el mar de la costa; el río del remo de los abdominales, una franja). */
+  constructor(w = SEA_SIZE, d = SEA_SIZE) {
     this.mat = new ShaderMaterial({
       uniforms: {
         uT: { value: 0 },
@@ -89,7 +90,7 @@ export class Sea {
       fragmentShader: FRAG,
       toneMapped: false,
     });
-    const g = new PlaneGeometry(SEA_SIZE, SEA_SIZE, 1, 1);
+    const g = new PlaneGeometry(w, d, 1, 1);
     g.rotateX(-Math.PI / 2);
     this.mesh = new Mesh(g, this.mat);
     this.mesh.position.y = SEA_Y;

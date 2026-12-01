@@ -16,6 +16,7 @@ import type { Material, PerspectiveCamera, WebGLRenderer } from '@iwsdk/core';
 // (el descompresor de los modelos de Google: el mismo paquete de Three que reexporta IWSDK —IWSDK lo importa igual—)
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { Scheduler } from '3d-tiles-renderer/core';
+import { jsHeap } from '../../../core/mem-info.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
 import { CesiumIonAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin, TilesFadePlugin } from '3d-tiles-renderer/plugins';
 import { SND } from '../../../audio/sound.js';
@@ -870,8 +871,15 @@ export class MapSystem extends createSystem({}) {
       cam.far = this.farWas;
       cam.updateProjectionMatrix();
     }
-    // (al acabar la partida se sueltan los mapas: ocupan mucha memoria)
+    // (al acabar la partida se sueltan los mapas, que ocupan mucha memoria, y se cierran sus descompresores: cada uno se
+    // quedaba con la memoria del edificio más grande que había abierto; con el diagnóstico del usuario, todo iba a saltos
+    // después de volar sobre Nueva York hasta salir de la VR)
+    const info = (this.world.renderer as WebGLRenderer).info.memory, g0 = info.geometries, t0 = info.textures;
     this.disposeTiles();
+    this.draco?.dispose();
+    this.draco = null;
+    this.reorient = null;
+    this.log(`fin: se sueltan los mapas · en la gráfica, ${g0}→${info.geometries} geometrías y ${t0}→${info.textures} texturas${jsHeap()}`);
     Scheduler.setXRSession(null as unknown as XRSession); // (vuelve al reloj de la página)
   }
 

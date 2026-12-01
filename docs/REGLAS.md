@@ -398,7 +398,10 @@ No las cambies sin preguntarle.
       y vuelve poco a poco cuando hay sitio. **La nitidez se cambia en plena partida** (desde la pausa) y se nota al momento.
       **Sin parpadeos** (vídeo del usuario: muy alto, los edificios parpadeaban): la nitidez solo cambia a saltos claros (no
       un poco cada medio segundo, que hacía que los trozos del borde cambiaran de detalle una y otra vez), y se ve y se pide
-      mapa como mucho a 40 km (muy alto se pedía hasta 186 km y el juego iba a 4-8 imágenes por segundo).
+      mapa como mucho a 40 km (muy alto se pedía hasta 186 km y el juego iba a 4-8 imágenes por segundo). **Al acabar,
+      todo suelto** (con el diagnóstico del usuario: tras volar de pie sobre Nueva York, el parapente y hasta los menús
+      iban a saltos hasta salir de la VR): el mapa guarda menos «por si vuelves» y, al acabar la partida, suelta sus trozos
+      y cierra lo que abría los edificios; el diagnóstico apunta lo que se ha soltado y lo que ocupa la memoria.
     - **Desde cualquier lugar del mundo** (elegido por el usuario: «1 y 2»; «¿por qué hay que limitar a ciudades concretas?»):
       en «Volando: sobre el mapa», además de las cuatro ciudades, **«Tu lugar»** (unas coordenadas o un enlace largo de Google
       Maps pegados en la página, en «Volar sobre el mapa» → «Tu lugar»; viaja con la sincronización) y **«Donde lo dejaste»**
@@ -1044,6 +1047,30 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. Su cortinilla, la de los
   abdominales de Toques hasta que el usuario dé la suya. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
   A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
+  **Más dinámicos** (el usuario: «los abdominales son algo aburridos… sugiéreme cosas»; de las siete propuestas, «haz
+  todas»; cada una con su ajuste en Ajustes → Modo Arcos, todas de serie):
+  - **El ritmo sube con la racha**: cada cinco retos seguidos sin fallar, todo llega algo más seguido y deprisa y la pista
+    cambia de color (turquesa, azul, lima, oro y rosa), con «¡Sube el ritmo!»; con música, todo sale a compás.
+  - **El jefe al final de cada oleada**: no hay modelo de gólem, así que es un monstruito del catálogo, grande, al fondo de
+    la pista (el cíclope, el yeti o el demonio verde, por oleadas). Lanza por turnos una piedra **alta** (túmbate), una
+    **baja que rueda** (incorpórate) y una **a un lado de la cara** (aparta la cabeza al otro lado: un oblicuo). Tras tres,
+    se marea y **un abdominal explosivo** (de tumbado a sentado en menos de 0,8 s) le da. Dos golpes, o tres en la última
+    oleada, y está derrotado. Si no le das mareado, se recupera; tras dos veces, vale cualquier abdominal. Si te da, una vida
+    y la racha.
+  - **Los bichos**: dos o tres abejas o murciélagos se plantan sobre tus piernas; **cada abdominal rápido carga un rayo en
+    cada mano**, que se lanza con una sacudida hacia ellos, como en Combate (con su diana). Si no los derribas a tiempo,
+    muerden: el primero quita una vida y la racha.
+  - **La serpiente de orbes**: una fila de ocho perlas doradas que sube, baja y va de lado a lado; se cogen con la cabeza al
+    pasar. Todas, perfecta; seis o más, vale; menos, se rompe la racha (sin quitar vida).
+  - **Los meteoritos**: caen desde delante y arriba hacia donde tienes la cara, con su **sombra en el suelo** donde van a dar
+    y un silbido; se esquivan **rodando la cabeza a un lado** (o incorporándote). Llegan cuando llegaría lo que sale con
+    ellos.
+  - **El escudo**: tres bolas de plasma seguidas hacia la cara; se paran **aguantando medio tumbado con los brazos arriba,
+    delante de la cara**, y entonces sale un escudo hexagonal de luz entre las manos. Si las gafas no ven las manos, solo
+    cuenta la altura.
+  - **El remo en barca**: vas en una balsa (un tramo de muelle de la isla pirata) por un río que corre bajo ti. Cada
+    abdominal es una palada, con chapoteo y vibración, que te lleva más deprisa, así que todo llega antes (hasta un 25 % más,
+    y la rápida empuja más). Sin remar, la corriente te lleva despacio (un 15 % menos).
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos
   Destructores, uno a cada lado del fondo de la pista, esperan a su aire y, al salir una cuchilla de su lado, la lanzan por
   encima del hombro con un rugido metálico. Solo con «Cuchillas que vuelan» por encima de 0.

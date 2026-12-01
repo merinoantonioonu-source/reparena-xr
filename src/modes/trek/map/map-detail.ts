@@ -66,15 +66,20 @@ export function errorAt(near: number, far: number, dist: number, agl: number): n
  * solo número, el apretón (`q`, de 0 a 2), afloja el detalle cuando lo que está en uso pasa del presupuesto (`budgetMB`):
  * hasta 1, solo lo lejano (de × `far` a × `farMax`); de 1 a 2, también lo cercano (hasta × 2). Sube deprisa (pasarse es
  * lo peligroso) y baja despacio. Con pocas imágenes por segundo aprieta también, pero solo lo lejano.
+ *
+ * **Más justa** (con el diagnóstico del usuario: tras volar de pie sobre Nueva York, el parapente y hasta los menús iban a
+ * saltos hasta salir de la VR): se guardaban 560 MB de trozos «por si vuelves» (con el tope a 950), y en las gafas eso es
+ * casi el doble de verdad (la librería cuenta lo de la gráfica; el navegador guarda además su copia). Ahora, lo que se guarda
+ * apenas pasa del presupuesto, y el presupuesto es menor: en una ciudad pesada se afloja algo antes lo lejano.
  */
 export const MEM = {
   /** Lo que se quiere tener en uso como mucho, lo que se guarda de lo ya visto (por si vuelves) y el tope de verdad (MB). */
-  budgetMB: 540,
-  keepMB: 560,
-  hardMB: 950,
+  budgetMB: 380,
+  keepMB: 400,
+  hardMB: 680,
   /** Si aun así se llenara, el tope sube esto cada vez (hasta `ceilMB`): lleno, la librería no carga nada. */
   bumpMB: 100,
-  ceilMB: 1300,
+  ceilMB: 1000,
   /** Lo que sube el apretón por segundo con la memoria al doble del presupuesto, y lo que baja por segundo con holgura. */
   up: 1.6,
   down: 0.1,
