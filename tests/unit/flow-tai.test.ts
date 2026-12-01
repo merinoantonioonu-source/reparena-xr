@@ -1,14 +1,14 @@
 // Flow taichí (src/modes/flow/tai.ts): las cintas de cada mano, suaves, al compás; ir encima cuenta; los pasos bajos piden
 // bajar con las piernas.
 import { describe, expect, it } from 'vitest';
-import { TAI, TAI_MOVES, taiAt, taiChart, TaiRun, taiStep } from '../../src/modes/flow/tai';
+import { breathOf, fitFrom, SPAN, SpanCal, TAI, TAI_MOVES, taiAt, taiChart, TaiRun, taiStep } from '../../src/modes/flow/tai';
 
 const DT = 1 / 72, REF = 1.6, DEPTH = 0.26;
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const at = { lu: 0, ly: 0, ru: 0, ry: 0, low: false };
 
 describe('Flow taichí', () => {
-  it('la coreografía: figuras enteras, un paso cada dos pulsos (a medio tiempo si la canción va deprisa)', () => {
+  it('la coreografía: figuras enteras, lenta (un paso cada cuatro pulsos; a medio tiempo si la canción va deprisa)', () => {
     expect(taiStep(60 / 70)).toBeCloseTo((60 / 70) * TAI.beats, 6);
     expect(taiStep(60 / 120)).toBeCloseTo(0.5 * TAI.beats * 2, 6);
     const K = taiChart(5, 0.8, 16, true, rng(3));
@@ -64,7 +64,7 @@ describe('Flow taichí', () => {
       R.load(K);
       for (let t = K[0].t; t < K[K.length - 1].t + 0.1; t += DT) {
         taiAt(K, t, REF, at);
-        for (const e of R.update(t, DT, { ok: true, u: at.lu, y: at.ly }, { ok: true, u: at.ru, y: at.ry }, hy(at.low), REF, DEPTH)) evs.push({ k: e.k, legs: e.legs });
+        for (const e of R.update(t, DT, { ok: true, u: at.lu, y: at.ly }, { ok: true, u: at.ru, y: at.ry }, hy(at.low), REF, DEPTH)) if (e.k !== 'breath') evs.push({ k: e.k, legs: e.legs });
       }
       return evs;
     };
@@ -82,5 +82,68 @@ describe('Flow taichí', () => {
       for (const e of R.update(t, DT, { ok: false, u: 0, y: 0 }, { ok: true, u: at.ru, y: at.ry }, REF, REF, DEPTH)) if (e.k === 'step') steps++;
     }
     expect(steps).toBe(K.length - 1);
+  });
+});
+
+describe('el taichí a tu medida y para relajarse', () => {
+  const hands = (lu: number, ly: number, ru: number, ry: number) => [{ ok: true, u: lu, y: ly }, { ok: true, u: ru, y: ry }] as const;
+  it('la medida: brazos en cruz (la envergadura) y luego arriba (hasta dónde llegas), quietos un momento', () => {
+    const C = new SpanCal(), [L, R] = hands(-0.82, REF - 0.2, 0.82, REF - 0.2);
+    // (en cruz, quietos)
+    let changed = false;
+    for (let t = 0; t < SPAN.still + 0.3 && !changed; t += DT) changed = C.update(DT, L, R, REF);
+    expect(changed).toBe(true);
+    expect(C.step).toBe('up');
+    expect(C.span).toBeCloseTo(1.64 + 2 * SPAN.hand, 2);
+    // (moviéndose, no cuenta; arriba y quietos, sí)
+    const [Lu, Ru] = hands(-0.15, REF + 0.42, 0.15, REF + 0.42);
+    changed = false;
+    for (let t = 0; t < SPAN.still + 0.3 && !changed; t += DT) changed = C.update(DT, Lu, Ru, REF);
+    expect(C.step).toBe('done');
+    expect(C.measured).toBe(true);
+    expect(C.top).toBeCloseTo(REF + 0.42, 3);
+    // a tu medida: los brazos más largos, las cintas más abiertas
+    const f = C.fit(REF);
+    expect(f.arm).toBeCloseTo(((1.64 + 2 * SPAN.hand) / 2) * TAI.armOfSpan, 3);
+  });
+  it('sin manos a la vista, no se queda esperando: sigue con tu altura', () => {
+    const C = new SpanCal(), off = { ok: false, u: 0, y: 0 };
+    let t = 0;
+    while (C.step !== 'done' && t < SPAN.wait + 1) {
+      C.update(DT, off, off, REF);
+      t += DT;
+    }
+    expect(C.step).toBe('done');
+    expect(C.measured).toBe(false);
+    expect(C.fit(REF).arm).toBeCloseTo(TAI.arm * REF, 6);
+  });
+  it('las cintas, a tu medida: con más envergadura se abren más; arriba, hasta donde llegas', () => {
+    const chest = TAI_MOVES.findIndex((m) => m.name === 'Abrir el pecho');
+    const K = [{ t: 0, p: TAI_MOVES[chest].steps[0], move: chest }, ...TAI_MOVES[chest].steps.map((p, i) => ({ t: 1 + i, p, move: chest }))];
+    const big = taiAt(K, 2, REF, { ...at }, fitFrom(2, REF + 0.5)), small = taiAt(K, 2, REF, { ...at }, fitFrom(1.5, REF + 0.5));
+    expect(Math.abs(big.ru)).toBeGreaterThan(Math.abs(small.ru));
+    // (arriba del todo, a 6 cm de lo que llegan tus manos)
+    const sky = TAI_MOVES.findIndex((m) => m.name === 'Estirar hacia el cielo');
+    const S = [{ t: 0, p: TAI_MOVES[sky].steps[0], move: sky }, ...TAI_MOVES[sky].steps.map((p, i) => ({ t: 1 + i, p, move: sky }))];
+    expect(taiAt(S, 2, REF, { ...at }, fitFrom(1.7, REF + 0.4)).ly).toBeCloseTo(REF + 0.4 - TAI.topGap, 3);
+  });
+  it('la respiración: al abrir y subir, se toma el aire; al cerrar y bajar, se suelta; quieto, se aguanta estirando', () => {
+    const P = TAI_MOVES.find((m) => m.name === 'Abrir el pecho')!.steps;
+    expect(breathOf(P[0], P[1])).toBe('in');
+    expect(breathOf(P[1], P[2])).toBe('hold');
+    expect(breathOf(P[2], P[3])).toBe('out');
+    // (cada paso lo dice al empezar)
+    const K = taiChart(5, 0.8, 8, false, rng(4)), R = new TaiRun();
+    R.load(K);
+    let breaths = 0;
+    for (let t = K[0].t; t < K[K.length - 1].t + 0.1; t += DT) {
+      taiAt(K, t, REF, at);
+      for (const e of R.update(t, DT, { ok: true, u: at.lu, y: at.ly }, { ok: true, u: at.ru, y: at.ry }, REF, REF, DEPTH)) if (e.k === 'breath') breaths++;
+    }
+    expect(breaths).toBe(K.length - 1);
+  });
+  it('hay estiramientos que se aguantan (la postura se queda quieta un paso)', () => {
+    const held = TAI_MOVES.filter((m) => m.steps.some((p, i) => i > 0 && JSON.stringify(p) === JSON.stringify(m.steps[i - 1])));
+    expect(held.map((m) => m.name)).toEqual(expect.arrayContaining(['Estirar hacia el cielo', 'Estiramiento lateral', 'Abrir el pecho']));
   });
 });

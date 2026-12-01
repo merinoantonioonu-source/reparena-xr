@@ -445,7 +445,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       GAME.lives++;
       return true;
     };
-    HOOKS.arcRep = (perfect) => this.arcRep(perfect);
+    HOOKS.arcRep = (perfect, calm) => this.arcRep(perfect, calm);
     HOOKS.foeDown = (k, b, t) => this.onFoeDown(k, b, (t as FoeTarget | undefined) ?? null);
     HOOKS.score = (pts, combo) => {
       GAME.score += pts;
@@ -796,8 +796,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         // Flow: la racha y su multiplicador, lo roto y lo perdido (y, en el taichí, la figura)
         const h = this.flow()?.hud();
         if (h) {
-          lines[0] = h.bat ? `Racha ${h.combo} · ×${h.mult}` : `${h.move || 'Taichí'} · ×${h.mult}`;
-          lines[1] = h.bat ? `Rotas ${h.hits} · Perdidas ${h.misses}` : `Bien ${h.hits} · Fuera ${h.misses}`;
+          // (en el taichí, sin racha ni multiplicador: la figura y los pasos que fluyen)
+          lines[0] = h.bat ? `Racha ${h.combo} · ×${h.mult}` : h.move || 'Taichí';
+          lines[1] = h.bat ? `Rotas ${h.hits} · Perdidas ${h.misses}` : `Pasos ${h.hits}`;
         }
       } else if (settings.mode === 'touch') {
         // Toques: cuántos quedan y de dónde vienen (la ayuda de cada tipo la dan los avisos al fallar)
@@ -1516,11 +1517,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   }
 
   // Un arco pasado (Arcos): cuenta una repetición, sin disparo (RepArena: registerRep(perfect, false))
-  private arcRep(perfect: boolean): void {
+  private arcRep(perfect: boolean, calm = false): void {
     GAME.reps++;
     this.waveDone++;
     if (perfect) GAME.perfect++;
-    this.repScore(perfect);
+    this.repScore(perfect, calm);
   }
 
   // los metros recorridos (Arcos; con la Travesía, también ella)
@@ -1584,12 +1585,12 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   // la repetición suma al combo y da sus puntos (más cuanto más combo; la perfecta, el doble); cada 10 seguidas, ¡COMBO!
   // (RepArena: registerRep)
-  private repScore(perfect: boolean): void {
+  private repScore(perfect: boolean, calm = false): void {
     GAME.combo++;
     GAME.bestCombo = Math.max(GAME.bestCombo, GAME.combo);
     GAME.score += repPoints(perfect, GAME.combo, this.rw.ptsK(perfect) * GAME.ptsK); // (la fiebre de Arcos y el turbo de la Travesía, el doble)
     this.rw.onRep(perfect);
-    if (GAME.combo % 10 === 0) {
+    if (GAME.combo % 10 === 0 && !calm) { // (en el taichí, sin el aviso ni el sonido del combo: es para relajarse)
       this.message(`COMBO ×${GAME.combo}`, 1.5, '#ffd166');
       SND.combo();
     }

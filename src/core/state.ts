@@ -159,7 +159,7 @@ export const HOOKS = {
    * suelo): lo pone la partida. */
   say: (_text: string, _color: string, _secs: number, _toast?: boolean): void => {},
   /** Una repetición que cuenta sin disparo (Arcos: un arco pasado; RepArena: registerRep(perfect, false)) y puntos de más. */
-  arcRep: (_perfect: boolean): void => {},
+  arcRep: (_perfect: boolean, _calm?: boolean): void => {},
   /** Un logro grande y dorado (RepArena: trophy): lo pone la partida. */
   trophy: (_title: string, _sub?: string, _color?: string): void => {},
   /** Un aviso breve en la vista (lo que pide hacer algo ya): lo pone el sistema de los avisos de la vista. */

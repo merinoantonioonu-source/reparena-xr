@@ -12,19 +12,28 @@
  * - **Cada paso** cuenta como una repetición si las dos manos fueron encima la mayor parte (`TAI.need`); en los pasos bajos,
  *   además, bajando de verdad con las piernas (la cabeza).
  *
- * Las posturas, respecto a tu cuerpo: `u` a tu derecha (× tu envergadura de un brazo) e `y` (× tu altura de los ojos), para
- * que valgan a cualquiera.
+ * Las posturas, respecto a tu cuerpo: `u` a tu derecha (× tu brazo) e `y` (× tu altura de los ojos), para que valgan a
+ * cualquiera; **a tu medida** (pedido del usuario: «una calibración inicial de la envergadura de brazos para saber cuánto
+ * tienen que abrirse los raíles»): antes de empezar, los brazos en cruz y luego arriba (`SpanCal`); lo de arriba de la
+ * cabeza, hasta donde llegas.
+ *
+ * **Para relajarse** (pedido del usuario: «la idea en taichí será relajarse, estirar y respirar, soltar músculo»): lento
+ * (un paso cada cuatro pulsos), con **estiramientos que se aguantan** (la postura se queda quieta un paso: la cinta va
+ * recta) y **la respiración marcada**: al abrir y subir, se toma el aire; al cerrar y bajar, se suelta (`TaiRun.breath`).
  */
 
 /** Los números (m, s, fracciones). */
 export const TAI = {
   /** El plano de las manos (m por delante de los ojos), lo cerca de la cinta que hay que llevar la mano (m: «Flow: precisión
    * de las cintas») y lo deprisa que vienen (m/s): se ven `ahead` s antes. */
-  handZ: 0.42, tol: 0.14, speed: 2.2, ahead: 6,
-  /** Pulsos por paso (a medio tiempo pasados `halfAt` pulsos por minuto) y lo que hay que ir encima en cada paso (fracción). */
-  beats: 2, halfAt: 96, need: 0.6,
-  /** El brazo (m, × tu altura de los ojos) y lo que tiene que bajar la cabeza en un paso bajo (× la bajada de tu sentadilla). */
-  arm: 0.42, lowDown: 0.5,
+  handZ: 0.42, tol: 0.14, speed: 1.6, ahead: 7,
+  /** Pulsos por paso (a medio tiempo pasados `halfAt` pulsos por minuto: el taichí es lento) y lo que hay que ir encima en cada
+   * paso (fracción). */
+  beats: 4, halfAt: 96, need: 0.6,
+  /** El brazo sin medir (m, × tu altura de los ojos), lo que es del brazo medido (× media envergadura: lo que se abre sin
+   * estirar del todo), lo que tiene que bajar la cabeza en un paso bajo (× la bajada de tu sentadilla) y lo que queda por
+   * debajo de tus manos arriba (m). */
+  arm: 0.42, armOfSpan: 0.78, lowDown: 0.5, topGap: 0.06,
 } as const;
 
 /** Una postura de las dos manos (izquierda y derecha: `u` × brazo, `y` × altura de los ojos) y si pide bajar. */
@@ -105,6 +114,39 @@ export const TAI_MOVES: { name: string; legs: boolean; steps: Pose[] }[] = [
     ],
   },
   {
+    // estirar hacia el cielo: las manos suben juntas por delante hasta arriba, se aguanta, y bajan abriéndose por los lados
+    name: 'Estirar hacia el cielo',
+    legs: false,
+    steps: [
+      { lu: -0.3, ly: 0.75, ru: 0.3, ry: 0.75 },
+      { lu: -0.12, ly: 1.2, ru: 0.12, ry: 1.2 },
+      { lu: -0.12, ly: 1.2, ru: 0.12, ry: 1.2 },
+      { lu: -1, ly: 0.82, ru: 1, ry: 0.82 },
+    ],
+  },
+  {
+    // el estiramiento lateral: un brazo por encima de la cabeza hacia el otro lado, se aguanta, y al otro lado
+    name: 'Estiramiento lateral',
+    legs: false,
+    steps: [
+      { lu: 0.05, ly: 1.15, ru: 0.6, ry: 0.6 },
+      { lu: 0.05, ly: 1.15, ru: 0.6, ry: 0.6 },
+      { lu: -0.6, ly: 0.6, ru: -0.05, ry: 1.15 },
+      { lu: -0.6, ly: 0.6, ru: -0.05, ry: 1.15 },
+    ],
+  },
+  {
+    // abrir el pecho: los brazos abiertos del todo a la altura de los hombros, se aguanta, y se cierran
+    name: 'Abrir el pecho',
+    legs: false,
+    steps: [
+      { lu: -0.2, ly: 0.82, ru: 0.2, ry: 0.82 },
+      { lu: -1.3, ly: 0.86, ru: 1.3, ry: 0.86 },
+      { lu: -1.3, ly: 0.86, ru: 1.3, ry: 0.86 },
+      { lu: -0.2, ly: 0.8, ru: 0.2, ry: 0.8 },
+    ],
+  },
+  {
     // la zancada a un lado con los brazos abiertos (el arquero) y vuelta
     name: 'El arquero',
     legs: true,
@@ -147,25 +189,42 @@ export const taiStep = (beat: number): number => {
   return beat * TAI.beats * (bpm > TAI.halfAt ? 2 : 1);
 };
 
+// la altura de una postura: hasta los ojos, × tu altura; por encima, hasta donde llegan tus manos (1,2 = arriba del todo)
+const yOf = (ly: number, ref: number, fit?: TaiFit): number => {
+  if (ly <= 1 || !fit) return ly * ref;
+  return ref + Math.min(1, (ly - 1) / 0.2) * Math.max(0.1, fit.top - TAI.topGap - ref);
+};
+
 // Catmull-Rom (las curvas pasan por cada postura, sin esquinas)
 const cr = (a: number, b: number, c: number, d: number, k: number): number => {
   const k2 = k * k, k3 = k2 * k;
   return 0.5 * (2 * b + (-a + c) * k + (2 * a - 5 * b + 4 * c - d) * k2 + (-a + 3 * b - 3 * c + d) * k3);
 };
 
-/** Dónde pasa cada cinta en el instante `t` (s): las dos manos en metros (`u` a tu derecha, `y` sobre el suelo). */
-export function taiAt(keys: TaiKey[], t: number, ref: number, out: { lu: number; ly: number; ru: number; ry: number; low: boolean }): typeof out {
+/** Tu medida: el brazo (m: lo que vale `u` = 1) y hasta dónde llegan tus manos arriba (m sobre el suelo). Sin medir, de tu
+ * altura. */
+export interface TaiFit {
+  arm: number;
+  top: number;
+}
+export const fitOf = (ref: number): TaiFit => ({ arm: TAI.arm * ref, top: ref + 0.42 });
+/** De la envergadura medida (m, de mano a mano en cruz) y de las manos arriba (m), tu medida. */
+export const fitFrom = (span: number, top: number): TaiFit => ({ arm: (span / 2) * TAI.armOfSpan, top });
+
+/** Dónde pasa cada cinta en el instante `t` (s): las dos manos en metros (`u` a tu derecha, `y` sobre el suelo), a tu medida
+ * (`fit`; sin ella, de tu altura). */
+export function taiAt(keys: TaiKey[], t: number, ref: number, out: { lu: number; ly: number; ru: number; ry: number; low: boolean }, fit?: TaiFit): typeof out {
   const n = keys.length;
   if (!n) return out;
   let i = 0;
   while (i < n - 2 && keys[i + 1].t <= t) i++;
   const A = keys[Math.max(0, i - 1)].p, B = keys[i].p, C = keys[Math.min(n - 1, i + 1)].p, D = keys[Math.min(n - 1, i + 2)].p;
   const span = Math.max(1e-3, keys[Math.min(n - 1, i + 1)].t - keys[i].t), k = Math.max(0, Math.min(1, (t - keys[i].t) / span));
-  const arm = TAI.arm * ref;
+  const arm = fit ? fit.arm : TAI.arm * ref;
   out.lu = cr(A.lu, B.lu, C.lu, D.lu, k) * arm;
   out.ru = cr(A.ru, B.ru, C.ru, D.ru, k) * arm;
-  out.ly = cr(A.ly, B.ly, C.ly, D.ly, k) * ref;
-  out.ry = cr(A.ry, B.ry, C.ry, D.ry, k) * ref;
+  out.ly = yOf(cr(A.ly, B.ly, C.ly, D.ly, k), ref, fit);
+  out.ry = yOf(cr(A.ry, B.ry, C.ry, D.ry, k), ref, fit);
   // (bajo: entre las dos posturas bajas, o llegando a una)
   out.low = (!!B.low && k < 0.7) || (!!C.low && k > 0.3);
   return out;
@@ -173,12 +232,24 @@ export function taiAt(keys: TaiKey[], t: number, ref: number, out: { lu: number;
 
 /** Lo que pasa: un paso bien hecho (o no) y lo que dice. */
 export interface TaiEv {
-  k: 'step' | 'miss';
+  /** Un paso bien hecho (o no) y, al empezar cada paso, la respiración: tomar el aire, soltarlo o aguantar. */
+  k: 'step' | 'miss' | 'breath';
+  breath?: Breath;
   /** De qué mano iba mal (0, 1; 2 las dos; -1 ninguna) y si faltó bajar con las piernas. */
   hand: number;
   legs: boolean;
   move: number;
   pts: number;
+}
+
+export type Breath = 'in' | 'out' | 'hold';
+
+/** Lo abierta y alta que va una postura (para la respiración: se toma el aire al abrir y subir). */
+const openOf = (p: Pose): number => (p.ly + p.ry) / 2 + 0.25 * Math.abs(p.ru - p.lu);
+/** La respiración de un paso: de una postura a la siguiente. */
+export function breathOf(a: Pose, b: Pose): Breath {
+  const d = openOf(b) - openOf(a);
+  return d > 0.03 ? 'in' : d < -0.03 ? 'out' : 'hold';
 }
 
 /** La partida de taichí: lo que llevas encima de cada cinta en el paso de ahora, la racha y los puntos. */
@@ -199,6 +270,11 @@ export class TaiRun {
   bad = 0;
   score = 0;
   tol: number = TAI.tol;
+  /** Tu medida (sin medir, de tu altura). */
+  fit: TaiFit | null = null;
+  /** La respiración del paso de ahora y lo que lleva de él (de 0 a 1). */
+  breath: Breath = 'hold';
+  phase = 0;
 
   load(keys: TaiKey[]): void {
     this.keys = keys;
@@ -218,7 +294,14 @@ export class TaiRun {
   update(t: number, dt: number, L: { ok: boolean; u: number; y: number }, R: { ok: boolean; u: number; y: number }, hy: number, ref: number, depth: number): TaiEv[] {
     this.ev.length = 0;
     if (this.done) return this.ev;
-    const A = taiAt(this.keys, t, ref, this.at);
+    const A = taiAt(this.keys, t, ref, this.at, this.fit ?? undefined);
+    const k0 = this.keys[this.step - 1], k1 = this.keys[this.step];
+    this.phase = Math.max(0, Math.min(1, (t - k0.t) / Math.max(1e-3, k1.t - k0.t)));
+    if (this.allT === 0 && t >= k0.t) {
+      // (al empezar el paso: cómo se respira en él)
+      this.breath = breathOf(k0.p, k1.p);
+      this.ev.push({ k: 'breath', breath: this.breath, hand: -1, legs: true, move: k1.move, pts: 0 });
+    }
     // (una mano que las gafas no ven no se juzga: se da por buena)
     this.on[0] = !L.ok || Math.hypot(L.u - A.lu, L.y - A.ly) < this.tol;
     this.on[1] = !R.ok || Math.hypot(R.u - A.ru, R.y - A.ry) < this.tol;
@@ -254,5 +337,92 @@ export class TaiRun {
       this.lowOk = this.lowNeed = false;
     }
     return this.ev;
+  }
+}
+
+/**
+ * La medida de tus brazos (pedido del usuario: «una calibración inicial de la envergadura»): primero **los brazos en cruz** (las
+ * dos manos a la vista, a la altura de los hombros, bien separadas y quietas un momento: de mano a mano, la envergadura) y
+ * luego **arriba** (las dos manos por encima de la cabeza, quietas: hasta dónde llegas). Si las gafas no ven las manos en un
+ * rato, se sigue con tu altura (nunca se queda esperando).
+ */
+export const SPAN = {
+  /** Lo que tienen que estar de quietas (s, m/s), separadas en cruz (× tu altura de los ojos), a la altura de los hombros (m,
+   * por debajo de los ojos, más o menos) y, arriba, por encima de los ojos (m); lo que se espera a las manos (s). */
+  still: 1.2, slow: 0.12, wide: 0.75, shoulder: 0.2, shoulderTol: 0.3, up: 0.12, wait: 14,
+  /** Lo que la mano pasa de la muñeca (m, a cada lado). */
+  hand: 0.08,
+} as const;
+
+export class SpanCal {
+  step: 'cross' | 'up' | 'done' = 'cross';
+  span = 0;
+  top = 0;
+  /** Si se midió de verdad (o se siguió con tu altura). */
+  measured = false;
+  private t = 0;
+  private hold = 0;
+  private readonly last = [NaN, NaN, NaN, NaN];
+  private acc = 0;
+  private n = 0;
+
+  reset(): void {
+    this.step = 'cross';
+    this.t = this.hold = this.acc = this.n = 0;
+    this.span = this.top = 0;
+    this.measured = false;
+    this.last.fill(NaN);
+  }
+
+  /** Un fotograma con las dos manos (si se ven: a tu derecha y de alto, m) y tu altura de pie. Devuelve si acaba de pasar al
+   * paso siguiente (para decirlo). */
+  update(dt: number, L: { ok: boolean; u: number; y: number }, R: { ok: boolean; u: number; y: number }, ref: number): boolean {
+    if (this.step === 'done') return false;
+    this.t += dt;
+    if (this.t > SPAN.wait) {
+      // (sin manos a la vista: con tu altura)
+      if (this.step === 'cross') this.span = 0;
+      this.step = 'done';
+      return true;
+    }
+    const ok = L.ok && R.ok;
+    let v = Infinity;
+    if (ok && !Number.isNaN(this.last[0]) && dt > 0) v = Math.max(Math.hypot(L.u - this.last[0], L.y - this.last[1]), Math.hypot(R.u - this.last[2], R.y - this.last[3])) / dt;
+    if (ok) {
+      this.last[0] = L.u;
+      this.last[1] = L.y;
+      this.last[2] = R.u;
+      this.last[3] = R.y;
+    } else this.last.fill(NaN);
+    const sh = ref - SPAN.shoulder;
+    const good = ok && v < SPAN.slow && (this.step === 'cross'
+      ? R.u - L.u > SPAN.wide * ref && Math.abs(L.y - sh) < SPAN.shoulderTol && Math.abs(R.y - sh) < SPAN.shoulderTol
+      : L.y > ref + SPAN.up && R.y > ref + SPAN.up);
+    if (!good) {
+      this.hold = this.acc = this.n = 0;
+      return false;
+    }
+    this.hold += dt;
+    this.acc += this.step === 'cross' ? R.u - L.u + 2 * SPAN.hand : (L.y + R.y) / 2;
+    this.n++;
+    if (this.hold < SPAN.still) return false;
+    if (this.step === 'cross') {
+      this.span = this.acc / this.n;
+      this.step = 'up';
+      this.t = 0;
+    } else {
+      this.top = this.acc / this.n;
+      this.measured = true;
+      this.step = 'done';
+    }
+    this.hold = this.acc = this.n = 0;
+    this.last.fill(NaN);
+    return true;
+  }
+
+  /** Tu medida: la medida (o lo que se midió) o, sin nada, de tu altura. */
+  fit(ref: number): TaiFit {
+    const f = fitOf(ref);
+    return { arm: this.span > 0 ? (this.span / 2) * TAI.armOfSpan : f.arm, top: this.top > 0 ? this.top : f.top };
   }
 }
