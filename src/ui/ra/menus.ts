@@ -159,6 +159,7 @@ function lastLines(): [string, string] {
   const extra: string[] = [];
   const optName = (k: string): string => String((FIELD[k]?.opts ?? []).find((o) => o[0] === settings[k])?.[1] ?? '');
   if (trek && settings.exercise === 'pushup' && num('trekFly')) extra.push(settings.flyMap ? `volando sobre ${optName('flyMap').replace(/ \(.*$/, '')}` : 'volando');
+  else if (trek && ['squat', 'lunge'].includes(String(settings.exercise)) && num('standFly') && settings.flyMap) extra.push(`volando de pie sobre ${optName('flyMap').replace(/ \(.*$/, '')}`);
   if (trek && num('trekAuto') && ['pushup', 'lunge'].includes(String(settings.exercise))) extra.push(settings.exercise === 'pushup' ? 'avance solo' : 'zancada estática');
   if (trek && num('trekHills')) extra.push('con cuestas');
   if (settings.mode === 'bars' && settings.exercise === 'row' && settings.barPara) extra.push(settings.barPara === 'sky' ? 'parapente: combate en el cielo' : 'parapente');
@@ -440,11 +441,11 @@ export function pauseMenu(): void {
 export const QUICK = { tab: '', pressT: 0 };
 /** Lo de esta partida que se puede cambiar sobre la marcha (según lo que juegas). */
 function quickFields(): string[] {
-  const trek = settings.mode === 'trek', fly = trek && settings.exercise === 'pushup' && num('trekFly') > 0, map = fly && !!settings.flyMap;
+  const trek = settings.mode === 'trek', fly = trek && settings.exercise === 'pushup' && num('trekFly') > 0, stand = trek && ['squat', 'lunge'].includes(String(settings.exercise)) && num('standFly') > 0, map = (fly || stand) && !!settings.flyMap;
   const para = settings.mode === 'bars' && settings.exercise === 'row' && !!settings.barPara;
   const k: string[] = [];
   if (para) k.push('barParaTilt');
-  if (map || (para && settings.barPara !== 'sky')) k.push('flyMapSharp', 'flyMapBank');
+  if (map || (para && settings.barPara !== 'sky')) k.push('flyMapSharp', stand ? 'flyStandBank' : 'flyMapBank');
   else if (fly) k.push('flyGauges');
   else if (trek) k.push('trekCurves');
   if (settings.mode === 'combat' || settings.mode === 'touch' || settings.mode === 'arcs') k.push('ambient');

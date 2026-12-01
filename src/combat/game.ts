@@ -94,6 +94,7 @@ import { SND, soundState, unlockAudio } from '../audio/sound.js';
 import { GAME, HOOKS, LITE, SPECIAL, TRAVEL, VIEW, WAVE_EV, type CenterInfo, type SupEnv } from '../core/state.js';
 import { hands, head, headFwd, SIDES, type Side } from '../input/hand-model.js';
 import { BODY, haptic } from '../input/hand-system.js';
+import type { FfTarget } from '../modes/trek/fly-foes-look.js';
 import { HTH, throwCharge, throwReset, throwStep, type Charge, type ThrowEnv } from '../input/throw.js';
 import { gazeLock, gazeLockReset, gazeLockStep } from '../input/gaze-lock.js';
 import { PUNCH, punchReset, punchStep, type PunchTarget } from '../input/punch.js';
@@ -323,10 +324,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       bodyFwd: GAME.fwd,
       gaze: this.gaze,
       targets: this.enemies.targets,
-      fire: (side, o, d, tg, c) => this.fireFromHand(side, o, d, tg as FoeTarget, c),
+      fire: (side, o, d, tg, c) => ('ffId' in tg ? this.trek()?.ffFire(side, tg as FfTarget, c.dmg) : this.fireFromHand(side, o, d, tg as FoeTarget, c)),
       haptic,
       say: (text, color, secs) => this.message(text, secs, color, true),
-      lockShow: (e) => this.locks.show(e as FoeTarget),
+      lockShow: (e) => ('ffId' in e ? this.trek()?.ffAim(e as FfTarget) : this.locks.show(e as FoeTarget)),
     };
     this.swEnv = {
       sides: this.swSides,
@@ -580,6 +581,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   // Lo de arriba del panel: lo que hay que hacer en ese ejercicio (en la Travesía, según la forma)
   private guideIdle(): string {
     const ex = settings.exercise;
+    if (settings.mode === 'trek' && this.trek()?.runner.standMap) return ex === 'lunge' ? 'Cada bajada sube · tronco a un lado, viras' : 'Cada sentadilla sube · zancada a un lado, viras';
     if (settings.mode === 'trek' && ex === 'pushup' && num('trekFly')) return num('flyBoard') ? 'Vuela: inclina la tabla; media flexión, recto' : 'Vuela: escórate; media flexión, recto';
     if (settings.mode === 'trek') return ex === 'pushup' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en plancha' : 'Cada flexión te empuja') : ex === 'lunge' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en zancada' : 'Cada bajada te empuja') : 'Cada repetición te empuja';
     if (settings.mode === 'combat') return IDLE[ex] ?? '';
@@ -1874,6 +1876,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private trekRep(perfect: boolean): void {
     GAME.reps++;
     if (perfect) GAME.perfect++;
+    // de pie sobre el mapa, cada repetición carga además un rayo en cada mano (como en Combate: una sacudida hacia un volador)
+    if (this.trek()?.runner.standMap) throwCharge(perfect ? 2 : 1, perfect, 1, true, this.world.visibilityState.peek() !== VisibilityState.NonImmersive, this.env.say);
     if (!this.trek()?.rep(perfect)) return;
     this.waveDone++;
     this.repScore(perfect);
@@ -2202,7 +2206,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     S.squat = num('squatDepth') / 100;
     S.playing = playing && !GAME.between;
     this.swords.update(dt, S);
-    env.on = playing && mode === 'hands' && !fists && !this.swSides.length;
+    // (de pie sobre el mapa de la Travesía, contra sus voladores: la sacudida de la mano, siempre)
+    const ffT = settings.mode === 'trek' && this.trek()?.runner.standMap ? this.trek()! : null;
+    env.targets = ffT ? ffT.ffTargets : this.enemies.targets;
+    env.on = ffT ? playing : playing && mode === 'hands' && !fists && !this.swSides.length;
     env.sword = this.swSides.length > 0;
     env.playing = playing && !GAME.between;
     env.byGaze = str('throwPick') !== 'hand';

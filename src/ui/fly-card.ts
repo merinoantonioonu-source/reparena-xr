@@ -26,6 +26,22 @@ export interface FlyCard {
 }
 
 export function flyCardOf(I: FlyCardIn): FlyCard | null {
+  // de pie sobre el mapa: las piernas son el motor
+  if (I.mode === 'trek' && (I.exercise === 'squat' || I.exercise === 'lunge') && I.flyMap) {
+    const lunge = I.exercise === 'lunge';
+    return {
+      title: 'VOLAR DE PIE',
+      rows: [
+        [lunge ? 'Cada bajada' : 'Cada sentadilla', 'aletazo: subes'],
+        [lunge ? 'Tronco a un lado' : 'Zancada a un lado', 'viras a ese lado'],
+        ['Salta', 'subida brusca'],
+        [lunge ? 'Abajo, aguanta' : 'Honda, aguanta', 'picado'],
+        [lunge ? 'Tronco adelante' : 'Zancada adelante', 'una marcha más'],
+        ['Burpee', '¡cohete!'],
+        ['Sacude la mano', 'rayo a los voladores'],
+      ],
+    };
+  }
   if (I.mode === 'trek' && I.exercise === 'pushup' && I.trekFly) {
     if (I.flyMap)
       return {

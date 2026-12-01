@@ -1628,6 +1628,19 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   volando baja `flyAlt` y se ladea; la diana, los rayos, las bolas y las cuentas de vida (`LifeBeads`, con su tamaño `k` por
   la distancia) van en la sala (`FlyFoesLook.fx`, `life.points`, con `createTransformEntity`) y sus sitios pasan por
   `root.localToWorld` (`toWorld`): dentro del mundo, la diana salía descolocada y el rayo lejos de la mano.
+- **El vuelo de pie sobre el mapa** (el usuario: sentadilla, «a los lados» y zancada como mandos; «la zancada lateral es lo
+  que permite virar»): `map/stand-pilot.ts` (`StandPilot`, puro, `tests/unit/stand-pilot.test.ts`) lee la cabeza respecto a
+  donde calibraste (`FlyBody`: centro y frente) y da `steer`, `climb`, `dive`, `gear` y `jolt` (`STAND`). `Runner.stand` (se
+  calibra con `calibrate`), `Runner.standMap` (= `mapMode` sin plancha), `standDeep` y `rep` (cada repetición, `stand.rep`:
+  el aletazo); sobre el mapa el salto ya no hace `takeoff`. `MapSystem`, una tercera rama (junto al parapente y la plancha)
+  que pasa `MapIn.ctl` con `raw` (las inercias de la flexión, no las del parapente), `ctl.dive` y `MapIn.jolt` (subida
+  brusca de fuera: salto 1, cohete `STAND.rocket`), y `standCues` (vibración, golpe de aire y avisos). Los ajustes
+  `standFly` (lo que lo enciende: `flyMap` se guarda con cada ejercicio y una sentadilla guardada con una ciudad no debe
+  echarse a volar sola) y `flyStandBank`; `mapWanted` y las condiciones del esquema (`flyMapOk`). **El rayo con la
+  sacudida**: `game.ts` (`trekRep` → `throwCharge`; en el bloque de `throwStep`, `env.targets` = `TrekSystem.ffTargets` y
+  `env.on` de pie sobre el mapa); `ThrowEnv.fire`/`lockShow` con un `FfTarget` (`ffId`) van a `TrekSystem.ffFire`
+  (`Runner.ffShootAt` → `FlyFoes.shootAt`) y `ffAim` (la diana, `FlyFoesLook.aim`). En plancha, el brazo levantado sigue
+  igual (`ArmShot` solo con `prone`). La chuleta, `flyCardOf` (de pie, con `flyMap`).
 - **El juego del vuelo libre sobre el mapa** (el usuario pidió propuestas y eligió la recomendación, «A + B + D»; solo la
   Travesía: `new MapFlight(city, rnd, game)`, con `game` = no es el parapente). `map-route.ts` (puro, `map-route.test.ts`):
   **A**, con `free` (un lugar sin ruta) dos aros procedurales (`seedRings`, `ringFrom`, `freeD` según la altura: `MAP.free*`)

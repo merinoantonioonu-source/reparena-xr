@@ -30,7 +30,7 @@ import { haptic } from '../../input/hand-system.js';
 import { hands, head, headFwd, type Hand } from '../../input/hand-model.js';
 import { Wings } from './wings.js';
 import { Vapor } from './vapor.js';
-import { FlyFoesLook } from './fly-foes-look.js';
+import { FlyFoesLook, type FfTarget } from './fly-foes-look.js';
 import { thermalTexture } from './thermal-tex.js';
 import { CloudSea } from './cloud-sea.js';
 import { Sea } from './sea.js';
@@ -282,6 +282,18 @@ export class TrekSystem extends createSystem({}) {
   /** Los voladores enemigos del vuelo (`plat/fly-foes.ts`), lo que se ve de ellos. */
   private ffLook!: FlyFoesLook;
   private readonly ffSpace = new Group();
+
+  /** De pie sobre el mapa: los voladores como blancos de la sacudida (`src/input/throw.ts`), la diana en el que apuntas y
+   * el rayo que le llega (de la mano `side`). */
+  get ffTargets(): readonly FfTarget[] {
+    return this.ffLook?.targets ?? [];
+  }
+  ffAim(t: FfTarget): void {
+    this.ffLook?.aim(t);
+  }
+  ffFire(side: 'left' | 'right', t: FfTarget, dmg: number): void {
+    this.runner.ffShootAt(t.ffId, dmg, side === 'left' ? 0 : 1);
+  }
 
   /** Dónde va lo que está en `u`, `a`, `z` del marco de los voladores (en `ffSpace`). */
   private ffAt(u: number, a: number, z: number, out: Vector3): Vector3 {

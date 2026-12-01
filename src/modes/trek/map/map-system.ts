@@ -30,6 +30,7 @@ import { thermalTexture } from '../thermal-tex.js';
 import { kitParts } from '../../../env/scenery.js';
 import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, setMapLast } from './map-key.js';
 import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
+import type { StandOut } from './stand-pilot.js';
 import { DETAIL, fallDist, farFactor, MEM, nearRelax, squeezeFar, squeezeNear, squeezeStep } from './map-detail.js';
 
 const DEG = Math.PI / 180, RE = 6371000;
@@ -137,6 +138,10 @@ export class MapSystem extends createSystem({}) {
   /** ¿Lo pilota el parapente de Barras? (y lo que le manda: `MapIn.ctl`) */
   private para = false;
   private readonly ctl = { climb: 0, gear: 1 };
+  /** De pie (sentadillas o zancadas): su mando (`stand-pilot.ts`, con sus inercias: `raw`) y lo que ya se ha dicho. */
+  private readonly sctl = { climb: 0, gear: 1, dive: 0, raw: true };
+  private toldStand = { turn: 0, dive: 0, rocket: 0, flap: 0 };
+  private wasDiving = false;
   private readonly axR = new Vector3();
   /** La foveación de antes de volar sobre el mapa (−1: sin tocar). */
   private fovWas = -1;
@@ -301,6 +306,26 @@ export class MapSystem extends createSystem({}) {
         MAPPILOT.agl = F.agl;
         MAPPILOT.speed = F.speed;
         MAPPILOT.scale = F.scale;
+      } else if (R!.standMap) {
+        // de pie: cada sentadilla (o bajada de la zancada) es un aletazo, la zancada lateral vira, el salto es una subida
+        // brusca, la sentadilla honda aguantada, el picado, la zancada adelante, una marcha y el burpee, el cohete
+        const live = T!.playing(), H = R!.env.head, o = R!.stand.step(dt, H.x, H.y, H.z, live, R!.lunge, R!.standDeep);
+        const C = this.sctl;
+        C.climb = o.climb;
+        C.gear = o.gear;
+        C.dive = o.dive;
+        I.ctl = C;
+        I.live = live;
+        I.steer = o.steer;
+        I.jolt = o.jolt;
+        I.head = H.y;
+        I.ref = T!.calibRef;
+        I.lean = 0;
+        I.kick = false;
+        F.step(dt, I);
+        I.jolt = 0;
+        R!.mapFlown = F.flown;
+        this.standCues(F, o, live);
       } else {
         const G = R!.glider, L = R!.handLine;
         I.ctl = null;
@@ -382,7 +407,7 @@ export class MapSystem extends createSystem({}) {
     // centro del vuelo, quieto: lo de la Travesía)
     // (en el parapente, el punto del vuelo es tu cabeza al colgarte y se vuela hacia tus pies: `MAPPILOT`)
     const cx = para ? MAPPILOT.x : R!.flyBody.x0, cz = para ? MAPPILOT.z : R!.flyBody.z0, eye = para ? MAPPILOT.y : T!.calibRef;
-    this.root.quaternion.setFromAxisAngle(AX_Z, isOn('flyMapBank') ? F.bank * MAP.roll : 0).multiply(this.q.setFromAxisAngle(AX_Y, -F.heading));
+    this.root.quaternion.setFromAxisAngle(AX_Z, (R?.standMap ? isOn('flyStandBank') : isOn('flyMapBank')) ? F.bank * MAP.roll : 0).multiply(this.q.setFromAxisAngle(AX_Y, -F.heading));
     if (para) {
       this.root.quaternion.premultiply(this.q.setFromAxisAngle(AX_Y, MAPPILOT.yaw));
       // (boca arriba se mira al techo: el mapa se levanta hacia tu vista, girando sobre tu derecha; lo de delante y abajo
@@ -861,6 +886,49 @@ export class MapSystem extends createSystem({}) {
       haptic('left', 0.9, 200);
       haptic('right', 0.9, 200);
     }
+  }
+
+  /** De pie: lo que se nota de cada mando (vibración, un golpe de aire y, las primeras veces, dicho). */
+  private standCues(F: MapFlight, o: StandOut, live: boolean): void {
+    const S = this.toldStand;
+    if (!live) {
+      o.flap = false;
+      this.wasDiving = false;
+      return;
+    }
+    if (o.flap) {
+      o.flap = false;
+      haptic('left', 0.35, 50);
+      haptic('right', 0.35, 50);
+      SND.whoosh(head.p, 'flyer');
+      if (S.flap++ < 2) HOOKS.say('¡Aletazo! Cada sentadilla, más arriba', '#3cf0c6', 1.4, false);
+    }
+    if (o.kick) {
+      haptic('left', 0.7, 90);
+      haptic('right', 0.7, 90);
+      SND.whoosh(head.p);
+      HOOKS.say(`¡Impulso! Marcha ${Math.round(o.gear)}`, '#3cf0c6', 1.2, false);
+    }
+    if (o.rocket) {
+      haptic('left', 1, 260);
+      haptic('right', 1, 260);
+      SND.whoosh(head.p);
+      HOOKS.say('¡COHETE!', '#ffd166', 1.6, false);
+      diagEvent(`mapa de pie: cohete · a ${Math.round(F.alt - F.ground)} m del suelo`);
+    } else if (o.jolt) {
+      haptic('left', 0.8, 180);
+      haptic('right', 0.8, 180);
+      SND.whoosh(head.p);
+      if (this.toldJolt++ < 4) HOOKS.say('¡Arriba!', '#3cf0c6', 1.2, false);
+    }
+    if (o.diving && !this.wasDiving) {
+      haptic('left', 0.6, 120);
+      haptic('right', 0.6, 120);
+      SND.whoosh(head.p);
+      if (S.dive++ < 3) HOOKS.say('¡Picado! Levántate para remontar', '#3cf0c6', 1.4, false);
+    }
+    this.wasDiving = o.diving;
+    if (Math.abs(o.steer) > 0.5 && S.turn++ === 0) HOOKS.say('Zancada a un lado: viras', '#3cf0c6', 1.4, false);
   }
 
   /** Aro pasado: se abre y se desvanece, puntos, sonido y vibración, y el nombre del monumento. */

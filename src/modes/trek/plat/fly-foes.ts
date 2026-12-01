@@ -393,7 +393,16 @@ export class FlyFoes {
       this.emit('shot', null, this.pu, this.pa - 1, 12);
       return null;
     }
-    const F = best;
+    return this.strike(best, dmg);
+  }
+
+  /** De pie, el rayo de la sacudida va al que apuntas (`id`): si ya no vuela, nada. */
+  shootAt(id: number, dmg = 1): FfFoe | null {
+    const F = this.foes.find((f) => f.id === id && f.st !== 'off' && f.st !== 'fall' && f.st !== 'leave');
+    return F ? this.strike(F, dmg) : null;
+  }
+
+  private strike(F: FfFoe, dmg: number): FfFoe {
     this.emit('shot', F, F.u, F.a, F.z, dmg);
     F.hp -= dmg;
     F.flash = 0.25;

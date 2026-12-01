@@ -36,6 +36,7 @@ import { HEAD_TOP, type TrekEnv, type TrekEv } from '../env.js';
 import { Trek, TREK_TURBO_V, TREK_VMAX, trekK } from '../path.js';
 import { buildCourse } from './course.js';
 import { ArmShot, FF, FlyFoes, type FfKind } from './fly-foes.js';
+import { StandPilot } from '../map/stand-pilot.js';
 
 /** Los voladores sobre el mapa: la altura de tu sitio en su marco (m, a la que vuelven), lo deprisa que te siguen el rumbo y la
  * altura (s), lo que más te aparta un viraje o un picado (m/s), lo que vuelve tu sitio al centro (1/s), el primero (s) y cada
@@ -289,6 +290,8 @@ export class Runner {
   /** El cuerpo en el vuelo (su centro, fijo en el aire), la flexión hecha que aún no ha leído el vuelo (1; 2, perfecta) y cuánto
    * llevan a la vista las dos muñecas (s: la tabla solo cuenta si se ven estables). */
   readonly flyBody = new FlyBody();
+  /** Sobre el mapa de pie (sentadillas o zancadas): el piloto que lee la cabeza (`map/stand-pilot.ts`). */
+  readonly stand = new StandPilot();
   /** La línea de las manos apoyadas: un empujón brusco adelante, una marcha; echado atrás, frena (fly.ts). */
   readonly handLine = new HandLine();
   private flyRepN = 0;
@@ -457,6 +460,7 @@ export class Runner {
   calibrate(ref: number, x0: number, z0 = 0, yaw?: number): void {
     this.moves.reset(ref, x0, z0);
     this.flyBody.set(x0, z0, yaw ?? this.env.head.yaw);
+    this.stand.reset(x0, z0, this.flyBody.fx, this.flyBody.fz, ref);
     this.handLine.reset();
     this.calibOk = true;
     this.calibAt = this.time;
@@ -533,6 +537,14 @@ export class Runner {
     return this.fly ? this.glider.alt : 0;
   }
   /** ¿En zancada? (la Travesía con zancadas: de pie, con una pierna delante; elegido por el usuario, en sus dos formas) */
+  /** ¿Volando sobre el mapa de pie? (con sentadillas o zancadas: cada bajada, un aletazo) */
+  get standMap(): boolean {
+    return this.mapMode && !this.prone;
+  }
+  /** De pie, lo que baja la cabeza en una bajada honda (m: la sentadilla honda; en zancada, la bajada que pide). */
+  get standDeep(): number {
+    return this.lunge ? Math.max(0.1, (0.8 * (this.env.dv('lungeDepth') || 28)) / 100) : this.cfg.deepNeed;
+  }
   get lunge(): boolean {
     return this.env.ex === 'lunge';
   }
@@ -600,6 +612,7 @@ export class Runner {
   /** Una repetición del ejercicio. Empuja si vas en marcha; parado ante un paso, recuerda lo que toca (y no empuja); en
    * el aire, no empuja. Devuelve si ha empujado (las de una parada no cuentan para el tramo). */
   rep(perfect: boolean): boolean {
+    if (this.standMap && this.env.state === 'play') this.stand.rep(perfect, this.lunge); // (de pie sobre el mapa, un aletazo)
     if (this.fly && this.env.state === 'play') this.flyRepN = Math.max(this.flyRepN, perfect ? 2 : 1); // (volando, un aletazo)
     if (this.env.state !== 'play' || (this.moves.plank && !this.prone)) return false; // (echado, no empujas: llevas la inercia)
     if (this.lunge) this.legRep();
@@ -750,7 +763,7 @@ export class Runner {
       this.walk(dt);
       this.attack(dt);
       this.spit(dt);
-      if (this.moves.takeoff && !this.hop && !this.stop && !this.fly) this.takeoff(H.z); // (volando, una explosiva es un aletazo)
+      if (this.moves.takeoff && !this.hop && !this.stop && !this.fly && !this.mapMode) this.takeoff(H.z); // (sobre el mapa, el salto es del vuelo) // (volando, una explosiva es un aletazo)
       this.forkStep();
       for (const p of this.live) {
         if (p.judged || !FLUID.includes(p.k) || p === this.hop?.p) continue;
@@ -1580,11 +1593,18 @@ export class Runner {
       }
     }
     this.ffEvents();
-    const A = this.env.hands, hand = play ? this.armShot.step(dt, A.l, A.r) : -1;
+    // (en plancha, tu rayo al levantar un brazo; de pie, con la sacudida: `ffShootAt`)
+    const A = this.env.hands, hand = play && this.prone ? this.armShot.step(dt, A.l, A.r) : -1;
     if (hand >= 0) {
       F.shoot(1);
       this.ffEvents(hand);
     }
+  }
+
+  /** De pie sobre el mapa: el rayo de una sacudida de la mano (0 izquierda, 1 derecha) al volador `id`, con su daño. */
+  ffShootAt(id: number, dmg: number, hand: number): void {
+    this.ffoes.shootAt(id, dmg);
+    this.ffEvents(hand);
   }
 
   // lo que pasa con los voladores: al marcador, al sonido y a lo que se ve
