@@ -1,0 +1,430 @@
+/**
+ * El modo Flow en la partida (elegido por el usuario: «las dos modalidades», al ritmo de la música, como el Flow de
+ * Supernatural o FitXR): **Bastones** (un bastón en cada mano: las dianas de su color se rompen de un golpe, las fuertes piden
+ * un golpe de verdad, y los triángulos, meter el cuerpo) y **Taichí** (dos cintas, una por mano, que llegan y hay que ir
+ * acompañando; las que bajan o se abren piden sentadilla o zancada). La lógica es pura (bat.ts, tai.ts); aquí se pinta
+ * (flow-look.ts), vibra, suena y puntúa. Cada diana rota, triángulo pasado o paso del taichí cuenta una repetición (sin
+ * disparo, como Toques): la partida pasa las oleadas con lo que dice `waveLeft`.
+ *
+ * El marco: tú donde calibraste, mirando a −Z (a donde miran las compuertas, que en Flow no están: llega todo de campo
+ * abierto, como en Supernatural).
+ */
+import { Group, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, createSystem, type Object3D } from '@iwsdk/core';
+import { SND } from '../../audio/sound.js';
+import { rankIdx, waveReps } from '../../core/settings.js';
+import { BEAT, FLOW_BPM } from '../../core/beat-hub.js';
+import { GAME, HOOKS, VIEW } from '../../core/state.js';
+import { num, on, settings } from '../../core/values.js';
+import { fistFrame } from '../../input/controller-hand.js';
+import { hands, head, SIDES, type Side } from '../../input/hand-model.js';
+import { haptic } from '../../input/hand-system.js';
+import { WEAPON_GRIP } from '../../input/skin-hand.js';
+import { warmKeep } from '../../style/warm.js';
+import { BAT, batChart, BatRun, type BatEv, type BatPose } from './bat.js';
+import { FLOW_COL, makeBat, makeOrb, makeTri, POWER_COL, Shards, type OrbLook } from './flow-look.js';
+import { TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
+import { RibbonLook } from './ribbon-look.js';
+
+/** Cuántas dianas de cada clase se preparan (las que pueden estar a la vez en el aire). */
+const POOL = 14, POOL_POWER = 3, POOL_TRI = 3;
+/** El triángulo: su base y su alto (m). */
+const TRI_W = 1.5, TRI_H = 1.35;
+
+export class FlowSystem extends createSystem({}) {
+  private readonly root = new Group();
+  private readonly orbs: OrbLook[][][] = [[[], []], [[], []]];
+  private readonly busy = new Map<number, OrbLook>();
+  private readonly tris: { g: Group; light: MeshBasicMaterial; sheet: MeshBasicMaterial; id: number }[] = [];
+  private readonly bats: { g: Group; core: ShaderMaterial }[] = [];
+  private readonly shards = new Shards();
+  private ribbons: RibbonLook | null = null;
+  private readonly bat = new BatRun();
+  private readonly tai = new TaiRun();
+  private built = false;
+  private clk = 0;
+  /** Donde calibraste (m, en la sala) y tu altura de pie. */
+  private cx = 0;
+  private cz = 0;
+  private ref = 1.6;
+  private gatesHidden: Object3D[] = [];
+  private waveOn = false;
+  // lo de cada fotograma (sin crear nada)
+  private readonly P: [BatPose, BatPose] = [
+    { ok: false, bx: 0, by: 0, bz: 0, tx: 0, ty: 0, tz: 0 },
+    { ok: false, bx: 0, by: 0, bz: 0, tx: 0, ty: 0, tz: 0 },
+  ];
+  private readonly prevTip = [new Vector3(), new Vector3()];
+  private readonly v = new Vector3();
+  private readonly w = new Vector3();
+  private readonly fp = new Vector3();
+  private readonly fq = new Quaternion();
+  private readonly qz = new Quaternion();
+  private readonly zAxis = new Vector3(0, 0, -1);
+  private readonly HL = { ok: false, u: 0, y: 0 };
+  private readonly HR = { ok: false, u: 0, y: 0 };
+  private told = { tri: 0, power: 0, low: 0, off: 0 };
+  private offT = [0, 0];
+  private readonly f = { u: 0, y: 0, z: 0 };
+  private readonly toRoomFn = (u: number, y: number, z: number, out: Vector3): Vector3 => this.toRoom(u, y, z, out);
+
+  init(): void {
+    this.root.name = 'flow';
+    this.world.createTransformEntity(this.root);
+  }
+
+  private get on(): boolean {
+    return settings.mode === 'flow';
+  }
+  private get isBat(): boolean {
+    return settings.exercise !== 'flowtai';
+  }
+
+  // todo se hace la primera vez que hace falta (y se precompila en el menú)
+  private build(): void {
+    if (this.built) return;
+    this.built = true;
+    for (let h = 0; h < 2; h++)
+      for (let p = 0; p < 2; p++)
+        for (let i = 0; i < (p ? POOL_POWER : POOL); i++) {
+          const o = makeOrb(h, !!p, p ? BAT.rPower : BAT.r);
+          this.root.add(o.g);
+          this.orbs[h][p].push(o);
+        }
+    for (let i = 0; i < POOL_TRI; i++) {
+      const T = makeTri(TRI_W, TRI_H);
+      this.root.add(T.g);
+      this.tris.push({ ...T, id: 0 });
+    }
+    for (let h = 0; h < 2; h++) {
+      const B = makeBat(h, BAT.len, BAT.base);
+      this.root.add(B.g);
+      this.bats.push(B);
+    }
+    this.root.add(this.shards.mesh);
+    this.ribbons = new RibbonLook();
+    this.root.add(this.ribbons.root);
+    // (para que no dé tirones la primera vez que se ven)
+    warmKeep(this.orbs[0][0][0].g.clone());
+    warmKeep(this.orbs[1][1][0].g.clone());
+    warmKeep(this.tris[0].g.clone());
+    warmKeep(this.bats[0].g.clone());
+  }
+
+  // ---------------------------------------------------------------- la ronda y las oleadas (las llama la partida)
+
+  /** Empieza la ronda: todo a cero, donde estás y tu altura. */
+  begin(): void {
+    this.build();
+    this.clear();
+    this.cx = head.p.x;
+    this.cz = head.p.z;
+    if (head.p.y > 1.1) this.ref = head.p.y;
+    this.bat.combo = this.bat.best = this.bat.hits = this.bat.misses = this.bat.score = 0;
+    this.tai.combo = this.tai.best = this.tai.good = this.tai.bad = this.tai.score = 0;
+    this.told = { tri: 0, power: 0, low: 0, off: 0 };
+  }
+
+  /** Calibrado: tu altura de pie y tu sitio. */
+  calibrated(y: number): void {
+    if (y > 1) this.ref = y;
+    this.cx = head.p.x;
+    this.cz = head.p.z;
+  }
+
+  /** El pulso (s): el de la canción o el puesto; si no hay, `FLOW_BPM`. */
+  private beat(): number {
+    const b = num('bpm');
+    return 60 / (b > 30 ? b : FLOW_BPM);
+  }
+
+  /** Empieza la oleada i (`intro`: lo que dura su panel): su coreografía, la primera nota en un pulso de la música. */
+  startWave(i: number, intro: number): void {
+    this.build();
+    const P = this.beat(), reps = Math.max(8, waveReps(i));
+    // (la primera, en un pulso: con el compás de la canción si lo hay)
+    const lead = this.isBat ? BAT.lead : 0;
+    const now = performance.now() / 1000, want = now + intro + lead + 0.5;
+    const b0 = BEAT.beat0 || now, tStart = b0 + Math.ceil((want - b0) / P) * P;
+    const t0 = this.clk + (tStart - now);
+    const rnd = Math.random, rank = rankIdx();
+    if (this.isBat) {
+      this.bat.powerV = num('flowPower') || BAT.powerV;
+      // (una oleada, como una canción corta: un compás por cada repetición pedida, unas tres o cuatro dianas en cada uno)
+      this.bat.load(batChart(t0, P, Math.max(12, reps), rank, this.body(), rnd));
+    } else {
+      this.tai.tol = (num('flowTol') || TAI.tol * 100) / 100;
+      this.tai.load(taiChart(t0, P, Math.max(12, reps), on('flowLegs'), rnd));
+    }
+    this.waveOn = true;
+  }
+
+  /** ¿Queda algo de esta oleada? */
+  waveLeft(): boolean {
+    return this.waveOn && !(this.isBat ? this.bat.done : this.tai.done);
+  }
+
+  /** Lo que se enseña en el marcador. */
+  hud(): { bat: boolean; combo: number; mult: number; hits: number; misses: number; move: string } {
+    const B = this.bat, T = this.tai;
+    return this.isBat
+      ? { bat: true, combo: B.combo, mult: B.mult, hits: B.hits, misses: B.misses, move: '' }
+      : { bat: false, combo: T.combo, mult: Math.min(4, 1 + Math.floor(T.combo / 8)), hits: T.good, misses: T.bad, move: TAI_MOVES[T.move]?.name ?? '' };
+  }
+
+  /** Quita todo (al empezar o acabar la ronda, o al salir del Flow). */
+  clear(): void {
+    this.bat.load([]);
+    this.tai.load([]);
+    this.waveOn = false;
+    for (const L of this.busy.values()) L.g.visible = false;
+    this.busy.clear();
+    for (const T of this.tris) {
+      T.g.visible = false;
+      T.id = 0;
+    }
+    this.shards.clear();
+    this.ribbons?.hide();
+  }
+
+  private body(): { ref: number; depth: number } {
+    return { ref: this.ref, depth: Math.max(0.15, (num('squatDepth') || 26) / 100) };
+  }
+
+  // ---------------------------------------------------------------- el marco
+
+  /** De la sala al marco del Flow (u a tu derecha, y de alto, z por delante). */
+  private toFlow(p: Vector3, out: { u: number; y: number; z: number }): void {
+    out.u = p.x - this.cx;
+    out.y = p.y;
+    out.z = this.cz - p.z;
+  }
+  private toRoom(u: number, y: number, z: number, out: Vector3): Vector3 {
+    return out.set(this.cx + u, y, this.cz - z);
+  }
+
+  // ---------------------------------------------------------------- cada fotograma
+
+  update(dt: number): void {
+    if (!this.on) {
+      if (this.gatesHidden.length) this.showGates(true);
+      if (this.built) {
+        this.clear();
+        for (const B of this.bats) B.g.visible = false;
+        WEAPON_GRIP.left = WEAPON_GRIP.right = false;
+      }
+      return;
+    }
+    // (campo abierto: sin compuertas)
+    if (!this.gatesHidden.length) this.showGates(false);
+    const playing = GAME.phase === 'playing' && !VIEW.duel;
+    this.build();
+    // los bastones, en las manos mientras se juega
+    const bat = this.isBat && playing;
+    for (let s = 0; s < 2; s++) this.placeBat(s as 0 | 1, bat);
+    WEAPON_GRIP.left = WEAPON_GRIP.right = bat;
+    if (!playing || GAME.paused) {
+      this.shards.step(dt);
+      return;
+    }
+    this.clk += dt;
+    this.shards.step(dt);
+    if (this.isBat) this.stepBat(dt);
+    else this.stepTai(dt);
+  }
+
+  private showGates(show: boolean): void {
+    if (show) {
+      for (const o of this.gatesHidden) o.visible = true;
+      this.gatesHidden = [];
+      return;
+    }
+    for (const id of ['gate-left', 'gate-center', 'gate-right']) {
+      const o = this.world.getSceneEntity(id)?.object3D;
+      if (o && o.visible) {
+        o.visible = false;
+        this.gatesHidden.push(o);
+      }
+    }
+  }
+
+  // el bastón en el puño: con mando, en el hueco de la mano cerrada (como la espada); con la mano desnuda, a lo ancho del puño
+  // (del meñique hacia el índice)
+  private placeBat(s: 0 | 1, show: boolean): void {
+    const B = this.bats[s], side: Side = SIDES[s], h = hands[side], P = this.P[s];
+    P.ok = false;
+    B.g.visible = false;
+    if (!show || !h.ok || h.est) return;
+    const g = B.g;
+    if (!h.isHand) {
+      if (fistFrame(side, this.fp, this.fq)) {
+        g.position.copy(this.fp).applyQuaternion(h.wristQ).add(h.wrist);
+        g.quaternion.multiplyQuaternions(h.wristQ, this.fq);
+      } else {
+        g.position.copy(h.wrist);
+        g.quaternion.copy(h.wristQ);
+      }
+    } else {
+      const J = h.J;
+      if (!J[6]?.ok || !J[21]?.ok) return;
+      g.position.set(0, 0, 0).add(J[6].p).add(J[11].p).add(J[16].p).add(J[21].p).multiplyScalar(0.25);
+      this.v.subVectors(J[6].p, J[21].p).normalize();
+      g.quaternion.setFromUnitVectors(this.zAxis, this.v);
+    }
+    g.visible = true;
+    g.updateMatrixWorld(true);
+    // el puño y la punta, en el marco del Flow
+    const f = this.f;
+    this.toFlow(g.localToWorld(this.v.set(0, 0, -BAT.base)), f);
+    P.bx = f.u;
+    P.by = f.y;
+    P.bz = f.z;
+    this.toFlow(g.localToWorld(this.v.set(0, 0, -BAT.base - BAT.len)), f);
+    P.tx = f.u;
+    P.ty = f.y;
+    P.tz = f.z;
+    P.ok = true;
+    // (el tubo de luz de la punta, vivo)
+    B.core.uniforms.uT.value += 0.016;
+  }
+
+  // ---------------------------------------------------------------- bastones
+
+  private stepBat(dt: number): void {
+    const hu = head.p.x - this.cx, B = this.body();
+    const evs = this.bat.step(this.clk, dt, this.P[0], this.P[1], hu, head.p.y, B);
+    for (const e of evs) this.batEvent(e);
+    // las que vuelan: cada una, su dibujo (de su mano y su clase), donde va
+    for (const n of this.bat.live) {
+      if (n.k === 'tri') {
+        this.drawTri(n.id, n.done, n.tri, n.u, n.z);
+        continue;
+      }
+      let L = this.busy.get(n.id);
+      if (n.done) {
+        if (L) {
+          L.g.visible = false;
+          this.busy.delete(n.id);
+        }
+        continue;
+      }
+      if (!L) {
+        L = this.orbs[n.hand][n.k === 'power' ? 1 : 0].find((o) => !o.g.visible);
+        if (!L) continue;
+        L.g.visible = true;
+        L.mat.uniforms.uCrack.value = 0;
+        this.busy.set(n.id, L);
+      }
+      this.toRoom(n.u, n.y, n.z, L.g.position);
+      L.mat.uniforms.uT.value += dt;
+      L.mat.uniforms.uCrack.value = n.cracked ? Math.min(1, L.mat.uniforms.uCrack.value + dt * 4) : 0;
+      // (el halo, de cara a ti; de lejos, más tenue: entra suave desde la bruma)
+      L.halo.quaternion.copy(head.q);
+      const far = Math.min(1, Math.max(0, (n.z - 2) / (BAT.lead * BAT.speed)));
+      (L.halo.material as MeshBasicMaterial).opacity = 0.55 * (1 - far * 0.6);
+      L.g.rotation.y += dt * 0.6;
+    }
+    for (const T of this.tris) if (T.id && !this.bat.live.some((n) => n.id === T.id)) {
+      T.g.visible = false;
+      T.id = 0;
+    }
+  }
+
+  // el triángulo (de su forma: el de la sentadilla, derecho y en el centro; el de la zancada, ladeado y a ese lado)
+  private drawTri(id: number, done: boolean, shape: string, u: number, z: number): void {
+    let T = this.tris.find((x) => x.id === id);
+    if (!T) {
+      T = this.tris.find((x) => !x.id);
+      if (!T) return;
+      T.id = id;
+    }
+    T.g.visible = z > -1.5;
+    const B = this.body(), lean = shape === 'lungeL' ? 0.32 : shape === 'lungeR' ? -0.32 : 0;
+    // (tan alto como para pasar agachado: su punta, por encima de la cabeza agachada)
+    const s = (B.ref - B.depth * 0.45) / TRI_H;
+    this.toRoom(u, 0.02, z, T.g.position);
+    T.g.scale.setScalar(s);
+    T.g.rotation.set(0, 0, lean);
+    T.light.color.setHex(done ? 0x5cff9d : 0x8ff7ff);
+    T.sheet.opacity = 0.06 + 0.06 * Math.max(0, 1 - Math.abs(z) / 3);
+  }
+
+  private batEvent(e: BatEv): void {
+    const n = e.n, side: Side = SIDES[n.hand], at = this.toRoom(n.u, n.y, n.z, this.w);
+    if (e.k === 'hit') {
+      const fast = Math.min(1, Math.max(0, (e.v - BAT.minV) / (BAT.topV - BAT.minV))), power = n.k === 'power';
+      // hacia donde iba el golpe (la punta), las esquirlas
+      const tip = this.toRoom(this.P[n.hand].tx, this.P[n.hand].ty, this.P[n.hand].tz, this.v);
+      const dir = this.fp.subVectors(tip, this.prevTip[n.hand]);
+      if (dir.lengthSq() < 1e-6) dir.set(0, 0.3, -1);
+      dir.normalize();
+      this.shards.burst(at, power ? POWER_COL : FLOW_COL[n.hand], power ? 34 : 14 + Math.round(fast * 8), dir, 2.5 + fast * 3);
+      HOOKS.sparks(at, power ? 40 : 10 + Math.round(fast * 14), power ? POWER_COL : FLOW_COL[n.hand]);
+      if (power) {
+        SND.explosion(at);
+        SND.metalHit(at, true);
+        haptic(side, 1, 170);
+        HOOKS.say('¡Fuerte!', '#ffd166', 0.8, false);
+      } else {
+        SND.swordHit(at, true);
+        haptic(side, 0.35 + 0.55 * fast, Math.round(40 + 45 * fast));
+      }
+      HOOKS.arcRep(power || fast > 0.6);
+      HOOKS.score(e.pts, false);
+    } else if (e.k === 'crack') {
+      SND.metalHit(at, false);
+      haptic(side, 0.45, 35);
+      HOOKS.sparks(at, 8, POWER_COL);
+      if (this.told.power++ < 3) HOOKS.say('¡Más fuerte! Golpe amplio', '#ffd166', 1.4, true);
+    } else if (e.k === 'miss') {
+      GAME.combo = 0;
+    } else if (e.k === 'tri') {
+      SND.whoosh(head.p);
+      haptic('left', 0.3, 60);
+      haptic('right', 0.3, 60);
+      HOOKS.arcRep(true);
+      HOOKS.score(e.pts, false);
+    } else if (e.k === 'triMiss') {
+      GAME.combo = 0;
+      if (this.told.tri++ < 4) HOOKS.say(n.tri === 'squat' ? '¡Agáchate al triángulo!' : `¡Zancada a la ${n.tri === 'lungeL' ? 'izquierda' : 'derecha'}!`, '#ff8a3d', 1.6, true);
+    }
+    for (let s = 0; s < 2; s++) this.toRoom(this.P[s].tx, this.P[s].ty, this.P[s].tz, this.prevTip[s]);
+  }
+
+  // ---------------------------------------------------------------- taichí
+
+  private stepTai(dt: number): void {
+    const T = this.tai, f = this.f;
+    for (let s = 0; s < 2; s++) {
+      const h = hands[SIDES[s]], H = s ? this.HR : this.HL;
+      H.ok = h.ok && !h.est;
+      if (H.ok) {
+        this.toFlow(h.wrist, f);
+        H.u = f.u;
+        H.y = f.y;
+      }
+    }
+    const evs = T.update(this.clk, dt, this.HL, this.HR, head.p.y, this.ref, this.body().depth);
+    for (const e of evs) this.taiEvent(e);
+    // las cintas: lo que viene por delante y un poco de lo pasado
+    this.ribbons?.draw(T.keys, this.clk, this.ref, this.toRoomFn, T.on, head.p, head.q, dt);
+    // (las vibraciones suaves mientras vas encima: un latido en cada pulso)
+    for (let s = 0; s < 2; s++) {
+      this.offT[s] = T.on[s] ? 0 : this.offT[s] + dt;
+      if (BEAT.hit && T.on[s]) haptic(SIDES[s], 0.12, 25);
+    }
+    if (Math.max(this.offT[0], this.offT[1]) > 2.5 && this.told.off++ % 400 === 0) HOOKS.say('Sigue tu cinta con la mano', '#3cf0c6', 1.5, true);
+  }
+
+  private taiEvent(e: TaiEv): void {
+    if (e.k === 'step') {
+      HOOKS.arcRep(false);
+      HOOKS.score(e.pts, false);
+      SND.orb(head.p, false);
+    } else {
+      GAME.combo = 0;
+      if (!e.legs && this.told.low++ < 4) HOOKS.say('Baja con las piernas', '#ff8a3d', 1.6, true);
+      else if (e.hand >= 0 && this.told.off++ < 6) HOOKS.say(e.hand === 2 ? 'Las manos, en sus cintas' : `La mano ${e.hand ? 'derecha' : 'izquierda'}, en su cinta`, '#ff8a3d', 1.4, true);
+    }
+  }
+}
+

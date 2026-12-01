@@ -84,7 +84,7 @@ function randomSongs(r: () => number): unknown {
 /** Una operación al azar, la misma en los dos (cada lado, con su código). */
 function randomOp(r: () => number): [string, unknown[]] {
   const x = r();
-  if (x < 0.08) return ['mode', [pick(r, Object.keys(MODE_NAMES))]];
+  if (x < 0.08) return ['mode', [pick(r, Object.keys(MODE_NAMES).filter((m) => m !== 'flow'))]]; // (el Flow solo lo tiene RepArena XR)
   if (x < 0.18) return ['exercise', [pick(r, [...new Set(Object.values(RA_MODE_EX).flat())])]];
   if (x < 0.24) return ['rank', [pick(r, RANKS.map((o) => o[0]))]];
   if (x < 0.36) {

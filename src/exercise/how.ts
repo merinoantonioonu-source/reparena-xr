@@ -40,6 +40,8 @@ export const PLACE: Record<string, string> = {
 
 /** Lo que dice el aviso del centro mientras te colocas (RepArena: drawCenter, 'calib'), en dos líneas. */
 export const CALIB_LINES: Record<string, [string, string]> = {
+  flowbat: ['De pie, con sitio para los brazos a los', 'lados y delante. Quieto 2 s.'],
+  flowtai: ['De pie, relajado, con sitio para los', 'brazos alrededor. Quieto 2 s.'],
   inchworm: ['De pie, mirando al frente, con sitio', 'delante para la plancha. Quieto 2 s.'],
   twist: ['Sujeta la barra flexible delante del', 'pecho, con las dos manos a la vista. 2 s.'],
   squat: ['De pie, mirando al frente, pies a la', 'anchura de los hombros. Quieto 2 s.'],
@@ -69,6 +71,8 @@ export const CALIB_LINES: Record<string, [string, string]> = {
 
 /** El recordatorio del marcador mientras no pasa nada. */
 export const IDLE: Record<string, string> = {
+  flowbat: 'Golpea las dianas de tu color',
+  flowtai: 'Sigue tu cinta con cada mano',
   squat: 'Baja en sentadilla para cargar',
   lunge: 'Baja en zancada para cargar',
   jsquat: 'Baja y sube saltando',

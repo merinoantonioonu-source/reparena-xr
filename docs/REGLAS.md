@@ -513,6 +513,39 @@ No las cambies sin preguntarle.
 - El césped del suelo gira y corre con el mundo (en las curvas, lo apoyado no patina sobre la hierba).
 
 
+**Flow** (RepArena XR; pedido del usuario: «el ejercicio flow de apps como FitXR, Supernatural o FunFitLand»; elegido un modo
+nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
+- **Al ritmo de la música**: el de la canción de Spotify o el de «Ritmo de la música»; sin ninguno, 100 pulsos por minuto.
+  La primera nota de cada oleada cae en un pulso. Campo abierto, como en Supernatural: **sin compuertas**. **No quita vidas.**
+  Cada oleada, como una canción corta (un compás por cada repetición pedida, 12 como poco).
+- **Bastones** (elegido por el usuario: «la del bastón, más enérgica, con haptics en los mandos al golpear, con algunas dianas
+  que requieren más fuerza en el golpe»; con **triángulos**): un bastón en cada mano (con mandos, empuñado en el puño cerrado,
+  como la espada; con las manos desnudas, a lo ancho del puño): pomo y virola de metal, empuñadura de goma, caña de fibra de
+  carbono y la punta, un tubo de luz del color de su mano (**azul la izquierda, naranja la derecha**). Llegan **dianas** de
+  frente, al pulso, que pasan por delante de ti a medio metro: cada una **se rompe solo con el bastón de su color** y con un
+  **golpe** de verdad (la punta, a más de 0,9 m/s: apoyarlo no vale); **más deprisa, más puntos y más vibración** (con
+  mandos); se hacen añicos (esquirlas de cristal, chispas y sonido). **La diana fuerte** (dorada, más grande, con coraza de
+  placas y vetas de luz) pide **un golpe fuerte** («Flow: fuerza de las dianas fuertes», 3,2 m/s de serie): floja, se
+  agrieta (las vetas se abren y laten) y hay que volver a darle; rota, estalla con vibración fuerte. Las dianas siguen
+  **arcos amplios** (los brazos barren de arriba abajo y de dentro afuera). **Los triángulos** (un marco de acero con un tubo
+  de luz): al pasar por ti, **la cabeza dentro**: el derecho, **en sentadilla**; el ladeado, **en zancada a su lado**; detrás,
+  dos dianas bajas. Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
+  (al fallar el triángulo se dice cómo: «¡Agáchate al triángulo!»). Más denso con el rango.
+- **Las dianas, realistas** (pedido del usuario: «como las de FitXR o Supernatural, la que veas mejor, pero que sean
+  realistas»; elegidas las de Supernatural, esferas que se leen desde cualquier lado): **cristal oscuro y pulido con un núcleo
+  de energía del color de su mano** que se arremolina dentro, el borde encendido, el brillo del sol, el reflejo del cielo, un
+  halo y una estela de luz detrás. Con su propio sombreado (no el de cómic, que las aplanaba), y los bastones y los triángulos
+  también.
+- **Taichí** (elegido por el usuario: «otra modalidad taichí»; con **brazos y piernas**): **dos cintas de seda**, una por mano
+  y de su color, llegan hacia ti al ritmo; **cada mano va encima de su cinta**, donde está su **perla de luz** (más viva y con
+  su aro encendido mientras la llevas encima; «Flow: margen de las cintas», 14 cm de serie). Figuras del taichí que se
+  encadenan suaves, un paso cada dos pulsos (a medio tiempo si la canción va deprisa): las manos como nubes, los círculos
+  grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del caballo y el arquero (en zancada a un lado), empujar la
+  montaña y la grulla blanca; el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima la mayor parte;
+  en los bajos, además, **bajando con las piernas** (si no, «Baja con las piernas»). Con mandos, un latido suave en cada pulso
+  mientras vas encima. Una mano que las gafas no ven se da por buena. «Flow: taichí con piernas» (de serie, sí) las quita.
+- Las cortinillas, provisionales (las de Toques) hasta que el usuario dé las suyas.
+
 **Barras**
 - **La aventura en la cuerda del remo invertido** (pedido del usuario; elegido de las propuestas: «A con tramos de B»; plan en
   `docs/PLAN-BARRAS-CUERDA.md`): una opción de Barras («Remo invertido: aventura en la cuerda», *en pruebas*), con **una

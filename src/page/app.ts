@@ -85,7 +85,7 @@ const APP_SECS: AppSec[] = [
   { g: 'Ayuda', id: 'secHow', i: 'visor', c: '#7ee2ff', t: 'Dentro del juego', v: '' },
   { g: 'Ayuda', id: 'soundsBox', i: 'speaker', c: '#c9c3ea', t: 'Sonidos que puedes cambiar', v: '' },
 ];
-const APP_MODE: Record<string, [string, string]> = { combat: ['bolt', '#ff4fa3'], arcs: ['arch', '#3cf0c6'], bars: ['bar', '#ffd166'], touch: ['gem', '#7ee2ff'], trek: ['trail', '#8fdc5a'] };
+const APP_MODE: Record<string, [string, string]> = { combat: ['bolt', '#ff4fa3'], arcs: ['arch', '#3cf0c6'], bars: ['bar', '#ffd166'], touch: ['gem', '#7ee2ff'], trek: ['trail', '#8fdc5a'], flow: ['gem', '#b48cff'] };
 const appTxt = (f: Txt | undefined): string => {
   try {
     return (typeof f === 'function' ? f() : f) || '';

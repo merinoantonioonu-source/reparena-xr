@@ -91,6 +91,7 @@ export function duelBoss(e: DuelEnv): DuelBoss {
     const sp = e.dv('arcSpeed'), rt = e.dv('arcRate'), bars: DuelBar[] = [['Velocidad', sp / 12, `${sp} km/h`], ['Ritmo', rt / 40, `${rt}/min`], ['Golpe', 0.34, '1 vida']];
     return e.arcMace > 0 ? { draw: 'mace', name: 'La maza', note: 'Pasa por debajo', bars } : { draw: null, name: 'Los arcos', note: 'Agáchate a tiempo', bars };
   }
+  if (e.mode === 'flow') return { draw: null, name: e.exercise === 'flowtai' ? 'Las cintas' : 'Las dianas', note: e.exercise === 'flowtai' ? 'Síguelas con las manos' : 'Rómpelas al ritmo', bars: [['Objetivos', 0.5, `${e.waveReps(0)}`], ['Ritmo', 0.5, 'la música'], ['Golpe', 0.05, 'sin vidas']] };
   if (e.mode === 'touch') return { draw: null, name: 'Las amebas', note: 'Tócalas a tiempo', bars: [['Llegada', 1 - e.tchArrive / 8, `${e.tchArrive} s`], ['Objetivos', 0.5, `${e.waveReps(0)}`], ['Golpe', 0.34, '1 vida']] };
   if (e.bars) {
     if (e.exercise === 'hang') return { draw: 'tentacle', name: 'El remolino', note: 'Aguanta colgado', bars: [['Colgado', clamp(e.hangSecs(0) / 60, 0.1, 1), `${e.hangSecs(0)} s`], ['Golpe', 0.34, '1 vida']] };
@@ -127,8 +128,8 @@ export function duelRecord(e: Pick<DuelEnv, 'exercise' | 'mode' | 'toFail'>, his
 /** La escena de la ilustración: tu postura, la silueta del jefe y lo que pasa entre los dos (RepArena: introScene). */
 export function duelScene(e: DuelEnv): DuelScene {
   const ex = e.exercise, m = e.mode;
-  const pose: DuelPose = e.bars ? 'hang' : m === 'arcs' ? 'deep' : m === 'touch' ? 'reach' : e.floor || e.tiny || e.supine ? 'plank' : ex === 'lunge' ? 'lunge' : 'squat';
-  const B = duelBoss(e), what = m === 'arcs' ? (B.draw ? 'mace' : 'arcs') : m === 'touch' ? 'diamond' : e.bars ? 'bubble' : 'bolt';
+  const pose: DuelPose = e.bars ? 'hang' : m === 'arcs' ? 'deep' : m === 'touch' || m === 'flow' ? 'reach' : e.floor || e.tiny || e.supine ? 'plank' : ex === 'lunge' ? 'lunge' : 'squat';
+  const B = duelBoss(e), what = m === 'arcs' ? (B.draw ? 'mace' : 'arcs') : m === 'touch' || m === 'flow' ? 'diamond' : e.bars ? 'bubble' : 'bolt';
   return { pose, boss: B.draw, what: what === 'mace' ? '' : what, B }; // (con la maza no hay rayo: es ella contra ti)
 }
 

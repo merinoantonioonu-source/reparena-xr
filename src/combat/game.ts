@@ -79,6 +79,7 @@ import { BarsSystem } from '../modes/bars/bars-system.js';
 import { EnvSystem } from '../env/env-system.js';
 import { BEAT } from '../core/beat-hub.js';
 import { exSongsStart, pulse, spotify } from '../services/hub.js';
+import { FlowSystem } from '../modes/flow/flow-system.js';
 import { TouchSystem } from '../modes/touch/touch-system.js';
 import { TrekSystem } from '../modes/trek/trek-system.js';
 import { MapSystem } from '../modes/trek/map/map-system.js';
@@ -476,6 +477,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         this.gates?.closeAll();
         this.arcs()?.clear();
         this.touch()?.clear();
+        this.flow()?.clear();
         this.bars()?.clear();
         this.trek()?.clear();
         spotify().roundEnd();
@@ -583,6 +585,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const ex = settings.exercise;
     const RS = settings.mode === 'trek' && this.trek()?.runner.standMap ? this.mapFly()?.roof : null;
     if (RS?.grounded) return RS.phase === 'go' ? 'Salta para despegar' : RS.kind === 'push' ? `Repostaje: al suelo, ${RS.of} flexiones` : RS.kind === 'burpee' ? `Repostaje: ${RS.of} burpees` : `Repostaje: ${RS.of} sentadillas con salto`;
+    if (settings.mode === 'flow') return ex === 'flowtai' ? 'Sigue tu cinta con cada mano' : 'Golpea las dianas de tu color';
     if (settings.mode === 'trek' && this.trek()?.runner.standMap) return ex === 'lunge' ? 'Cada bajada sube · tronco a un lado, viras' : 'Cada sentadilla sube · zancada a un lado, viras';
     if (settings.mode === 'trek' && ex === 'pushup' && num('trekFly')) return num('flyBoard') ? 'Vuela: inclina la tabla; media flexión, recto' : 'Vuela: escórate; media flexión, recto';
     if (settings.mode === 'trek') return ex === 'pushup' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en plancha' : 'Cada flexión te empuja') : ex === 'lunge' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en zancada' : 'Cada bajada te empuja') : 'Cada repetición te empuja';
@@ -789,6 +792,13 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         } else if (h) lines[0] = settings.exercise === 'hang' ? `Colgado ${Math.floor(h.hold)} de ${Math.round(h.need)} s` : h.bossLeft !== null ? `${h.bossName}: le quedan ${h.bossLeft}` : h.ropeLeft !== null ? `Faltan ${h.ropeLeft} m${h.turbo ? ' · TURBO ×2' : ''}` : `Quedan ${h.left}`;
         const g = M || h?.paraSky ? null : this.rw.ghostText();
         if (g) lines[1] = minus(g[0]);
+      } else if (settings.mode === 'flow') {
+        // Flow: la racha y su multiplicador, lo roto y lo perdido (y, en el taichí, la figura)
+        const h = this.flow()?.hud();
+        if (h) {
+          lines[0] = h.bat ? `Racha ${h.combo} · ×${h.mult}` : `${h.move || 'Taichí'} · ×${h.mult}`;
+          lines[1] = h.bat ? `Rotas ${h.hits} · Perdidas ${h.misses}` : `Bien ${h.hits} · Fuera ${h.misses}`;
+        }
       } else if (settings.mode === 'touch') {
         // Toques: cuántos quedan y de dónde vienen (la ayuda de cada tipo la dan los avisos al fallar)
         const h = this.touch()?.hud();
@@ -1044,6 +1054,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     exSongsStart(settings.exercise); // (las canciones de este ejercicio, si las has elegido)
     if (settings.mode === 'arcs') this.arcs()?.begin(); else this.arcs()?.clear();
     if (settings.mode === 'touch') this.touch()?.begin(); else this.touch()?.clear();
+    if (settings.mode === 'flow') this.flow()?.begin(); else this.flow()?.clear();
     if (settings.mode === 'bars') this.bars()?.begin(); else this.bars()?.clear();
     if (settings.mode === 'trek') this.trek()?.begin(); else this.trek()?.clear();
     this.roundId++;
@@ -1109,8 +1120,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (TRAVEL.on && travelsAt(TRAVEL.route as Place[], i, TRAVEL.per)) TRAVEL.want = legOf(i, TRAVEL.per);
     const env: WaveEnv = { reps: waveReps(i), twoShots: twoShots(), foes: foes() as WaveEnv['foes'], ground, fly: flyRaw.includes('dragon') ? [...fly, 'dragon'] : fly, waves: nWaves(), rank: rankIdx(), ladder: on('foeLadder'), tiny, hp: (k) => devFoe(k).hp, tier: (k) => foeTierOf((key) => devFoe(key).tier, k) };
     const arcsMode = settings.mode === 'arcs';
-    const touchMode = settings.mode === 'touch', barsMode = settings.mode === 'bars', trekMode = settings.mode === 'trek';
-    const w = arcsMode || touchMode || barsMode || trekMode ? { list: [], fresh: [] as string[] } : buildWave(i, env, this.seen);
+    const touchMode = settings.mode === 'touch', barsMode = settings.mode === 'bars', trekMode = settings.mode === 'trek', flowMode = settings.mode === 'flow';
+    const w = arcsMode || touchMode || barsMode || trekMode || flowMode ? { list: [], fresh: [] as string[] } : buildWave(i, env, this.seen);
     // (RepArena XR: algunos de élite y, a veces, el jefe errante; la oleada pide las mismas repeticiones)
     if (!tiny && w.list.length && settings.mode === 'combat') spiceWave(w.list, { i, rank: rankIdx(), elites: on('cbElite'), roam: on('cbRoam'), bossWave: isBossWave(i, nWaves()), ground: env.foes === 'flyers' ? [] : ground, isGround: (k) => { const x = xrFoe(k); return !x.boss && !!FOE_DEF[x.k] && !FOE_DEF[x.k].fly; }, rnd: Math.random });
     this.queue = w.list;
@@ -1127,6 +1138,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (barsMode) this.bars()?.startWave(i); // (en Barras, las pompas o los segundos colgado)
     if (trekMode) this.trek()?.startWave(i); // (en la Travesía, el tramo del recorrido hasta su cofre)
     if (touchMode) this.touch()?.startWave(i, i > 0 ? WAVE_INTRO : 0); // (en Toques, los objetivos que van llegando)
+    if (flowMode) this.flow()?.startWave(i, i > 0 ? WAVE_INTRO : 0); // (en el Flow, su coreografía al compás)
     const rk = rampK(num('ramp'), this.rampLvl, RAMP_CAP);
     this.gap = spawnGap(this.queue, repTimeOf(settings.exercise, settings.mode, num), env.foes === 'flyers', env.twoShots, num('spawnGap'), rk);
     this.spawnT = 0.6;
@@ -1283,6 +1295,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (this.calibT < 2) return;
     this.calibT = -1;
     this.touch()?.calibrated(y);
+    this.flow()?.calibrated(y);
     if (stand) {
       // de pie: tu postura, y el mundo se desliza hasta quedar delante de ti (RepArena: calibrate, arenaGlideToHead)
       this.stReset(y);
@@ -1374,6 +1387,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const TX = settings.mode === 'trek' ? this.trek()?.end(GAME.score) ?? null : null; // (la Travesía: medalla, metros, frutas y fantasma)
     this.arcs()?.clear();
     this.touch()?.clear();
+    this.flow()?.clear();
     this.bars()?.clear();
     this.trek()?.clear();
     const sum = summaryOf(s, manual, GAME.wave, nWaves(), EX_NAMES[settings.exercise] ?? settings.exercise, hist, { arcs: AX ? { medal: AX.medal, farther: AX.farther, orbs: AX.orbs } : TX && { medal: TX.medal, farther: TX.farther, orbs: 0, fruits: TX.fruits }, streakUp: P.streak > P0.streak && P.streak > 1 ? { n: P.streak, best: P.best } : null, notes: gain?.notes ?? null });
@@ -1520,6 +1534,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   touch(): TouchSystem | undefined {
     return this.world.getSystem(TouchSystem);
+  }
+
+  flow(): FlowSystem | undefined {
+    return this.world.getSystem(FlowSystem);
   }
 
   /** ¿Esta ronda es el vuelo libre sobre el mapa? (Sin tramos ni cofres.) */
@@ -2140,7 +2158,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.centerStep(playing);
     this.stepCareer(dt);
     if (playing && !VIEW.duel) { // (mientras se ve la carátula del duelo, la ronda espera)
-      if (settings.mode !== 'arcs' && settings.mode !== 'touch' && settings.mode !== 'bars') this.exercise(time, dt); // (en Arcos y Toques no hay detector: lo que cuenta es pasar los arcos o tocar)
+      if (settings.mode !== 'arcs' && settings.mode !== 'touch' && settings.mode !== 'bars' && settings.mode !== 'flow') this.exercise(time, dt); // (en Arcos y Toques no hay detector: lo que cuenta es pasar los arcos o tocar)
       if (!GAME.between) this.workT += dt; // (el tiempo de oleada, para las calorías)
       // oleadas: el descanso (no sale nadie); luego van saliendo de la cola, de uno en uno (con ritmo, en el pulso), sin
       // pasar de «Máximo a la vez»; cuando no queda nadie, oleada superada
@@ -2181,6 +2199,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         if (!this.trek()?.waveLeft(GAME.wave - 1)) this.waveCleared(); // (Travesía: al llegar al cofre del tramo)
       } else if (!GAME.between && settings.mode === 'touch') {
         if (!this.touch()?.waveLeft()) this.waveCleared(); // (Toques: sin nada por llegar ni por tocar)
+      } else if (!GAME.between && settings.mode === 'flow') {
+        if (!this.flow()?.waveLeft()) this.waveCleared(); // (Flow: acabada su coreografía)
       } else if (!GAME.between && settings.mode === 'bars') {
         if (this.bars()?.waveCleared()) this.waveCleared(); // (Barras: sin pompas por reventar, o aguantado el colgado)
       } else if (!GAME.between) {

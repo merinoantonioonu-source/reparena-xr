@@ -154,6 +154,10 @@ export const DEMO: Record<string, DemoDef> = {
   jump: { P: 2.4, high: 2.5, keys: [[0, STAND], [0.3, P_(SQUAT, { hip: [-0.12, 0.72], torso: 20 })], [0.5, JUMP_UP], [0.68, STAND], [1, STAND]], fire: 0.5, low: 0.5, desc: 'Flexiona un poco y salta para meter la cabeza en el aro que espera por encima; toca las gemas con la mano.' },
   abs: { P: 2.8, keys: [[0, ABS_DN], [0.4, ABS_UP], [0.55, ABS_UP], [1, ABS_DN]], fire: 0.45, low: 0.45, desc: 'Boca arriba con las rodillas dobladas: sube el tronco para meter la cabeza en el aro (de frente o girado).' },
 };
+// El Flow (RepArena XR): con bastones, golpes amplios a un lado y al otro con sentadillas y zancadas (como el Slam); el
+// taichí, lento: subir y bajar con las manos delante
+DEMO.flowbat = { ...DEMO.slam, P: 2.6, desc: 'Un bastón en cada mano: rompe cada diana con el de su color, con un golpe amplio; las doradas, con fuerza; agáchate o haz zancada por los triángulos.' };
+DEMO.flowtai = { ...DEMO.squat, P: 5, fire: -1, desc: 'Lleva cada mano sobre su cinta mientras llega, lento y fluido; cuando bajan, baja tú en sentadilla o zancada.' };
 // Flexión inchworm: de pie, te doblas, caminas con las manos hasta la plancha (la cabeza, a la línea del suelo: carga) y
 // vuelves; al ponerte de pie, dispara y sale la onda
 const IW_LEGS: Partial<Pose> = { legF: { to: [-1.18, 0.04], b: 1 }, legB: { to: [-1.24, 0.04], b: 1 } };
@@ -211,17 +215,18 @@ export function demoPose(D: DemoDef, u: number): Pose {
 const DEMO_RANGE: Record<string, string> = { slunge: 'paso a un lado y baja', skater: 'de lado a lado, cayendo flexionado', squat: 'baja hasta casi sentarte', lunge: 'la rodilla de atrás casi al suelo', jsquat: 'sentadilla a fondo y salto', pushup: 'el pecho casi al suelo', pike: 'la cabeza casi al suelo, entre las manos', inchworm: 'la cabeza hasta la línea y vuelta a la salida', dips: 'baja hasta los codos en ángulo recto',
   curl: 'sube hasta el hombro y baja del todo', curl2: 'sube hasta el hombro y baja del todo', press: 'brazos estirados del todo arriba', press2: 'brazos estirados del todo arriba', fraise: 'hasta la altura de los hombros', thruster: 'sentadilla a fondo y brazos estirados',
   frontsq: 'sentadilla a fondo', swing: 'cadera bien atrás', chop: 'de arriba abajo, cruzando el cuerpo', dlrow: 'cadera atrás y espalda recta', plank1: 'cuerpo recto, sin girar la cadera', splank: 'cadera bien arriba', superman: 'brazos y piernas a la vez arriba', fpress: 'las pesas hasta el pecho',
-  row: 'el pecho hasta la barra', pullup: 'la barbilla por encima de la barra', abs: 'sube los hombros del suelo', slam: 'a fondo y con fuerza', jump: 'salto con todo el cuerpo', combo: 'cada movimiento completo' };
+  row: 'el pecho hasta la barra', pullup: 'la barbilla por encima de la barra', abs: 'sube los hombros del suelo', flowbat: 'un golpe amplio y rápido', flowtai: 'las dos manos encima todo el paso', slam: 'a fondo y con fuerza', jump: 'salto con todo el cuerpo', combo: 'cada movimiento completo' };
 /** Cómo sale una PERFECTA y el extra del ejercicio (o del modo), una línea cada uno. */
 export function demoTips(ex: string, mode: string, o: DemoOpts): { perfect: string; extra: string } {
   const pt = o.perfectTime > 0 && !['hang', 'superman'].includes(ex) ? ` y sin prisa (${String(o.perfectTime).replace('.', ',')} s)` : '';
-  const perfect = ex === 'hang' ? 'Perfecta: quieto y colgado, sin balancearte.' : `Perfecta: ${DEMO_RANGE[ex] || 'recorrido completo'}${mode === 'touch' ? '' : pt}.`;
+  const perfect = ex === 'hang' ? 'Perfecta: quieto y colgado, sin balancearte.' : `Perfecta: ${DEMO_RANGE[ex] || 'recorrido completo'}${mode === 'touch' || mode === 'flow' ? '' : pt}.`;
   let extra = '';
   if (mode === 'combat') extra = ex === 'inchworm' ? 'Extra: al volver, una onda aleja a los bichos.' : ex === 'superman' ? 'Extra: aguanta de más: ×2, ×3, ×4; dispara al bajar.'
     : DEEP_EX.includes(ex) || ex === 'pushup' || ex === 'pike' ? 'Extra: aguanta abajo y el disparo carga ×2, ×3, ×4.' : o.perks ? 'Extra: entre oleadas eliges una mejora.' : '';
   else if (mode === 'arcs') extra = 'Extra: 10 seguidos sin fallo, fiebre (puntos ×2).';
   else if (mode === 'bars') extra = ex === 'hang' ? 'Extra: aguanta para cerrar el remolino.' : 'Extra: revienta pompas para más puntos.';
   else if (mode === 'touch') extra = 'Extra: vuelve a la postura entre toque y toque.';
+  else if (mode === 'flow') extra = ex === 'flowtai' ? 'Extra: en cada pulso, un latido si vas encima.' : 'Extra: 8 seguidas suben el multiplicador (hasta ×4).';
   else if (mode === 'trek') extra = 'Extra: más rápida y más honda, más deprisa; esquiva y salta los retos.';
   return { perfect, extra };
 }
@@ -235,6 +240,7 @@ export function demoInfo(ex: string, mode: string, o: DemoOpts): { D: DemoDef; f
   if (mode === 'arcs') what = 'Agáchate a tiempo para que el arco pase por encima de la cabeza.';
   else if (mode === 'bars') what = ex === 'hang' ? '' : 'Cada subida revienta con la cabeza la pompa que espera arriba.';
   else if (mode === 'touch') what = 'Mete la cabeza por el hueco del aro cuando llegue.';
+  else if (mode === 'flow') what = ex === 'flowtai' ? 'Acompaña con cada mano su cinta, al ritmo de la música.' : 'Rompe al ritmo de la música las dianas de tu color con su bastón.';
   else if (mode === 'trek' && ex === 'lunge') what = num('trekAuto') > 0 ? 'El sendero viene solo: en zancada, baja para agacharte, inclínate para apartarte y salta.' : 'Cada bajada de la zancada te empuja; cambia de pierna cuando te avise.';
   else if (mode === 'trek') what = ex === 'pushup' && num('trekAuto') > 0 ? 'El sendero viene solo: en plancha, abajo para agacharte, escórate para apartarte y explosiva para saltar.' : ex === 'pushup' ? 'Cada flexión te empuja por el sendero; abajo, te agachas; explosiva, saltas.' : 'Cada repetición te empuja por el sendero; si paras, te paras.';
   else {

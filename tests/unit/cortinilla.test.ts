@@ -18,7 +18,7 @@ describe('las cortinillas', () => {
         expect(existsSync(f!), f!).toBe(true);
         n++;
       }
-    expect(n).toBe(36);
+    expect(n).toBe(38);
     expect(cortUrl('arcs', 'curl')).toBeNull(); // (un ejercicio que no está en ese modo)
   });
   it('la franja: oleadas y vidas de verdad; en la Travesía, solo los tramos', () => {
@@ -26,5 +26,6 @@ describe('las cortinillas', () => {
     expect(cortInfo('combat', 0, 0, false)).toBe('OLEADAS: SIN FIN      VIDAS: INFINITAS');
     expect(cortInfo('arcs', 0, 3, true)).toBe('AL FALLO      VIDAS: 3');
     expect(cortInfo('trek', 4, 3, false)).toBe('TRAMOS: 4');
+    expect(cortInfo('flow', 5, 3, false)).toBe('OLEADAS: 5');
   });
 });

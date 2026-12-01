@@ -3,9 +3,9 @@
  * (src/00_core.js), con los mismos nombres y claves: los ajustes guardados se comparten con él.
  */
 
-export const EX_NAMES: Record<string, string> = { squat: 'Sentadillas', lunge: 'Zancadas', slunge: 'Zancadas laterales', skater: 'Patinador', pushup: 'Flexiones', pike: 'Flexiones en pica', inchworm: 'Flexiones inchworm', dips: 'Fondos en silla', curl: 'Curl de bíceps', curl2: 'Curl con barra o kettlebell', twist: 'Antebrazos (barra flexible)', press: 'Press de hombro', press2: 'Press con barra', fraise: 'Elevaciones frontales (una pesa)', thruster: 'Sentadilla con press', frontsq: 'Sentadilla con elevación frontal', jsquat: 'Sentadilla con salto', swing: 'Swing con kettlebell', chop: 'Leñador', dlrow: 'Peso muerto', plank1: 'Plancha con un brazo', plankrow: 'Remo en plancha', splank: 'Plancha lateral', superman: 'Superman', fpress: 'Press de pecho en el suelo', row: 'Remo invertido', pullup: 'Dominadas', hang: 'Colgado', jump: 'Saltos', abs: 'Abdominales', combo: 'Combinado', slam: 'Slam' };
-export const EX_SHORT: Record<string, string> = { squat: 'Sentadillas', lunge: 'Zancadas', slunge: 'Zanc. lateral', skater: 'Patinador', pushup: 'Flexiones', pike: 'Pica', inchworm: 'Inchworm', dips: 'Fondos silla', curl: 'Curl', curl2: 'Curl barra', twist: 'Antebrazos', press: 'Press hombro', press2: 'Press barra', fraise: 'Elev. frontal', thruster: 'Sent. + press', frontsq: 'Sent. + elev.', jsquat: 'Sent. + salto', swing: 'Swing', chop: 'Leñador', dlrow: 'Peso muerto', plank1: 'Plancha 1 brazo', plankrow: 'Remo plancha', splank: 'Plancha lateral', superman: 'Superman', fpress: 'Press suelo', row: 'Remo invertido', pullup: 'Dominadas', hang: 'Colgado', jump: 'Saltos', abs: 'Abdominales', combo: 'Combinado', slam: 'Slam' };
-export const MODE_NAMES: Record<string, string> = { combat: 'Combate', arcs: 'Arcos', bars: 'Barras', touch: 'Toques', trek: 'Travesía' };
+export const EX_NAMES: Record<string, string> = { flowbat: 'Bastones', flowtai: 'Taichí', squat: 'Sentadillas', lunge: 'Zancadas', slunge: 'Zancadas laterales', skater: 'Patinador', pushup: 'Flexiones', pike: 'Flexiones en pica', inchworm: 'Flexiones inchworm', dips: 'Fondos en silla', curl: 'Curl de bíceps', curl2: 'Curl con barra o kettlebell', twist: 'Antebrazos (barra flexible)', press: 'Press de hombro', press2: 'Press con barra', fraise: 'Elevaciones frontales (una pesa)', thruster: 'Sentadilla con press', frontsq: 'Sentadilla con elevación frontal', jsquat: 'Sentadilla con salto', swing: 'Swing con kettlebell', chop: 'Leñador', dlrow: 'Peso muerto', plank1: 'Plancha con un brazo', plankrow: 'Remo en plancha', splank: 'Plancha lateral', superman: 'Superman', fpress: 'Press de pecho en el suelo', row: 'Remo invertido', pullup: 'Dominadas', hang: 'Colgado', jump: 'Saltos', abs: 'Abdominales', combo: 'Combinado', slam: 'Slam' };
+export const EX_SHORT: Record<string, string> = { flowbat: 'Bastones', flowtai: 'Taichí', squat: 'Sentadillas', lunge: 'Zancadas', slunge: 'Zanc. lateral', skater: 'Patinador', pushup: 'Flexiones', pike: 'Pica', inchworm: 'Inchworm', dips: 'Fondos silla', curl: 'Curl', curl2: 'Curl barra', twist: 'Antebrazos', press: 'Press hombro', press2: 'Press barra', fraise: 'Elev. frontal', thruster: 'Sent. + press', frontsq: 'Sent. + elev.', jsquat: 'Sent. + salto', swing: 'Swing', chop: 'Leñador', dlrow: 'Peso muerto', plank1: 'Plancha 1 brazo', plankrow: 'Remo plancha', splank: 'Plancha lateral', superman: 'Superman', fpress: 'Press suelo', row: 'Remo invertido', pullup: 'Dominadas', hang: 'Colgado', jump: 'Saltos', abs: 'Abdominales', combo: 'Combinado', slam: 'Slam' };
+export const MODE_NAMES: Record<string, string> = { combat: 'Combate', arcs: 'Arcos', bars: 'Barras', touch: 'Toques', trek: 'Travesía', flow: 'Flow' };
 
 export const LEGACY_MODES: Record<string, { foes: string; aim: string }> = { walkers: { foes: 'robots', aim: 'auto' }, flyers: { foes: 'flyers', aim: 'hands' } }; // (foes: ver foeCatPatch)
 // Enemigos que se pueden elegir, en tres grupos: los que andan y salen de las compuertas, los que salen de las trampillas
@@ -24,9 +24,9 @@ export const CUTE_GATE = ['demon', 'greendemon', 'cyclops', 'yeti', 'skull', 'al
 // Atajo de antes (y de los bloques de una sesión): solo los de tierra, solo voladores o los dos
 export const FOE_CATS: [string, string][] = [['robots', 'Por tierra'], ['flyers', 'Voladores'], ['mix', 'Mezcla']];
 // Los del juego van en «Ajustes» (por pestañas); sonido y entorno tienen su propio submenú; menú y meta son comunes
-export const GROUP_NAMES: Record<string, string> = { partida: 'Partida', ejercicio: 'Tu cuerpo (recorridos)', enemigos: 'Enemigos', armas: 'Armas', cada: 'Cada enemigo', arcos: 'Arcos', toques: 'Toques', barras: 'Barras', travesia: 'Travesía', sistema: 'Menú y avisos', perfil: 'Tu meta', sonido: 'Sonido y música', entorno: 'Entorno y vista' };
+export const GROUP_NAMES: Record<string, string> = { partida: 'Partida', ejercicio: 'Tu cuerpo (recorridos)', enemigos: 'Enemigos', armas: 'Armas', cada: 'Cada enemigo', arcos: 'Arcos', toques: 'Toques', barras: 'Barras', travesia: 'Travesía', flujo: 'Flow', sistema: 'Menú y avisos', perfil: 'Tu meta', sonido: 'Sonido y música', entorno: 'Entorno y vista' };
 export const OWN_MENU = ['sonido', 'entorno']; // grupos con submenú propio (no salen como pestañas de Ajustes)
-export const GROUP_TAB: Record<string, string> = { sistema: 'Menú', ejercicio: 'Tu cuerpo', arcos: 'Modo Arcos', toques: 'Modo Toques', barras: 'Modo Barras', travesia: 'Modo Travesía' }; // nombre en las pestañas de las gafas (los de los modos, distintos de los modos de arriba del menú)
+export const GROUP_TAB: Record<string, string> = { sistema: 'Menú', ejercicio: 'Tu cuerpo', arcos: 'Modo Arcos', toques: 'Modo Toques', barras: 'Modo Barras', travesia: 'Modo Travesía', flujo: 'Modo Flow' }; // nombre en las pestañas de las gafas (los de los modos, distintos de los modos de arriba del menú)
 // «Tu cuerpo» no es dificultad: lo que se mueve tu cuerpo en cada ejercicio (cuánto bajas, subes o aguantas); se guarda para cada uno
 export const BODY_NOTE = 'No es la dificultad (esa es el rango): es lo que se mueve tu cuerpo en este ejercicio, cuánto bajas, subes o aguantas para que cuente. Se guarda para cada ejercicio.';
 // Qué ejercicios se juegan en cada modo (el primero es el que se elige al cambiar a ese modo)
@@ -35,12 +35,13 @@ export const MODE_EX: Record<string, string[]> = {
   // leñador, que no aportaba nada; su código sigue, por si vuelven, y su historial se sigue viendo)
   combat: ['squat', 'lunge', 'jsquat', 'slunge', 'skater', 'pushup', 'inchworm', 'dips', 'curl', 'curl2', 'twist', 'fraise', 'thruster', 'frontsq', 'swing', 'dlrow', 'plank1', 'splank', 'superman', 'fpress'], arcs: ['squat'],
   bars: ['row', 'pullup', 'hang'], touch: ['slam', 'jump', 'abs', 'pushup', 'combo'], // (en Toques, sentadillas y zancadas pasan a ser el Slam)
-  trek: ['squat', 'lunge', 'jsquat', 'frontsq', 'curl', 'curl2', 'pushup'] // (de pie se avanza por el sendero; con flexiones, en plancha: RepArena XR)
+  trek: ['squat', 'lunge', 'jsquat', 'frontsq', 'curl', 'curl2', 'pushup'], // (de pie se avanza por el sendero; con flexiones, en plancha: RepArena XR)
+  flow: ['flowbat', 'flowtai'] // (RepArena XR: golpear dianas con bastones o seguir cintas al ritmo de la música)
 };/** Lo que solo tiene RepArena XR (los modos y ejercicios que RepArena no ofrece): la Travesía con flexiones (en plancha).
  * Las comparaciones con RepArena se lo saltan (tests/compare). */
 /** Los enemigos que solo tiene RepArena XR (los esqueletos de KayKit): RepArena no los conoce. */
 export const XR_ONLY_FOES = ['skelminion', 'skelwarrior', 'skelmage'];
-export const XR_ONLY_EX: Record<string, string[]> = { trek: ['pushup'], combat: ['slunge', 'skater', 'fpress'] };
+export const XR_ONLY_EX: Record<string, string[]> = { trek: ['pushup'], combat: ['slunge', 'skater', 'fpress'], flow: ['flowbat', 'flowtai'] };
 
 // Zonas del cuerpo, para ordenar los ejercicios por lo que trabajan (opcional)
 export const BODY_ZONES: [string, string[]][] = [
@@ -50,7 +51,7 @@ export const BODY_ZONES: [string, string[]][] = [
   ['Pecho', ['pushup', 'inchworm', 'fpress']],
   ['Abdomen y espalda baja', ['abs', 'plank1', 'splank', 'superman']],
   ['Espalda y agarre', ['row', 'pullup', 'hang']],
-  ['Cuerpo entero', ['thruster', 'frontsq', 'swing', 'dlrow', 'combo']]
+  ['Cuerpo entero', ['thruster', 'frontsq', 'swing', 'dlrow', 'combo', 'flowbat', 'flowtai']]
 ];
 export const exOk = (mode: string, ex: string): boolean => !!MODE_EX[mode] && MODE_EX[mode].includes(ex);
 export const BAR_EX = MODE_EX.bars; // ejercicios del modo Barras: el resto no se usa en él

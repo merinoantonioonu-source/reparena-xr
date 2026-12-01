@@ -13,7 +13,7 @@ export const CORT_W = 1024, CORT_H = 572;
 /** Las que aún no tienen la suya y usan la de otro (la Travesía en plancha, la de las flexiones de Combate, hasta que el
  * usuario dé la suya: `public/cortinillas/LEEME.md`). */
 // (los de glúteos, con la de la zancada y la de la sentadilla con salto hasta que el usuario dé las suyas)
-const CORT_SAME: Record<string, string> = { 'trek-pushup': 'combat-pushup', 'combat-slunge': 'combat-lunge', 'combat-skater': 'combat-jsquat', 'combat-fpress': 'combat-pushup' };
+const CORT_SAME: Record<string, string> = { 'flow-flowbat': 'touch-slam', 'flow-flowtai': 'touch-combo', 'trek-pushup': 'combat-pushup', 'combat-slunge': 'combat-lunge', 'combat-skater': 'combat-jsquat', 'combat-fpress': 'combat-pushup' };
 const BADGE = { x0: 418, x1: 958, y0: 668, y1: 752, w: 1376, h: 768 } as const;
 
 /** La dirección de la cortinilla de un modo y ejercicio (o null si ese ejercicio no está en ese modo). */
@@ -30,10 +30,10 @@ export function fichaUrl(mode: string, ex: string, base = '/'): string | null {
 }
 
 /** El texto de la franja de abajo: las oleadas (en la Travesía, los tramos; «Al fallo» o sin fin) y las vidas (la Travesía
- * no quita vidas: solo los tramos). `waves` 0 es sin fin; `lives` 0, infinitas. */
+ * y el Flow no quitan vidas). `waves` 0 es sin fin; `lives` 0, infinitas. */
 export function cortInfo(mode: string, waves: number, lives: number, toFail: boolean): string {
   const w = toFail ? 'AL FALLO' : mode === 'trek' ? `TRAMOS: ${waves || 'SIN FIN'}` : `OLEADAS: ${waves || 'SIN FIN'}`;
-  if (mode === 'trek') return w;
+  if (mode === 'trek' || mode === 'flow') return w; // (ni la Travesía ni el Flow quitan vidas)
   return `${w}      VIDAS: ${lives || 'INFINITAS'}`;
 }
 
