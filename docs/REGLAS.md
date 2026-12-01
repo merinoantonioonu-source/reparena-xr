@@ -306,9 +306,10 @@ No las cambies sin preguntarle.
   - **Sin cofres ni aterrizar: el portal de cada tramo** (pedido del usuario: «no hará falta bajar ni abrir cofres, sino
     únicamente pasar por el portal»; sustituye a aterrizar ante cada cofre): cada tramo acaba en un **portal en su muro de
     nubes**, en un sitio fijo (a un lado y a una altura distintos en cada tramo: hay que apuntar a él, con la ventana verde de
-    las reglillas). Por dentro, «¡Por el portal!», un destello y puntos; los premios del cofre (la llave, la gema…) salen
-    flotando delante de ti, y te quedas en el aire tras el portal hasta el tramo siguiente (el del último tramo de cada mundo
-    lleva al mundo nuevo). **Si no atinas, chocas** con el muro de nubes: un reventón de nubes, frenas en seco, se rompe la
+    las reglillas). Por dentro, «¡Por el portal!», un destello y puntos: **ese es el logro del tramo** (pedido del usuario: «quita los
+    cofres, que no tienen sentido e interrumpen el flujo del vuelo: el logro será simplemente cruzar el umbral al siguiente
+    entorno»): sin cofre, sin premios flotando, sin descanso ni parada, **el vuelo sigue** y empieza el tramo siguiente (el del
+    último tramo de cada mundo lleva al mundo nuevo). **Si no atinas, chocas** con el muro de nubes: un reventón de nubes, frenas en seco, se rompe la
     racha (sin vidas) y el choque te echa unos 14 m atrás para que vuelvas a intentarlo (el aviso dice hacia dónde: «El
     portal, más arriba»). A la tercera, el portal viene a ti (la pelea siempre se acaba). **Las frutas suenan al cogerlas**
     (pedido del usuario: sin sonido no se sabía si se habían cogido), también en la Travesía a pie.

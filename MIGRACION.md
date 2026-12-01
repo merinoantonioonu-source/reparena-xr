@@ -1678,7 +1678,9 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   encima); `GripFix.blindT` solo sin ver las manos y el sitio guardado solo bajo él (`BarsSystem.near`), con su diagnóstico; el
   bastón como un bate (`BAT_R`, `BAT.len` 0,79, `thinR`/`tipR`/`thickFrom` y `batR` en el golpe); el taichí con `WIDTH` 0,024, el
   latido de la música (`TAI.pulseMin`, `uPulse`), `TAI.slack` 0,06, `need` 0,45 y «Flow: margen» de 20 cm; y el vuelo sobre el
-  recorrido, `FLY_V` 4,5, `FLY_GAP` × 1,4 y `RING_R`/`BERRY_R`/`CRACK_W`/`UPDRAFT_W`/`GATE_R`/`PORTAL_R` más grandes.
+  recorrido, `FLY_V` 4,5, `FLY_GAP` × 1,4 y `RING_R`/`BERRY_R`/`CRACK_W`/`UPDRAFT_W`/`GATE_R`/`PORTAL_R` más grandes. Volando, sin
+  cofres: `Runner.flyCleared` (el tramo se acaba al cruzar su portal, `atChest`), `nextHalt` no para en el cofre y la partida
+  no descansa entre tramos (`waveCleared`).
 - **Barras: el aparato, al colgarte** (el usuario: la barra se desplazaba entre sesiones; elegido «al colgarte, cada vez»):
   `GripFix` y `gripOk` (`src/modes/bars/place.ts`, puros, en `tests/unit/bars-place.test.ts`): en la fase `place` de
   `BarDetector.mountStep`, `BarsSystem` espera a las dos manos agarradas y quietas `GRIP.hold` s y llama a

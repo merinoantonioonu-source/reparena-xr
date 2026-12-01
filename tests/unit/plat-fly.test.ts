@@ -421,12 +421,14 @@ describe('la Travesía volando', () => {
     expect(B.got).toBe(4);
   });
 
-  it('ante el cofre ya no te posas: te quedas en el aire hasta el tramo siguiente', () => {
+  it('sin cofres: el cofre (que no se ve) no para el vuelo; sin cruzar el portal, el tramo no se acaba', () => {
     const s = fly();
     const c = mk(1, 'chest', 60, 0);
-    s.load(course([c]));
-    expect(until(s, () => s.r.atChest(0))).toBe(true);
-    s.until(() => false, 72 * 2);
+    s.load(course([c, mk(2, 'ring', 200, 0, { h: 6 })]));
+    s.until(() => s.r.dist > 90, 72 * 60);
+    expect(s.r.dist).toBeGreaterThan(90); // (sigues volando más allá de donde está el cofre)
+    expect(s.r.atChest(0)).toBe(false);
+    expect(s.of('chest').length).toBe(0); // (ni se abre ni salen premios)
     expect(s.r.flyAlt).toBeGreaterThan(2);
   });
 
@@ -477,10 +479,13 @@ describe('el portal de cada tramo, volando (sin cofres ni aterrizar: pedido del 
     s.r.calibrate(TOP, 0, 0);
     return { s, G, C };
   };
-  it('a su altura y en su sitio, lo cruzas y llegas al final del tramo, en el aire', () => {
-    const { s, G } = setup(0, FLY.alt0);
+  it('a su altura y en su sitio, lo cruzas y el tramo se acaba ahí mismo (el logro), sin parar el vuelo', () => {
+    const { s, G, C } = setup(0, FLY.alt0);
     expect(s.until(() => s.r.atChest(0), 72 * 120)).toBe(true);
     expect(G.ok).toBe(true);
+    expect(s.r.dist).toBeLessThan(C.at); // (antes de llegar al cofre: no hay que pararse en él)
+    expect(C.judged).toBe(true);
+    expect(s.of('chest').length).toBe(0);
     expect(s.of('gate').some((e) => e.ok)).toBe(true);
     expect(s.r.hits).toBe(0);
     expect(s.r.flyAlt).toBeGreaterThan(2);

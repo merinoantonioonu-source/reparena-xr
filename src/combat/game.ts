@@ -1231,12 +1231,16 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     }
     GAME.between = true;
     WAVE_EV.kind = ''; // (el suceso se acaba con su oleada)
-    this.restT = num('rest');
+    // (volando sobre el recorrido, sin descanso ni parada: el portal ya es el logro, y el vuelo sigue —pedido del usuario—)
+    const flyOn = settings.mode === 'trek' && !!this.trek()?.runner.flyGate;
+    this.restT = flyOn ? 0 : num('rest');
     this.resting = true;
     this.rw.waveCleared();
-    SND.victory();
-    const done = settings.mode === 'trek' ? '¡Tramo superado!' : '¡Oleada superada!';
-    this.message(r.note ? `${done} ${r.note}` : done, 2.5, '#3cf0c6', true);
+    if (!flyOn) {
+      SND.victory();
+      const done = settings.mode === 'trek' ? '¡Tramo superado!' : '¡Oleada superada!';
+      this.message(r.note ? `${done} ${r.note}` : done, 2.5, '#3cf0c6', true);
+    }
     if (this.restT <= 0 && !this.rw.waits()) this.endRest();
   }
 
