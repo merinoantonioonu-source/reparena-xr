@@ -39,11 +39,11 @@ export const PARA = {
   /** La marcha: la de crucero (nunca menos), la que suma un remo explosivo (solo él: el normal sube, no acelera), lo que
    * se pierde por segundo y el tope; y cuándo un remo es explosivo (`BurstJudge`: la subida, en menos de `fastT` s y de
    * `fastRel` veces lo que sueles tardar; con 0,4 s a secas, un remo normal ya hacía la subida brusca: corregido por el
-   * usuario). */
+   * usuario; y con 0,3 s y seis décimas, todavía: «la flexión y la caída tienen que ser bastante más explosivas»). */
   gear0: 1,
   gearFast: 1,
-  fastT: 0.3,
-  fastRel: 0.6,
+  fastT: 0.22,
+  fastRel: 0.45,
   fastTypical: 0.8,
   fastLearn: 0.25,
   gearLoss: 0.08,
@@ -68,9 +68,10 @@ export const PARA = {
   gazeMin: 2,
   /** El picado del combate en el cielo (elegido por el usuario: «picadas… para esquivar las embestidas»): dejarse caer de
    * golpe desde arriba (desde esta parte de la subida) hasta los brazos estirados (`lowUp`), en menos de `dropT` s. Una
-   * bajada controlada tarda casi un segundo. */
+   * bajada controlada tarda casi un segundo; la de acabar un remo sin más, medio (con 0,5 s, el usuario hacía picados sin
+   * querer: «tienen que ser bastante más explosivas»): hay que soltarse de verdad. */
   dropFrom: 0.7,
-  dropT: 0.5,
+  dropT: 0.25,
 } as const;
 
 /** El picado: ¿te has dejado caer de golpe desde arriba hasta los brazos estirados? (`rise`, lo subido que llevas el pecho,

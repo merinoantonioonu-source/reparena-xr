@@ -1606,6 +1606,9 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   (`portalWall`, `PORTAL_WALL_W/H` en `trek-system.ts`: un plano de 90 × 70 m con nubes de ruido, opaco en el camino y con
   un hueco del aro; el remolino, opaco). Ojo en los sombreadores: `smoothstep` con el primer borde mayor que el segundo no
   vale en todas las tarjetas (en el emulador el muro salía transparente): `1.0 - smoothstep(a, b, x)` con a < b.
+- **El parapente, la subida brusca y el picado, más explosivos** (el usuario: «siguen interpretándose siempre como subida y
+  caída en picado»): `PARA.fastT` 0,3 → 0,22 s y `fastRel` 0,6 → 0,45 (`BurstJudge`), y `PARA.dropT` 0,5 → 0,25 s
+  (`DropWatch`). El diagnóstico dice lo que tardó cada subida («parapente: remo… subida en … s») para afinarlo.
 - **Los orbes de Arcos, con sentido** (el usuario: salían sobre una reja o un láser, o con la ronda acabada): `orbFits`
   (`obstacles.ts`, pura, `tests/unit/arcs-orbs.test.ts`) mira cuándo te llega cada arco, obstáculo y cuchilla y el siguiente
   de la cola (`spawnT`); `ArcsSystem.tryOrb` saca el orbe solo si cabe (si no, `arx.orbT` vuelve a 1e-4 hasta `ORB_SAFE` s) y

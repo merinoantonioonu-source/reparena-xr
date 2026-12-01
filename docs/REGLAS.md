@@ -561,9 +561,10 @@ No las cambies sin preguntarle.
     antes daba altura y marcha a la vez, y solo se notaba la velocidad): un impulso de altura que se va perdiendo, unos 15 m
     por remo a ras de ciudad (más cuanto más alto vas); uno cada 12 s, más o menos, mantiene la altura. Se nota: vibración y
     un golpe de aire.
-  - **Remo explosivo** (subir de golpe: en menos de 0,3 s y bastante más deprisa que tus remos de siempre —menos de seis
-    décimas de lo que sueles tardar, que el juego aprende de tus remos normales—; corregido por el usuario: «con una flexión
-    más o menos normal hago una elevación brusca»; antes bastaba con menos de 0,4 s): **acelera** (elegido por el usuario entre tres: «no se me ocurre
+  - **Remo explosivo** (subir de golpe: en menos de 0,22 s y mucho más deprisa que tus remos de siempre —menos de la mitad
+    de lo que sueles tardar, que el juego aprende de tus remos normales—; corregido dos veces por el usuario: «con una flexión
+    más o menos normal hago una elevación brusca» y, con 0,3 s y seis décimas, «la flexión y la caída tienen que ser bastante
+    más explosivas»; antes bastaba con menos de 0,4 s): **acelera** (elegido por el usuario entre tres: «no se me ocurre
     cómo aumentar la velocidad»; como el acelerador de pie de un parapente de verdad, pero con los brazos): sube lo mismo y,
     además, **una marcha más** (hasta 8), con una vibración más fuerte y «¡Acelerón! Marcha 3». La marcha se va perdiendo
     despacio hasta la de crucero (un remo normal no acelera).
@@ -625,8 +626,9 @@ No las cambies sin preguntarle.
     remo, bajar o cambiar de marcha). Si te dan, se rompe la racha, frenas a la mitad y **pierdes una vida** («¡Te ha
     dado!»; con vidas infinitas, no; elegido por el usuario con los corazones); esquivado, unos puntos.
   - **El picado y la subida brusca** (pedido del usuario: «picadas o subidas bruscas para esquivar las embestidas»; elegidos
-    los dos de las propuestas, sin el tonel): **dejarte caer de golpe** desde arriba hasta estirar los brazos (en medio
-    segundo o menos; bajando controlado no cuenta) es un **picado**: bajas de golpe unos 12 m; y **el remo explosivo**, además
+    los dos de las propuestas, sin el tonel): **dejarte caer de golpe** desde arriba hasta estirar los brazos (soltándote de
+    verdad: de arriba a abajo en un cuarto de segundo o menos; la bajada de acabar un remo o bajando controlado no cuenta:
+    con medio segundo, el usuario hacía picados sin querer) es un **picado**: bajas de golpe unos 12 m; y **el remo explosivo**, además
     del disparo fuerte y la marcha, es una **subida brusca** de unos 12 m. Los dos arrancan y frenan suave (sin tirones), con
     vibración fuerte y un golpe de aire, y hay que esperar un instante entre uno y otro. Se esquiva sobre todo al verlos
     **lanzarse o escupir** (al echarse atrás todavía te apuntan).
