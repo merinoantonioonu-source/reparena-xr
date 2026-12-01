@@ -74,23 +74,28 @@ export const FLY_KINDS: readonly PieceKind[] = ['ring', 'pillar', 'arch', 'crack
  * por debajo del puente (m), lo cerca de la grieta (m), el ancho de la corriente (m), lo cerca de cada fruta (m), a cuánto
  * del cofre se empieza a bajar para posarse (m) y la separación entre retos (s a velocidad máxima). */
 // (el aro, más grande —pasar por él era poco satisfactorio— y las frutas del aire, algo más fáciles de coger: alinearse costaba)
-export const RING_R = 1.25, PILLAR_W = 1.4, ARCH_CLEAR = 0.6, CRACK_W = 0.7, UPDRAFT_W = 1.2, BERRY_R = 0.85, LAND_D = 22, FLY_GAP_S = 2.4;
+// (y luego, más grandes todavía —pedido del usuario: «aumentar de tamaño dichos elementos y también las frutas, para que pueda
+// volar a más velocidad y ello no obste para que pueda acertar»—: el aro, la grieta, la corriente y las frutas)
+export const RING_R = 1.8, PILLAR_W = 1.4, ARCH_CLEAR = 0.6, CRACK_W = 0.95, UPDRAFT_W = 1.6, BERRY_R = 1.2, LAND_D = 22, FLY_GAP_S = 2.4;
 /** Volando, el tiempo antes de cada reto (s a velocidad máxima: entre que se distingue y llega, 1,5 × lo que tarda su gesto y
  * 0,4 s; docs/PLAN-VUELO.md, 3.5): la grieta (ponerse de canto), el puente y el aro (bajar o subir), lo demás (escorarse).
  * En el primer tramo, `FLY_FIRST` × más. */
-export const FLY_GAP: Partial<Record<PieceKind, number>> = { crack: 4, arch: 3, ring: 3, pillar: 2.4, updraft: 2.4, berries: 2.4 };
+// (más separados, pedido del usuario: «muy próximos entre sí los elementos por los que el usuario tiene que pasar»)
+export const FLY_GAP: Partial<Record<PieceKind, number>> = { crack: 5.6, arch: 4.2, ring: 4.2, pillar: 3.4, updraft: 3.4, berries: 3.4 };
 export const FLY_FIRST = 1.4;
 /** Volando sobre el recorrido, lo deprisa que va el mundo: × lo que te lleva cada flexión a pie (pedido del usuario: «el
  * vuelo es muy lento en comparación con el de los mapas… sensación de vuelo y no meramente de flotación»; a la marcha de la
  * pasarela, unos 3 m/s, se flotaba). Los retos, el tramo y la zona de aterrizaje se separan lo mismo: el tiempo para cada
  * gesto no cambia. */
-export const FLY_V = 3;
+// (y luego un 50 % más, pedido del usuario: «sigo teniendo la sensación de que el vuelo es poco emocionante, por ser más bien
+// lento»)
+export const FLY_V = 4.5;
 /** El portal de cada tramo volando (pedido del usuario: «no hará falta bajar ni abrir cofres, sino únicamente pasar por el
  * portal; si no atina, chocará y tendrá que acometer de nuevo la trayectoria»): lo que mide el hueco por el que se pasa (m,
  * de su centro a tu cabeza: el aro se ve de 1,55 m), dónde se pone (a un lado, m; su altura sobre el sendero, m, entre las
  * dos), lo que te echa atrás el choque (m), el tiempo para colocarte antes de él (s de vuelo) y, tras cuántos choques, se
  * te acerca solo (la pelea siempre se acaba). */
-export const GATE_R = 1.45, GATE_U = 1.8, GATE_LO = 3.2, GATE_HI = 8.5, GATE_BOUNCE = 14, GATE_GAP_S = 3, GATE_HELP = 2;
+export const GATE_R = 2, GATE_U = 1.8, GATE_LO = 3.2, GATE_HI = 8.5, GATE_BOUNCE = 14, GATE_GAP_S = 3, GATE_HELP = 2;
 /** Los retos del vuelo que salen desde cada tramo de la primera partida (los premios desde el primero; columnas y puentes
  * desde el segundo; las grietas desde el tercero). */
 export const FLY_FROM: Partial<Record<PieceKind, number>> = { pillar: 1, arch: 1, crack: 2 };

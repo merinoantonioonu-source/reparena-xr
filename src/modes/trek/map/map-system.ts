@@ -55,9 +55,7 @@ const DETAIL_TAU = 2.5, PARSE_JOBS = 6;
 const ANISO = 4;
 /** Los créditos del mapa en el parapente: a cuánto por delante de ti (m). */
 const PARA_CREDITS_AT = 2.4, PARA_CREDITS_LOW = 0.6;
-/** El aro se mide en su centro y en cuatro puntos de su borde (× su radio): vale lo más alto. */
-const RING_AT: readonly [number, number][] = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]];
-/** En el parapente, los aros por encima de los edificios (pedido del usuario: «tienen que quedar siempre encima de los
+/** Los aros por encima de los edificios (primero en el parapente; luego también en la Travesía) (pedido del usuario: «tienen que quedar siempre encima de los
  * edificios para que no tenga que pasar entre ellos, salvo que yo quiera»): se mira todo lo que hay alrededor, hasta 200 m,
  * en una rejilla de 30 m (lo de cerca, primero; en cada pasada, la rejilla se corre media casilla: así no se escapa una
  * torre estrecha), y su borde de abajo pasa 40 m por encima de lo más alto; cuatro puntos cada vez. En metros. */
@@ -423,7 +421,7 @@ export class MapSystem extends createSystem({}) {
     this.ringT -= dt;
     if (this.ringT <= 0) {
       this.ringT = RING_T;
-      if (F.rings.length && F.toward.dist < 5000) for (let k = this.para ? PARA_RING_PTS : 1; k > 0; k--) this.measureRing(F, F.next);
+      if (F.rings.length && F.toward.dist < 5000) for (let k = PARA_RING_PTS; k > 0; k--) this.measureRing(F, F.next);
     }
     // donde lo dejas (para «Donde lo dejaste»): cada pocos segundos, ya sobre el suelo de verdad
     this.lastT -= dt;
@@ -859,24 +857,18 @@ export class MapSystem extends createSystem({}) {
     return Number.isNaN(d) ? Infinity : d;
   }
 
-  /** El aro `i`, por encima de lo más alto que tenga debajo (un punto cada vez: su centro y cuatro de su borde; en el
-   * parapente, todo lo de alrededor: `PARA_RING_AT`). */
+  /** El aro `i`, por encima de lo más alto que tenga alrededor (`PARA_RING_AT`: en el parapente y en la Travesía). */
   private measureRing(F: MapFlight, i: number): void {
     if (i !== this.ringFor) {
       this.ringFor = i;
       this.ringPt = 0;
     }
     const r = F.rings[i], n = this.ringPt++;
-    let g: number;
-    if (this.para) {
-      const [a, b] = PARA_RING_AT[n % PARA_RING_AT.length], o = Math.floor(n / PARA_RING_AT.length) % 2 ? PARA_RING_STEP / 2 : 0;
-      g = this.topAt(r.x + a + o, r.z + b + o, 0);
-    } else {
-      const [a, b] = RING_AT[n % RING_AT.length];
-      g = this.topAt(r.x + a * MAP.ringR, r.z + b * MAP.ringR, 0);
-    }
+    // (también en la Travesía, pedido del usuario: «es mejor que los aros salgan del edificio»)
+    const [a, b] = PARA_RING_AT[n % PARA_RING_AT.length], o = Math.floor(n / PARA_RING_AT.length) % 2 ? PARA_RING_STEP / 2 : 0;
+    const g = this.topAt(r.x + a + o, r.z + b + o, 0);
     if (Number.isNaN(g)) return;
-    const y = g + (this.para ? PARA_RING_CLEAR : MAP.ringClear) + MAP.ringR, y0 = F.ringY[i];
+    const y = g + PARA_RING_CLEAR + MAP.ringR, y0 = F.ringY[i];
     if (Number.isNaN(y0) || y > y0) F.ringY[i] = y;
   }
 

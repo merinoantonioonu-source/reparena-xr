@@ -311,6 +311,8 @@ export class Runner {
   private calibAt = -9;
   /** Ya te has posado en la zona de aterrizaje de este cofre (tú, bajando) y ya se dijo cómo. */
   private landed = false;
+  /** Volando, el último tramo cuyo portal has cruzado (−1, ninguno). */
+  private flyCleared = -1;
   private landSaid = false;
   private farT = 0;
   private coachHover = false;
@@ -408,6 +410,7 @@ export class Runner {
     this.live = [];
     this.nextShow = 0;
     this.stop = this.hop = this.chest = null;
+    this.flyCleared = -1;
     this.stopT = this.dip = this.lev = this.energy = this.superT = 0;
     this.airT = -1;
     this.levTo = null;
@@ -598,6 +601,7 @@ export class Runner {
 
   /** ¿Has llegado al cofre del tramo i? (El tramo se acaba entonces, no a mitad de un paso.) */
   atChest(i: number): boolean {
+    if (this.flyGate) return this.flyCleared >= i; // (volando, el tramo se acaba al cruzar su portal)
     return !!this.chest && this.chest.tramo === i;
   }
 
@@ -993,8 +997,14 @@ export class Runner {
 
   /** El primer paso que aún no has cruzado. */
   private nextHalt(): Piece | null {
-    for (const p of this.live) if (HALT.includes(p.k) && !p.judged) return p;
-    for (let i = this.nextShow; i < this.pieces.length; i++) if (HALT.includes(this.pieces[i].k) && !this.pieces[i].judged) return this.pieces[i];
+    // (volando, el cofre no para el vuelo: pedido del usuario, «quita los cofres, que no tienen sentido e interrumpen el flujo
+    // del vuelo»; el logro es cruzar el portal)
+    const fly = this.flyGate;
+    for (const p of this.live) if (HALT.includes(p.k) && !p.judged && !(fly && p.k === 'chest')) return p;
+    for (let i = this.nextShow; i < this.pieces.length; i++) {
+      const p = this.pieces[i];
+      if (HALT.includes(p.k) && !p.judged && !(fly && p.k === 'chest')) return p;
+    }
     return null;
   }
 
@@ -1659,6 +1669,9 @@ export class Runner {
       this.score(200);
       this.snd('whoosh', at, 'arc');
       this.cheer(p.got ? '¡Por el portal!' : '¡Por el portal a la primera!', COL_OK, 1.2);
+      // (el tramo, superado; su cofre, que ya no se ve ni para el vuelo, se da por pasado sin abrirse)
+      this.flyCleared = Math.max(this.flyCleared, p.tramo);
+      for (const q of this.pieces) if (q.k === 'chest' && q.tramo === p.tramo) q.judged = q.ok = true;
       this.ffoes.leaveAll(); // (los voladores no te siguen al tramo siguiente)
       this.ffEvents();
       return;

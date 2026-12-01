@@ -30,7 +30,12 @@ export const TAI = {
   /** Lo que dura un paso (s, más o menos: lo más cerca de esto con 2, 4 u 8 pulsos; pedido del usuario: «extremadamente
    * lentos… ligeramente más rápido»: antes, cuatro pulsos y a medio tiempo, casi 5 s) y lo que hay que ir encima en cada paso
    * (fracción). */
-  stepS: 2.6, need: 0.6,
+  stepS: 2.6, need: 0.45,
+  /** Lo que se perdona además del margen (m; pedido del usuario: «tiene que ser más indulgente… parece que exige una precisión
+   * máxima»). */
+  slack: 0.06,
+  /** El latido de las estelas con la música: como poco, este tiempo (s; con la canción rápida, cada 2, 4 u 8 pulsos). */
+  pulseMin: 1.5,
   /** La ondulación de las cintas entre postura y postura (m; pedido del usuario: «con más ondulaciones»): una ese suave que
    * empieza y acaba quieta en cada postura; en los estiramientos que se aguantan, apenas. */
   wave: 0.07, waveHeld: 0.25,
@@ -339,8 +344,8 @@ export class TaiRun {
     // (una mano que las gafas no ven no se juzga: se da por buena)
     this.dist[0] = L.ok ? Math.hypot(L.u - A.lu, L.y - A.ly) : NaN;
     this.dist[1] = R.ok ? Math.hypot(R.u - A.ru, R.y - A.ry) : NaN;
-    this.on[0] = !L.ok || this.dist[0] < this.tol;
-    this.on[1] = !R.ok || this.dist[1] < this.tol;
+    this.on[0] = !L.ok || this.dist[0] < this.tol + TAI.slack;
+    this.on[1] = !R.ok || this.dist[1] < this.tol + TAI.slack;
     if (t >= this.keys[0].t) {
       this.allT += dt;
       if (this.on[0]) this.inT[0] += dt;

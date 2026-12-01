@@ -259,6 +259,9 @@ export function makeOrb(hand: number, power: boolean, r: number): OrbLook {
 // ---------------------------------------------------------------- el bastón
 
 /** El bastón de la mano `hand`: a lo largo de −Z desde el puño (la caña va de `base` a `base + len`). */
+/** Los radios del bastón (m): en la empuñadura, en la mitad y en la punta (como un bate: lo grueso, donde se golpea). */
+export const BAT_R = { grip: 0.017, mid: 0.021, tip: 0.046 };
+
 export function makeBat(hand: number, len: number, base: number): { g: Group; core: ShaderMaterial } {
   const g = new Group(), col = FLOW_COL[hand];
   const metal = realMat({ color: 0x9aa3ad, metal: 1, rough: 0.28 });
@@ -275,16 +278,22 @@ export function makeBat(hand: number, len: number, base: number): { g: Group; co
   part(new SphereGeometry(0.024, 16, 10), metal, -0.13);
   part(new CylinderGeometry(0.019, 0.021, 0.2, 18, 1), rubber, -0.03);
   part(new CylinderGeometry(0.022, 0.022, 0.025, 18), metal, base);
-  const shaftL = len * 0.55;
-  part(new CylinderGeometry(0.016, 0.019, shaftL, 18, 1), carbon, base + 0.0125 + shaftL / 2);
-  // la punta: un tubo de energía (cristal con su luz dentro) y el remate
-  const coreL = len * 0.45 - 0.02;
+  // (como un bate, pedido del usuario: fino hasta la mitad y cada vez más grueso hacia la punta, donde se golpea)
+  const shaftL = len * 0.45;
+  part(new CylinderGeometry(BAT_R.mid, BAT_R.grip, shaftL, 18, 1), carbon, base + 0.0125 + shaftL / 2);
+  // la punta: un tubo de energía (cristal con su luz dentro) que se ensancha, y su remate redondo
+  const coreL = len * 0.55 - 0.02;
   const core = orbMat(col, false);
-  const tube = new Mesh(new CylinderGeometry(0.02, 0.016, coreL, 20, 1, false).translate(0, base + shaftL + coreL / 2, 0).rotateX(-Math.PI / 2), core);
+  const tube = new Mesh(new CylinderGeometry(BAT_R.tip, BAT_R.mid + 0.002, coreL, 24, 1, false).translate(0, base + shaftL + coreL / 2, 0).rotateX(-Math.PI / 2), core);
   tube.userData.noInk = true;
   g.add(tube);
-  part(new CylinderGeometry(0.02, 0.012, 0.03, 16), metal, base + shaftL + coreL + 0.015);
-  part(new LatheGeometry([new Vector2(0.0, 0), new Vector2(0.022, 0.004), new Vector2(0.022, 0.012), new Vector2(0, 0.016)], 16), metal, base + shaftL - 0.004);
+  const capPts: Vector2[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * (Math.PI / 2);
+    capPts.push(new Vector2(Math.cos(a) * (BAT_R.tip + 0.002), Math.sin(a) * BAT_R.tip * 0.7));
+  }
+  part(new LatheGeometry(capPts, 20), metal, base + shaftL + coreL);
+  part(new LatheGeometry([new Vector2(0.0, 0), new Vector2(0.024, 0.004), new Vector2(0.024, 0.012), new Vector2(0, 0.016)], 16), metal, base + shaftL - 0.004);
   g.visible = false;
   return { g, core };
 }

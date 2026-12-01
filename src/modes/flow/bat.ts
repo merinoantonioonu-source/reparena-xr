@@ -49,8 +49,10 @@ export const BAT = {
    * en las últimas décimas (no en un fotograma); si la punta va sobre todo hacia delante o hacia atrás (menos de `dirPlane` de
    * su velocidad de lado y de alto), no se mira la dirección. */
   slack: 0.12, dirMin: -0.25, dirTau: 0.08, dirPlane: 0.5,
-  /** El bastón: su largo (m) y dónde empieza (m del puño hacia delante). */
-  len: 0.72, base: 0.06,
+  /** El bastón: su largo (m; un 10 % más, pedido del usuario) y dónde empieza (m del puño hacia delante). Como un bate:
+   * fino hasta la mitad (`thinR`) y cada vez más grueso hasta la punta (`tipR`, m de radio): lo grueso también golpea. */
+  thinR: 0.021, tipR: 0.046, thickFrom: 0.45,
+  len: 0.79, base: 0.06,
   /** Lo deprisa que tiene que ir la punta para romper una diana (m/s), la fuerte (m/s, «Flow: fuerza de las fuertes») y la
    * que da todos los puntos (m/s). */
   minV: 0.6, powerV: 3.2, topV: 4.5,
@@ -64,6 +66,9 @@ export const BAT = {
   /** Una racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4). */
   comboStep: 8, comboMax: 4,
 } as const;
+
+/** El radio del bastón a lo largo (`k`, de 0 en el puño a 1 en la punta). */
+const batR = (k: number): number => (k < BAT.thickFrom ? BAT.thinR : BAT.thinR + ((k - BAT.thickFrom) / (1 - BAT.thickFrom)) * (BAT.tipR - BAT.thinR));
 
 /** Lo de tu cuerpo que hace falta para colocar las dianas (m): tu altura de pie (los ojos) y la bajada de tu sentadilla. */
 export interface BatBody {
@@ -279,7 +284,7 @@ export class BatRun {
       // su bastón (el de su mano): el barrido de este fotograma contra la diana
       const p = P[n.hand], q = this.prev[n.hand];
       if (!p.ok || !this.had[n.hand]) continue;
-      const R0 = n.k === 'power' ? BAT.rPower : BAT.r, r = R0 + BAT.slack, r2 = r * r;
+      const R0 = n.k === 'power' ? BAT.rPower : BAT.r, r = R0 + BAT.slack;
       // (el barrido de este fotograma —el bastón de antes al de ahora— contra la diana, que también se ha movido: puntos a lo
       // largo del bastón y en varios instantes del fotograma, para que un golpe rápido no la «atraviese»)
       const z0 = n.z + BAT.speed * dt;
@@ -291,12 +296,12 @@ export class BatRun {
           const ax = q[0] + (q[3] - q[0]) * k, ay = q[1] + (q[4] - q[1]) * k, az = q[2] + (q[5] - q[2]) * k;
           const bx = p.bx + (p.tx - p.bx) * k, by = p.by + (p.ty - p.by) * k, bz = p.bz + (p.tz - p.bz) * k;
           const x = ax + (bx - ax) * tj - n.u, y = ay + (by - ay) * tj - n.y, z = az + (bz - az) * tj - oz;
-          const d2 = x * x + y * y + z * z;
+          const d2 = x * x + y * y + z * z, br = batR(k), rr = r + br;
           if (d2 < best) best = d2;
-          touch = d2 < r2;
+          touch = d2 < rr * rr;
         }
       }
-      n.near = Math.min(n.near, Math.sqrt(best) - R0);
+      n.near = Math.min(n.near, Math.sqrt(best) - R0 - BAT.thinR);
       if (!touch) continue;
       const v = this.tipV[n.hand];
       if (v < BAT.minV) continue; // (apoyar el bastón no la rompe: hay que golpear)
