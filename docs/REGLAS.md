@@ -828,7 +828,10 @@ No las cambies sin preguntarle.
   un lado. **La rasante**, a ras del suelo: saltarla. Entran desde un lado en curva, ondulando, y **en el último segundo y
   pico se asientan en su sitio** (se leen a tiempo, no desde lejos); con la dificultad ondulan más, la rueda a veces amaga
   (cambia de lado una vez, antes de asentarse) y llegan en ráfagas de dos o tres. Si te dan, como un arco (vida y racha).
-  Mientras sus modelos no han cargado, en su lugar sale la maza.
+  Mientras sus modelos no han cargado, en su lugar sale la maza. **Su giro, con la estela de su barrido** (pedido del usuario:
+  «la trayectoria del movimiento circular se renderiza como un círculo blanco sólido, lo que no da un efecto de movimiento»):
+  detrás de cada punta, un abanico blanquecino que se desvanece hacia atrás, más vivo hacia la punta y con rayitas de
+  velocidad, que gira con la hoja; y giran algo más deprisa (unas dos vueltas por segundo).
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos
   Destructores, uno a cada lado del fondo de la pista, esperan a su aire y, al salir una cuchilla de su lado, la lanzan por
   encima del hombro con un rugido metálico. Solo con «Cuchillas que vuelan» por encima de 0.

@@ -20,7 +20,8 @@ export type BladeKind = 'spin' | 'wheel' | 'sweep';
 export const BLADE_KINDS: readonly BladeKind[] = ['spin', 'wheel', 'sweep'];
 /** El radio de la hoja girando (m: una hoja de 85 cm, «de cierto tamaño»; con 1,4 m el usuario las veía descomunales), lo
  * que se asienta antes de llegar (s, de serie) y su giro (rad/s). */
-export const BLADE_R = 0.42, BLADE_SETTLE = 1.3, BLADE_SPIN = 9;
+// (gira a 13 rad/s, unas dos vueltas por segundo: a 9, con su estela, se veía tosca, a cámara lenta)
+export const BLADE_R = 0.42, BLADE_SETTLE = 1.3, BLADE_SPIN = 13;
 /** La hélice: por debajo de lo alto de la cabeza (m, de menos a más difícil). La rueda: lo que hay que apartar la cabeza de
  * su plano (m). La rasante: su altura (m). */
 export const SPIN_DROP: [number, number] = [0.16, 0.3], WHEEL_CLEAR = 0.22, SWEEP_Y = 0.28;
@@ -58,6 +59,10 @@ export class BladeCore {
   private maxUp = -9;
   private warnT = 0;
   private spinDir = 1;
+  /** Hacia dónde gira (1 o −1: su estela, en espejo). */
+  get dir(): number {
+    return this.spinDir;
+  }
   /** De qué lado sale (−1 izquierda, 1 derecha): el robot de ese lado la lanza. */
   from: -1 | 1 = 1;
   readonly frame: ObsFrame = { danger: false, beep: 0, whoosh: false, outcome: null };
