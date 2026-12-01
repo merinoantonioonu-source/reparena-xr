@@ -143,6 +143,8 @@ export class MapSystem extends createSystem({}) {
   private readonly sctl = { climb: 0, gear: 1, dive: 0, raw: true };
   private toldStand = { turn: 0, dive: 0, rocket: 0, flap: 0 };
   private wasDiving = false;
+  private lowT = 0;
+  private lowDiagT = 0;
   /** De pie: las paradas en azoteas (el combustible, el helipuerto y la tanda), lo que se ve del helipuerto, cuándo se mide
    * su altura y el salto que te despega. */
   readonly roof = new RoofStop();
@@ -1021,8 +1023,19 @@ export class MapSystem extends createSystem({}) {
       haptic('right', 0.6, 120);
       SND.whoosh(head.p);
       if (S.dive++ < 3) HOOKS.say('¡Picado! Levántate para remontar', '#3cf0c6', 1.4, false);
+      diagEvent('mapa de pie: picado');
     }
     this.wasDiving = o.diving;
+    // (para el diagnóstico: abajo de verdad y sin picado, por qué —lo que bajas, lo que pide y lo que te apartas—)
+    const P = this.world.getSystem(TrekSystem)?.runner;
+    if (P && !o.diving && P.stand.down > 0.15) {
+      this.lowT += 1 / 72;
+      if (this.lowT > 1.5 && this.lowDiagT <= 0) {
+        this.lowDiagT = 6;
+        diagEvent(`mapa de pie: abajo ${Math.round(P.stand.down * 100)} cm (picado desde ${Math.round(P.standDeep * 85)} cm), de lado ${Math.round(P.stand.dx * 100)} cm, sin picado`);
+      }
+    } else this.lowT = 0;
+    this.lowDiagT -= 1 / 72;
     if (Math.abs(o.steer) > 0.5 && S.turn++ === 0) HOOKS.say('Zancada a un lado: viras', '#3cf0c6', 1.4, false);
   }
 

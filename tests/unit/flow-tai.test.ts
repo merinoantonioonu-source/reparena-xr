@@ -8,9 +8,11 @@ const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const at = { lu: 0, ly: 0, ru: 0, ry: 0, low: false };
 
 describe('Flow taichí', () => {
-  it('la coreografía: figuras enteras, lenta (un paso cada cuatro pulsos; a medio tiempo si la canción va deprisa)', () => {
-    expect(taiStep(60 / 70)).toBeCloseTo((60 / 70) * TAI.beats, 6);
-    expect(taiStep(60 / 120)).toBeCloseTo(0.5 * TAI.beats * 2, 6);
+  it('la coreografía: figuras enteras, tranquila (un paso de unos 2,6 s, siempre en un pulso)', () => {
+    expect(taiStep(60 / 100)).toBeCloseTo(0.6 * 4, 6);
+    expect(taiStep(60 / 70)).toBeCloseTo((60 / 70) * 4, 6);
+    expect(taiStep(60 / 160)).toBeCloseTo((60 / 160) * 8, 6);
+    for (const bpm of [60, 80, 100, 128, 150, 180]) expect(Math.abs(taiStep(60 / bpm) - TAI.stepS)).toBeLessThan(1.2);
     const K = taiChart(5, 0.8, 16, true, rng(3));
     expect(K.length).toBeGreaterThanOrEqual(17);
     for (let i = 2; i < K.length; i++) expect(K[i].t - K[i - 1].t).toBeCloseTo(taiStep(0.8), 6);

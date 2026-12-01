@@ -6,7 +6,7 @@ import { BAT, batChart, BatRun, type BatNote, type BatPose } from '../../src/mod
 const DT = 1 / 72, B = { ref: 1.6, depth: 0.26 };
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const off = (): BatPose => ({ ok: false, bx: 0, by: 0, bz: 0, tx: 0, ty: 0, tz: 0 });
-const note = (t: number, k: BatNote['k'], hand: 0 | 1, u = 0.4, y = 1.3): BatNote => ({ t, k, hand, u, y, tri: 'squat' });
+const note = (t: number, k: BatNote['k'], hand: 0 | 1, u = 0.4, y = 1.3, dx = 1, dy = 0): BatNote => ({ t, k, hand, u, y, tri: 'squat', dx, dy });
 /** El bastón que barre de lado a la altura `y` y a `z` del plano del golpe, pasando por `u0` a `u1` en `secs`. */
 const swing = (R: BatRun, hand: 0 | 1, t0: number, u0: number, u1: number, y: number, secs: number, head = { u: 0, y: B.ref }) => {
   const evs: string[] = [];
@@ -24,7 +24,10 @@ const swing = (R: BatRun, hand: 0 | 1, t0: number, u0: number, u1: number, y: nu
 describe('Flow con bastones', () => {
   it('la coreografía: al compás, con las dos manos, alguna fuerte y algún triángulo; más densa con el rango', () => {
     const beat = 0.5, C = batChart(10, beat, 24, 2, B, rng(4));
-    expect(C.length).toBeGreaterThan(24 * 3);
+    expect(C.length).toBeGreaterThan(24 * 1.5);
+    // (sin agobiar: en los rangos bajos, como mucho dos golpes por compás y nunca dos de la misma mano a menos de un pulso)
+    expect(C.filter((n) => n.k !== 'tri').length).toBeLessThanOrEqual(24 * 2 + 24);
+    for (const n of C) if (n.k !== 'tri') expect(Math.hypot(n.dx, n.dy)).toBeCloseTo(1, 6);
     // (cada golpe, en un pulso o en medio)
     for (const n of C) expect(((n.t - 10) / (beat / 2)) % 1).toBeCloseTo(0, 6);
     expect(C.some((n) => n.hand === 0)).toBe(true);
@@ -60,8 +63,8 @@ describe('Flow con bastones', () => {
   });
   it('la diana fuerte: flojo, se agrieta y sigue; fuerte, se rompe', () => {
     const R = new BatRun();
-    R.load([note(3, 'power', 1, 0.4, 1.3)]);
-    const a = swing(R, 1, 2.8, 0.32, 0.48, 1.3, 0.1);
+    R.load([note(3, 'power', 1, 0.4, 1.3, -1, 0)]);
+    const a = swing(R, 1, 2.8, 0.48, 0.32, 1.3, 0.1);
     expect(a).toContain('crack');
     expect(a).not.toContain('hit');
     const b = swing(R, 1, 2.95, 0.9, 0.1, 1.3, 0.1);
@@ -79,7 +82,7 @@ describe('Flow con bastones', () => {
   it('el triángulo: agachado (o a su lado en el de zancada), pasa; de pie, no', () => {
     const run = (shape: BatNote['tri'], hu: number, hy: number): string[] => {
       const R = new BatRun(), evs: string[] = [];
-      R.load([{ t: 2, k: 'tri', hand: 0, u: 0, y: 1.3, tri: shape }]);
+      R.load([{ t: 2, k: 'tri', hand: 0, u: 0, y: 1.3, tri: shape, dx: 0, dy: 0 }]);
       for (let t = 0; t < 3; t += DT) for (const e of R.step(t, DT, off(), off(), hu, hy, B)) evs.push(e.k);
       return evs;
     };
@@ -87,5 +90,16 @@ describe('Flow con bastones', () => {
     expect(run('squat', 0, B.ref)).toContain('triMiss');
     expect(run('lungeR', 0.3, B.ref - 0.2)).toContain('tri');
     expect(run('lungeR', -0.3, B.ref - 0.2)).toContain('triMiss');
+  });
+  it('hacia la punta del capirote: hacia otro lado no la rompe (y lo dice una vez)', () => {
+    const R = new BatRun();
+    R.load([note(3, 'orb', 1, 0.4, 1.3, -1, 0)]);
+    const a = swing(R, 1, 2.9, 0.1, 0.8, 1.3, 0.15);
+    expect(a).toContain('wrong');
+    expect(a).not.toContain('hit');
+    expect(a.filter((k) => k === 'wrong').length).toBe(1);
+    const Q = new BatRun();
+    Q.load([note(3, 'orb', 1, 0.4, 1.3, -1, 0)]);
+    expect(swing(Q, 1, 2.9, 0.8, 0.1, 1.3, 0.15)).toContain('hit');
   });
 });

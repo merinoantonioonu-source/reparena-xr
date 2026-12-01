@@ -1634,7 +1634,7 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   `tests/unit/flow-bat.test.ts`) y `tai.ts` (`TAI_MOVES`, `taiChart`, `taiAt` con Catmull-Rom, `TaiRun`;
   `tests/unit/flow-tai.test.ts`). Lo que se ve, `flow-look.ts` (`realMat`, el sombreado «real» de metal, goma y fibra de
   carbono; `orbMat`, el cristal con núcleo y la coraza de la fuerte por Voronoi; `makeBat`, `makeTri`, `Shards`) y
-  `ribbon-look.ts` (la seda y la perla). **El taichí, a tu medida y tranquilo** (el usuario: «calibración inicial de la
+  `ribbon-look.ts` (el tubo de energía y la perla). **El taichí, a tu medida y tranquilo** (el usuario: «calibración inicial de la
   envergadura», «relajarse, estirar y respirar»): `SpanCal` (en cruz y arriba; si no ve las manos, `reparenaxr-taispan` o tu
   altura), `TaiFit` (`fitFrom`, `taiAt(…, fit)`: el brazo, `armOfSpan` × media envergadura, y lo de arriba hasta tus manos),
   `TAI.beats` 4 y `speed` 1,6, los estiramientos que se aguantan (dos pasos iguales) y la respiración (`breathOf`, el suceso
@@ -1651,6 +1651,15 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   `cortInfo` (sin vidas). Cortinillas provisionales: `CORT_SAME` con las de Toques. Las comparaciones con RepArena dejan fuera
   el modo (`demo.compare`, `dev.compare`). (Las 15 comparaciones de `settings.compare`, `dev.compare` y `view.compare` que
   fallan con el RepArena de esta máquina ya fallaban antes.)
+  **Tras probarlo en las gafas** (el usuario): la diana es una gota (`makeOrb`: la bola y el capirote, `capGeometry` con
+  `CAP_TIP` y `CAP_RIM`, `capMat` escarchado con nervios; la franja, `BAND_GEO`; sin `trail`), que apunta a `BatNote.dx/dy`
+  (`arcPoint`: la tangente del arco) y se rompe solo hacia la punta (`BAT.dirMin`; si no, el suceso `wrong`); `BEATS` por rango
+  (menos dianas) y la fuerte y el triángulo, uno cada tres compases como mucho; el golpe, `makeFlash` (el aro que se abre) y
+  más esquirlas; el triángulo, `makeTri(w, h, ax)` con la base quieta (un montón por forma en `FlowSystem`). El taichí: el
+  tubo de energía (`ribbon-look.ts`: `tubeMat` con `uScroll`, chispas y filamentos de la perla), `TAI.stepS` (2, 4 u 8 pulsos,
+  `taiStep`), `speed` 2,4, `ahead` 5 y la ondulación (`TAI.wave`, en `taiAt`); medida solo la primera vez
+  (`reparenaxr-taispan`). El picado de pie: `STAND.lowY` 0,55 (la sentadilla al máximo no es burpee), `diveHold` 0,5 y el
+  diagnóstico «mapa de pie: abajo…» si bajas sin picar.
 - **El vuelo de pie sobre el mapa** (el usuario: sentadilla, «a los lados» y zancada como mandos; «la zancada lateral es lo
   que permite virar»): `map/stand-pilot.ts` (`StandPilot`, puro, `tests/unit/stand-pilot.test.ts`) lee la cabeza respecto a
   donde calibraste (`FlyBody`: centro y frente) y da `steer`, `climb`, `dive`, `gear` y `jolt` (`STAND`). `Runner.stand` (se

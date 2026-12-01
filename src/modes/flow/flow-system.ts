@@ -9,7 +9,7 @@
  * El marco: tú donde calibraste, mirando a −Z (a donde miran las compuertas, que en Flow no están: llega todo de campo
  * abierto, como en Supernatural).
  */
-import { Group, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, createSystem, type Object3D } from '@iwsdk/core';
+import { Group, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, createSystem, type Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { rankIdx, store, waveReps } from '../../core/settings.js';
 import { BEAT, FLOW_BPM } from '../../core/beat-hub.js';
@@ -21,7 +21,7 @@ import { haptic } from '../../input/hand-system.js';
 import { WEAPON_GRIP } from '../../input/skin-hand.js';
 import { warmKeep } from '../../style/warm.js';
 import { BAT, batChart, BatRun, type BatEv, type BatPose } from './bat.js';
-import { FLOW_COL, makeBat, makeOrb, makeTri, POWER_COL, Shards, type OrbLook } from './flow-look.js';
+import { FLOW_COL, makeBat, makeFlash, makeOrb, makeTri, POWER_COL, Shards, type OrbLook } from './flow-look.js';
 import { fitFrom, SpanCal, TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
 
 /** La medida de tus brazos de la última vez (por si las gafas no ven las manos al medir): envergadura y lo que llegan por
@@ -33,14 +33,19 @@ import { RibbonLook } from './ribbon-look.js';
 
 /** Cuántas dianas de cada clase se preparan (las que pueden estar a la vez en el aire). */
 const POOL = 14, POOL_POWER = 3, POOL_TRI = 3;
-/** El triángulo: su base y su alto (m). */
-const TRI_W = 1.5, TRI_H = 1.35;
+/** El triángulo: su base y su alto (m), y lo que se aparta su punta en el de zancada (m, antes de escalarlo). */
+const TRI_W = 1.5, TRI_H = 1.35, TRI_APEX = 0.5;
+/** Las formas de triángulo, en el orden de sus montones: el de la sentadilla (la punta en el centro) y los de zancada. */
+const TRI_SHAPES = ['squat', 'lungeL', 'lungeR'] as const;
 
 export class FlowSystem extends createSystem({}) {
   private readonly root = new Group();
   private readonly orbs: OrbLook[][][] = [[[], []], [[], []]];
   private readonly busy = new Map<number, OrbLook>();
-  private readonly tris: { g: Group; light: MeshBasicMaterial; sheet: MeshBasicMaterial; id: number }[] = [];
+  private readonly tris: { g: Group; light: MeshBasicMaterial; sheet: MeshBasicMaterial; id: number; shape: string }[] = [];
+  /** Los fogonazos de los golpes: un aro de luz que se abre (uno por golpe, reutilizados). */
+  private readonly flashes: { m: Mesh; t: number; big: boolean }[] = [];
+  private flashI = 0;
   private readonly bats: { g: Group; core: ShaderMaterial }[] = [];
   private readonly shards = new Shards();
   private ribbons: RibbonLook | null = null;
@@ -68,7 +73,7 @@ export class FlowSystem extends createSystem({}) {
   private readonly zAxis = new Vector3(0, 0, -1);
   private readonly HL = { ok: false, u: 0, y: 0 };
   private readonly HR = { ok: false, u: 0, y: 0 };
-  private told = { tri: 0, power: 0, low: 0, off: 0 };
+  private told = { tri: 0, power: 0, low: 0, off: 0, dir: 0 };
   /** El taichí: la medida de tus brazos antes de la primera oleada, los pasos que pide la oleada y la última figura dicha. */
   private readonly span = new SpanCal();
   private spanOn = false;
@@ -101,10 +106,16 @@ export class FlowSystem extends createSystem({}) {
           this.root.add(o.g);
           this.orbs[h][p].push(o);
         }
-    for (let i = 0; i < POOL_TRI; i++) {
-      const T = makeTri(TRI_W, TRI_H);
-      this.root.add(T.g);
-      this.tris.push({ ...T, id: 0 });
+    for (const shape of TRI_SHAPES)
+      for (let i = 0; i < POOL_TRI; i++) {
+        const T = makeTri(TRI_W, TRI_H, shape === 'lungeL' ? -TRI_APEX : shape === 'lungeR' ? TRI_APEX : 0);
+        this.root.add(T.g);
+        this.tris.push({ ...T, id: 0, shape });
+      }
+    for (let i = 0; i < 6; i++) {
+      const m = makeFlash();
+      this.root.add(m);
+      this.flashes.push({ m, t: 9, big: false });
     }
     for (let h = 0; h < 2; h++) {
       const B = makeBat(h, BAT.len, BAT.base);
@@ -132,7 +143,7 @@ export class FlowSystem extends createSystem({}) {
     if (head.p.y > 1.1) this.ref = head.p.y;
     this.bat.combo = this.bat.best = this.bat.hits = this.bat.misses = this.bat.score = 0;
     this.tai.combo = this.tai.best = this.tai.good = this.tai.bad = this.tai.score = 0;
-    this.told = { tri: 0, power: 0, low: 0, off: 0 };
+    this.told = { tri: 0, power: 0, low: 0, off: 0, dir: 0 };
     this.spanOn = false;
     this.lastMove = -1;
     this.tai.fit = null;
@@ -168,8 +179,14 @@ export class FlowSystem extends createSystem({}) {
     } else {
       this.tai.tol = (num('flowTol') || TAI.tol * 100) / 100;
       this.taiSteps = Math.max(12, reps);
-      if (i === 0) {
-        // la primera oleada: antes, la medida de tus brazos (las cintas se abren hasta donde llegas)
+      const saved = i === 0 ? store<{ span: number; top: number }>(SPAN_KEY) : null;
+      if (saved && saved.span > 0.8) {
+        // (ya te midió otra vez: las cintas, a tu medida y en marcha desde el principio; pedido del usuario: «el flujo tarda
+        // muchísimo en empezar»)
+        this.tai.fit = fitFrom(saved.span, this.ref + saved.top);
+        this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), rnd));
+      } else if (i === 0) {
+        // la primera vez: antes, la medida de tus brazos (las cintas se abren hasta donde llegas)
         this.span.reset();
         this.spanOn = true;
         this.tai.load([]);
@@ -187,7 +204,7 @@ export class FlowSystem extends createSystem({}) {
     if (S.measured) store(SPAN_KEY, { span: Math.round(S.span * 100) / 100, top: Math.round((S.top - this.ref) * 100) / 100 });
     else if (saved && saved.span > 0.8) fit = fitFrom(saved.span, this.ref + saved.top);
     this.tai.fit = fit;
-    const P = this.beat(), now = performance.now() / 1000, b0 = BEAT.beat0 || now, tStart = b0 + Math.ceil((now + 2.5 - b0) / P) * P;
+    const P = this.beat(), now = performance.now() / 1000, b0 = BEAT.beat0 || now, tStart = b0 + Math.ceil((now + 1 - b0) / P) * P;
     this.tai.load(taiChart(this.clk + (tStart - now), P, this.taiSteps, on('flowLegs'), Math.random));
     HOOKS.say(S.measured ? '¡Listo! Respira y sigue las cintas' : 'Sigue las cintas con las manos', '#9fe8ff', 3, false);
   }
@@ -262,6 +279,7 @@ export class FlowSystem extends createSystem({}) {
     }
     this.clk += dt;
     this.shards.step(dt);
+    this.stepFlash(dt);
     if (this.isBat) this.stepBat(dt);
     else this.stepTai(dt);
   }
@@ -346,6 +364,8 @@ export class FlowSystem extends createSystem({}) {
         if (!L) continue;
         L.g.visible = true;
         L.mat.uniforms.uCrack.value = 0;
+        // (el capirote, hacia donde va el golpe: en el plano de cara a ti)
+        L.g.quaternion.setFromAxisAngle(this.zAxis, Math.atan2(n.dx, n.dy));
         this.busy.set(n.id, L);
       }
       this.toRoom(n.u, n.y, n.z, L.g.position);
@@ -354,8 +374,7 @@ export class FlowSystem extends createSystem({}) {
       // (el halo, de cara a ti; de lejos, más tenue: entra suave desde la bruma)
       L.halo.quaternion.copy(head.q);
       const far = Math.min(1, Math.max(0, (n.z - 2) / (BAT.lead * BAT.speed)));
-      (L.halo.material as MeshBasicMaterial).opacity = 0.55 * (1 - far * 0.6);
-      L.g.rotation.y += dt * 0.6;
+      (L.halo.material as MeshBasicMaterial).opacity = 0.35 * (1 - far * 0.6);
     }
     for (const T of this.tris) if (T.id && !this.bat.live.some((n) => n.id === T.id)) {
       T.g.visible = false;
@@ -363,23 +382,48 @@ export class FlowSystem extends createSystem({}) {
     }
   }
 
-  // el triángulo (de su forma: el de la sentadilla, derecho y en el centro; el de la zancada, ladeado y a ese lado)
+  // el triángulo (de su forma: la base, siempre en el centro y paralela al suelo; la punta, en el centro en el de la
+  // sentadilla y apartada a su lado en el de zancada; pedido del usuario)
   private drawTri(id: number, done: boolean, shape: string, u: number, z: number): void {
     let T = this.tris.find((x) => x.id === id);
     if (!T) {
-      T = this.tris.find((x) => !x.id);
+      T = this.tris.find((x) => !x.id && x.shape === shape);
       if (!T) return;
       T.id = id;
     }
     T.g.visible = z > -1.5;
-    const B = this.body(), lean = shape === 'lungeL' ? 0.32 : shape === 'lungeR' ? -0.32 : 0;
+    const B = this.body();
     // (tan alto como para pasar agachado: su punta, por encima de la cabeza agachada)
     const s = (B.ref - B.depth * 0.45) / TRI_H;
     this.toRoom(u, 0.02, z, T.g.position);
     T.g.scale.setScalar(s);
-    T.g.rotation.set(0, 0, lean);
     T.light.color.setHex(done ? 0x5cff9d : 0x8ff7ff);
     T.sheet.opacity = 0.06 + 0.06 * Math.max(0, 1 - Math.abs(z) / 3);
+  }
+
+  // el fogonazo del golpe: un aro de luz del color de la diana que se abre deprisa y se apaga
+  private flash(at: Vector3, col: number, big: boolean): void {
+    const F = this.flashes[this.flashI++ % this.flashes.length];
+    F.t = 0;
+    F.big = big;
+    F.m.position.copy(at);
+    (F.m.material as MeshBasicMaterial).color.setHex(col);
+    F.m.visible = true;
+  }
+
+  private stepFlash(dt: number): void {
+    for (const F of this.flashes) {
+      if (!F.m.visible) continue;
+      F.t += dt;
+      const life = F.big ? 0.45 : 0.3, k = F.t / life;
+      if (k >= 1) {
+        F.m.visible = false;
+        continue;
+      }
+      F.m.quaternion.copy(head.q);
+      F.m.scale.setScalar((F.big ? 0.35 : 0.22) + (F.big ? 1.6 : 0.9) * Math.sqrt(k));
+      (F.m.material as MeshBasicMaterial).opacity = (1 - k) * (F.big ? 1 : 0.85);
+    }
   }
 
   private batEvent(e: BatEv): void {
@@ -391,16 +435,20 @@ export class FlowSystem extends createSystem({}) {
       const dir = this.fp.subVectors(tip, this.prevTip[n.hand]);
       if (dir.lengthSq() < 1e-6) dir.set(0, 0.3, -1);
       dir.normalize();
-      this.shards.burst(at, power ? POWER_COL : FLOW_COL[n.hand], power ? 34 : 14 + Math.round(fast * 8), dir, 2.5 + fast * 3);
-      HOOKS.sparks(at, power ? 40 : 10 + Math.round(fast * 14), power ? POWER_COL : FLOW_COL[n.hand]);
+      // (más intenso, pedido del usuario: más esquirlas y más grandes, un fogonazo que se abre y más vibración)
+      const col = power ? POWER_COL : FLOW_COL[n.hand];
+      this.shards.burst(at, col, power ? 60 : 24 + Math.round(fast * 12), dir, 3 + fast * 3.5);
+      HOOKS.sparks(at, power ? 60 : 18 + Math.round(fast * 18), col);
+      this.flash(at, col, power);
       if (power) {
         SND.explosion(at);
         SND.metalHit(at, true);
-        haptic(side, 1, 170);
+        haptic(side, 1, 240);
         HOOKS.say('¡Fuerte!', '#ffd166', 0.8, false);
       } else {
         SND.swordHit(at, true);
-        haptic(side, 0.35 + 0.55 * fast, Math.round(40 + 45 * fast));
+        SND.orb(at);
+        haptic(side, 0.65 + 0.35 * fast, Math.round(90 + 60 * fast));
       }
       HOOKS.arcRep(power || fast > 0.6);
       HOOKS.score(e.pts, false);
@@ -411,6 +459,10 @@ export class FlowSystem extends createSystem({}) {
       if (this.told.power++ < 3) HOOKS.say('¡Más fuerte! Golpe amplio', '#ffd166', 1.4, true);
     } else if (e.k === 'miss') {
       GAME.combo = 0;
+    } else if (e.k === 'wrong') {
+      // (golpe hacia otro lado: no la rompe; se dice cómo, las primeras veces)
+      haptic(side, 0.25, 30);
+      if (this.told.dir++ < 4) HOOKS.say('¡Hacia la punta!', '#ffd166', 1.2, true);
     } else if (e.k === 'tri') {
       SND.whoosh(head.p);
       haptic('left', 0.3, 60);

@@ -5,7 +5,7 @@
  *
  * - **Las figuras** (`TAI_MOVES`): las del taichí, adaptadas: las manos como nubes, abrir la crin del caballo (con zancada a un
  *   lado), los círculos grandes, bajar a la sentadilla y subir, empujar, la grulla… Cada una, unos pasos (posturas de las dos
- *   manos) que se encadenan suaves (curvas, sin esquinas), un paso cada `TAI.beats` pulsos (a medio tiempo si la canción va
+ *   manos) que se encadenan suaves (curvas, sin esquinas), un paso cada 2, 4 u 8 pulsos (unos 2,6 s; si la canción va
  *   deprisa: el taichí es lento).
  * - **Las cintas** pasan por el plano de las manos (`TAI.handZ` por delante de los ojos): cada mano tiene que ir encima de la
  *   suya (a menos de `TAI.tol`); lo que se ve por delante es lo que viene.
@@ -26,10 +26,14 @@
 export const TAI = {
   /** El plano de las manos (m por delante de los ojos), lo cerca de la cinta que hay que llevar la mano (m: «Flow: precisión
    * de las cintas») y lo deprisa que vienen (m/s): se ven `ahead` s antes. */
-  handZ: 0.42, tol: 0.14, speed: 1.6, ahead: 7,
-  /** Pulsos por paso (a medio tiempo pasados `halfAt` pulsos por minuto: el taichí es lento) y lo que hay que ir encima en cada
-   * paso (fracción). */
-  beats: 4, halfAt: 96, need: 0.6,
+  handZ: 0.42, tol: 0.14, speed: 2.4, ahead: 5,
+  /** Lo que dura un paso (s, más o menos: lo más cerca de esto con 2, 4 u 8 pulsos; pedido del usuario: «extremadamente
+   * lentos… ligeramente más rápido»: antes, cuatro pulsos y a medio tiempo, casi 5 s) y lo que hay que ir encima en cada paso
+   * (fracción). */
+  stepS: 2.6, need: 0.6,
+  /** La ondulación de las cintas entre postura y postura (m; pedido del usuario: «con más ondulaciones»): una ese suave que
+   * empieza y acaba quieta en cada postura; en los estiramientos que se aguantan, apenas. */
+  wave: 0.07, waveHeld: 0.25,
   /** El brazo sin medir (m, × tu altura de los ojos), lo que es del brazo medido (× media envergadura: lo que se abre sin
    * estirar del todo), lo que tiene que bajar la cabeza en un paso bajo (× la bajada de tu sentadilla) y lo que queda por
    * debajo de tus manos arriba (m). */
@@ -183,10 +187,12 @@ export function taiChart(t0: number, beat: number, steps: number, legs: boolean,
   return out;
 }
 
-/** Lo que dura un paso (s): `TAI.beats` pulsos, al doble si la canción va deprisa. */
+/** Lo que dura un paso (s): 2, 4 u 8 pulsos, lo más cerca de `TAI.stepS` (siempre en un pulso de la música). */
 export const taiStep = (beat: number): number => {
-  const bpm = 60 / Math.max(0.2, beat);
-  return beat * TAI.beats * (bpm > TAI.halfAt ? 2 : 1);
+  const b = Math.max(0.2, beat);
+  let best = b * 2;
+  for (const n of [4, 8]) if (Math.abs(b * n - TAI.stepS) < Math.abs(best - TAI.stepS)) best = b * n;
+  return best;
 };
 
 // la altura de una postura: hasta los ojos, × tu altura; por encima, hasta donde llegan tus manos (1,2 = arriba del todo)
@@ -225,6 +231,13 @@ export function taiAt(keys: TaiKey[], t: number, ref: number, out: { lu: number;
   out.ru = cr(A.ru, B.ru, C.ru, D.ru, k) * arm;
   out.ly = yOf(cr(A.ly, B.ly, C.ly, D.ly, k), ref, fit);
   out.ry = yOf(cr(A.ry, B.ry, C.ry, D.ry, k), ref, fit);
+  // la ondulación: una ese que se abre y se cierra entre las dos posturas (quieta en cada una), en espejo en las dos manos
+  const held = B.lu === C.lu && B.ly === C.ly && B.ru === C.ru && B.ry === C.ry;
+  const w = TAI.wave * (held ? TAI.waveHeld : 1) * Math.sin(Math.PI * k), s1 = Math.sin(2 * Math.PI * k), c1 = Math.cos(2 * Math.PI * k);
+  out.lu -= w * s1;
+  out.ru += w * s1;
+  out.ly += w * 0.8 * c1 * Math.sin(Math.PI * k);
+  out.ry += w * 0.8 * c1 * Math.sin(Math.PI * k);
   // (bajo: entre las dos posturas bajas, o llegando a una)
   out.low = (!!B.low && k < 0.7) || (!!C.low && k > 0.3);
   return out;
@@ -349,7 +362,7 @@ export class TaiRun {
 export const SPAN = {
   /** Lo que tienen que estar de quietas (s, m/s), separadas en cruz (× tu altura de los ojos), a la altura de los hombros (m,
    * por debajo de los ojos, más o menos) y, arriba, por encima de los ojos (m); lo que se espera a las manos (s). */
-  still: 1.2, slow: 0.12, wide: 0.75, shoulder: 0.2, shoulderTol: 0.3, up: 0.12, wait: 14,
+  still: 1.2, slow: 0.12, wide: 0.75, shoulder: 0.2, shoulderTol: 0.3, up: 0.12, wait: 9,
   /** Lo que la mano pasa de la muñeca (m, a cada lado). */
   hand: 0.08,
 } as const;
