@@ -405,6 +405,13 @@ No las cambies sin preguntarle.
       centro, el centro te sigue despacio); una zancada aguantada, no. De pie el horizonte no se ladea al virar (marea más):
       «De pie: ladearse al virar», apagado de serie. Con todo lo demás del vuelo libre (aros, frutas, voladores y el dragón).
       La chuleta, «VOLAR DE PIE». *En pruebas*.
+      **Las paradas en azoteas** (de la misma propuesta): el **combustible** se gasta volando (lleno, unos 4 minutos; el
+      marcador lo dice); con poco (35 %), «¡Poco combustible!» y sale un **helipuerto** por delante (un disco con la H sobre
+      lo más alto que haya debajo, una azotea o el suelo, con un aro naranja y un haz de luz que se ve de lejos; la flecha del
+      suelo, naranja, señala hacia él). Pasando por encima, cerca y bajo, **te posas** en él y el vuelo se para; toca una
+      **tanda**, por turnos: **10 flexiones** (al suelo), **5 burpees** y **10 sentadillas con salto**, contadas en el aviso
+      («3 de 10 flexiones»). Hecha, **el depósito se llena** y +300 puntos; **un salto, y despegas**. Sin combustible no te
+      caes: los aletazos suben la mitad. Si el helipuerto se queda muy atrás o tardas mucho, sale otro por delante.
     Los créditos del mapa («Google», lo exigen) se ven hacia los pies, al mirar atrás. Solo en la Travesía (en Barras no sale). Sin clave o
     sin de dónde salir, la Travesía de siempre. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
   - En la dura, sin flexiones un rato vas perdiendo altura poco a poco (nunca te caes); en la suave, el vuelo la mantiene. La

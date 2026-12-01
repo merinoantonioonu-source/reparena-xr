@@ -11,7 +11,7 @@
  * (el aro va por encima). Los mapas, sin el estilo cómic ni niebla (son fotos de verdad), con solo el cielo alrededor
  * (`MAPVIEW`: lo pone EnvSystem, más oscuro cuanto más alto) y con sus créditos de Google a la vista (lo exigen).
  */
-import { AdditiveBlending, Box3, CanvasTexture, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, SphereGeometry, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, SphereGeometry, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
 import type { Material, PerspectiveCamera, WebGLRenderer } from '@iwsdk/core';
 // (el descompresor de los modelos de Google: el mismo paquete de Three que reexporta IWSDK —IWSDK lo importa igual—)
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -28,6 +28,7 @@ import { FLY } from '../plat/fly.js';
 import { TrekSystem } from '../trek-system.js';
 import { thermalTexture } from '../thermal-tex.js';
 import { kitParts } from '../../../env/scenery.js';
+import { ROOF, RoofStop, type RoofEv } from './roof-stop.js';
 import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, setMapLast } from './map-key.js';
 import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
 import type { StandOut } from './stand-pilot.js';
@@ -142,6 +143,13 @@ export class MapSystem extends createSystem({}) {
   private readonly sctl = { climb: 0, gear: 1, dive: 0, raw: true };
   private toldStand = { turn: 0, dive: 0, rocket: 0, flap: 0 };
   private wasDiving = false;
+  /** De pie: las paradas en azoteas (el combustible, el helipuerto y la tanda), lo que se ve del helipuerto, cuándo se mide
+   * su altura y el salto que te despega. */
+  readonly roof = new RoofStop();
+  private padG: Group | null = null;
+  private padMeasT = 0;
+  private joltNext = 0;
+  private lastSetSaid = -1;
   private readonly axR = new Vector3();
   /** La foveación de antes de volar sobre el mapa (−1: sin tocar). */
   private fovWas = -1;
@@ -309,7 +317,14 @@ export class MapSystem extends createSystem({}) {
       } else if (R!.standMap) {
         // de pie: cada sentadilla (o bajada de la zancada) es un aletazo, la zancada lateral vira, el salto es una subida
         // brusca, la sentadilla honda aguantada, el picado, la zancada adelante, una marcha y el burpee, el cohete
-        const live = T!.playing(), H = R!.env.head, o = R!.stand.step(dt, H.x, H.y, H.z, live, R!.lunge, R!.standDeep);
+        // (y las paradas en azoteas: posado, el vuelo se para y toca la tanda)
+        const live = T!.playing(), H = R!.env.head, RS = this.roof, rev = RS.step(dt, live, F, H.y, T!.calibRef, R!.standDeep), up = !RS.grounded;
+        R!.stand.power = RS.power;
+        if (rev.takeoff) {
+          R!.stand.quiet();
+          this.joltNext = 1.5;
+        }
+        const o = R!.stand.step(dt, H.x, H.y, H.z, live && up, R!.lunge, R!.standDeep);
         const C = this.sctl;
         C.climb = o.climb;
         C.gear = o.gear;
@@ -317,15 +332,18 @@ export class MapSystem extends createSystem({}) {
         I.ctl = C;
         I.live = live;
         I.steer = o.steer;
-        I.jolt = o.jolt;
+        I.jolt = o.jolt || this.joltNext;
+        this.joltNext = 0;
         I.head = H.y;
         I.ref = T!.calibRef;
         I.lean = 0;
         I.kick = false;
-        F.step(dt, I);
+        if (up) F.step(dt, I);
+        else F.vs = 0; // (posado: lo mueve `RoofStop`)
         I.jolt = 0;
         R!.mapFlown = F.flown;
-        this.standCues(F, o, live);
+        this.standCues(F, o, live && up);
+        this.roofCues(RS, rev);
       } else {
         const G = R!.glider, L = R!.handLine;
         I.ctl = null;
@@ -357,7 +375,8 @@ export class MapSystem extends createSystem({}) {
       if (!para) {
         this.stepFruits(F, dt);
         // los voladores (los del vuelo de la Travesía, en la sala, a tu lado): su marco y, si te dan, frenas
-        R!.ffMap(dt, F, T!.playing());
+        R!.ffMap(dt, F, T!.playing() && !this.roof.grounded);
+        if (R!.standMap) this.stepPad(F, dt);
         if (R!.ffHurt !== this.hurtSeen) {
           this.hurtSeen = R!.ffHurt;
           F.speed *= 0.5;
@@ -365,9 +384,13 @@ export class MapSystem extends createSystem({}) {
         }
       }
       // (la Tierra es redonda: lejos del punto del mapa, se vuelve a anclar debajo de ti)
-      if (F.reanchor() && this.reorient) {
-        this.reorient.transformLatLonHeightToOrigin(F.anchor.lat * DEG, F.anchor.lon * DEG);
-        this.groundT = this.aheadT = this.ringT = 0;
+      const ax = F.x, az = F.z;
+      if (F.reanchor()) {
+        this.roof.shift(ax, az); // (el helipuerto, respecto al ancla nueva)
+        if (this.reorient) {
+          this.reorient.transformLatLonHeightToOrigin(F.anchor.lat * DEG, F.anchor.lon * DEG);
+          this.groundT = this.aheadT = this.ringT = 0;
+        }
       }
       // ante una pared, parado: se dice (de vez en cuando)
       this.wallT -= dt;
@@ -479,13 +502,17 @@ export class MapSystem extends createSystem({}) {
       this.room.rotation.set(0, Math.atan2(-R!.flyBody.fx, -R!.flyBody.fz), 0);
     }
     // la flecha: pequeña, más adelante, y solo cuando el aro no te queda de frente (yendo hacia él no hace falta)
-    const off = Math.abs(toward.bearing);
+    // (de pie, con el helipuerto fuera: la flecha, naranja, a él)
+    const P = this.roof.pad, toPad = !para && R!.standMap && P.on && this.roof.phase === 'fly';
+    const bearing = toPad ? Math.atan2(Math.sin(headingTo(F.x, F.z, P.x, P.z) - F.heading), Math.cos(headingTo(F.x, F.z, P.x, P.z) - F.heading)) : toward.bearing;
+    const off = Math.abs(bearing);
     if (off > ARROW_ON) this.arrowOn = true;
     else if (off < ARROW_OFF) this.arrowOn = false;
-    this.arrow.visible = route && this.arrowOn && !para; // (boca arriba el suelo no se ve: sin flecha)
+    this.arrow.visible = (route || toPad) && this.arrowOn && !para; // (boca arriba el suelo no se ve: sin flecha)
+    (this.arrow.material as MeshBasicMaterial).color.setHex(toPad ? 0xffa020 : 0x39ff88);
     this.arrow.position.set(0, 0, -ARROW_AT);
     this.arrow.scale.setScalar(ARROW_K);
-    this.arrow.rotation.set(0, toward.bearing, 0);
+    this.arrow.rotation.set(0, bearing, 0);
     // los créditos: pequeños y hacia los pies, bajo el cuerpo (a la vista si miras atrás; Google pide que se vean)
     // (en el parapente, boca arriba: de pie y pequeños, hacia los pies y por debajo de la vista)
     if (para) {
@@ -649,6 +676,8 @@ export class MapSystem extends createSystem({}) {
     const fog = (this.world.scene as unknown as { fog: { color: Color; density: number } | null }).fog;
     if (fog) this.fogWas = { color: fog.color.getHex(), density: fog.density };
     this.flight = new MapFlight(city, Math.random, !this.para); // (los aros en cualquier lugar y las frutas, en la Travesía)
+    this.roof.reset();
+    this.joltNext = 0;
     for (const g of this.fruitG) g.visible = false;
     // («donde lo dejaste»: a la altura y con el rumbo que llevabas)
     if (from.agl !== undefined) this.flight.startAgl = Math.max(30, Math.min(20000, from.agl));
@@ -678,8 +707,8 @@ export class MapSystem extends createSystem({}) {
   }
 
   /** Lo que enseñan el marcador y el panel de la ronda (null: sin mapa). Sin crear nada en cada fotograma. */
-  private readonly hudOut = { city: '', next: '', dist: 0, dy: 0, kmh: 0, agl: 0, vs: 0, got: 0, gear: 0, lat: 0, lon: 0, fruity: false, energy: 0, turbo: 0 };
-  hud(): { city: string; next: string; dist: number; dy: number; kmh: number; agl: number; vs: number; got: number; gear: number; lat: number; lon: number; fruity: boolean; energy: number; turbo: number } | null {
+  private readonly hudOut = { city: '', next: '', dist: 0, dy: 0, kmh: 0, agl: 0, vs: 0, got: 0, gear: 0, lat: 0, lon: 0, fruity: false, energy: 0, turbo: 0, fuel: -1, roof: '' };
+  hud(): { city: string; next: string; dist: number; dy: number; kmh: number; agl: number; vs: number; got: number; gear: number; lat: number; lon: number; fruity: boolean; energy: number; turbo: number; fuel: number; roof: string } | null {
     const F = this.flight;
     if (!this.active || !F) return null;
     const H = this.hudOut;
@@ -689,6 +718,10 @@ export class MapSystem extends createSystem({}) {
     H.fruity = F.fruity;
     H.energy = F.energy;
     H.turbo = F.turboT;
+    // (de pie: el combustible y, posado, la tanda; o a cuánto queda el helipuerto)
+    const RS = this.roof, R = this.world.getSystem(TrekSystem)?.runner, P = RS.pad;
+    H.fuel = R?.standMap ? RS.fuel : -1;
+    H.roof = !R?.standMap ? '' : RS.phase === 'set' ? `Repostando: ${RS.n} de ${RS.of}` : RS.phase === 'go' ? '¡Salta para despegar!' : P.on ? `Helipuerto: ${Math.round(Math.hypot(P.x - F.x, P.z - F.z) / 10) * 10} m` : '';
     H.gear = F.gear;
     F.where(H);
     H.dist = F.toward.dist;
@@ -888,6 +921,68 @@ export class MapSystem extends createSystem({}) {
     }
   }
 
+  /** De pie: el helipuerto (en cuanto hace falta: su disco con la H, su aro y su haz de luz, que se ve de lejos), su altura
+   * (lo más alto que haya debajo: una azotea o el suelo; se vuelve a medir de vez en cuando, que el mapa se afina) y dónde se
+   * ve. */
+  private stepPad(F: MapFlight, dt: number): void {
+    const P = this.roof.pad;
+    if (!this.padG) {
+      if (!P.on) return;
+      this.padG = padLook();
+      this.root.add(this.padG);
+    }
+    this.padMeasT -= dt;
+    if (P.on && this.roof.phase === 'fly' && this.padMeasT <= 0) {
+      this.padMeasT = Number.isNaN(P.y) ? 0.3 : 2;
+      const g = this.topAt(P.x, P.z, Math.max(F.alt, F.ground + 200));
+      if (!Number.isNaN(g)) P.y = g;
+    }
+    const show = P.on && !Number.isNaN(P.y);
+    this.padG.visible = show;
+    if (!show) return;
+    this.padG.position.set(P.x, P.y + 0.6, P.z);
+    this.padG.children[2].visible = this.roof.phase === 'fly'; // (posado, sin el haz: te envolvía de amarillo)
+    const ring = this.padG.children[1];
+    const t = performance.now() / 1000;
+    ring.scale.setScalar(1 + 0.06 * Math.sin(t * 3));
+  }
+
+  /** De pie: lo que pasa en las paradas (el helipuerto, posarse, cada una de la tanda, depósito lleno y despegar). */
+  private roofCues(RS: RoofStop, E: RoofEv): void {
+    const name = { push: 'flexiones', burpee: 'burpees', jsquat: 'sentadillas con salto' }[RS.kind];
+    if (E.pad) HOOKS.say('¡Poco combustible! Busca el helipuerto', '#ffa020', 3, false);
+    if (E.landed) {
+      SND.whoosh(head.p);
+      haptic('left', 0.6, 120);
+      haptic('right', 0.6, 120);
+    }
+    if (RS.phase === 'set' && RS.n === 0 && !E.count && this.roof.of && this.lastSetSaid !== RS.stops) {
+      this.lastSetSaid = RS.stops;
+      const how = RS.kind === 'push' ? 'Al suelo: ' : '';
+      HOOKS.say(`¡Repostaje! ${how}${RS.of} ${name}`, '#ffd166', 4, false);
+    }
+    if (E.count && !E.done) {
+      SND.orb(head.p, false);
+      haptic('left', 0.4, 60);
+      haptic('right', 0.4, 60);
+      HOOKS.say(`${RS.n} de ${RS.of} ${name}`, '#3cf0c6', 1.4, false);
+    }
+    if (E.done) {
+      HOOKS.score(ROOF.pts, true);
+      SND.perfect();
+      haptic('left', 0.9, 200);
+      haptic('right', 0.9, 200);
+      HOOKS.say(`¡Depósito lleno! +${ROOF.pts} · Salta para despegar`, '#ffd166', 4, false);
+      diagEvent(`mapa de pie: parada ${RS.stops} hecha (${name})`);
+    }
+    if (E.takeoff) {
+      SND.whoosh(head.p);
+      haptic('left', 0.8, 160);
+      haptic('right', 0.8, 160);
+      HOOKS.say('¡Despegas!', '#3cf0c6', 1.2, false);
+    }
+  }
+
   /** De pie: lo que se nota de cada mando (vibración, un golpe de aire y, las primeras veces, dicho). */
   private standCues(F: MapFlight, o: StandOut, live: boolean): void {
     const S = this.toldStand;
@@ -963,4 +1058,38 @@ export class MapSystem extends createSystem({}) {
     c.fillText(t.length > 70 ? `${t.slice(0, 68)}…` : t, 16, cv.height / 2, cv.width - 32);
     this.creditTex.needsUpdate = true;
   }
+}
+
+/** El helipuerto (de pie sobre el mapa: las paradas en azoteas): un disco con la H, un aro de luz que gira y un haz que sube
+ * (se ve de lejos, por encima de los edificios). Se hace la primera vez que hace falta. */
+function padLook(): Group {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = 'rgba(20,24,40,0.85)';
+  g.beginPath();
+  g.arc(128, 128, 124, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#ffa020';
+  g.lineWidth = 14;
+  g.beginPath();
+  g.arc(128, 128, 108, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = '#ffd166';
+  g.font = 'bold 150px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('H', 128, 136);
+  const disk = new Mesh(new CircleGeometry(14, 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: new CanvasTexture(cv), transparent: true, toneMapped: false, fog: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+  const ring = new Mesh(new TorusGeometry(16, 0.6, 8, 48).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  const beam = new Mesh(new CylinderGeometry(4, 4, 1, 12, 1, true).translate(0, 0.5, 0), new MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.3, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: DoubleSide }));
+  beam.scale.set(1, 2500, 1);
+  const G = new Group();
+  for (const m of [disk, ring, beam]) {
+    m.userData.noInk = true;
+    m.renderOrder = 6;
+    G.add(m);
+  }
+  G.visible = false;
+  return G;
 }

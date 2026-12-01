@@ -81,6 +81,8 @@ export class StandPilot {
   private fwdArmed = true;
   private lowT = -1;
   private gear: number = STAND.gear0;
+  /** Lo que suben los aletazos (las paradas en azoteas: sin combustible, la mitad). */
+  power = 1;
   /** Lo que te apartas a un lado (m, + derecha), adelante (m) y bajas (m) en este fotograma. */
   dx = 0;
   dz = 0;
@@ -105,11 +107,18 @@ export class StandPilot {
     Object.assign(this.out, { steer: 0, climb: 0, dive: 0, gear: this.gear, jolt: 0, flap: false, kick: false, rocket: false, diving: false });
   }
 
+  /** Posado (en una azotea): sin aletazos ni picado guardados para cuando despegues. */
+  quiet(): void {
+    this.lift = this.diveK = this.deepT = this.sinceFlap = 0;
+    this.lowT = -1;
+    this.out.flap = false;
+  }
+
   /** Un aletazo: la repetición de la sentadilla o de la zancada (la perfecta, más). Apartado a un lado, es el viraje: no. */
   rep(perfect: boolean, lunge: boolean): boolean {
     const full = lunge ? STAND.lungeFull : STAND.sideFull;
     if (Math.abs(this.dx) > full * STAND.sideNoFlap || this.lowT >= 0) return false;
-    this.lift = Math.min(STAND.liftMax, this.lift + (perfect ? STAND.flapPerfect : STAND.flap));
+    this.lift = Math.min(STAND.liftMax, this.lift + (perfect ? STAND.flapPerfect : STAND.flap) * this.power);
     this.sinceFlap = 0;
     this.out.flap = true;
     return true;
