@@ -268,10 +268,10 @@ try {
   await page.evaluate(() => window.__rx.setSetting('scenery', 'arena'));
   await page.waitForFunction(() => !window.__rx.sceneryOn(), null, { timeout: 10000 });
   // los otros modos: una ronda corta de Arcos y otra de Toques (sin manos: nadie toca, pero todo sale, se ve y se juzga)
-  for (const [mode, ex, what] of [['arcs', 'squat', 'Arcos'], ['touch', 'slam', 'Toques']]) {
+  for (const [mode, ex, what] of [['arcs', 'squat', 'Arcos'], ['arcs', 'abs', 'Arcos con abdominales'], ['touch', 'slam', 'Toques']]) {
     await page.evaluate(([m, e]) => { window.__rx.setSetting('lives', 0); window.__rx.setSetting('mode', m); window.__rx.setSetting('exercise', e); window.__rx.HOOKS.startRound(); }, [mode, ex]);
     await until(`${what}: empieza la oleada 1`, (s) => s.mode === mode && s.phase === 'playing' && s.wave >= 1, 30);
-    await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length > 0 : g.touch().entries.length > 0; }, mode, { timeout: 40000 });
+    await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length + g.arcs().abs.length > 0 : g.touch().entries.length > 0; }, mode, { timeout: 40000 });
     console.log(`  ✓ ${what}: sale lo primero`);
     await page.evaluate(() => window.__rx.game.endRound(false, true));
     await until(`${what}: el resumen`, (s) => s.menu === 'summary' && s.phase === 'over', 20);

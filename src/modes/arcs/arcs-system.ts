@@ -23,6 +23,7 @@ import { ArcCore, arxHard, arxSpeed, type ArcOutcome } from './arc.js';
 import { HEAD_TOP, type ArcsEnv } from './env.js';
 import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './obstacles.js';
 import { BladeCore, bladeMix, type BladeKind } from './blades.js';
+import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsOutcome, type AbsSpec } from './abs.js';
 import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
 import { ARX_JUMP_GAP, ArcNewKind, arcGap, arcSpawnPlan, arxBeatGap, buildArcsWave, type ArcSpec } from './patterns.js';
@@ -69,6 +70,18 @@ interface OrbEntry {
   orb: ArcOrbCore;
   parts: OrbParts;
 }
+/** Un reto de los abdominales (abs.ts) y lo que se ve de él: sus arcos (la viga, la ola, el inclinado o los del túnel), su
+ * campo de fuerza (el inclinado) o su orbe (los toques). */
+interface AbsEntry {
+  core: AbsCore;
+  grp: Group;
+  arcs: ArcParts[];
+  wall?: Mesh;
+  orb?: OrbParts;
+  zapT: number;
+}
+/** Lo que subes al sentarte (m), medido en la última partida de abdominales (para empezar ya con lo tuyo). */
+const ABS_RISE = 'reparenaxr-absrise';
 
 /** Una raya quebrada de chispas a lo largo de la barra (RepArena: zapLines). */
 function zapLines(lines: ArcParts['lines']): void {
@@ -93,6 +106,11 @@ export class ArcsSystem extends createSystem({}) {
   private blades: BladeEntry[] = [];
   private throwers: Thrower[] | null = null;
   private orbs: OrbEntry[] = [];
+  /** Los abdominales (RepArena XR: abs.ts): lo que hay en la arena, lo que falta por salir y tu cuerpo en el suelo. */
+  private abs: AbsEntry[] = [];
+  private absQueue: AbsSpec[] = [];
+  readonly absBody = new AbsBody();
+  private readonly absHands: AbsHands = { l: { ok: false, x: 0, y: 0, z: 0 }, r: { ok: false, x: 0, y: 0, z: 0 } };
   /** Lo que lleva esperando el orbe que toca a que haya hueco (s) y lo que mira dónde va cada cosa (reutilizado). */
   private orbWait = 0;
   private readonly hz: { z: number; speed: number }[] = [];
@@ -187,6 +205,16 @@ export class ArcsSystem extends createSystem({}) {
   private get on(): boolean {
     return settings.mode === 'arcs';
   }
+  /** ¿Arcos con abdominales? (tumbado, medio tumbado y sentado: abs.ts) */
+  private get absOn(): boolean {
+    return settings.exercise === 'abs';
+  }
+
+  /** Calibrado (la partida): de pie, tu altura; con abdominales, tumbado (y lo que subes al sentarte, de la última vez). */
+  calibrated(y: number): void {
+    if (this.absOn) this.absBody.reset(y, store<number>(ABS_RISE) ?? 0.55);
+    else if (y > 1.1) this.calibRef = y;
+  }
 
   // ---------------------------------------------------------------- la ronda y las oleadas (las llama la partida)
 
@@ -202,6 +230,13 @@ export class ArcsSystem extends createSystem({}) {
 
   /** Empieza la oleada i (RepArena: buildWave y startWave en Arcos): la cola de obstáculos y el ritmo de salida. */
   startWave(total: number): void {
+    if (this.absOn) {
+      // (los abdominales: su cola, más espaciada —tumbado se reacciona más despacio—)
+      this.absQueue = buildAbsWave(total, arxHard(this.env), rnd);
+      this.spawnInterval = Math.max(2.4, (60 / dv('arcRate', GAME.ramp)) * 1.3);
+      this.spawnT = 1.2;
+      return;
+    }
     // (la cola de RepArena y, encima, las cuchillas de RepArena XR)
     this.queue = bladeMix(buildArcsWave(total, this.env, this.newKind), this.env, arxHard(this.env));
     this.spawnInterval = 60 / dv('arcRate', GAME.ramp);
@@ -210,7 +245,7 @@ export class ArcsSystem extends createSystem({}) {
 
   /** ¿Queda algo de esta oleada por salir o por pasar? (RepArena: spawnQueue.length || arcs.some(a => a.alive && !a.judged)) */
   waveLeft(): boolean {
-    return this.queue.length > 0 || this.arcs.some((e) => e.arc.alive && !e.arc.judged) || this.obstacles.some((e) => e.obs.alive && !e.obs.judged) || this.blades.some((e) => e.blade.alive && !e.blade.judged);
+    return this.queue.length > 0 || this.absQueue.length > 0 || this.abs.some((e) => e.core.alive && !e.core.judged) || this.arcs.some((e) => e.arc.alive && !e.arc.judged) || this.obstacles.some((e) => e.obs.alive && !e.obs.judged) || this.blades.some((e) => e.blade.alive && !e.blade.judged);
   }
 
   /** Lo que se enseña en el marcador: metros, racha y la fiebre; y cómo vas frente a tu mejor ronda. */
@@ -221,6 +256,7 @@ export class ArcsSystem extends createSystem({}) {
   /** Al acabar (RepArena: arxEnd): la medalla, los metros, los orbes y, si fue tu mejor ronda, el fantasma nuevo guardado. */
   end(score: number, reps: number, taken: number): ArxEnd {
     const e = arxEnd(this.arx, score, reps, taken);
+    if (this.absOn) store(ABS_RISE, Math.round(this.absBody.rise * 100) / 100); // (lo que subes sentado, para la próxima)
     if (e.ghost) store(ARX_GHOST, e.ghost);
     return e;
   }
@@ -231,8 +267,9 @@ export class ArcsSystem extends createSystem({}) {
     for (const e of this.obstacles) this.freeObs(e);
     for (const e of this.orbs) this.freeOrb(e);
     for (const e of this.blades) this.root.remove(e.look.grp);
-    this.arcs.length = this.obstacles.length = this.orbs.length = this.blades.length = 0;
-    this.queue.length = 0;
+    for (const e of this.abs) this.freeAbs(e);
+    this.arcs.length = this.obstacles.length = this.orbs.length = this.blades.length = this.abs.length = 0;
+    this.queue.length = this.absQueue.length = 0;
     this.arx.orbT = -1;
     if (this.throwers) for (const T of this.throwers) T.root.visible = false;
     this.setFever(false);
@@ -246,7 +283,7 @@ export class ArcsSystem extends createSystem({}) {
     this.clock += dt;
     const live = GAME.phase === 'playing';
     if (!this.on) {
-      if (this.arcs.length || this.obstacles.length || this.orbs.length || this.blades.length) this.clear();
+      if (this.arcs.length || this.obstacles.length || this.orbs.length || this.blades.length || this.abs.length) this.clear();
       this.veil.visible = false;
       return;
     }
@@ -272,6 +309,17 @@ export class ArcsSystem extends createSystem({}) {
       // con ritmo, el siguiente sale cuando pasa el pulso en que ha de llegarte; sin ritmo, siempre (RepArena: arxBeatTick)
       const onBeat = arxBeatTick(this.arx, this.env, arxSpeed(this.env, this.arx), BEAT.now());
       if (this.spawnT <= 0 && this.queue.length && onBeat) this.spawn();
+      if (this.spawnT <= 0 && this.absQueue.length && onBeat) this.spawnAbs();
+    }
+    // los abdominales: tu cuerpo en el suelo (lo de sentado se afina solo) y sus retos
+    if (this.absOn) {
+      this.absBody.step(dt, head.p.x, head.p.y, head.p.z);
+      this.readHands();
+      for (const e of this.abs) this.stepAbs(e, dt, judging);
+      for (let i = this.abs.length - 1; i >= 0; i--) if (!this.abs[i].core.alive) {
+        this.freeAbs(this.abs[i]);
+        this.abs.splice(i, 1);
+      }
     }
     // los arcos y los obstáculos
     for (const e of this.arcs) this.stepArc(e, dt, judging);
@@ -285,7 +333,7 @@ export class ArcsSystem extends createSystem({}) {
       this.obstacles.splice(i, 1);
     }
     for (const e of this.blades) this.stepBlade(e, dt, judging);
-    this.stepThrowers(dt, num('arcBlades') > 0);
+    this.stepThrowers(dt, num('arcBlades') > 0 && !this.absOn);
     for (let i = this.blades.length - 1; i >= 0; i--) if (!this.blades[i].blade.alive) {
       this.root.remove(this.blades[i].look.grp); // (su hoja comparte malla y material: no se tira nada)
       this.blades.splice(i, 1);
@@ -294,7 +342,7 @@ export class ArcsSystem extends createSystem({}) {
     const frame: ArxFrame = { play, winOpen: GAME.between && false, speed: arxSpeed(this.env, this.arx), score: GAME.score, beatNow: BEAT.now() };
     const out = arxStep(this.arx, this.env, dt, frame);
     if (out.event) this.apply(out.event);
-    if (out.spawnOrb) this.tryOrb(dt);
+    if (out.spawnOrb && !this.absOn) this.tryOrb(dt); // (con abdominales, los orbes son sus toques)
     // (entre oleadas no se coge nada: los que quedaban se esfuman)
     if (!play && this.orbs.length) this.dropOrbs();
     this.stepOrbs(dt, play);
@@ -458,6 +506,121 @@ export class ArcsSystem extends createSystem({}) {
     if (f.whoosh) SND.whoosh(this.tmp.set(b.x, b.y, b.z), 'arc');
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.obsOutcome(f.outcome);
+  }
+
+  // ---------------------------------------------------------------- los abdominales (RepArena XR: abs.ts)
+
+  private spawnAbs(): void {
+    const spec = this.absQueue.shift() as AbsSpec, B = this.absBody;
+    const core = new AbsCore(spec.kind, spec.side, B, this.env, arxSpeed(this.env, this.arx)), grp = new Group(), e: AbsEntry = { core, grp, arcs: [], zapT: 0 };
+    const arc = (y: number, low: boolean, tilt = 0, hw = 1, z = 0): void => {
+      const p = createArc(y, H, tilt, low, hw);
+      p.grp.position.z = z;
+      zapLines(p.lines);
+      grp.add(p.grp);
+      e.arcs.push(p);
+    };
+    if (spec.kind === 'beam') arc(core.barY, false);
+    else if (spec.kind === 'wave') arc(core.lowY, true);
+    else if (spec.kind === 'tilt') {
+      // el inclinado: la barra sube hacia el lado libre; bajo ella, del lado bajo hasta pasado el centro, el campo de fuerza;
+      // y la ola por debajo (sin tumbarse)
+      const s = core.side, hw = ABS.tiltHw, yC = core.barAt(0, B);
+      arc(yC, false, s * Math.atan(1.2), hw);
+      arc(core.lowY, true);
+      const xa = -s * hw, xe = s * (ABS.tiltShift - 0.04), y = (x: number): number => Math.max(0.05, core.barAt(x, B) - 0.04), g = new BufferGeometry();
+      g.setAttribute('position', new Float32BufferAttribute([xa, y(xa), 0, xe, y(xe), 0, xa, 0.05, 0, xe, 0.05, 0], 3));
+      g.setIndex([0, 2, 1, 1, 2, 3]);
+      e.wall = new Mesh(g, fieldMaterial());
+      e.wall.userData.noInk = true;
+      grp.add(e.wall);
+    } else if (spec.kind === 'tunnel') {
+      // el túnel: cuchillas arriba y la ola abajo, a lo largo
+      for (let i = 0; i < 3; i++) {
+        arc(core.barY, false, 0, 1, (-i * core.len) / 2);
+        arc(core.lowY, true, 0, 1, (-i * core.len) / 2);
+      }
+    } else {
+      // los toques: un orbe (el del giro, turquesa)
+      e.orb = createOrb();
+      if (spec.kind === 'twist') {
+        e.orb.bodyMat.color.setHex(0x7ff7e0);
+        e.orb.bodyMat.emissive.setHex(0x2ad6b8);
+        e.orb.haloMat.color.setHex(0x3cf0c6);
+        e.orb.ringMat.color.setHex(0x7ff7e0);
+      } else this.paintOrb(e.orb);
+      grp.add(e.orb.grp);
+    }
+    grp.position.z = core.z;
+    this.root.add(grp);
+    this.abs.push(e);
+    this.spawnT = arxBeatGap(Math.min(this.spawnInterval * absGap(spec), num('arcMaxGap') * 1.3 || 99), this.env, '');
+  }
+
+  // las manos para los toques (la punta del índice si se ve; si no, la muñeca; la calculada al perderla, no)
+  private readHands(): void {
+    const S = this.absHands;
+    for (const [k, h] of [['l', hands.left], ['r', hands.right]] as const) {
+      const o = S[k], p = h.tipOk ? h.tip : h.wrist;
+      o.ok = h.ok && !h.est;
+      o.x = p.x;
+      o.y = p.y;
+      o.z = p.z;
+    }
+  }
+
+  private stepAbs(e: AbsEntry, dt: number, judging: boolean): void {
+    const c = e.core, t = this.clock, out = c.update(dt, this.env, this.absBody, this.absHands, judging);
+    e.grp.position.z = c.z;
+    if (e.orb) {
+      const P = e.orb, f = c.judged ? Math.max(0, 1 - c.waitT / 0.5) : Math.min(1, c.t / 0.4);
+      P.grp.position.set(c.at.x, c.at.y, 0);
+      P.grp.scale.setScalar(0.7 * f * (1 + 0.12 * Math.sin(t * 6))); // (a un brazo de la cara: más pequeño que el de Arcos)
+      P.gem.rotation.set(0.35 * Math.sin(t * 0.9), t * 1.8, 0);
+      P.rings[0].rotation.set(t * 1.6, t, 0);
+      P.rings[1].rotation.set(t * -1.2, t * 1.9, 0);
+    } else {
+      e.grp.scale.set(Math.min(1, c.t / 0.4), 1, 1); // (aparece abriéndose)
+      e.zapT -= dt;
+      const flick = 0.75 + rnd() * 0.25;
+      for (const P of e.arcs) {
+        if (e.zapT <= 0) zapLines(P.lines);
+        if (P.saws.length) for (const sw of P.saws) sw.rotation.y -= dt * 22;
+        P.glowMat.opacity = Math.min(1, (c.danger ? 1 : 0.7) * flick);
+        P.curtainMat.opacity = c.danger ? 0.32 + 0.15 * Math.sin(t * 30) : 0.18;
+        P.coreMat.color.setHex(c.danger ? 0xffffff : 0xffb0a0);
+      }
+      if (e.zapT <= 0) e.zapT = 0.045;
+      if (e.wall) e.wall.material = fieldMaterial(c.danger);
+    }
+    if (c.beep) SND.beep(c.beep);
+    if (out) this.absOutcome(out, !!e.orb);
+  }
+
+  private absOutcome(o: AbsOutcome, touch: boolean): void {
+    if (o.miss) {
+      // (la diana o el orbe sin tocar: se rompe la racha, sin quitar vida)
+      this.apply(arxHit(this.arx));
+      if (o.say) HOOKS.say(o.say[0], o.say[1], o.say[2], o.say[3]);
+      return;
+    }
+    if (touch && o.rep) {
+      const at = this.tmp.set(o.hitPoint.x, o.hitPoint.y, o.hitPoint.z);
+      SND.orb(at, true);
+      HOOKS.sparks(at, 30, 0xffd166);
+      HOOKS.sparks(at, 14, 0x7ff7e0);
+      haptic('left', 0.5, 80);
+      haptic('right', 0.5, 80);
+    }
+    this.arcOutcome(o);
+  }
+
+  private freeAbs(e: AbsEntry): void {
+    this.root.remove(e.grp);
+    if (e.orb) e.orb.grp.remove(e.orb.gem); // (la talla de la gema es compartida: no se tira)
+    this.disposeTree(e.grp);
+    for (const p of e.arcs) for (const m of p.own) m.dispose();
+    if (e.orb) for (const m of e.orb.own) m.dispose();
   }
 
   // ---------------------------------------------------------------- un arco

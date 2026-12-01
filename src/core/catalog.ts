@@ -33,7 +33,7 @@ export const BODY_NOTE = 'No es la dificultad (esa es el rango): es lo que se mu
 export const MODE_EX: Record<string, string[]> = {
   // (se quitaron el press de hombro, el press con barra y la flexión en pica, que en las gafas no se detectaban bien, y el
   // leñador, que no aportaba nada; su código sigue, por si vuelven, y su historial se sigue viendo)
-  combat: ['squat', 'lunge', 'jsquat', 'slunge', 'skater', 'pushup', 'inchworm', 'dips', 'curl', 'curl2', 'twist', 'fraise', 'thruster', 'frontsq', 'swing', 'dlrow', 'plank1', 'splank', 'superman', 'fpress'], arcs: ['squat'],
+  combat: ['squat', 'lunge', 'jsquat', 'slunge', 'skater', 'pushup', 'inchworm', 'dips', 'curl', 'curl2', 'twist', 'fraise', 'thruster', 'frontsq', 'swing', 'dlrow', 'plank1', 'splank', 'superman', 'fpress'], arcs: ['squat', 'abs'], // (Arcos con abdominales: RepArena XR)
   bars: ['row', 'pullup', 'hang'], touch: ['slam', 'jump', 'abs', 'pushup', 'combo'], // (en Toques, sentadillas y zancadas pasan a ser el Slam)
   trek: ['squat', 'lunge', 'jsquat', 'frontsq', 'curl', 'curl2', 'pushup'], // (de pie se avanza por el sendero; con flexiones, en plancha: RepArena XR)
   flow: ['flowbat', 'flowtai'] // (RepArena XR: golpear dianas con bastones o seguir cintas al ritmo de la música)
@@ -41,7 +41,7 @@ export const MODE_EX: Record<string, string[]> = {
  * Las comparaciones con RepArena se lo saltan (tests/compare). */
 /** Los enemigos que solo tiene RepArena XR (los esqueletos de KayKit): RepArena no los conoce. */
 export const XR_ONLY_FOES = ['skelminion', 'skelwarrior', 'skelmage'];
-export const XR_ONLY_EX: Record<string, string[]> = { trek: ['pushup'], combat: ['slunge', 'skater', 'fpress'], flow: ['flowbat', 'flowtai'] };
+export const XR_ONLY_EX: Record<string, string[]> = { trek: ['pushup'], combat: ['slunge', 'skater', 'fpress'], flow: ['flowbat', 'flowtai'], arcs: ['abs'] };
 
 // Zonas del cuerpo, para ordenar los ejercicios por lo que trabajan (opcional)
 export const BODY_ZONES: [string, string[]][] = [

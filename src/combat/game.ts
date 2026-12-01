@@ -1301,6 +1301,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.calibT = -1;
     this.touch()?.calibrated(y);
     this.flow()?.calibrated(y);
+    if (settings.mode === 'arcs') this.arcs()?.calibrated(y); // (de pie, tu altura; con abdominales, tumbado)
     if (stand) {
       // de pie: tu postura, y el mundo se desliza hasta quedar delante de ti (RepArena: calibrate, arenaGlideToHead)
       this.stReset(y);
@@ -2124,6 +2125,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       // al suelo en plancha (con P, la flecha abajo es una flexión); con flexiones, siempre en plancha, y W echa el peso adelante
       const trek = settings.mode === 'trek', prone = trek && settings.exercise === 'pushup', duck = trek && kb.getKeyPressed('KeyC'), plank = trek && (prone || kb.getKeyPressed('KeyP'));
       const lean = prone || (trek && settings.exercise === 'lunge');
+      // (Arcos con abdominales: tumbado; C, medio tumbado; Espacio, sentado; A/D, inclinarte a un lado)
+      const absD = settings.mode === 'arcs' && settings.exercise === 'abs' && GAME.phase === 'playing';
       // el cuerpo del teclado se mueve en tiempo real (`delta`, sin el tope de 50 ms de lo demás), como un cuerpo de verdad,
       // e igual vaya como vaya la imagen (`e6`, `e8`): la Travesía mide tus movimientos con el reloj de verdad y, con el tope, a
       // menos de 20 imágenes por segundo el cuerpo iba a cámara lenta respecto al recorrido (a 10, el salto subía a menos de
@@ -2133,9 +2136,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       if (trek && kb.getKeyDown('Space') && this.desktopHop <= 0) this.desktopHop = 0.45;
       this.desktopHop = Math.max(0, this.desktopHop - delta);
       const hop = this.desktopHop > 0 ? 0.16 * Math.sin((Math.PI * (0.45 - this.desktopHop)) / 0.45) : 0;
-      this.desktopDrop += ((plank ? (down ? 1.28 : 1.1) : down ? 0.4 : duck ? 0.36 : 0) - this.desktopDrop) * e6;
+      const absUp = kb.getKeyPressed('Space') ? 0.6 : kb.getKeyPressed('KeyC') ? 0.3 : 0;
+      this.desktopDrop += ((absD ? 1.45 - absUp : plank ? (down ? 1.28 : 1.1) : down ? 0.4 : duck ? 0.36 : 0) - this.desktopDrop) * e6;
       this.world.camera.position.y = 1.6 - this.desktopDrop + hop;
-      const lat = trek ? (kb.getKeyPressed('KeyD') ? 0.4 : 0) - (kb.getKeyPressed('KeyA') ? 0.4 : 0) : 0;
+      const lat = trek || absD ? ((kb.getKeyPressed('KeyD') ? 0.4 : 0) - (kb.getKeyPressed('KeyA') ? 0.4 : 0)) * (absD ? 0.5 : 1) : 0;
       this.desktopSide += (lat - this.desktopSide) * e8;
       this.world.camera.position.x = this.desktopSide;
       if (kb.getKeyDown('Enter') && GAME.phase !== 'playing') {

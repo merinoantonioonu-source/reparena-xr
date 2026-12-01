@@ -996,6 +996,29 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   «la trayectoria del movimiento circular se renderiza como un círculo blanco sólido, lo que no da un efecto de movimiento»):
   detrás de cada punta, un abanico blanquecino que se desvanece hacia atrás, más vivo hacia la punta y con rayitas de
   velocidad, que gira con la hoja; y giran algo más deprisa (unas dos vueltas por segundo).
+- **Arcos con abdominales** (pedido del usuario: «además del modo que ya tenemos, uno que obligue a esquivar elementos, más o
+  menos como en los arcos, pero estando tumbado, mediotumbado y sentado… esquivar los obstáculos haciendo abdominales,
+  oblicuos, etc.»; elegidos los cuatro grupos de retos propuestos; RepArena XR): en Arcos, el ejercicio «Abdominales».
+  Tumbado boca arriba, con las rodillas dobladas y **los pies hacia las compuertas**, lo que llega viene por encima de las
+  piernas hacia tu cara y se juzga por dónde va tu cabeza (de tumbado a sentado, y a un lado). Cada reto pasado, una
+  repetición; los de esquivar, si te dan, una vida y la racha, como los arcos (con su fiebre); al fallar se dice cómo se hace
+  (no se avisa de lo que viene: queda el pitido del peligro).
+  - **Vigas y suelo**: la **viga** pasa a media altura (túmbate: por debajo); la **ola**, unas sierras a ras de suelo
+    (incorpórate: por encima); y el **abdominal completo**, una viga y enseguida una ola (o al revés), más a menudo con la
+    dificultad.
+  - **Oblicuos**: el **arco inclinado**, con su campo de fuerza desde el lado bajo hasta pasado el centro y la ola debajo:
+    sin tumbarte, **inclina o gira el tronco hacia el lado libre** (unos 14 cm la cabeza).
+  - **Aguante a media altura**: el **túnel de cuchillas** (cuchillas arriba y la ola abajo, unos 2,4 m de largo): medio
+    tumbado, sin subir ni bajar, mientras pasa.
+  - **Tocar con las manos**: el **orbe dorado sobre las rodillas** (se para a tu alcance: incorpórate con los brazos estirados
+    y tócalo con cualquier mano) y las **dianas turquesas junto a la cadera**, a un lado y luego al otro, que se tocan con
+    **la mano contraria, cruzando** (el giro ruso). Sin tocarlas, solo se rompe la racha (sin quitar vida); si las gafas no
+    ven ninguna mano, vale llevar la cabeza hacia ellas.
+  Las alturas, a tu medida: tumbado, la de la calibración; sentado, lo que subes, que se afina solo al sentarte (el primer
+  reto de cada oleada es siempre la ola) y se recuerda para la próxima vez. Todo llega algo más despacio que los arcos de
+  pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. Su cortinilla, la de los
+  abdominales de Toques hasta que el usuario dé la suya. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
+  A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos
   Destructores, uno a cada lado del fondo de la pista, esperan a su aire y, al salir una cuchilla de su lado, la lanzan por
   encima del hombro con un rugido metálico. Solo con «Cuchillas que vuelan» por encima de 0.

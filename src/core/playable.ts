@@ -13,7 +13,7 @@ export const PLAY_MODES: string[] = ['combat', 'arcs', 'touch', 'bars', 'trek', 
 /** Los ejercicios que ya se pueden jugar en cada modo (los de MODE_EX del modo que ya están). */
 export const PLAY_MODE_EX: Record<string, string[]> = {
   combat: COMBAT_PLAY_EX,
-  arcs: ['squat'],
+  arcs: ['squat', 'abs'], // (con abdominales: tumbado, medio tumbado y sentado; RepArena XR)
   touch: ['slam', 'jump', 'abs', 'pushup', 'combo'], // (abdominales y combinado, encendidos a petición del usuario)
   bars: ['row', 'pullup', 'hang'],
   flow: ['flowbat', 'flowtai'], // (RepArena XR: bastones y taichí, al ritmo de la música)
