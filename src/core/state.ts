@@ -12,6 +12,8 @@ export const GAME = {
   menu: 'lobby' as 'lobby' | 'options' | 'summary' | 'pause' | 'none',
   /** En pausa (la ronda se para: nadie se mueve ni sale). */
   paused: false,
+  /** Esperando a que se acepte la chuleta de los mandos (vuelos y parapente): en Barras, colgarse espera. */
+  cardWait: false,
   /** Oleada en curso (1, 2, 3…) y si está en la pausa de entre oleadas (no sale nadie). */
   wave: 0,
   between: false,

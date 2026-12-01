@@ -178,17 +178,17 @@ describe('de pie', () => {
     low.fit();
     expect(c).toMatchObject({ ski: 0.74, low: 0.55 });
     right.begin();
-    drive(right, 2, (t) => sig({ dx: t > 0.2 && t < 1 ? 0.4 : 0 }));
+    drive(right, 2, (t) => sig({ dx: t > 0.5 && t < 1.3 ? 0.4 : 0 }));
     right.fit();
     left.begin();
-    drive(left, 2, (t) => sig({ dx: t > 0.2 && t < 1 ? -0.3 : 0 }));
+    drive(left, 2, (t) => sig({ dx: t > 0.5 && t < 1.3 ? -0.3 : 0 }));
     left.fit();
     expect(c.side).toBeCloseTo(0.35, 2);
     fwd.begin();
-    for (let i = 0; i < 2; i++) drive(fwd, 1.6, (t) => sig({ dz: t > 0.2 && t < 0.8 ? 0.35 : 0 }));
+    for (let i = 0; i < 2; i++) drive(fwd, 1.6, (t) => sig({ dz: t > 0.5 && t < 1.1 ? 0.35 : 0 }));
     fwd.fit();
     back.begin();
-    for (let i = 0; i < 2; i++) drive(back, 1.6, (t) => sig({ dz: t > 0.2 && t < 0.8 ? -0.3 : 0 }));
+    for (let i = 0; i < 2; i++) drive(back, 1.6, (t) => sig({ dz: t > 0.5 && t < 1.1 ? -0.3 : 0 }));
     back.fit();
     jump.begin();
     for (let i = 0; i < 2; i++) drive(jump, 1, (t) => sig({ up: t > 0.2 && t < 0.5 ? 0.1 : 0 }));
@@ -203,6 +203,13 @@ describe('de pie', () => {
     expect(K.fwdNeed).toBeCloseTo(0.245, 3);
     expect(K.backNeed).toBeCloseTo(0.21, 3);
     expect(K.jumpH).toBeCloseTo(0.05, 3);
+    // (empezar de esquiador y ponerse de pie no es un salto: solo cuenta subir por encima de tu altura de pie y volver)
+    const c2: StandCal = {}, j2 = standMoves(c2, false)[6];
+    j2.begin();
+    drive(j2, 1.5, (t) => sig({ up: t < 0.5 ? -0.45 : 0 }));
+    expect(j2.ready()).toBe(false);
+    drive(j2, 1, (t) => sig({ up: t > 0.2 && t < 0.5 ? 0.1 : 0, vy: t > 0.2 && t < 0.3 ? 0.8 : 0 }));
+    expect(j2.ready()).toBe(false); // (uno de dos)
     // (en zancada: el tronco, sin la zancada atrás)
     expect(standMoves({}, true).length).toBe(6);
   });
@@ -350,7 +357,7 @@ describe('el asistente en la Travesía de pie sobre el mapa', () => {
     s.until(() => false, 72 * 1.5);
     expect(s.r.coaching).toBe(true);
     expect(s.r.calHold).toBe(true); // (midiendo: el vuelo, quieto)
-    expect(s.of('say').some((e) => e.text.startsWith('Paso 1 de 7 · De esquiador'))).toBe(true);
+    expect(s.of('say').some((e) => e.text.startsWith('Paso 1 de 7 · Ponte de esquiador'))).toBe(true);
     s.head.y = 1.7 * 0.72;
     expect(s.until(() => s.of('coachAsk').length > 0, 72 * 3)).toBe(true);
     expect(s.of('coachAsk')[0]).toMatchObject({ title: '¿Está bien?', at: 'near' });

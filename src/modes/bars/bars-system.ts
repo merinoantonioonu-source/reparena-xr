@@ -473,7 +473,10 @@ export class BarsSystem extends createSystem({}) {
     this.stepPara(dt);
     if (GAME.phase !== 'playing' || this.mstate === 'off') return;
     if (GAME.paused) return;
-    if (this.mstate === 'mount') {
+    if (this.mstate === 'mount' && GAME.cardWait) {
+      // (el parapente: antes de colgarte, la chuleta de los mandos, hasta que la aceptes)
+      this.applyAll();
+    } else if (this.mstate === 'mount') {
       // al colgarte, primero el aparato donde están tus manos (sin verlas un rato, el sitio de la última vez)
       if (!this.gripDone && this.bar.phase === 'place') {
         const k = str('exercise') === 'row' ? 'dip' : 'door';

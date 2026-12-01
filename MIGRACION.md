@@ -1362,6 +1362,17 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   RepArena (`ArcCore`) no se toca. En el ordenador, `absD` en `GameSystem` (tumbado, C, Espacio, A/D); la partida simulada
   juega una ronda corta. **Pendiente con el usuario**: probarlo en las gafas (si se ven llegar tumbado mirando hacia los
   pies, las alturas de la viga, la ola y el túnel, y si el orbe y las dianas quedan a mano).
+- **Vuelo de pie, tras el vídeo y el diagnóstico del usuario**: `StandPilot` sigue tu sitio y tu frente (`home`: sin zancada
+  y quieto, el centro en `centerTau`; el frente hacia la mirada, `yawTau`, con `step(…, yaw)`; desplazado y quieto más de
+  `driftAfter`, el centro en `driftTau`); la brújula del suelo, `MapSystem.stepCompass` (un lienzo pintado una vez, en el mundo
+  y no en el grupo de la sala, que va contigo); y `GameSystem.exercise` no enseña los avisos del detector de pie volando de
+  pie. La chuleta con «Aceptar»: `GameSystem.cardStep` (la cuenta atrás espera; en Barras, `GAME.cardWait` y `BarsSystem` no
+  deja colgarse). El asistente de pie: textos con la postura de partida y la de destino, y `OutBack` cuenta al volver a la
+  partida (tomada quieto; el salto, `fixed`, sobre tu altura de pie); el vuelo de prueba, con su lista (`Runner.testOpen`,
+  `testMark`). El mapa: `applyDetail` a saltos (`DETAIL_STEP`) y `FAR_MAX`; el diagnóstico apunta el asistente (empieza,
+  guardado). **Pendiente con el usuario**: el «todo va a saltos» tras el asistente no se ve en el diagnóstico (el mapa ya iba
+  a 12-16 imágenes por segundo antes; en Nueva York, 4-8, con 600 mil triángulos y unos 250 trozos procesándose): con lo de
+  ahora (sin parpadeo y con tope de distancia), pedirle otro diagnóstico si sigue.
 - **Taichí, la vibración**: `taiBuzz` (`tai.ts`, `HAPTIC`): dentro del margen, seguida y fuerte (0,9); en los `HAPTIC.fade`
   (5 cm) de fuera, latidos; más lejos, nada.
 

@@ -91,6 +91,8 @@ import { PLAY_MODES, playableEx } from '../core/playable.js';
 import { dv, onSettingsChange, nLives, nWaves, RAMP_CAP, rankIdx, rankName, setSetting, store, waveReps } from '../core/settings.js';
 import { EX_NAMES, EX_SHORT, MODE_NAMES } from '../core/catalog.js';
 import { num, on, settings, str } from '../core/values.js';
+import { flyCardOf, type FlyCardIn } from '../ui/fly-card.js';
+import { mapWanted, paraWanted } from '../modes/trek/map/map-key.js';
 import { SND, soundState, unlockAudio } from '../audio/sound.js';
 import { GAME, HOOKS, LITE, SPECIAL, TRAVEL, VIEW, WAVE_EV, type CenterInfo, type SupEnv } from '../core/state.js';
 import { hands, head, headFwd, SIDES, type Side } from '../input/hand-model.js';
@@ -256,6 +258,12 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private seen = new Set<string>();
   private gap = 2;
   private restT = 0;
+  /** La chuleta de los mandos (vuelos y parapente; pedido del usuario: «que el usuario tenga que darle a Aceptar para que
+   * desaparezca el panel explicativo de los mandos, porque no da tiempo a leerlo»): sin enseñar, esperando el Aceptar o ya
+   * aceptada (una vez por ronda). */
+  private cardState: 'none' | 'wait' | 'ok' = 'none';
+  private cardAt = 0;
+  private readonly cardIn: FlyCardIn = { mode: '', exercise: '', trekFly: false, flyMap: '', flyAlt: 0, trekAuto: false, barPara: '' };
   private waveTarget = 0;
   private taken0 = 0;
   private beatK = -1;
@@ -1092,6 +1100,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.flCfg = this.readFloorCfg(0);
     this.supNext.t = 0;
     this.supRest = 0;
+    this.cardState = 'none';
     if (FLOOR_EX.includes(settings.exercise)) {
       this.calibT = 0;
       this.restT = 0;
@@ -1365,6 +1374,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private endRound(win: boolean, manual = false): void {
     WAVE_EV.kind = '';
     if (GAME.phase !== 'playing') return;
+    if (this.cardState === 'wait') HOOKS.closeScreen(); // (la chuleta sin aceptar, fuera)
+    this.cardState = 'ok';
+    GAME.cardWait = false;
     spotify().roundEnd(); // (la música se pausa al acabar la ronda y vuelve en la siguiente)
     GAME.paused = false;
     GAME.phase = 'over';
@@ -1717,7 +1729,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       if (holdsWeights()) this.blackBox(t, dt, ev); // (la caja negra de los ejercicios con pesas: src/core/blackbox.ts)
     }
     const trek = settings.mode === 'trek'; // (en la Travesía no hay bola ni disparo: cada repetición empuja)
+    // (volando de pie, las posturas —esquiador, zancadas— son sentadillas a medias a propósito: sin «¡Baja más!» ni avisos de
+    // cómo hacer la sentadilla; en el vídeo del usuario salían sin parar)
+    const standFly = trek && !!this.trek()?.runner.standMap;
     for (const e of ev) {
+      if (standFly && e.type !== 'rep' && e.type !== 'charge' && e.type !== 'power' && e.type !== 'top') continue;
       if (trek && (e.type === 'charge' || e.type === 'power')) continue;
       if (e.type === 'charge') this.onCharge();
       else if (e.type === 'power') this.onPower(e.level, e.deep);
@@ -1739,6 +1755,39 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         if (e.color === WARN_COL) this.floorWarn(e.msg, e.color);
       }
     }
+  }
+
+  /** La chuleta de los mandos antes de la primera oleada (vuelos y parapente): en un panel a mano con «Aceptar» (en plancha,
+   * en el suelo delante de las manos; de pie y antes de colgarte, delante del pecho). Devuelve si hay que esperar. */
+  private cardStep(): boolean {
+    if (this.cardState === 'ok' || GAME.phase !== 'playing') return false;
+    const C = this.cardIn;
+    C.mode = settings.mode;
+    C.exercise = settings.exercise;
+    C.trekFly = num('trekFly') > 0;
+    C.flyMap = mapWanted() ? 'map' : '';
+    C.flyAlt = num('flyAlt');
+    C.trekAuto = num('trekAuto') > 0;
+    C.barPara = paraWanted() ? str('barPara') : '';
+    const card = flyCardOf(C);
+    if (!card) {
+      this.cardState = 'ok';
+      return false;
+    }
+    // (sin el panel —tras la pausa, o al empezar—: otra vez)
+    if (this.cardState === 'none' || (GAME.menu === 'none' && !GAME.paused && this.clock - this.cardAt > 1)) {
+      this.cardState = 'wait';
+      this.cardAt = this.clock;
+      const rows: unknown[] = [{ t: 'title', text: card.title, color: '#3cf0c6' }];
+      for (const [a, b] of card.rows) rows.push({ t: 'text', text: `${a}  →  ${b}`, color: '#e8e4ff' });
+      rows.push({ t: 'btns', h: 0.1, items: [{ label: 'Aceptar', style: 'primary', onPress: () => {
+        this.cardState = 'ok';
+        GAME.cardWait = false;
+        HOOKS.closeScreen();
+      } }] });
+      HOOKS.openScreen(rows, { accent: '#3cf0c6', at: settings.exercise === 'pushup' ? 'low' : 'near' });
+    }
+    return true;
   }
 
   // el detector de pie empieza de cero (y la caja negra lo apunta, para poder reproducirlo)
@@ -2189,6 +2238,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         E.restMax = num('supRest') || 5;
         GAME.sup = E;
       } else GAME.sup = null;
+      // (en Barras, colgarse espera a que se acepte la chuleta del parapente)
+      GAME.cardWait = settings.mode === 'bars' && !GAME.wave && this.calibT < 0 && this.cardStep();
       if (this.calibT >= 0) this.calibStep(dt);
       else if (this.resting || this.restT > 0) {
         // el descanso (o los 3 s antes de la primera): las cartas, que hacen esperar; el cofre
@@ -2197,8 +2248,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
           this.rw.lateStart = false;
           if (this.restT <= 3) this.restT = 3; // (elegida tarde: 3 s para prepararte)
         }
-        // (con el asistente del vuelo en marcha, la Travesía espera: ni descanso ni cuenta atrás)
-        const hold = this.trek()?.holding() ?? false;
+        // (con el asistente del vuelo en marcha, la Travesía espera: ni descanso ni cuenta atrás; y, antes de la primera
+        // oleada, hasta que se acepte la chuleta de los mandos)
+        const hold = (this.trek()?.holding() ?? false) || (!this.resting && !GAME.wave && this.cardStep());
         if (hold) this.restT = Math.max(this.restT, 3);
         else if (this.restT > 0) this.restT -= dt;
         if (!hold && this.restT <= 0 && !(this.resting && this.rw.waits())) this.endRest();

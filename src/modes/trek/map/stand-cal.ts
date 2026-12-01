@@ -59,10 +59,17 @@ class HoldMove implements CalMove<StandSig> {
   }
 }
 
-/** Ir a un sitio y volver (`axis`: lo que se mide, desde donde estabas al empezar): lo más lejos, al volver. */
+/** Ir a un sitio y volver (`read`: lo que se mide): lo más lejos de cada vez, contado al volver a la postura de partida. La
+ * partida es donde estés quieto un momento (no el primer instante: si empezabas de pie y la partida es de esquiador, el
+ * paso de una a otra no cuenta; el usuario: «con un solo salto ya me aparece el panel»); con `fixed`, la partida es 0 (el
+ * salto: sobre tu altura de pie). */
 class OutBack implements CalMove<StandSig> {
   private base = NaN;
   private cur = 0;
+  private stillT = 0;
+  private last = NaN;
+  private gapT = 9;
+  private out = false;
   readonly got: number[] = [];
   constructor(
     readonly text: string,
@@ -70,52 +77,75 @@ class OutBack implements CalMove<StandSig> {
     private readonly min: number,
     private readonly n: number,
     private readonly done: (v: number[]) => { text: string; ok: boolean },
+    private readonly fixed = false,
   ) {}
   begin(): void {
-    this.base = NaN;
-    this.cur = 0;
+    this.base = this.fixed ? 0 : NaN;
+    this.cur = this.stillT = 0;
+    this.last = NaN;
+    this.gapT = 9;
+    this.out = false;
     this.got.length = 0;
   }
-  feed(_dt: number, s: StandSig): string | null {
-    const v0 = this.read(s);
-    if (Number.isNaN(this.base)) this.base = v0;
+  feed(dt: number, s: StandSig): string | null {
+    const v0 = this.read(s), sp = Number.isNaN(this.last) || dt <= 0 ? 0 : Math.abs(v0 - this.last) / dt;
+    this.last = v0;
+    this.gapT += dt;
+    // (la partida: donde estés quieto un momento, sin estar a medio movimiento)
+    this.stillT = sp < 0.12 ? this.stillT + dt : 0;
+    if (!this.fixed && !this.out && this.stillT > 0.35) this.base = v0;
+    if (Number.isNaN(this.base)) return null;
     const v = v0 - this.base;
+    if (!this.out) {
+      if (v > this.min && this.gapT > 0.5) {
+        this.out = true;
+        this.cur = v;
+      }
+      return null;
+    }
     if (v > this.cur) this.cur = v;
-    if (v > this.min * 0.4 || this.cur < this.min) return null;
+    if (v > this.min * 0.4) return null;
+    // (de vuelta a la partida: cuenta)
+    this.out = false;
+    this.gapT = 0;
     this.got.push(this.cur);
     this.cur = 0;
-    return this.got.length < this.n ? `${this.got.length} de ${this.n}` : null;
+    return this.got.length < this.n ? `${this.got.length} de ${this.n} · otra vez` : null;
   }
   ready(): boolean {
     return this.got.length >= this.n;
   }
   fit(): { text: string; ok: boolean } {
-    return this.got.length ? this.done(this.got) : { text: 'No lo he visto: hazlo más marcado y vuelve a tu sitio', ok: false };
+    return this.got.length ? this.done(this.got) : { text: 'No lo he visto: hazlo más marcado y vuelve a la postura de partida', ok: false };
   }
 }
 
-/** Los pasos del vuelo de pie (en zancada, el tronco en vez de los pasos). Lo medido va a `c`. */
+/** Los pasos del vuelo de pie (en zancada, el tronco en vez de los pasos). Cada uno dice de qué postura se parte y a cuál se
+ * va (el usuario: «en cada paso se le tiene que decir exactamente qué posición es la de partida y qué posiciones tiene que
+ * adoptar»). Lo medido va a `c`. */
 export function standMoves(c: StandCal, lunge: boolean): CalMove<StandSig>[] {
   const pct = (r: number): string => `${Math.round(r * 100)} %`;
+  const from = lunge ? 'En zancada, quieto' : 'De esquiador';
   const ski = new HoldMove(
-    'De esquiador: media sentadilla, y aguanta',
+    lunge ? 'En zancada (una pierna delante), quieto, y aguanta' : 'Ponte de esquiador (media sentadilla, el tronco algo adelante) y aguanta',
     (r) => r > 0.5 && r < 0.93,
     (r) => {
       c.ski = r;
-      return { text: `De esquiador, al ${pct(r)} de tu altura: así vuelas recto`, ok: true };
+      return { text: `${lunge ? 'En zancada' : 'De esquiador'}, al ${pct(r)} de tu altura: así vuelas recto`, ok: true };
     },
   );
   const low = new HoldMove(
-    'Agáchate del todo (sentadilla) y aguanta',
+    `${from} → agáchate del todo (sentadilla) y aguanta`,
     (r) => r < (c.ski ?? 0.7) - 0.06 && r > 0.3,
     (r) => {
       c.low = r;
       return { text: `Agachado, al ${pct(r)} de tu altura: así bajas (y aguantando, el picado)`, ok: true };
     },
   );
-  const side = (k: 1 | -1): OutBack =>
-    new OutBack(
-      lunge ? `Inclina el tronco a la ${k > 0 ? 'derecha' : 'izquierda'} y vuelve` : `Zancada lateral a la ${k > 0 ? 'derecha' : 'izquierda'} y vuelve`,
+  const side = (k: 1 | -1): OutBack => {
+    const lado = k > 0 ? 'derecha' : 'izquierda';
+    return new OutBack(
+      lunge ? `${from} → inclina el tronco a la ${lado} → vuelve` : `${from} → zancada lateral a la ${lado} → vuelve a esquiador`,
       (s) => k * s.dx,
       lunge ? 0.05 : 0.1,
       1,
@@ -128,22 +158,24 @@ export function standMoves(c: StandCal, lunge: boolean): CalMove<StandSig>[] {
         return { text: `Te apartas ${Math.round(m * 100)} cm · viras del todo con ${Math.round(both * 90)} cm`, ok: true };
       },
     );
-  const fwd = new OutBack(lunge ? 'Echa el tronco adelante y vuelve (dos veces)' : 'Zancada hacia delante y vuelve (dos veces)', (s) => s.dz, lunge ? 0.06 : 0.12, 2, (v) => {
+  };
+  const fwd = new OutBack(lunge ? `${from} → echa el tronco adelante → vuelve (dos veces)` : `${from} → zancada adelante → vuelve a esquiador (dos veces)`, (s) => s.dz, lunge ? 0.06 : 0.12, 2, (v) => {
     const m = Math.min(...v);
     if (lunge) c.fwdL = m;
     else c.fwd = m;
     return { text: `Adelante ${Math.round(m * 100)} cm · cada vez, una marcha más (desde ${Math.round(m * 70)} cm)`, ok: true };
   });
-  const back = new OutBack('Zancada hacia atrás y vuelve (dos veces)', (s) => -s.dz, 0.1, 2, (v) => {
+  const back = new OutBack(`${from} → zancada atrás → vuelve a esquiador (dos veces)`, (s) => -s.dz, 0.1, 2, (v) => {
     const m = Math.min(...v);
     c.back = m;
     return { text: `Atrás ${Math.round(m * 100)} cm · así frenas (desde ${Math.round(m * 70)} cm)`, ok: true };
   });
-  const jump = new OutBack('Salta (dos veces)', (s) => (s.vy > -0.2 ? s.up : 0), 0.03, 2, (v) => {
+  // (el salto: sobre tu altura de pie, subiendo deprisa; y de vuelta al suelo antes del siguiente)
+  const jump = new OutBack('De pie y derecho → salta → vuelve a quedarte de pie (dos veces)', (s) => (s.vy > 0.3 || s.up > 0 ? Math.max(0, s.up) : 0), 0.03, 2, (v) => {
     const m = Math.min(...v);
     c.jump = m;
     return { text: `Saltas ${Math.round(m * 100)} cm · cada salto, una subida brusca (desde ${fmt(m * 50, 0)} cm)`, ok: true };
-  });
+  }, true);
   const m: CalMove<StandSig>[] = [ski, low, side(1), side(-1), fwd];
   if (!lunge) m.push(back);
   m.push(jump);

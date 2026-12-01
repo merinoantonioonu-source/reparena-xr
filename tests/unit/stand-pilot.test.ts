@@ -137,14 +137,32 @@ describe('el vuelo de pie sobre el mapa', () => {
     expect(R.jolt).toBe(STAND.rocket);
     expect(R.gear).toBeCloseTo(STAND.gearMax, 2);
   });
-  it('recolocarte un poco en la habitación se olvida solo; una zancada aguantada, no', () => {
+  it('recolocarte un poco en la habitación se olvida solo; una zancada aguantada, no (hasta unos segundos)', () => {
     const P = mk();
-    const o = move(P, [0, REF, 0], [0.08, REF, 0], 0.3, 40);
+    const o = move(P, [0, REF, 0], [0.08, REF, 0], 0.3, 15);
     expect(Math.abs(P.dx)).toBeLessThan(0.02);
     expect(o[o.length - 1].steer).toBe(0);
     const Q = mk();
-    const z = move(Q, [0, REF, 0], [0.38, REF - 0.2, 0], 0.5, 20);
+    const z = move(Q, [0, REF, 0], [0.38, REF - 0.2, 0], 0.5, 6);
     expect(z[z.length - 1].steer).toBeGreaterThan(0.7);
+  });
+  it('desplazado sin darte cuenta y quieto un rato, el centro te sigue: vuelves a mandar (pedido del usuario)', () => {
+    const P = mk();
+    const z = move(P, [0, REF * 0.72, 0], [0.3, REF * 0.72, 0.2], 0.6, 30);
+    expect(Math.abs(z[z.length - 1].steer)).toBeLessThan(0.05);
+    expect(z[z.length - 1].braking).toBe(false);
+    // (y desde ahí, la zancada lateral vira de nuevo)
+    const t = move(P, [0.3, REF * 0.72, 0.2], [0.3 + 0.4, REF * 0.6, 0.2], 0.5, 1);
+    expect(t[t.length - 1].steer).toBeGreaterThan(0.6);
+  });
+  it('girado poco a poco, el frente te sigue: la zancada lateral es a tu lado, no al de cuando empezaste', () => {
+    const P = mk(), yaw = 0.6; // (unos 35°: mirando hacia −z girado a la derecha)
+    for (let t = 0; t < 20; t += DT) P.step(DT, 0, REF * 0.72, 0, true, false, DEEP, yaw);
+    expect(Math.atan2(P.dirX, -P.dirZ)).toBeCloseTo(yaw, 1);
+    // (a tu derecha de ahora: (cos 0,6, sin 0,6))
+    let o!: StandOut;
+    for (let t = 0; t < 1; t += DT) o = P.step(DT, 0.4 * Math.cos(yaw), REF * 0.62, 0.4 * Math.sin(yaw), true, false, DEEP, yaw);
+    expect(o.steer).toBeGreaterThan(0.6);
   });
   it('sin mandar (antes de empezar o en el descanso), nada', () => {
     const P = mk();
