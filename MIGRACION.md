@@ -1662,7 +1662,7 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   diagnóstico «mapa de pie: abajo…» si bajas sin picar.
 - **Tras el segundo vídeo del usuario** (Flow y el vuelo de pie): el golpe del bastón, tolerante (`BAT.slack`, nueve puntos
   del bastón, la dirección con la punta suavizada `tipU`/`tipY` y `dirMin` 0; `r` 0,19 y `rPower` 0,29); el triángulo, en
-  todo su paso (`triFrom`/`triTo`); la medida en cruz al empezar cada ronda en los dos modos (`SpanCal.reset(true)`,
+  todo su paso (`triFrom`/`triTo`); la medida en cruz una vez por sesión de gafas en los dos modos (`SpanCal.reset(true)`, `spanSession`, que se olvida al salir,
   `FlowSystem.stepSpan`, `spanDone` hace la coreografía) y las dianas a tu alcance (`BatBody.arm`, `REACH`). El vuelo de pie,
   con la postura (`STAND.ski`, `skiDead`, `upFull`, `lungeDrop`; sin aletazos: `rep` ya no sube), la zancada atrás frena
   (`backNeed`, `brake`, `StandOut.braking`); los voladores, por encima de los tejados (`FfFoe.minA`/`minS`, `FlyFoes.floor`,

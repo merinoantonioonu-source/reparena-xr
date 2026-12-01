@@ -9,7 +9,7 @@
  * El marco: tú donde calibraste, mirando a −Z (a donde miran las compuertas, que en Flow no están: llega todo de campo
  * abierto, como en Supernatural).
  */
-import { Group, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, createSystem, type Object3D } from '@iwsdk/core';
+import { Group, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, VisibilityState, createSystem, type Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { rankIdx, store, waveReps } from '../../core/settings.js';
 import { BEAT, FLOW_BPM } from '../../core/beat-hub.js';
@@ -80,6 +80,8 @@ export class FlowSystem extends createSystem({}) {
   private taiSteps = 12;
   /** Los compases de la oleada de bastones (se hace al acabar la medida) y tu medio brazo en cruz (m; 0, sin medir). */
   private batBars = 12;
+  /** ¿Ya se midieron los brazos en esta sesión de gafas? (se mide una vez por sesión) */
+  private spanSession = false;
   private spanSay = 0;
   private arm = 0;
   private lastMove = -1;
@@ -90,6 +92,10 @@ export class FlowSystem extends createSystem({}) {
   init(): void {
     this.root.name = 'flow';
     this.world.createTransformEntity(this.root);
+    // (al salir de las gafas, la sesión se acaba: la próxima vez se vuelve a medir)
+    this.cleanupFuncs.push(this.world.visibilityState.subscribe((v) => {
+      if (v === VisibilityState.NonImmersive) this.spanSession = false;
+    }));
   }
 
   private get on(): boolean {
@@ -150,7 +156,7 @@ export class FlowSystem extends createSystem({}) {
     this.told = { tri: 0, power: 0, low: 0, off: 0, dir: 0 };
     this.spanOn = false;
     this.lastMove = -1;
-    this.tai.fit = null;
+    if (!this.spanSession) this.tai.fit = null; // (medido en esta sesión, se queda)
   }
 
   /** Calibrado: tu altura de pie y tu sitio. */
@@ -182,9 +188,9 @@ export class FlowSystem extends createSystem({}) {
       this.tai.tol = (num('flowTol') || TAI.tol * 100) / 100;
       this.taiSteps = Math.max(12, reps);
     }
-    if (i === 0) {
-      // al empezar cada ronda, en los dos modos, los brazos en cruz (pedido del usuario: «no veo que se pida calibrar»): las
-      // dianas, a tu alcance, y las cintas, abiertas a tu medida
+    if (i === 0 && !this.spanSession) {
+      // una vez por sesión de gafas, en los dos modos, los brazos en cruz (pedido del usuario: «no veo que se pida calibrar»;
+      // luego, «no será en cada ronda, sino en cada sesión»): las dianas, a tu alcance, y las cintas, abiertas a tu medida
       this.span.reset(true);
       this.spanOn = true;
       this.batBars = Math.max(12, reps);
@@ -202,6 +208,7 @@ export class FlowSystem extends createSystem({}) {
     const S = this.span, saved = store<{ span: number; top: number }>(SPAN_KEY);
     const span = S.measured && S.span > 0.8 ? S.span : saved && saved.span > 0.8 ? saved.span : 0;
     const top = saved && saved.top > 0 ? saved.top : 0.42;
+    if (S.measured && S.span > 0.8) this.spanSession = true;
     if (S.measured && S.span > 0.8) store(SPAN_KEY, { span: Math.round(S.span * 100) / 100, top: Math.round(top * 100) / 100 });
     this.arm = span ? span / 2 : 0;
     this.tai.fit = span ? fitFrom(span, this.ref + top) : fitOf(this.ref);

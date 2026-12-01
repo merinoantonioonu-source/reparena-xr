@@ -571,9 +571,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   cielo, el lateral y abrir el pecho); el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima la
   mayor parte; en los bajos, además, **bajando con las piernas**. Una mano que las gafas no ven se da por buena. «Flow:
   taichí con piernas» (de serie, sí) quita las figuras de piernas.
-  - **Los brazos en cruz al empezar cada ronda, en los dos modos** (pedido del usuario: «no veo que se pida calibrar en
-    ninguno de los dos modos»; elegido «vale con brazos en cruz»): el panel pide **«Brazos en cruz y quieto»** y, quieto un
-    segundo, vibra y empieza. Con tu envergadura, las dianas de los bastones se abren a tu alcance (con brazos largos, más
+  - **Los brazos en cruz una vez por sesión, en los dos modos** (pedido del usuario: «no veo que se pida calibrar en
+    ninguno de los dos modos»; elegido «vale con brazos en cruz», y luego «no será en cada ronda, sino en cada sesión»): en la
+    primera ronda de cada vez que entras en las gafas, el panel pide **«Brazos en cruz y quieto»** y, quieto un segundo, vibra
+    y empieza; las rondas siguientes empiezan ya con esa medida. Con tu envergadura, las dianas de los bastones se abren a tu alcance (con brazos largos, más
     abiertas) y las cintas del taichí, a tu medida. Si las gafas no ven las manos en 9 s, sigue con lo de la última vez.
   - **A tu medida** (pedido del usuario: «una calibración inicial de la envergadura de brazos para saber cuánto tienen que
     abrirse los raíles»): con los brazos en cruz de cada ronda (de mano a mano, tu envergadura), las cintas se abren a lo que
