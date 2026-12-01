@@ -59,8 +59,8 @@ describe('la memoria del mapa: nunca se llena, se aprieta lo que se pide', () =>
   });
 
   it('pasado el presupuesto aprieta deprisa: primero lo lejano y, si no basta, lo cercano', () => {
-    // como en el registro del usuario: 631 MB en uso
-    const q3 = run(0, 631, 23, true, 3), q12 = run(0, 631, 23, true, 12);
+    // como en el registro del usuario: 631 MB en uso con 540 de presupuesto (1,17 veces el presupuesto)
+    const q3 = run(0, MEM.budgetMB * 1.17, 23, true, 3), q12 = run(0, MEM.budgetMB * 1.17, 23, true, 12);
     expect(q3).toBeGreaterThan(0.4);
     expect(q3).toBeLessThan(1); // (a los 3 s, aún solo lo lejano)
     expect(squeezeNear(q3)).toBe(1);

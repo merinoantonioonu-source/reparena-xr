@@ -6,6 +6,7 @@
  * A la vez se guarda la caja negra de los ejercicios con pesas (src/core/blackbox.ts: los últimos 25 s, fotograma a
  * fotograma, del detector), con sus propios botones.
  */
+import { jsHeap } from '../core/mem-info.js';
 import { createSystem, VisibilityState } from '@iwsdk/core';
 import type { Object3D } from '@iwsdk/core';
 import { texUploads } from '../style/tex-upload.js';
@@ -165,6 +166,8 @@ export class DiagSystem extends createSystem({}, {}) {
       `${new Date().toLocaleString('es-ES')} · ${navigator.userAgent}`,
       `Imágenes/s: ${xs?.frameRate ?? '?'} · entrada: ${src || '?'} · modo ${settings.mode}, ejercicio ${settings.exercise}`,
       `Ajustes: manos que se ven ${settings.handLook}, menú grande a ${settings.farDist} cm, tamaño del menú ${settings.menuSize} %, calidad ${settings.quality}`,
+      // (lo que ocupa la memoria: en la gráfica y en JavaScript; para ver si algo se queda ocupado tras una partida)
+      `Memoria: ${this.world.renderer.info.memory.geometries} geometrías y ${this.world.renderer.info.memory.textures} texturas en la gráfica, ${this.world.renderer.info.programs?.length ?? '?'} sombreadores${jsHeap()}`,
       // (el vuelo sobre el mapa: lo último que le pasó, que no cabe en los 30 s de los sucesos)
       ...(settings.flyMap ? ['Mapa, lo último: ' + mapLogRead().slice(-10).map((l) => `${new Date(l.t).toLocaleTimeString('es-ES')} ${l.text}`).join(' | ')] : []),
     ].join('\n');

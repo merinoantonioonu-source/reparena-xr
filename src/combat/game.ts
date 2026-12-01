@@ -98,6 +98,7 @@ import { GAME, HOOKS, LITE, SPECIAL, TRAVEL, VIEW, WAVE_EV, type CenterInfo, typ
 import { hands, head, headFwd, SIDES, type Side } from '../input/hand-model.js';
 import { BODY, haptic } from '../input/hand-system.js';
 import type { FfTarget } from '../modes/trek/fly-foes-look.js';
+import type { AbsBugTarget } from '../modes/arcs/abs-plus-look.js';
 import { HTH, throwCharge, throwReset, throwStep, type Charge, type ThrowEnv } from '../input/throw.js';
 import { gazeLock, gazeLockReset, gazeLockStep } from '../input/gaze-lock.js';
 import { PUNCH, punchReset, punchStep, type PunchTarget } from '../input/punch.js';
@@ -333,10 +334,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       bodyFwd: GAME.fwd,
       gaze: this.gaze,
       targets: this.enemies.targets,
-      fire: (side, o, d, tg, c) => ('ffId' in tg ? this.trek()?.ffFire(side, tg as FfTarget, c.dmg) : this.fireFromHand(side, o, d, tg as FoeTarget, c)),
+      fire: (side, o, d, tg, c) => ('ffId' in tg ? this.trek()?.ffFire(side, tg as FfTarget, c.dmg) : 'absBug' in tg ? this.fireBug(o, tg as AbsBugTarget, c) : this.fireFromHand(side, o, d, tg as FoeTarget, c)),
       haptic,
       say: (text, color, secs) => this.message(text, secs, color, true),
-      lockShow: (e) => ('ffId' in e ? this.trek()?.ffAim(e as FfTarget) : this.locks.show(e as FoeTarget)),
+      lockShow: (e) => ('ffId' in e ? this.trek()?.ffAim(e as FfTarget) : this.locks.show(e as FoeTarget | AbsBugTarget)),
     };
     this.swEnv = {
       sides: this.swSides,
@@ -2019,6 +2020,15 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   }
 
   // el rayo que sale de una mano (la sacudida o el gatillo): siempre desde la mano
+  /** El rayo de la mano a un bicho de los abdominales (Arcos): llega al momento. */
+  private fireBug(o: Vector3, tg: AbsBugTarget, c: Charge): void {
+    const to = tg.center(this.tmpA), col = boltColor(c.perfect, c.pow), L = boltLevel(c.perfect, c.pow);
+    this.fx.bolts.start(o, to, L, col, 1);
+    this.fx.flashes.at(o, col, 0.25, 0.12);
+    SND.bolt(o, L);
+    this.arcs()?.bugFire(tg, c.dmg);
+  }
+
   private fireFromHand(side: Side, o: Vector3, d: Vector3, tg: FoeTarget, c: Charge): void {
     if (import.meta.env.DEV) console.info(`rxdbg rayo ${side} ${hands[side].virt ? 'gatillo' : 'sacudida'} daño ${c.dmg} ×${c.pow}`); // (para probar en el emulador)
     this.fireBolt(o, d, null, c.dmg, c.perfect, tg, c.pow);
@@ -2296,8 +2306,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.swords.update(dt, S);
     // (de pie sobre el mapa de la Travesía, contra sus voladores: la sacudida de la mano, siempre)
     const ffT = settings.mode === 'trek' && this.trek()?.runner.standMap ? this.trek()! : null;
-    env.targets = ffT ? ffT.ffTargets : this.enemies.targets;
-    env.on = ffT ? playing : playing && mode === 'hands' && !fists && !this.swSides.length;
+    // (los abdominales de Arcos, contra sus bichos: cada abdominal rápido carga y la sacudida lanza)
+    const abT = settings.mode === 'arcs' && this.arcs()?.bugsOn ? this.arcs()! : null;
+    env.targets = ffT ? ffT.ffTargets : abT ? abT.bugTargets : this.enemies.targets;
+    env.on = ffT || abT ? playing : playing && mode === 'hands' && !fists && !this.swSides.length;
     env.sword = this.swSides.length > 0;
     env.playing = playing && !GAME.between;
     env.byGaze = str('throwPick') !== 'hand';

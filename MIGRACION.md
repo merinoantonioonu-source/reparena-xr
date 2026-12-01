@@ -1362,6 +1362,44 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   RepArena (`ArcCore`) no se toca. En el ordenador, `absD` en `GameSystem` (tumbado, C, Espacio, A/D); la partida simulada
   juega una ronda corta. **Pendiente con el usuario**: probarlo en las gafas (si se ven llegar tumbado mirando hacia los
   pies, las alturas de la viga, la ola y el túnel, y si el orbe y las dianas quedan a mano).
+- **Abdominales más dinámicos** (las siete propuestas, «haz todas»): la lógica, `src/modes/arcs/abs-plus.ts`. Contiene:
+  - `SitUps`: cuenta los abdominales y los rápidos.
+  - `absTier`/`absTempo`: el tramo de la racha, con su hueco y su velocidad.
+  - `AbsSnake`, `AbsMeteor` y `AbsShield`: estos dos últimos esperan con `wait` para llegar cuando llegaría lo que sale con
+    ellos.
+  - `AbsBugs`: los bichos.
+  - `AbsRow`: el remo.
+  - `AbsBoss`: el jefe del final de cada oleada.
+
+  Sus pruebas, en `tests/unit/arcs-abs-plus.test.ts`. Lo que se ve está en `abs-plus-look.ts`:
+  - las perlas;
+  - los meteoritos, con `Missile` y su sombra;
+  - el plasma y el escudo, con `fieldMaterial`;
+  - los bichos del catálogo como blancos `AbsBugTarget`;
+  - el jefe (cíclope, yeti o demonio verde) con su `Missile`;
+  - el río, un `Sea` en franja (su constructor admite ahora el tamaño), y la balsa, el `Dock` de la isla.
+
+  `buildAbsWave(…, extra)` mete los retos nuevos con su probabilidad; sin ellos, ni tira el dado, así que la cola es la de
+  siempre. En `ArcsSystem`:
+  - `spawnX` y `stepX`; si falta con qué pintarlo, sale una viga.
+  - `stepAbsPlus`: el remo, la racha y la carga del rayo.
+  - `stepBoss`. `waveLeft` espera al jefe (`bossDone`).
+  - `flowK` (el remo por la racha) acelera la cola, la pista y los metros.
+
+  El rayo, en `GameSystem`: con bichos, `env.targets` son los suyos (`bugsOn`, `bugTargets`) y `fireBug` pinta el rayo y llama
+  a `bugFire`; en el ordenador, sin manos, el abdominal rápido dispara solo. Los siete ajustes, `abs*` (`xr: true`). **Pendiente
+  con el usuario**: probarlo en las gafas (si el jefe y los bichos se ven bien tumbado, si el escudo se pone fácil y si el remo
+  se nota).
+- **El mapa, más ligero y todo suelto al acabar** (con el diagnóstico del usuario: tras volar de pie sobre Nueva York, el
+  parapente y los menús iban a saltos hasta salir de la VR):
+  - El presupuesto, lo que se guarda y los topes, más justos: `MEM` 380/400/680/1000 MB, antes 540/560/950/1300. La librería
+    cuenta lo de la gráfica y el navegador guarda además su copia.
+  - `MapSystem.end` cierra además el `DRACOLoader`, con `dispose`, que termina sus trabajadores: cada uno se quedaba con la
+    memoria del edificio más grande que había abierto. También suelta el `ReorientationPlugin`.
+  - `MapSystem.end` apunta en el registro las geometrías y texturas de la gráfica antes y después, y la memoria de JavaScript
+    (`jsHeap`, `src/core/mem-info.ts`).
+  - La cabecera del diagnóstico lleva siempre una línea «Memoria».
+  - No se ha podido demostrar aquí cuál de las dos cosas era. Si vuelve a pasar, esa línea dirá si algo se queda ocupado.
 - **Vuelo de pie, tras el vídeo y el diagnóstico del usuario**: `StandPilot` sigue tu sitio y tu frente (`home`: sin zancada
   y quieto, el centro en `centerTau`; el frente hacia la mirada, `yawTau`, con `step(…, yaw)`; desplazado y quieto más de
   `driftAfter`, el centro en `driftTau`); la brújula del suelo, `MapSystem.stepCompass` (un lienzo pintado una vez, en el mundo

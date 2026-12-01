@@ -17,6 +17,7 @@
  * calibrar (tumbado) y se afina solo al sentarte. Cada reto pasado, una repetición; los de esquivar, si te dan, una vida y la
  * racha, como los arcos; las dianas no tocadas, solo la racha. Sin IWSDK (se prueba en tests/unit/arcs-abs.test.ts).
  */
+import type { AbsXKind } from './abs-plus.js';
 import type { ArcOutcome, ArcPoint } from './arc.js';
 import type { ArcsEnv } from './env.js';
 
@@ -313,7 +314,7 @@ export class AbsCore {
 
 /** Lo que sale en una oleada de abdominales: un reto (y su lado) y, si va pegado al siguiente, `gap` (× el intervalo). */
 export interface AbsSpec {
-  kind: AbsKind;
+  kind: AbsKind | AbsXKind;
   side: 1 | -1;
   gap?: number;
 }
@@ -321,9 +322,10 @@ export interface AbsSpec {
 /**
  * La cola de una oleada (`total` retos, cada uno una repetición). La primera, siempre la ola (te incorporas: así se mide lo
  * que subes sentado); luego, de todo, y con la dificultad (`hard`, de 0 a 1) más abdominales completos (viga y ola pegadas)
- * y giros dobles (una diana a cada lado, seguidas).
+ * y giros dobles (una diana a cada lado, seguidas). Con `extra`, los retos nuevos (abs-plus.ts: la serpiente, el meteorito, el
+ * escudo y los bichos), cada uno con su probabilidad (0 a 1) en lugar de uno de los de siempre.
  */
-export function buildAbsWave(total: number, hard: number, rnd: () => number): AbsSpec[] {
+export function buildAbsWave(total: number, hard: number, rnd: () => number, extra: Partial<Record<AbsXKind, number>> = {}): AbsSpec[] {
   const q: AbsSpec[] = [];
   const side = (): 1 | -1 => (rnd() < 0.5 ? -1 : 1);
   const pick = (): AbsKind => {
@@ -332,12 +334,26 @@ export function buildAbsWave(total: number, hard: number, rnd: () => number): Ab
     for (const [k, n] of w) if ((r -= n) <= 0) return k;
     return 'beam';
   };
-  let last: AbsKind | null = null;
+  let last: AbsKind | AbsXKind | null = null;
   while (q.length < total) {
     if (!q.length) {
       q.push({ kind: 'wave', side: 1 });
       last = 'wave';
       continue;
+    }
+    // los retos nuevos (sin ninguno, ni se tira el dado: la cola de siempre)
+    const ex = Object.entries(extra).filter(([, p]) => (p ?? 0) > 0) as [AbsXKind, number][];
+    if (ex.length) {
+      let r = rnd(), k: AbsXKind | null = null;
+      for (const [kx, p] of ex) if ((r -= p) < 0) {
+        k = kx;
+        break;
+      }
+      if (k && k !== last) {
+        q.push({ kind: k, side: side() });
+        last = k;
+        continue;
+      }
     }
     // el abdominal completo: una viga y enseguida una ola (o al revés)
     if (q.length + 1 < total && rnd() < 0.12 + 0.25 * hard) {
@@ -363,4 +379,5 @@ export function buildAbsWave(total: number, hard: number, rnd: () => number): Ab
 }
 
 /** Lo que tarda el siguiente tras uno (× el intervalo de salida): el túnel y los toques dejan más hueco. */
-export const absGap = (s: AbsSpec): number => s.gap ?? (s.kind === 'tunnel' ? 1.5 : s.kind === 'reach' || s.kind === 'twist' ? 1.2 : 1);
+export const absGap = (s: AbsSpec): number =>
+  s.gap ?? (s.kind === 'tunnel' ? 1.5 : s.kind === 'snake' || s.kind === 'shield' ? 1.7 : s.kind === 'bugs' ? 1.5 : s.kind === 'reach' || s.kind === 'twist' ? 1.2 : 1);
