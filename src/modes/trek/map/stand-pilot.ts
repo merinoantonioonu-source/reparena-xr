@@ -10,7 +10,8 @@
  *   y, al volver al centro, te enderezas. En zancada (una pierna delante), inclinar el tronco a un lado (se aparta menos).
  *   La bajada de una zancada lateral no es un aletazo (es el viraje).
  * - **Salto: subida brusca.**
- * - **Sentadilla honda aguantada** (más de `diveHold` s abajo): **picado**, cada vez más deprisa mientras aguantas.
+ * - **Sentadilla honda aguantada** (medio segundo abajo, `diveHold`; pedido del usuario: «aunque baje el cuerpo al máximo, el
+ *   vuelo no hace un picado»): **picado**, cada vez más deprisa mientras aguantas.
  * - **Zancada hacia delante** (la cabeza adelante y algo abajo; en zancada, el tronco adelante): **una marcha más** (se van
  *   perdiendo despacio hasta la primera).
  * - **Burpee** (la cabeza al suelo y otra vez de pie en pocos segundos): **el cohete**: una subida enorme y la marcha
@@ -29,7 +30,7 @@ export const STAND = {
    * empiezas a bajar, hasta `sink` en `glideIn` s. */
   flap: 1, flapPerfect: 1.35, liftTau: 0.5, liftMax: 2, glideAfter: 1.5, glideIn: 3, sink: 0.035,
   /** El picado: lo que hay que bajar (× la sentadilla honda), cuánto aguantar (s) y en cuánto llega al todo (s). */
-  diveNeed: 1, diveHold: 0.8, diveRamp: 1.2,
+  diveNeed: 0.85, diveHold: 0.5, diveRamp: 1,
   /** El salto: lo que sube la cabeza sobre tu altura de pie (m), lo deprisa (m/s) y la espera hasta otro (s). */
   jumpH: 0.06, jumpV: 0.6, jumpCool: 1.2,
   /** La zancada adelante: lo que va la cabeza adelante (m; en zancada, el tronco) y lo que tiene que bajar (m); se rearma al
@@ -39,7 +40,7 @@ export const STAND = {
   gear0: 1, gearMax: 8, gearLoss: 12,
   /** El burpee: por debajo de esto, echado (m sobre el suelo); de pie otra vez (a menos de `upTol` m de tu altura de pie) en
    * menos de `burpeeT` s; el cohete: lo que sube (× la subida brusca). */
-  lowY: 0.7, upTol: 0.15, burpeeT: 8, rocket: 3.3,
+  lowY: 0.55, upTol: 0.15, burpeeT: 8, rocket: 3.3,
   /** El centro sigue despacio a la cabeza cuando estás cerca de él (s: recolocarte en la habitación se olvida solo; una
    * zancada aguantada, no) y cuánto es «cerca» (m). */
   centerTau: 8, centerNear: 0.1, fwdTau: 6,

@@ -397,8 +397,9 @@ No las cambies sin preguntarle.
       empiezas a planear bajando despacio (unos 3 m/s): una cada pocos segundos mantiene la altura. **La zancada lateral
       vira** hacia ese lado, tanto como te apartas (la cabeza: del todo a unos 40 cm; 6 cm no cuentan), aguantándola sigues
       virando y al volver al centro te enderezas; su bajada no es un aletazo. En zancada, **inclinar el tronco a un lado**
-      (del todo a unos 22 cm). **El salto, una subida brusca** (unos 30 m); **la sentadilla honda aguantada** (casi un segundo
-      abajo), **el picado**, cada vez más deprisa (al levantarte, se acaba); **la zancada adelante** (en zancada, el tronco
+      (del todo a unos 22 cm). **El salto, una subida brusca** (unos 30 m); **la sentadilla honda aguantada** (medio segundo
+      abajo; pedido del usuario: «aunque baje el cuerpo al máximo, el vuelo no hace un picado»: la sentadilla al máximo se
+      tomaba por el burpee; ahora solo es burpee con la cabeza a menos de 55 cm del suelo), **el picado**, cada vez más deprisa (al levantarte, se acaba); **la zancada adelante** (en zancada, el tronco
       adelante), **una marcha más** (se van perdiendo despacio, una cada 12 s, hasta la primera); y **el burpee, el cohete**
       (unos 100 m de golpe y la marcha máxima). Cada repetición, además, **carga un rayo en cada mano, como en Combate: una
       sacudida hacia un volador lo lanza** (con su diana). Recolocarte un poco en la habitación se olvida solo (cerca del
@@ -529,15 +530,30 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   agrieta (las vetas se abren y laten) y hay que volver a darle; rota, estalla con vibración fuerte. Las dianas siguen
   **arcos amplios** (los brazos barren de arriba abajo y de dentro afuera). **Los triángulos** (un marco de acero con un tubo
   de luz): al pasar por ti, **la cabeza dentro**: el derecho, **en sentadilla**; el ladeado, **en zancada a su lado**; detrás,
-  dos dianas bajas. Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
+  dos dianas bajas. **La base del triángulo, siempre paralela al suelo y en el centro** (pedido del usuario): en el de
+  zancada, lo que se aparta a su lado es **la punta**. **Menos dianas** (pedido del usuario: «no deberían llegar tantísimas,
+  son muy seguidas»): de dos a cuatro por compás según el rango, la fuerte y el triángulo como mucho uno cada tres compases.
+  Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
   (al fallar el triángulo se dice cómo: «¡Agáchate al triángulo!»). Más denso con el rango.
 - **Las dianas, realistas** (pedido del usuario: «como las de FitXR o Supernatural, la que veas mejor, pero que sean
-  realistas»; elegidas las de Supernatural, esferas que se leen desde cualquier lado): **cristal oscuro y pulido con un núcleo
-  de energía del color de su mano** que se arremolina dentro, el borde encendido, el brillo del sol, el reflejo del cielo, un
-  halo y una estela de luz detrás. Con su propio sombreado (no el de cómic, que las aplanaba), y los bastones y los triángulos
-  también.
-- **Taichí** (elegido por el usuario: «otra modalidad taichí»; con **brazos y piernas**): **dos cintas de seda**, una por mano
-  y de su color, llegan hacia ti al ritmo; **cada mano va encima de su cinta**, donde está su **perla de luz** (más viva y con
+  realistas»): **cristal oscuro y pulido con un núcleo de energía del color de su mano** que se arremolina dentro, el borde
+  encendido, el brillo del sol, el reflejo del cielo y un halo. Con su propio sombreado (no el de cómic, que las aplanaba), y
+  los bastones y los triángulos también.
+  - **La gota con capirote** (elegida por el usuario de los modelos, con su captura: «una bola con un capirote que indica la
+    dirección del golpe… semitransparente y con su relieve»): la bola, un 20 % más grande (de 32 cm; la fuerte, de 48), con
+    **su capirote de cristal escarchado semitransparente, con nervios en relieve**, que sale de encima de su ecuador hasta la
+    punta, y una franja de luz donde empieza. **Se golpea hacia la punta** (elegido por el usuario): el bastón tiene que ir
+    hacia donde apunta (más o menos: vale hasta unos 70° de desvío); hacia otro lado no la rompe y, las primeras veces, se
+    dice «¡Hacia la punta!». La punta sigue el arco de la coreografía (los brazos barren). **Sin estela** (se veían como rayos
+    azules).
+  - **Romperla se nota más** (pedido del usuario): más esquirlas y más grandes, más chispas, **un aro de luz que se abre** en
+    su sitio, dos sonidos a la vez y una vibración más larga y fuerte (la fuerte, del todo y un cuarto de segundo).
+- **Taichí** (elegido por el usuario: «otra modalidad taichí»; con **brazos y piernas**): **dos cintas**, una por mano
+  y de su color, llegan hacia ti al ritmo. **Tubos de energía** (elegido por el usuario de los modelos; antes, seda con tramos
+  oscuros quietos que no daban sensación de flujo): un tubo de luz translúcido con el borde encendido, por el que **corren
+  pulsos de luz hacia ti** con la cinta y vetas que se arremolinan; con la mano encima, **la perla echa chispas y filamentos
+  eléctricos**. **Más vivas** (pedido del usuario: «extremadamente lentos… ligeramente más rápido y con más ondulaciones»):
+  llegan más deprisa y, entre postura y postura, **ondulan** (una ese suave; en los estiramientos, apenas); **cada mano va encima de su cinta**, donde está su **perla de luz** (más viva y con
   su aro encendido mientras la llevas encima; «Flow: margen de las cintas», 14 cm de serie). Figuras del taichí que se
   encadenan suaves: las manos como nubes, los círculos grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del
   caballo y el arquero (en zancada a un lado), empujar la montaña, la grulla blanca y tres estiramientos (estirar hacia el
@@ -548,10 +564,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     abrirse los raíles»): antes de la primera oleada, **«Abre los brazos en cruz y quédate quieto»** (de mano a mano, tu
     envergadura) y **«Ahora los brazos arriba»** (hasta dónde llegas); cada uno, quieto algo más de un segundo, con una
     vibración al tomarlo. Las cintas se abren a lo que da tu brazo (sin estirarlo del todo) y lo de encima de la cabeza llega
-    hasta tus manos arriba. Se recuerda: si las gafas no ven las manos en 14 s, sigue con la de la última vez (o con tu
-    altura).
-  - **Para relajarse** (pedido del usuario: «la idea en taichí será relajarse, estirar y respirar, soltar músculo»): **lento**
-    (un paso cada cuatro pulsos; a medio tiempo si la canción va deprisa) y las cintas llegan despacio; **los estiramientos se
+    hasta tus manos arriba. **Solo la primera vez** (pedido del usuario: «el flujo tarda muchísimo en empezar»): se recuerda y,
+    desde entonces, las cintas vienen hacia ti en cuanto empieza el ejercicio; si las gafas no ven las manos en 9 s, sigue con
+    tu altura.
+  - **Para relajarse** (pedido del usuario: «la idea en taichí será relajarse, estirar y respirar, soltar músculo»): **tranquilo**
+    (un paso de unos 2,6 s: 2, 4 u 8 pulsos, los que más se acerquen); **los estiramientos se
     aguantan** (la postura se queda quieta un paso: la cinta va recta); **la respiración, marcada**: al empezar cada paso,
     «Toma el aire…» (al abrir y subir), «Suelta el aire…» (al cerrar y bajar) o «Aguanta y estira… respira», y **las perlas
     respiran contigo** (crecen al tomar el aire y menguan al soltarlo). **Sin ruido de juego**: ni racha ni multiplicador en el

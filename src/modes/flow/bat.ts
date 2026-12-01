@@ -4,8 +4,12 @@
  * triángulos por los que meter el cuerpo). La lógica, sin IWSDK (se prueba en tests/unit/flow-bat.test.ts):
  *
  * - **La coreografía** (`batChart`): compás a compás (4 pulsos), con figuras que encadenan los golpes en arcos amplios (los
- *   brazos barren, no pican): alternos, a la vez, dos de una mano, la **diana fuerte** en el primer pulso y el **triángulo**
- *   (sentadilla o zancada a un lado) con sus dianas bajas detrás. Más densa con el rango.
+ *   brazos barren, no pican): alternos, a la vez, la **diana fuerte** y el **triángulo** (sentadilla o zancada a un lado) con
+ *   sus dianas bajas detrás. **Sin agobiar** (pedido del usuario: «no deberían llegar tantísimas bolas, que son muy seguidas»):
+ *   dos golpes por compás en los rangos bajos, tres en los medios y cuatro en los altos.
+ * - **Cada diana, con su dirección** (pedido del usuario: «una bola con un capirote que indica la dirección del golpe»; elegido
+ *   «golpear hacia la punta»): el capirote señala hacia dónde tiene que ir el golpe (`dx`, `dy`, en tu plano); a lo largo de su
+ *   arco, ida y vuelta, de modo que cada golpe lleva hacia la siguiente de esa mano. Un golpe hacia otro lado no la rompe.
  * - **Las dianas** llegan de frente y pasan por el plano del golpe (`BAT.hitZ` por delante de ti) justo en su pulso; cada una,
  *   del color de su mano: solo la rompe su bastón. Cuenta **lo deprisa que va la punta** (más deprisa, más puntos y más
  *   vibración); **la fuerte** pide un golpe de verdad (`BAT.powerV`): flojo, se agrieta y sigue (otra vez, más fuerte).
@@ -27,6 +31,9 @@ export interface BatNote {
   u: number;
   y: number;
   tri: TriShape;
+  /** Hacia dónde tiene que ir el golpe (unitario, en tu plano: a tu derecha y hacia arriba). */
+  dx: number;
+  dy: number;
 }
 
 /** Los números (m, m/s, s). */
@@ -35,7 +42,9 @@ export const BAT = {
   lead: 2.2, speed: 8,
   /** El plano del golpe (m por delante), el radio de la diana y de la fuerte (m), cuándo se puede dar (m por delante y por
    * detrás del plano) y cuándo se da por perdida (m por detrás). */
-  hitZ: 0.55, r: 0.13, rPower: 0.2, near: 1.4, far: -0.45, lost: -0.9,
+  hitZ: 0.55, r: 0.16, rPower: 0.24, near: 1.4, far: -0.45, lost: -0.9,
+  /** La dirección del golpe: lo que tiene que parecerse a la del capirote (coseno: unos 70° de margen). */
+  dirMin: 0.34,
   /** El bastón: su largo (m) y dónde empieza (m del puño hacia delante). */
   len: 0.72, base: 0.06,
   /** Lo deprisa que tiene que ir la punta para romper una diana (m/s), la fuerte (m/s, «Flow: fuerza de las fuertes») y la
@@ -56,69 +65,71 @@ export interface BatBody {
   depth: number;
 }
 
-/** Las figuras de un compás: cada una, sus golpes (pulso, mano, ángulo en el arco) o el triángulo. */
-type Fig = 'alt' | 'pair' | 'double' | 'power' | 'tri' | 'cross';
+/** Las figuras de un compás. */
+type Fig = 'alt' | 'pair' | 'power' | 'tri';
 
-/** El arco de cada mano: el ángulo (rad, 0 delante del hombro, + hacia fuera y arriba) da dónde va la diana, para que los
- * golpes seguidos de una mano barran en un arco amplio. */
-function arcPoint(hand: 0 | 1, a: number, B: BatBody, low: boolean, out: { u: number; y: number }): void {
+/** El arco de cada mano: el ángulo (rad, 0 delante del hombro, + hacia fuera y arriba) da dónde va la diana y hacia dónde va
+ * el golpe (la tangente del arco: los golpes seguidos de una mano barren, ida y vuelta). */
+function arcPoint(hand: 0 | 1, a: number, s: number, B: BatBody, low: boolean, out: { u: number; y: number; dx: number; dy: number }): void {
   const sh = B.ref - 0.18, side = hand ? 1 : -1, R = low ? 0.42 : 0.55;
-  out.u = side * (0.22 + R * Math.sin(a) * 0.9 + 0.1);
-  out.y = (low ? sh - B.depth * 0.9 : sh) + R * Math.cos(a) * 0.75 - 0.18;
-  out.u = Math.max(-0.95, Math.min(0.95, out.u));
-  out.y = Math.max(0.55, Math.min(B.ref + 0.3, out.y));
+  out.u = Math.max(-0.95, Math.min(0.95, side * (0.32 + R * Math.sin(a) * 0.9)));
+  out.y = Math.max(0.55, Math.min(B.ref + 0.3, (low ? sh - B.depth * 0.9 : sh) + R * Math.cos(a) * 0.75 - 0.18));
+  const du = side * R * 0.9 * Math.cos(a) * s, dv = -R * 0.75 * Math.sin(a) * s, L = Math.hypot(du, dv) || 1;
+  out.dx = du / L;
+  out.dy = dv / L;
 }
+
+/** Los golpes de un compás (en pulsos) según el rango: dos, tres o cuatro. */
+const BEATS: number[][] = [[0, 2], [0, 2, 3], [0, 1, 2, 3]];
 
 /**
  * La coreografía de una oleada: `bars` compases a partir de `t0` (s), con el pulso `beat` (s). `rank` (0-6) la hace más
- * densa (más golpes por pulso, más fuertes y triángulos). Determinista con el mismo azar.
+ * densa (más golpes por compás, más fuertes y triángulos). Determinista con el mismo azar.
  */
 export function batChart(t0: number, beat: number, bars: number, rank: number, B: BatBody, rnd: () => number): BatNote[] {
-  const out: BatNote[] = [], p = { u: 0, y: 0 };
-  const ang = [0.2, 0.2];
-  const dense = rank >= 3, figs: Fig[] = ['alt', 'alt', 'pair', 'double', 'power', 'tri', 'alt', 'double'];
-  let lastTri = -9;
-  const push = (t: number, k: BatKind, hand: 0 | 1, low: boolean): void => {
-    // (el arco: cada golpe de una mano gira algo más, arriba y abajo, para barrer)
-    ang[hand] = ((ang[hand] + 0.9 + rnd() * 0.6) % (Math.PI * 1.6)) - 0.3;
-    arcPoint(hand, ang[hand], B, low, p);
-    out.push({ t, k, hand, u: p.u, y: p.y, tri: 'squat' });
+  const out: BatNote[] = [], p = { u: 0, y: 0, dx: 0, dy: 0 };
+  const ang = [0.3, 0.3], sgn = [1, 1], beats = BEATS[rank < 3 ? 0 : rank < 5 ? 1 : 2];
+  let lastTri = -9, lastPow = -9, hand: 0 | 1 = rnd() < 0.5 ? 0 : 1;
+  const push = (t: number, k: BatKind, h: 0 | 1, low: boolean): void => {
+    // (el arco: cada golpe de una mano va hacia la siguiente; al llegar al borde, se da la vuelta)
+    let a = ang[h] + sgn[h] * (0.7 + rnd() * 0.4);
+    if (a > 1.9 || a < -0.5) {
+      sgn[h] = -sgn[h];
+      a = ang[h] + sgn[h] * (0.7 + rnd() * 0.4);
+    }
+    arcPoint(h, a, sgn[h], B, low, p);
+    ang[h] = a;
+    out.push({ t, k, hand: h, u: p.u, y: p.y, tri: 'squat', dx: p.dx, dy: p.dy });
   };
   for (let b = 0; b < bars; b++) {
     const tb = t0 + b * 4 * beat;
-    // (el primer compás, para entrar: alternos; el triángulo, como mucho cada 3 compases)
-    let f: Fig = b === 0 ? 'alt' : figs[Math.floor(rnd() * figs.length) % figs.length];
+    let f: Fig = 'alt';
+    const r = rnd();
+    if (b > 0) f = r < 0.18 ? 'tri' : r < 0.32 ? 'power' : r < 0.45 ? 'pair' : 'alt';
     if (f === 'tri' && b - lastTri < 3) f = 'alt';
-    if (f === 'power' && rank < 1 && rnd() < 0.5) f = 'alt';
-    const h0: 0 | 1 = rnd() < 0.5 ? 0 : 1, h1: 0 | 1 = h0 ? 0 : 1;
+    if (f === 'power' && (b - lastPow < 3 || (rank < 1 && rnd() < 0.5))) f = 'alt';
     if (f === 'tri') {
       lastTri = b;
-      const r = rnd(), shape: TriShape = r < 0.4 ? 'squat' : r < 0.7 ? 'lungeL' : 'lungeR';
-      out.push({ t: tb, k: 'tri', hand: h0, u: shape === 'lungeL' ? -BAT.triSide * 1.6 : shape === 'lungeR' ? BAT.triSide * 1.6 : 0, y: B.ref - B.depth, tri: shape });
-      // (abajo todavía: dos golpes bajos)
-      push(tb + 2 * beat, 'orb', h0, true);
-      push(tb + 3 * beat, 'orb', h1, true);
+      const q = rnd(), shape: TriShape = q < 0.4 ? 'squat' : q < 0.7 ? 'lungeL' : 'lungeR';
+      // (la base, siempre en el centro y paralela al suelo: lo que cambia es la punta, que se aparta al lado de la zancada)
+      out.push({ t: tb, k: 'tri', hand, u: 0, y: B.ref - B.depth, tri: shape, dx: 0, dy: 0 });
+      // (abajo todavía: uno o dos golpes bajos)
+      push(tb + 2 * beat, 'orb', hand, true);
+      if (beats.length > 2) push(tb + 3 * beat, 'orb', (hand = hand ? 0 : 1), true);
+      hand = hand ? 0 : 1;
       continue;
     }
-    for (let i = 0; i < 4; i++) {
-      const t = tb + i * beat;
-      if (f === 'alt') push(t, 'orb', i % 2 ? h1 : h0, false);
-      else if (f === 'pair') {
-        if (i % 2 === 0) {
-          push(t, 'orb', 0, false);
-          push(t, 'orb', 1, false);
-        } else if (dense) push(t, 'orb', i === 1 ? h0 : h1, false);
-      } else if (f === 'double') {
-        // (dos de la misma mano: ida y vuelta)
-        push(t, 'orb', i < 2 ? h0 : h1, false);
-        if (dense && i % 2 === 1) push(t + beat / 2, 'orb', i < 2 ? h0 : h1, false);
-      } else if (f === 'power') {
-        if (i === 0) push(t, 'power', h0, false);
-        else if (i >= 2) push(t, 'orb', i === 2 ? h1 : h0, false);
-      } else push(t, 'orb', i % 2 ? h1 : h0, false);
-      // (más arriba en el rango, a veces medio pulso de más)
-      if (rank >= 5 && f === 'alt' && i === 3 && rnd() < 0.5) push(t + beat / 2, 'orb', h0, false);
-    }
+    if (f === 'power') lastPow = b;
+    beats.forEach((k, i) => {
+      const t = tb + k * beat;
+      if (f === 'pair' && i === 0) {
+        push(t, 'orb', 0, false);
+        push(t, 'orb', 1, false);
+        return;
+      }
+      push(t, f === 'power' && i === 0 ? 'power' : 'orb', hand, false);
+      hand = hand ? 0 : 1;
+    });
   }
   out.sort((a, b) => a.t - b.t);
   return out;
@@ -130,13 +141,15 @@ export interface BatLive extends BatNote {
   done: boolean;
   ok: boolean;
   cracked: boolean;
+  /** Ya se le dio una vez hacia otro lado (para decirlo una sola vez). */
+  wrong: boolean;
   id: number;
 }
 
 /** Lo que pasa en un fotograma (para lo que se ve y se oye): rota (con lo deprisa que iba la punta), agrietada (la fuerte,
  * floja), perdida, el triángulo pasado o fallado. */
 export interface BatEv {
-  k: 'hit' | 'crack' | 'miss' | 'tri' | 'triMiss';
+  k: 'hit' | 'crack' | 'miss' | 'tri' | 'triMiss' | 'wrong';
   n: BatLive;
   v: number;
   pts: number;
@@ -206,7 +219,7 @@ export class BatRun {
       const c = this.chart[this.next++], n = this.pool.pop() ?? ({} as BatLive);
       Object.assign(n, c);
       n.z = 0;
-      n.done = n.ok = n.cracked = false;
+      n.done = n.ok = n.cracked = n.wrong = false;
       n.id = ++this.ids;
       this.live.push(n);
     }
@@ -264,6 +277,15 @@ export class BatRun {
       if (!touch) continue;
       const v = this.tipV[n.hand];
       if (v < BAT.minV) continue; // (apoyar el bastón no la rompe: hay que golpear)
+      // hacia la punta del capirote (en tu plano: lo que se movió la punta del bastón en este fotograma)
+      const mu = p.tx - q[3], my = p.ty - q[4], ml = Math.hypot(mu, my);
+      if (ml > 1e-4 && (mu * n.dx + my * n.dy) / ml < BAT.dirMin) {
+        if (!n.cracked && !n.wrong) {
+          n.wrong = true;
+          this.ev.push({ k: 'wrong', n, v, pts: 0 });
+        }
+        continue;
+      }
       if (n.k === 'power' && v < this.powerV) {
         // la fuerte, floja: se agrieta y sigue (una vez por golpe)
         if (!n.cracked) {

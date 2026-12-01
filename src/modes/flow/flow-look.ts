@@ -2,9 +2,10 @@
  * Lo que se ve del Flow (pedido del usuario: las dianas «como las de FitXR o Supernatural, la que veas mejor, pero que sean
  * realistas»): con sombreado propio (luz, brillo y reflejo del cielo), no el de cómic, que las aplanaba.
  *
- * - **La diana**: una esfera de cristal oscuro y pulido con un núcleo de energía del color de su mano que se arremolina dentro,
- *   el borde encendido (como el cristal visto de canto), el brillo del sol y el reflejo del cielo; un halo y una estela de luz
- *   detrás, que dicen lo deprisa que llega (como en Supernatural).
+ * - **La diana** (la gota de cristal elegida por el usuario): una bola de cristal oscuro y pulido con un núcleo de energía del
+ *   color de su mano que se arremolina dentro, el borde encendido, el brillo del sol y el reflejo del cielo, y **su capirote**
+ *   de cristal escarchado semitransparente, con nervios en relieve, que apunta hacia dónde va el golpe; entre los dos, una
+ *   franja de luz; y un halo (sin estela: se veía como rayos).
  * - **La fuerte**: más grande, con una coraza de placas de metal dorado y vetas de luz entre ellas; al golpearla floja, las
  *   vetas se abren (agrietada).
  * - **El bastón**: pomo y virola de metal, empuñadura de goma con anillos, caña de fibra de carbono y la punta, un tubo de
@@ -14,7 +15,7 @@
  *
  * Todo se hace al empezar y se reutiliza: en plena partida no se crea nada.
  */
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
 
 /** Los colores de cada mano (los de las espadas: azul la izquierda, naranja la derecha) y el oro de la fuerte. */
 export const FLOW_COL = [0x3aa8ff, 0xff8a2a] as const;
@@ -162,66 +163,97 @@ export function glowTexture(): CanvasTexture {
   return glowTex;
 }
 
-/** Una diana lista: su grupo (la esfera, el halo que mira a la cámara y la estela detrás), su material y el tamaño. */
+/** Una diana lista: su grupo (el cuerpo, el capirote —que apunta hacia +Y: hacia dónde va el golpe—, su franja de luz y el
+ * halo que mira a la cámara), su material y el del capirote. */
 export interface OrbLook {
   g: Group;
   mat: ShaderMaterial;
+  cap: ShaderMaterial;
   halo: Mesh;
-  trail: Group;
   power: boolean;
   hand: number;
 }
 
 const ORB_GEO = new SphereGeometry(1, 40, 28);
-const TRAIL_GEO = new PlaneGeometry(1, 1);
+const HALO_GEO = new PlaneGeometry(1, 1);
+/** Lo que mide el capirote desde el centro de la bola hasta la punta (× el radio). */
+export const CAP_TIP = 2.1;
 
-/** Una diana de la mano `hand` (0, 1), normal o fuerte, de radio `r` (m). */
+/** El capirote (pedido del usuario: «una bola con un capirote que indica la dirección del golpe… semitransparente, como en la
+ * captura, y con su relieve»): de la mitad de arriba de la bola a la punta, de radio 1. Con nervios (el relieve). */
+function capGeometry(): LatheGeometry {
+  // (cubre la bola desde algo por encima del ecuador hasta donde la toca la recta que baja de la punta, y de ahí, recto a la
+  // punta: la gota)
+  const R = 1.03, tan = Math.asin(R / CAP_TIP), pts: Vector2[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = CAP_RIM + (i / 8) * (tan - CAP_RIM);
+    pts.push(new Vector2(Math.cos(a) * R, Math.sin(a) * R));
+  }
+  const x0 = Math.cos(tan) * R, y0 = Math.sin(tan) * R;
+  for (let i = 1; i <= 12; i++) {
+    const k = i / 12;
+    pts.push(new Vector2(Math.max(0.001, x0 * (1 - k)), y0 + (CAP_TIP - y0) * k));
+  }
+  return new LatheGeometry(pts, 64);
+}
+/** Dónde empieza el capirote sobre la bola (rad por encima del ecuador). */
+const CAP_RIM = 0.12;
+const CAP_GEO = capGeometry();
+const BAND_GEO = new TorusGeometry(Math.cos(CAP_RIM) * 1.04, 0.035, 10, 64).rotateX(Math.PI / 2).translate(0, Math.sin(CAP_RIM) * 1.04, 0);
+
+/** El cristal escarchado del capirote: semitransparente, del color de su mano apenas, con sus nervios en relieve (la luz y el
+ * brillo los dibujan), el borde encendido y más vivo hacia la punta. */
+function capMat(col: number): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uCol: { value: new Color(col) }, uFlash: { value: 0 } },
+    vertexShader: REAL_VS,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uCol; uniform float uFlash;
+      varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vL;
+      ${LIT}
+      void main() {
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+        // (los nervios: la normal se tuerce alrededor, como un cristal tallado en gajos)
+        float ang = atan(vL.x, vL.z), rib = sin(ang * 14.0);
+        vec3 T = normalize(vec3(cos(ang), 0.0, -sin(ang)));
+        N = normalize(N + T * rib * 0.5);
+        float ndv = abs(dot(N, V)), fr = pow(1.0 - ndv, 2.5);
+        vec3 H = normalize(SUN + V);
+        float sp = pow(max(dot(N, H), 0.0), 90.0) * 1.8;
+        float up = clamp(vL.y / ${CAP_TIP.toFixed(2)}, 0.0, 1.0);
+        vec3 frost = mix(vec3(0.86, 0.93, 0.97), uCol, 0.18) * (0.45 + 0.4 * max(dot(N, SUN), 0.0));
+        vec3 c = frost + skyRefl(reflect(-V, N)) * (0.2 + fr * 0.6) + uCol * fr * 0.8 + vec3(sp) + uCol * pow(up, 3.0) * 0.6 + vec3(uFlash);
+        float a = 0.42 + 0.4 * fr + 0.15 * up;
+        gl_FragColor = vec4(c, clamp(a, 0.0, 0.92));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+}
+
+/** Una diana de la mano `hand` (0, 1), normal o fuerte, de radio `r` (m). Su capirote apunta hacia +Y de su grupo. */
 export function makeOrb(hand: number, power: boolean, r: number): OrbLook {
   const col = power ? POWER_COL : FLOW_COL[hand], g = new Group();
   const mat = orbMat(power ? FLOW_COL[hand] : col, power);
   const ball = new Mesh(ORB_GEO, mat);
   ball.scale.setScalar(r);
-  const halo = new Mesh(TRAIL_GEO, new MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
-  halo.scale.setScalar(r * 4.2);
-  // (la estela: una cinta de luz tendida detrás, hacia donde viene; se ve de canto si no se gira, así que va en cruz)
-  const trailMat = new MeshBasicMaterial({ map: trailTexture(), color: col, transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side: DoubleSide });
-  const trail = new Group();
-  for (const rot of [0, Math.PI / 2]) {
-    const m = new Mesh(TRAIL_GEO, trailMat);
-    m.rotation.set(-Math.PI / 2, rot, 0, 'YXZ');
-    m.renderOrder = 3;
-    trail.add(m);
-  }
-  trail.scale.set(r * 1.6, 1, 1.6);
-  trail.position.z = -0.8;
-  for (const o of [ball, halo, ...(trail.children as Mesh[])]) {
+  const cap = capMat(col), capM = new Mesh(CAP_GEO, cap);
+  capM.scale.setScalar(r);
+  capM.renderOrder = 4;
+  const band = new Mesh(BAND_GEO, new MeshBasicMaterial({ color: col, toneMapped: false }));
+  band.scale.setScalar(r);
+  const halo = new Mesh(HALO_GEO, new MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
+  halo.scale.setScalar(r * 4);
+  halo.renderOrder = 3;
+  for (const o of [ball, capM, band, halo]) {
     o.userData.noInk = true;
     o.frustumCulled = false;
   }
-  halo.renderOrder = 3;
-  g.add(ball, halo, trail);
+  g.add(ball, band, capM, halo);
   g.visible = false;
-  return { g, mat, halo, trail, power, hand };
-}
-
-let trailTex: CanvasTexture | null = null;
-function trailTexture(): CanvasTexture {
-  if (trailTex) return trailTex;
-  const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 128;
-  const g = c.getContext('2d')!;
-  const img = g.createImageData(32, 128);
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 32; x++) {
-      const d = (x - 15.5) / 15.5, a = Math.pow(1 - y / 127, 1.6) * Math.exp(-d * d * 5);
-      const o = (y * 32 + x) * 4;
-      img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
-      img.data[o + 3] = Math.round(255 * a);
-    }
-  g.putImageData(img, 0, 0);
-  trailTex = new CanvasTexture(c);
-  return trailTex;
+  return { g, mat, cap, halo, power, hand };
 }
 
 // ---------------------------------------------------------------- el bastón
@@ -259,11 +291,13 @@ export function makeBat(hand: number, len: number, base: number): { g: Group; co
 
 // ---------------------------------------------------------------- el triángulo
 
-/** El triángulo (de pie, con la punta arriba): el marco de acero con su tubo de luz y la lámina. `w` de base y `h` de alto (m). */
-export function makeTri(w: number, h: number): { g: Group; light: MeshBasicMaterial; sheet: MeshBasicMaterial } {
+/** El triángulo (de pie, con la base siempre paralela al suelo y la punta arriba; pedido del usuario: «es el vértice
+ * superior el que varía para obligar al usuario a moverse»): el marco de acero con su tubo de luz y la lámina. `w` de base,
+ * `h` de alto y `ax`, lo que se aparta la punta a un lado (m). */
+export function makeTri(w: number, h: number, ax = 0): { g: Group; light: MeshBasicMaterial; sheet: MeshBasicMaterial } {
   const g = new Group(), steel = realMat({ color: 0xb7bec7, metal: 1, rough: 0.22 });
   const light = new MeshBasicMaterial({ color: 0x8ff7ff, toneMapped: false });
-  const P = [new Vector3(-w / 2, 0, 0), new Vector3(w / 2, 0, 0), new Vector3(0, h, 0)];
+  const P = [new Vector3(-w / 2, 0, 0), new Vector3(w / 2, 0, 0), new Vector3(ax, h, 0)];
   const up = new Vector3(0, 1, 0), q = new Quaternion();
   for (let i = 0; i < 3; i++) {
     const a = P[i], b = P[(i + 1) % 3], d = new Vector3().subVectors(b, a), L = d.length();
@@ -381,7 +415,7 @@ export class Shards {
       const wl = Math.hypot(this.w[o], this.w[o + 1], this.w[o + 2]);
       this.ax.set(this.w[o], this.w[o + 1], this.w[o + 2]).multiplyScalar(1 / Math.max(1e-3, wl));
       this.q[k].multiply(this.dq.setFromAxisAngle(this.ax, wl * dt));
-      const sc = this.life[k] > 0 ? 0.018 * Math.min(1, this.life[k] * 2.5) : 0;
+      const sc = this.life[k] > 0 ? 0.028 * Math.min(1, this.life[k] * 2.5) : 0; // (más grandes: el golpe se nota más)
       this.m.compose(this.t.set(this.p[o], this.p[o + 1], this.p[o + 2]), this.q[k], this.s.set(sc, sc * 0.6, sc * 1.4));
       this.mesh.setMatrixAt(k, this.m);
     }
@@ -395,4 +429,34 @@ export class Shards {
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.visible = false;
   }
+}
+
+/** El fogonazo de un golpe: un aro de luz blando (se abre y se apaga; lo mueve FlowSystem). */
+export function makeFlash(): Mesh {
+  const G = new RingGeometry(0.55, 1, 48, 2), pos = G.getAttribute('position'), uv = G.getAttribute('uv');
+  // (la textura, a lo ancho del aro: de dentro afuera)
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 0.55) / 0.45, 0.5);
+  const m = new Mesh(G, new MeshBasicMaterial({ map: ringTexture(), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side: DoubleSide }));
+  m.userData.noInk = true;
+  m.frustumCulled = false;
+  m.renderOrder = 6;
+  m.visible = false;
+  return m;
+}
+
+let ringTex: CanvasTexture | null = null;
+// (blando: más vivo en su mitad, desvanecido hacia dentro y hacia fuera)
+function ringTexture(): CanvasTexture {
+  if (ringTex) return ringTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 8;
+  const x = c.getContext('2d')!, gr = x.createLinearGradient(0, 0, 128, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0)');
+  gr.addColorStop(0.45, 'rgba(255,255,255,1)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 128, 8);
+  ringTex = new CanvasTexture(c);
+  return ringTex;
 }

@@ -75,6 +75,13 @@ describe('el vuelo de pie sobre el mapa', () => {
     // al levantarte, se acaba
     expect(move(P, [0, REF - 0.3, 0], [0, REF, 0], 0.4).pop()!.diving).toBe(false);
   });
+  it('la sentadilla al máximo (la cabeza muy abajo, algo adelante) también es el picado: no se confunde con el burpee', () => {
+    const P = mk();
+    stand(P, 0.3);
+    const deep = move(P, [0, REF, 0], [0.05, 0.68, -0.18], 0.6, 1.5);
+    expect(deep[deep.length - 1].diving).toBe(true);
+    expect(deep.some((o) => o.rocket)).toBe(false);
+  });
   it('la zancada adelante: una marcha más (y se rearma al volver); la marcha se pierde despacio', () => {
     const P = mk();
     const g0 = stand(P, 0.2).pop()!.gear;
