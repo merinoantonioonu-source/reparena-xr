@@ -1655,8 +1655,9 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   `CAP_TIP` y `CAP_RIM`, `capMat` escarchado con nervios; la franja, `BAND_GEO`; sin `trail`), que apunta a `BatNote.dx/dy`
   (`arcPoint`: la tangente del arco) y se rompe solo hacia la punta (`BAT.dirMin`; si no, el suceso `wrong`); `BEATS` por rango
   (menos dianas) y la fuerte y el triángulo, uno cada tres compases como mucho; el golpe, `makeFlash` (el aro que se abre) y
-  más esquirlas; el triángulo, `makeTri(w, h, ax)` con la base quieta (un montón por forma en `FlowSystem`). El taichí: el
-  tubo de energía (`ribbon-look.ts`: `tubeMat` con `uScroll`, chispas y filamentos de la perla), `TAI.stepS` (2, 4 u 8 pulsos,
+  más esquirlas; el triángulo, `makeTri(w, h, ax)` con la base quieta (un montón por forma en `FlowSystem`). El taichí: la
+  estela de hebras (`ribbon-look.ts`: `STRANDS` tiras de cara a los ojos, `strandMat` con `uScroll`, el estirón hacia la mano
+  `PULL`, sin perla: las chispas y los filamentos salen de la mano; colores `TAI_COL`), `TAI.stepS` (2, 4 u 8 pulsos,
   `taiStep`), `speed` 2,4, `ahead` 5 y la ondulación (`TAI.wave`, en `taiAt`); medida solo la primera vez
   (`reparenaxr-taispan`). El picado de pie: `STAND.lowY` 0,55 (la sentadilla al máximo no es burpee), `diveHold` 0,5 y el
   diagnóstico «mapa de pie: abajo…» si bajas sin picar.

@@ -560,12 +560,17 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Romperla se nota más** (pedido del usuario): más esquirlas y más grandes, más chispas, **un aro de luz que se abre** en
     su sitio, dos sonidos a la vez y una vibración más larga y fuerte (la fuerte, del todo y un cuarto de segundo).
 - **Taichí** (elegido por el usuario: «otra modalidad taichí»; con **brazos y piernas**): **dos cintas**, una por mano
-  y de su color, llegan hacia ti al ritmo. **Tubos de energía** (elegido por el usuario de los modelos; antes, seda con tramos
-  oscuros quietos que no daban sensación de flujo): un tubo de luz translúcido con el borde encendido, por el que **corren
-  pulsos de luz hacia ti** con la cinta y vetas que se arremolinan; con la mano encima, **la perla echa chispas y filamentos
-  eléctricos**. **Más vivas** (pedido del usuario: «extremadamente lentos… ligeramente más rápido y con más ondulaciones»):
-  llegan más deprisa y, entre postura y postura, **ondulan** (una ese suave; en los estiramientos, apenas); **cada mano va encima de su cinta**, donde está su **perla de luz** (más viva y con
-  su aro encendido mientras la llevas encima; «Flow: margen de las cintas», 14 cm de serie). Figuras del taichí que se
+  llegan hacia ti al ritmo. **La estela de hebras** (elegida por el usuario de los modelos, la B, «como la del vídeo»; antes,
+  seda con tramos oscuros quietos y luego un tubo de energía): cada cinta son **muchas hebras de luz finas y sueltas** que se
+  trenzan y ondulan mientras corren hacia ti (el trenzado viaja con la cinta), abiertas a lo lejos y juntas en tu mano, con
+  pulsos de luz que corren por ellas, y curvas suaves. **Los colores, para relajarse** (pedido del usuario): **amarillo** la
+  izquierda y **malva suave** la derecha. **Se estira hacia tu mano** (pedido del usuario: «se adapta algo a los movimientos de
+  las manos sin dejar de marcar el camino correcto»): cerca, la estela se dobla hacia donde llevas la mano, como algo elástico,
+  y lo que viene por delante sigue en su camino; con la mano lejos (más de unos 22 cm), no la sigue. **Sin bolas** (pedido del
+  usuario: «el punto de contacto será la mano virtual, sin bolas de ningún tipo»): la estela acaba en tu mano y, mientras la
+  llevas encima, **la mano echa chispas y filamentos**. **Más vivas** (pedido del usuario: «extremadamente lentos…
+  ligeramente más rápido y con más ondulaciones»): llegan más deprisa y, entre postura y postura, **ondulan** (una ese suave;
+  en los estiramientos, apenas); **cada mano va encima de su estela** (más viva mientras la llevas encima; «Flow: margen de las cintas», 14 cm de serie). Figuras del taichí que se
   encadenan suaves: las manos como nubes, los círculos grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del
   caballo y el arquero (en zancada a un lado), empujar la montaña, la grulla blanca y tres estiramientos (estirar hacia el
   cielo, el lateral y abrir el pecho); el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima la
@@ -583,8 +588,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Para relajarse** (pedido del usuario: «la idea en taichí será relajarse, estirar y respirar, soltar músculo»): **tranquilo**
     (un paso de unos 2,6 s: 2, 4 u 8 pulsos, los que más se acerquen); **los estiramientos se
     aguantan** (la postura se queda quieta un paso: la cinta va recta); **la respiración, marcada**: al empezar cada paso,
-    «Toma el aire…» (al abrir y subir), «Suelta el aire…» (al cerrar y bajar) o «Aguanta y estira… respira», y **las perlas
-    respiran contigo** (crecen al tomar el aire y menguan al soltarlo). **Sin ruido de juego**: ni racha ni multiplicador en el
+    «Toma el aire…» (al abrir y subir), «Suelta el aire…» (al cerrar y bajar) o «Aguanta y estira… respira», y **las hebras
+    respiran contigo** (se abren al tomar el aire y se juntan al soltarlo). **Sin ruido de juego**: ni racha ni multiplicador en el
     marcador (la figura y los pasos), ni el aviso ni el sonido del combo, ni sonido en cada paso; con mandos, un latido muy
     suave en cada pulso mientras vas encima; lo que no sale, dicho con calma (en azul claro) y de vez en cuando.
 - Las cortinillas, provisionales (las de Toques) hasta que el usuario dé las suyas.
