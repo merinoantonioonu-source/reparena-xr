@@ -11,6 +11,7 @@
  */
 import { Group, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, VisibilityState, createSystem, type Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
+import { diagEvent } from '../../core/diag.js';
 import { rankIdx, store, waveReps } from '../../core/settings.js';
 import { BEAT, FLOW_BPM } from '../../core/beat-hub.js';
 import { GAME, HOOKS, VIEW } from '../../core/state.js';
@@ -22,7 +23,7 @@ import { WEAPON_GRIP } from '../../input/skin-hand.js';
 import { warmKeep } from '../../style/warm.js';
 import { BAT, batChart, BatRun, type BatEv, type BatPose } from './bat.js';
 import { FLOW_COL, makeBat, makeFlash, makeOrb, makeTri, POWER_COL, Shards, type OrbLook } from './flow-look.js';
-import { fitFrom, fitOf, SpanCal, TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
+import { fitFrom, fitOf, SpanCal, taiBuzz, TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
 
 /** La medida de tus brazos de la última vez (por si las gafas no ven las manos al medir): envergadura y lo que llegan por
  * encima de los ojos (m). */
@@ -34,7 +35,7 @@ import { RibbonLook } from './ribbon-look.js';
 /** Cuántas dianas de cada clase se preparan (las que pueden estar a la vez en el aire). */
 const POOL = 14, POOL_POWER = 3, POOL_TRI = 3;
 /** El triángulo: su base y su alto (m), y lo que se aparta su punta en el de zancada (m, antes de escalarlo). */
-const TRI_W = 1.5, TRI_H = 1.35, TRI_APEX = 0.5;
+const TRI_W = 2.4, TRI_H = 1.35, TRI_APEX = 0.75; // (más grande: pedido del usuario, «los triángulos son muy pequeños»)
 /** Las formas de triángulo, en el orden de sus montones: el de la sentadilla (la punta en el centro) y los de zancada. */
 const TRI_SHAPES = ['squat', 'lungeL', 'lungeR'] as const;
 
@@ -83,6 +84,8 @@ export class FlowSystem extends createSystem({}) {
   /** ¿Ya se midieron los brazos en esta sesión de gafas? (se mide una vez por sesión) */
   private spanSession = false;
   private spanSay = 0;
+  private missLog = 0;
+  private readonly buzzT = [0, 0];
   private arm = 0;
   private lastMove = -1;
   private offT = [0, 0];
@@ -441,7 +444,7 @@ export class FlowSystem extends createSystem({}) {
     T.g.visible = z > -1.5;
     const B = this.body();
     // (tan alto como para pasar agachado: su punta, por encima de la cabeza agachada)
-    const s = (B.ref - B.depth * 0.45) / TRI_H;
+    const s = (B.ref - B.depth * 0.2) / TRI_H; // (la punta, apenas por debajo de tu cabeza de pie: un marco grande por el que pasar)
     this.toRoom(u, 0.02, z, T.g.position);
     T.g.scale.setScalar(s);
     T.light.color.setHex(done ? 0x5cff9d : 0x8ff7ff);
@@ -506,6 +509,8 @@ export class FlowSystem extends createSystem({}) {
       if (this.told.power++ < 3) HOOKS.say('¡Más fuerte! Golpe amplio', '#ffd166', 1.4, true);
     } else if (e.k === 'miss') {
       GAME.combo = 0;
+      // (para afinar con las gafas: lo cerca que pasó su bastón; sin verlo, «sin bastón»)
+      if (this.missLog++ < 40) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} perdida · ${Number.isFinite(n.near) ? `el bastón pasó a ${Math.round(n.near * 100)} cm de su borde` : 'sin bastón a la vista'}`);
     } else if (e.k === 'wrong') {
       // (golpe hacia otro lado: no la rompe; se dice cómo, las primeras veces)
       haptic(side, 0.25, 30);
@@ -541,7 +546,14 @@ export class FlowSystem extends createSystem({}) {
     // (las vibraciones suaves mientras vas encima: un latido en cada pulso)
     for (let s = 0; s < 2; s++) {
       this.offT[s] = T.on[s] ? 0 : this.offT[s] + dt;
-      if (BEAT.hit && T.on[s]) haptic(SIDES[s], 0.08, 25);
+      // (la vibración: bien encima, seguida y fuerte; al separarte, latidos cada vez más espaciados; fuera, nada)
+      const b = taiBuzz(T.dist[s], T.tol);
+      this.buzzT[s] -= dt;
+      if (!b) this.buzzT[s] = 0;
+      else if (this.buzzT[s] <= 0) {
+        haptic(SIDES[s], b.k, Math.round(b.dur * 1000));
+        this.buzzT[s] = b.every;
+      }
     }
     if (Math.max(this.offT[0], this.offT[1]) > 4 && this.told.off++ % 600 === 0) HOOKS.say('Lleva cada mano a su estela', CALM, 2, true);
   }

@@ -586,7 +586,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const RS = settings.mode === 'trek' && this.trek()?.runner.standMap ? this.mapFly()?.roof : null;
     if (RS?.grounded) return RS.phase === 'go' ? 'Salta para despegar' : RS.kind === 'push' ? `Repostaje: al suelo, ${RS.of} flexiones` : RS.kind === 'burpee' ? `Repostaje: ${RS.of} burpees` : `Repostaje: ${RS.of} sentadillas con salto`;
     if (settings.mode === 'flow') return ex === 'flowtai' ? 'Sigue tu cinta con cada mano' : 'Golpea las dianas de tu color';
-    if (settings.mode === 'trek' && this.trek()?.runner.standMap) return ex === 'lunge' ? 'Sube y baja con el cuerpo · tronco a un lado, viras' : 'Sentadilla ligera: recto · sube y baja con el cuerpo';
+    if (settings.mode === 'trek' && this.trek()?.runner.standMap) return ex === 'lunge' ? 'Sube y baja con el cuerpo · tronco a un lado, viras' : 'De esquiador: recto · de pie, subes · agachado, bajas';
     if (settings.mode === 'trek' && ex === 'pushup' && num('trekFly')) return num('flyBoard') ? 'Vuela: inclina la tabla; media flexión, recto' : 'Vuela: escórate; media flexión, recto';
     if (settings.mode === 'trek') return ex === 'pushup' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en plancha' : 'Cada flexión te empuja') : ex === 'lunge' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en zancada' : 'Cada bajada te empuja') : 'Cada repetición te empuja';
     if (settings.mode === 'combat') return IDLE[ex] ?? '';

@@ -44,14 +44,16 @@ export const BAT = {
    * detrás del plano) y cuándo se da por perdida (m por detrás). */
   hitZ: 0.55, r: 0.19, rPower: 0.29, near: 1.4, far: -0.45, lost: -0.9,
   /** Lo que se perdona alrededor de la diana (m: vale darle con cualquier parte de ella, y un poco más; pedido del usuario: «no
-   * se debe ser tan exacto: que golpee cualquier parte de la pelota») y la dirección del golpe, más o menos la del capirote
-   * (coseno: hasta 90° de desvío), medida con lo que se movió la punta en las últimas décimas (no en un fotograma). */
-  slack: 0.07, dirMin: 0, dirTau: 0.08,
+   * se debe ser tan exacto: que golpee cualquier parte de la pelota»; insistido: «sigue siendo muy difícil acertar») y la
+   * dirección del golpe, más o menos la del capirote (coseno: hasta unos 105° de desvío), medida con lo que se movió la punta
+   * en las últimas décimas (no en un fotograma); si la punta va sobre todo hacia delante o hacia atrás (menos de `dirPlane` de
+   * su velocidad de lado y de alto), no se mira la dirección. */
+  slack: 0.12, dirMin: -0.25, dirTau: 0.08, dirPlane: 0.5,
   /** El bastón: su largo (m) y dónde empieza (m del puño hacia delante). */
   len: 0.72, base: 0.06,
   /** Lo deprisa que tiene que ir la punta para romper una diana (m/s), la fuerte (m/s, «Flow: fuerza de las fuertes») y la
    * que da todos los puntos (m/s). */
-  minV: 0.9, powerV: 3.2, topV: 4.5,
+  minV: 0.6, powerV: 3.2, topV: 4.5,
   /** Sus puntos (la fuerte, más; el triángulo) y lo que añade golpear deprisa (× hasta). */
   pts: 50, ptsPower: 150, ptsTri: 100, fast: 1,
   /** El triángulo: lo que hay que bajar (× la bajada de tu sentadilla) y apartarte en el de zancada (m), y dónde se mira (m
@@ -153,6 +155,8 @@ export interface BatLive extends BatNote {
   cracked: boolean;
   /** Ya se le dio una vez hacia otro lado (para decirlo una sola vez). */
   wrong: boolean;
+  /** Lo más cerca que pasó su bastón de ella (m, desde su borde; para el diagnóstico de las que se pierden). */
+  near: number;
   id: number;
 }
 
@@ -175,14 +179,6 @@ export interface BatPose {
   ty: number;
   tz: number;
 }
-
-const segDist2 = (px: number, py: number, pz: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number => {
-  const dx = bx - ax, dy = by - ay, dz = bz - az, L = dx * dx + dy * dy + dz * dz;
-  let k = L > 1e-9 ? ((px - ax) * dx + (py - ay) * dy + (pz - az) * dz) / L : 0;
-  k = Math.max(0, Math.min(1, k));
-  const ex = ax + dx * k - px, ey = ay + dy * k - py, ez = az + dz * k - pz;
-  return ex * ex + ey * ey + ez * ez;
-};
 
 /** La partida de bastones: las notas, la racha, los puntos y lo que va pasando. */
 export class BatRun {
@@ -233,6 +229,7 @@ export class BatRun {
       Object.assign(n, c);
       n.z = 0;
       n.done = n.ok = n.cracked = n.wrong = false;
+      n.near = Infinity;
       n.id = ++this.ids;
       this.live.push(n);
     }
@@ -282,21 +279,30 @@ export class BatRun {
       // su bastón (el de su mano): el barrido de este fotograma contra la diana
       const p = P[n.hand], q = this.prev[n.hand];
       if (!p.ok || !this.had[n.hand]) continue;
-      const r = (n.k === 'power' ? BAT.rPower : BAT.r) + BAT.slack, r2 = r * r;
-      let touch = false;
-      for (let i = 0; i <= 8 && !touch; i++) {
-        const k = i / 8;
-        // (un punto del bastón ahora y en el fotograma anterior: el tramo que ha barrido)
-        const ax = q[0] + (q[3] - q[0]) * k, ay = q[1] + (q[4] - q[1]) * k, az = q[2] + (q[5] - q[2]) * k;
-        const bx = p.bx + (p.tx - p.bx) * k, by = p.by + (p.ty - p.by) * k, bz = p.bz + (p.tz - p.bz) * k;
-        touch = segDist2(n.u, n.y, n.z, ax, ay, az, bx, by, bz) < r2;
+      const R0 = n.k === 'power' ? BAT.rPower : BAT.r, r = R0 + BAT.slack, r2 = r * r;
+      // (el barrido de este fotograma —el bastón de antes al de ahora— contra la diana, que también se ha movido: puntos a lo
+      // largo del bastón y en varios instantes del fotograma, para que un golpe rápido no la «atraviese»)
+      const z0 = n.z + BAT.speed * dt;
+      let touch = false, best = Infinity;
+      for (let j = 0; j <= 4 && !touch; j++) {
+        const tj = j / 4, oz = z0 + (n.z - z0) * tj;
+        for (let i = 0; i <= 8 && !touch; i++) {
+          const k = i / 8;
+          const ax = q[0] + (q[3] - q[0]) * k, ay = q[1] + (q[4] - q[1]) * k, az = q[2] + (q[5] - q[2]) * k;
+          const bx = p.bx + (p.tx - p.bx) * k, by = p.by + (p.ty - p.by) * k, bz = p.bz + (p.tz - p.bz) * k;
+          const x = ax + (bx - ax) * tj - n.u, y = ay + (by - ay) * tj - n.y, z = az + (bz - az) * tj - oz;
+          const d2 = x * x + y * y + z * z;
+          if (d2 < best) best = d2;
+          touch = d2 < r2;
+        }
       }
+      n.near = Math.min(n.near, Math.sqrt(best) - R0);
       if (!touch) continue;
       const v = this.tipV[n.hand];
       if (v < BAT.minV) continue; // (apoyar el bastón no la rompe: hay que golpear)
       // más o menos hacia la punta del capirote (en tu plano: hacia dónde va la punta del bastón estas últimas décimas)
       const mu = this.tipU[n.hand], my = this.tipY[n.hand], ml = Math.hypot(mu, my);
-      if (ml > 1e-4 && (mu * n.dx + my * n.dy) / ml < BAT.dirMin) {
+      if (ml > 1e-4 && ml > BAT.dirPlane * v && (mu * n.dx + my * n.dy) / ml < BAT.dirMin) {
         if (!n.cracked && !n.wrong) {
           n.wrong = true;
           this.ev.push({ k: 'wrong', n, v, pts: 0 });

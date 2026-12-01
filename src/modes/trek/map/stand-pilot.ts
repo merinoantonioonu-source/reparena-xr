@@ -4,14 +4,16 @@
  * lateral es lo que permite virar de forma natural a un lado y a otro»). Lee la cabeza (las gafas no ven las piernas) y
  * decide lo que hace el vuelo:
  *
- * - **La postura de esquiador** (una sentadilla ligera, `ski`; pedido del usuario: «la posición de esquiador sea la de avance
- *   normal, y que cuando el usuario suba, suba en el vuelo, que cuando baje, baje»): así vuelas recto. **Levantarte, subes**
- *   (de pie del todo, a tope); **bajar más, bajas**, más deprisa cuanto más abajo. Sustituye a «cada sentadilla, un aletazo».
+ * - **Las posturas, bien marcadas** (pedido del usuario: «la calibración inicial, de pie… cuando se agacha, cuando salta y
+ *   cuándo está más o menos a un 70 % de su altura (el esquiador). El cambio de una postura a otra tiene que ser bien
+ *   marcado»): de pie (cerca de tu altura), subes; de esquiador (hacia el 70 % de tu altura), recto; agachado, bajas; y
+ *   agachado un rato, el picado. Un cambio vale aguantándolo un momento (`hold`), con márgenes entre posturas: moverte un poco
+ *   o un instante no cambia nada. Sustituye a «cada sentadilla, un aletazo».
  * - **La zancada lateral vira** hacia ese lado: tanto como te apartas (la cabeza), tanto viras; aguantándola sigues virando
  *   y, al volver al centro, te enderezas. En zancada (una pierna delante), inclinar el tronco a un lado (se aparta menos).
  *   La bajada de una zancada lateral no es un aletazo (es el viraje).
  * - **Salto: subida brusca.**
- * - **Sentadilla honda aguantada** (un instante abajo, `diveHold`): **picado**, cada vez más deprisa mientras aguantas.
+ * - **Agachado un rato** (`diveAfter`): **picado**, cada vez más deprisa mientras aguantas.
  * - **Zancada hacia delante** (la cabeza adelante y algo abajo; en zancada, el tronco adelante): **una marcha más** (se van
  *   perdiendo despacio hasta la primera). **Zancada hacia atrás**: **frenas hasta pararte** (con otra adelante, arrancas).
  *   Lo que la zancada (de lado, adelante o atrás) baja la cabeza no cuenta como bajar (`lungeDrop`).
@@ -24,22 +26,26 @@
 /** Los números del vuelo de pie (m, s y fracciones del mando, de −1 a 1). */
 export const STAND = {
   /** El viraje: lo que no cuenta (m), lo que te apartas para virar del todo (m) y, en zancada, los suyos (inclinar el tronco). */
-  sideDead: 0.06, sideFull: 0.4, lungeDead: 0.04, lungeFull: 0.22,
+  sideDead: 0.13, sideFull: 0.45, lungeDead: 0.06, lungeFull: 0.24,
+  /** Lo deprisa que cambia el viraje y la subida (1/s: sin latigazos por un movimiento suelto). */
+  steerRate: 2.5, climbRate: 2.5,
   /** Apartado más que esto, no hay picado (es un viraje) (× el viraje entero). */
   sideNoFlap: 0.35,
-  /** La altura: la postura de esquiador (m por debajo de tu altura de pie), lo que no cuenta alrededor (m), lo que hay que
-   * subir sobre ella para subir del todo (m) y lo que baja la cabeza por cada metro que te apartas en una zancada (no cuenta
-   * como bajar). */
-  ski: 0.12, skiDead: 0.03, upFull: 0.07, lungeDrop: 0.6,
-  /** El picado: lo que hay que bajar (× la sentadilla honda), cuánto aguantar (s) y en cuánto llega al todo (s). */
-  diveNeed: 0.85, diveHold: 0.3, diveRamp: 1,
+  /** La altura, por posturas bien marcadas (pedido del usuario: «el cambio de una postura a otra tiene que ser bien marcado,
+   * no hipersensible»), como fracción de tu altura de pie (la de los ojos al calibrar, de pie): **de pie** (más de `upIn`; se
+   * sale bajando de `upOut`) subes; **de esquiador** (hacia el 70 %) recto; **agachado** (menos de `downIn`; se sale subiendo de
+   * `downOut`) bajas. Un cambio vale cuando se aguanta `hold` s. Lo que baja la cabeza por cada metro que te apartas en una
+   * zancada no cuenta como bajar (`lungeDrop`). */
+  upIn: 0.88, upOut: 0.84, downIn: 0.6, downOut: 0.64, hold: 0.25, lungeDrop: 0.6, ski: 0.7, down: 0.7,
+  /** El picado: agachado más de `diveAfter` s, cada vez más deprisa (en `diveRamp` s llega al todo). */
+  diveAfter: 1.2, diveRamp: 1,
   /** La zancada atrás: lo que va la cabeza atrás (m) y lo deprisa que frena (marchas/s, hasta pararte). */
-  backNeed: 0.18, brake: 3,
+  backNeed: 0.25, brake: 3,
   /** El salto: lo que sube la cabeza sobre tu altura de pie (m), lo deprisa (m/s) y la espera hasta otro (s). */
   jumpH: 0.06, jumpV: 0.6, jumpCool: 1.2,
   /** La zancada adelante: lo que va la cabeza adelante (m; en zancada, el tronco) y lo que tiene que bajar (m); se rearma al
    * volver a menos de `fwdBack` × eso. */
-  fwdNeed: 0.25, fwdLunge: 0.14, fwdDown: 0.06, fwdBack: 0.4,
+  fwdNeed: 0.3, fwdLunge: 0.16, fwdDown: 0.06, fwdBack: 0.4,
   /** La marcha: la de crucero, la máxima y lo que tarda en perderse una (s). */
   gear0: 1, gearMax: 8, gearLoss: 12,
   /** El burpee: por debajo de esto, echado (m sobre el suelo); de pie otra vez (a menos de `upTol` m de tu altura de pie) en
@@ -79,6 +85,12 @@ export class StandPilot {
   /** El adelante de referencia (m: en zancada, sigue despacio al tronco). */
   private fwd0 = 0;
   private deepT = 0;
+  /** La postura que manda (de pie, de esquiador o agachado), la que pide ser la nueva y lo que lleva pidiéndolo (s). */
+  pose: 'up' | 'ski' | 'down' = 'ski';
+  private want: 'up' | 'ski' | 'down' = 'ski';
+  private wantT = 0;
+  private climbK = 0;
+  private steerK = 0;
   private diveK = 0;
   private lastY = NaN;
   private vy = 0;
@@ -103,6 +115,8 @@ export class StandPilot {
     this.ref = ref;
     this.fwd0 = 0;
     this.diveK = this.deepT = this.vy = this.jumpCd = 0;
+    this.pose = this.want = 'ski';
+    this.wantT = this.climbK = this.steerK = 0;
     this.lastY = NaN;
     this.fwdArmed = true;
     this.lowT = -1;
@@ -125,7 +139,7 @@ export class StandPilot {
 
   /** Un fotograma: la cabeza (m, en la sala), si mandas (jugando) y si es la zancada (una pierna delante); `deep`, lo que baja
    * la sentadilla honda (m). */
-  step(dt: number, hx: number, hy: number, hz: number, live: boolean, lunge: boolean, deep: number): StandOut {
+  step(dt: number, hx: number, hy: number, hz: number, live: boolean, lunge: boolean, _deep: number): StandOut {
     const O = this.out, K = STAND;
     O.jolt = 0;
     O.kick = O.rocket = false;
@@ -171,22 +185,31 @@ export class StandPilot {
     // el viraje: tanto como te apartas (la zancada lateral; en zancada, el tronco); echado, nada
     const dead = lunge ? K.lungeDead : K.sideDead, full = lunge ? K.lungeFull : K.sideFull;
     const s = low ? 0 : Math.min(1, Math.max(0, (Math.abs(this.dx) - dead) / (full - dead)));
-    O.steer = Math.sign(this.dx) * s;
+    this.steerK += Math.max(-K.steerRate * dt, Math.min(K.steerRate * dt, Math.sign(this.dx) * s - this.steerK));
+    O.steer = this.steerK;
     // el salto: subida brusca
     if (!low && !O.rocket && this.jumpCd <= 0 && hy - this.ref > K.jumpH && this.vy > K.jumpV) {
       O.jolt = 1;
       this.jumpCd = K.jumpCool;
     }
-    // la altura: la que llevas respecto a la postura de esquiador (lo que bajas al dar una zancada no cuenta)
-    const lungeDown = K.lungeDrop * (Math.max(0, Math.abs(this.dx) - dead) + Math.max(0, Math.abs(this.dz) - K.skiDead));
-    const rel = Math.min(this.down, Math.max(0, this.down - lungeDown)) - K.ski; // (+ más abajo de la postura, − más arriba)
-    const upK = Math.min(1, Math.max(0, (-rel - K.skiDead) / K.upFull)) * this.power;
-    const downK = Math.min(1, Math.max(0, (rel - K.skiDead) / Math.max(0.08, deep * K.diveNeed - K.ski - K.skiDead)));
-    // el picado: abajo, honda y aguantando (no apartado a un lado: eso es virar)
+    // la postura: de pie, de esquiador o agachado, por lo alta que va la cabeza (lo que la zancada baja no cuenta); un cambio,
+    // solo aguantándolo un momento (un movimiento suelto no cambia nada)
+    const lungeDown = K.lungeDrop * (Math.max(0, Math.abs(this.dx) - dead) + Math.max(0, Math.abs(this.dz) - 0.05));
+    const r = (hy + lungeDown) / Math.max(0.5, this.ref), P0 = this.pose;
+    const now = P0 === 'up' ? (r < K.upOut ? (r < K.downIn ? 'down' : 'ski') : 'up') : P0 === 'down' ? (r > K.downOut ? (r > K.upIn ? 'up' : 'ski') : 'down') : r > K.upIn ? 'up' : r < K.downIn ? 'down' : 'ski';
+    if (now !== this.want) {
+      this.want = now;
+      this.wantT = 0;
+    } else this.wantT += dt;
+    if (this.want !== P0 && this.wantT >= K.hold) {
+      this.pose = this.want;
+      this.deepT = 0;
+    }
+    // agachado un rato: el picado (apartado a un lado, no: eso es virar)
     const sideways = Math.abs(this.dx) > full * K.sideNoFlap;
-    if (!low && !sideways && this.down > deep * K.diveNeed) this.deepT += dt;
+    if (this.pose === 'down' && !low && !sideways) this.deepT += dt;
     else this.deepT = 0;
-    const diving = this.deepT > K.diveHold;
+    const diving = this.deepT > K.diveAfter;
     this.diveK = diving ? Math.min(1, this.diveK + dt / K.diveRamp) : 0;
     O.diving = diving;
     // la zancada adelante: una marcha más (se rearma al volver)
@@ -204,8 +227,10 @@ export class StandPilot {
     // la marcha se va perdiendo despacio hasta la de crucero (parado, sigues parado)
     else if (this.gear > K.gear0) this.gear = Math.max(K.gear0, this.gear - dt / K.gearLoss);
     O.gear = this.gear;
-    // la altura, con la postura (el picado manda); echado, ni subes ni bajas por la postura
-    O.climb = diving ? -this.diveK : low ? 0 : upK - downK;
+    // la altura, con la postura (el picado manda), sin saltos; echado, ni subes ni bajas por la postura
+    const tgt = low ? 0 : this.pose === 'up' ? this.power : this.pose === 'down' ? -K.down : 0;
+    this.climbK += Math.max(-K.climbRate * dt, Math.min(K.climbRate * dt, tgt - this.climbK));
+    O.climb = diving ? -Math.max(K.down, this.diveK) : this.climbK;
     O.dive = this.diveK;
     return O;
   }

@@ -26,7 +26,7 @@
 export const TAI = {
   /** El plano de las manos (m por delante de los ojos), lo cerca de la cinta que hay que llevar la mano (m: «Flow: precisión
    * de las cintas») y lo deprisa que vienen (m/s): se ven `ahead` s antes. */
-  handZ: 0.42, tol: 0.14, speed: 2.4, ahead: 5,
+  handZ: 0.42, tol: 0.14, speed: 3.6, ahead: 4,
   /** Lo que dura un paso (s, más o menos: lo más cerca de esto con 2, 4 u 8 pulsos; pedido del usuario: «extremadamente
    * lentos… ligeramente más rápido»: antes, cuatro pulsos y a medio tiempo, casi 5 s) y lo que hay que ir encima en cada paso
    * (fracción). */
@@ -265,6 +265,25 @@ export function breathOf(a: Pose, b: Pose): Breath {
   return d > 0.03 ? 'in' : d < -0.03 ? 'out' : 'hold';
 }
 
+/**
+ * La vibración de cada mando en el taichí (pedido del usuario: «cuando el usuario tiene la mano bien colocada, el mando debe
+ * vibrar de forma persistente y relativamente intensa, y si la va separando del flujo, el movimiento será más pulsátil y se va
+ * ralentizando hasta desaparecer»): de lo lejos que va la mano (`d`, m) y del margen (`tol`, m), lo fuerte (0-1), lo que dura
+ * cada toque (s) y cada cuánto (s); null, nada. Bien encima, seguida y fuerte; separándose, latidos cada vez más espaciados y
+ * flojos; fuera del todo (más de `HAPTIC.out` × el margen), nada.
+ */
+export const HAPTIC = { strong: 0.65, weak: 0.18, cont: 0.06, slow: 0.7, out: 2.2, onK: 0.6 };
+export function taiBuzz(d: number, tol: number): { k: number; dur: number; every: number } | null {
+  if (!Number.isFinite(d)) return null;
+  const x = d / Math.max(0.01, tol);
+  if (x >= HAPTIC.out) return null;
+  if (x <= HAPTIC.onK) return { k: HAPTIC.strong, dur: HAPTIC.cont * 1.4, every: HAPTIC.cont };
+  // (de la mano bien puesta al borde: de seguida a latidos espaciados, y cada vez más flojos)
+  const f = (x - HAPTIC.onK) / (HAPTIC.out - HAPTIC.onK);
+  const every = HAPTIC.cont + (HAPTIC.slow - HAPTIC.cont) * f;
+  return { k: HAPTIC.strong + (HAPTIC.weak - HAPTIC.strong) * f, dur: Math.min(0.09, every * 0.5), every };
+}
+
 /** La partida de taichí: lo que llevas encima de cada cinta en el paso de ahora, la racha y los puntos. */
 export class TaiRun {
   keys: TaiKey[] = [];
@@ -272,6 +291,8 @@ export class TaiRun {
   readonly at = { lu: 0, ly: 0, ru: 0, ry: 0, low: false };
   /** ¿Cada mano, encima de su cinta, ahora? */
   readonly on = [false, false];
+  /** Lo lejos que va cada mano de su estela (m; NaN, sin verla): para la vibración. */
+  readonly dist = [NaN, NaN];
   private step = 0;
   private inT = [0, 0];
   private allT = 0;
@@ -316,8 +337,10 @@ export class TaiRun {
       this.ev.push({ k: 'breath', breath: this.breath, hand: -1, legs: true, move: k1.move, pts: 0 });
     }
     // (una mano que las gafas no ven no se juzga: se da por buena)
-    this.on[0] = !L.ok || Math.hypot(L.u - A.lu, L.y - A.ly) < this.tol;
-    this.on[1] = !R.ok || Math.hypot(R.u - A.ru, R.y - A.ry) < this.tol;
+    this.dist[0] = L.ok ? Math.hypot(L.u - A.lu, L.y - A.ly) : NaN;
+    this.dist[1] = R.ok ? Math.hypot(R.u - A.ru, R.y - A.ry) : NaN;
+    this.on[0] = !L.ok || this.dist[0] < this.tol;
+    this.on[1] = !R.ok || this.dist[1] < this.tol;
     if (t >= this.keys[0].t) {
       this.allT += dt;
       if (this.on[0]) this.inT[0] += dt;

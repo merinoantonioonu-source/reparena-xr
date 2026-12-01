@@ -32,11 +32,11 @@ export function flyCardOf(I: FlyCardIn): FlyCard | null {
     return {
       title: 'VOLAR DE PIE',
       rows: [
-        [lunge ? 'En zancada, quieto' : 'Sentadilla ligera', 'recto'],
-        ['Levántate · baja más', 'subes · bajas'],
+        [lunge ? 'En zancada, quieto' : 'De esquiador (agachado al 70 %)', 'recto'],
+        ['De pie · agachado', 'subes · bajas'],
         [lunge ? 'Tronco a un lado' : 'Zancada a un lado', 'viras a ese lado'],
         [lunge ? 'Tronco adelante · atrás' : 'Zancada adelante · atrás', 'marcha más · frenas'],
-        [lunge ? 'Abajo, aguanta' : 'Honda, aguanta', 'picado'],
+        [lunge ? 'Abajo, aguanta' : 'Agachado, aguanta', 'picado'],
         ['Salto · Burpee', 'subida · ¡cohete!'],
         ['Sacude la mano', 'rayo a los voladores'],
       ],

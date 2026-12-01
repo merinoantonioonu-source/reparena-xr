@@ -24,17 +24,27 @@ const move = (P: StandPilot, from: [number, number, number], to: [number, number
 const stand = (P: StandPilot, secs: number): StandOut[] => move(P, [0, REF, 0], [0, REF, 0], secs);
 
 describe('el vuelo de pie sobre el mapa', () => {
-  it('la postura de esquiador (sentadilla ligera): recto; levantarte, subes; bajar más, bajas (más cuanto más abajo)', () => {
-    const P = mk(), SKI = REF - STAND.ski;
-    expect(move(P, [0, REF, 0], [0, SKI, 0], 0.4, 0.5).pop()!.climb).toBeCloseTo(0, 3);
-    expect(move(P, [0, SKI, 0], [0, REF, 0], 0.4, 0.5).pop()!.climb).toBeCloseTo(1, 3);
-    expect(move(P, [0, REF, 0], [0, SKI + 0.05, 0], 0.4, 0.5).pop()!.climb).toBeGreaterThan(0.1);
-    const a = move(P, [0, SKI, 0], [0, SKI - 0.06, 0], 0.4, 0.2).pop()!.climb;
-    const b = move(P, [0, SKI - 0.06, 0], [0, SKI - 0.1, 0], 0.4, 0.2).pop()!.climb;
-    expect(a).toBeLessThan(0);
-    expect(b).toBeLessThan(a);
+  it('las posturas, bien marcadas: de pie, subes; de esquiador (el 70 % de tu altura), recto; agachado, bajas', () => {
+    const P = mk(), SKI = REF * STAND.ski;
+    expect(move(P, [0, REF, 0], [0, SKI, 0], 0.4, 1).pop()!.climb).toBeCloseTo(0, 3);
+    expect(P.pose).toBe('ski');
+    expect(move(P, [0, SKI, 0], [0, REF, 0], 0.4, 1).pop()!.climb).toBeCloseTo(1, 3);
+    expect(move(P, [0, REF, 0], [0, SKI, 0], 0.4, 1).pop()!.climb).toBeCloseTo(0, 3);
+    expect(move(P, [0, SKI, 0], [0, REF * 0.5, 0], 0.4, 0.8).pop()!.climb).toBeCloseTo(-STAND.down, 3);
     // (una repetición ya no es un aletazo)
     expect(P.rep(true, false)).toBe(false);
+  });
+  it('no es hipersensible: moverse un poco dentro de una postura, o un momento fuera de ella, no cambia nada', () => {
+    const P = mk(), SKI = REF * STAND.ski;
+    move(P, [0, REF, 0], [0, SKI, 0], 0.4, 1);
+    // (10 cm arriba y abajo de la postura de esquiador: sigues recto)
+    const wob = [...move(P, [0, SKI, 0], [0, SKI + 0.1, 0], 0.3, 0.3), ...move(P, [0, SKI + 0.1, 0], [0, SKI - 0.1, 0], 0.4, 0.3)];
+    expect(wob.every((o) => Math.abs(o.climb) < 1e-6)).toBe(true);
+    // (un instante de pie y vuelta: no sube)
+    const blip = [...move(P, [0, SKI, 0], [0, REF, 0], 0.08), ...move(P, [0, REF, 0], [0, SKI, 0], 0.08, 0.5)];
+    expect(blip.every((o) => Math.abs(o.climb) < 1e-6)).toBe(true);
+    // (una zancada lateral pequeña, de 10 cm: no vira)
+    expect(Math.abs(move(P, [0, SKI, 0], [0.1, SKI, 0], 0.3, 0.5).pop()!.steer)).toBeLessThan(1e-6);
   });
   it('sin combustible, se sube la mitad', () => {
     const P = mk();
@@ -42,36 +52,37 @@ describe('el vuelo de pie sobre el mapa', () => {
     expect(move(P, [0, REF, 0], [0, REF, 0], 0.2, 0.3).pop()!.climb).toBeCloseTo(0.5, 3);
   });
   it('la zancada atrás: frenas hasta pararte; otra adelante, arrancas', () => {
-    const P = mk(), SKI = REF - STAND.ski;
-    const back = move(P, [0, SKI, 0], [0, SKI - 0.15, 0.3], 0.4, 1.2);
+    const P = mk(), SKI = REF * STAND.ski;
+    const back = move(P, [0, SKI, 0], [0, SKI - 0.15, 0.34], 0.4, 1.2);
     expect(back[back.length - 1].braking).toBe(true);
     expect(back[back.length - 1].gear).toBe(0);
-    const still = move(P, [0, SKI - 0.15, 0.3], [0, SKI, 0], 0.4, 3).pop()!;
+    const still = move(P, [0, SKI - 0.15, 0.34], [0, SKI, 0], 0.4, 3).pop()!;
     expect(still.gear).toBe(0); // (parado, sigues parado)
-    const go = move(P, [0, SKI, 0], [0, SKI - 0.15, -0.32], 0.5, 0.3);
+    const go = move(P, [0, SKI, 0], [0, SKI - 0.15, -0.36], 0.5, 0.3);
     expect(go.some((o) => o.kick)).toBe(true);
     expect(go[go.length - 1].gear).toBeGreaterThan(0.9);
   });
   it('lo que bajas al dar la zancada (de lado o adelante) no cuenta como bajar', () => {
-    const P = mk(), SKI = REF - STAND.ski;
-    const side = move(P, [0, SKI, 0], [0.38, SKI - 0.18, 0], 0.5, 0.5).pop()!;
-    expect(side.steer).toBeGreaterThan(0.8);
-    expect(side.climb).toBeGreaterThan(-0.2);
+    const P = mk(), SKI = REF * STAND.ski;
+    move(P, [0, REF, 0], [0, SKI, 0], 0.4, 1);
+    const side = move(P, [0, SKI, 0], [0.4, SKI - 0.15, 0], 0.5, 1).pop()!;
+    expect(side.steer).toBeGreaterThan(0.75);
+    expect(side.climb).toBeCloseTo(0, 3);
   });
-  it('la zancada lateral vira a ese lado, tanto como te apartas; su bajada no es un aletazo', () => {
+  it('la zancada lateral vira a ese lado, tanto como te apartas (sin latigazos)', () => {
     const P = mk();
     const r = move(P, [0, REF, 0], [0.42, REF - 0.2, 0], 0.6, 1);
-    expect(r[r.length - 1].steer).toBeCloseTo(1, 1);
-    expect(P.rep(false, false)).toBe(false);
-    const l = move(P, [0.42, REF - 0.2, 0], [-0.2, REF - 0.1, 0], 0.6, 0.5);
+    expect(r[r.length - 1].steer).toBeGreaterThan(0.85);
+    expect(r[5].steer).toBeLessThan(0.2); // (empieza a virar poco a poco)
+    const l = move(P, [0.42, REF - 0.2, 0], [-0.22, REF - 0.1, 0], 0.6, 1);
     const s = l[l.length - 1].steer;
-    expect(s).toBeLessThan(-0.3);
-    expect(s).toBeGreaterThan(-0.6);
+    expect(s).toBeLessThan(-0.15);
+    expect(s).toBeGreaterThan(-0.45);
     // de vuelta al centro, recto
-    expect(move(P, [-0.2, REF, 0], [0, REF, 0], 0.4, 0.2).pop()!.steer).toBe(0);
+    expect(move(P, [-0.2, REF, 0], [0, REF, 0], 0.4, 1).pop()!.steer).toBeCloseTo(0, 3);
     // en zancada, inclinar el tronco (se aparta menos) ya vira del todo
     const Z = mk();
-    expect(move(Z, [0, REF, 0], [-0.23, REF, 0], 0.5, 0.5, true).pop()!.steer).toBeCloseTo(-1, 1);
+    expect(move(Z, [0, REF, 0], [-0.24, REF, 0], 0.5, 1, true).pop()!.steer).toBeLessThan(-0.95);
   });
   it('el salto: una subida brusca (una por salto); ponerse de puntillas despacio, no', () => {
     const P = mk();
@@ -82,22 +93,22 @@ describe('el vuelo de pie sobre el mapa', () => {
     const slow = move(P, [0, REF, 0], [0, REF + 0.08, 0], 1.5);
     expect(slow.some((o) => o.jolt)).toBe(false);
   });
-  it('la sentadilla honda aguantada: el picado, cada vez más deprisa; una sentadilla normal, no', () => {
-    const P = mk();
-    const quick = [...move(P, [0, REF, 0], [0, REF - 0.3, 0], 0.3), ...move(P, [0, REF - 0.3, 0], [0, REF, 0], 0.3)];
+  it('agachado un rato: el picado, cada vez más deprisa; una sentadilla de paso, no', () => {
+    const P = mk(), LOW = REF * 0.5;
+    const quick = [...move(P, [0, REF, 0], [0, LOW, 0], 0.3), ...move(P, [0, LOW, 0], [0, REF, 0], 0.3)];
     expect(quick.some((o) => o.diving)).toBe(false);
-    const hold = move(P, [0, REF - 0.3, 0], [0, REF - 0.3, 0], 0.1, 2);
+    const hold = move(P, [0, REF, 0], [0, LOW, 0], 0.3, STAND.diveAfter + 1.5);
     const last = hold[hold.length - 1];
     expect(last.diving).toBe(true);
-    expect(last.climb).toBeLessThan(-0.6);
-    expect(last.dive).toBeGreaterThan(0.6);
+    expect(last.climb).toBeLessThan(-0.9);
+    expect(last.dive).toBeGreaterThan(0.9);
     // al levantarte, se acaba
-    expect(move(P, [0, REF - 0.3, 0], [0, REF, 0], 0.4).pop()!.diving).toBe(false);
+    expect(move(P, [0, LOW, 0], [0, REF, 0], 0.4, 0.5).pop()!.diving).toBe(false);
   });
   it('la sentadilla al máximo (la cabeza muy abajo, algo adelante) también es el picado: no se confunde con el burpee', () => {
     const P = mk();
     stand(P, 0.3);
-    const deep = move(P, [0, REF, 0], [0.05, 0.68, -0.18], 0.6, 1.5);
+    const deep = move(P, [0, REF, 0], [0.05, 0.68, -0.18], 0.6, STAND.diveAfter + 1);
     expect(deep[deep.length - 1].diving).toBe(true);
     expect(deep.some((o) => o.rocket)).toBe(false);
   });
@@ -132,8 +143,8 @@ describe('el vuelo de pie sobre el mapa', () => {
     expect(Math.abs(P.dx)).toBeLessThan(0.02);
     expect(o[o.length - 1].steer).toBe(0);
     const Q = mk();
-    const z = move(Q, [0, REF, 0], [0.35, REF - 0.2, 0], 0.5, 20);
-    expect(z[z.length - 1].steer).toBeGreaterThan(0.8);
+    const z = move(Q, [0, REF, 0], [0.38, REF - 0.2, 0], 0.5, 20);
+    expect(z[z.length - 1].steer).toBeGreaterThan(0.7);
   });
   it('sin mandar (antes de empezar o en el descanso), nada', () => {
     const P = mk();
@@ -156,8 +167,7 @@ describe('el vuelo del mapa con el mando de pie', () => {
       F.step(DT, { live: true, steer: o.steer, head: head[1], ref: REF, lean: 0, kick: false, ctl, jolt: o.jolt });
     }
   };
-  it('en la postura de esquiador, a la misma altura; de pie, subes; más abajo, bajas', () => {
-    const SKI = REF - STAND.ski;
+  it('en la postura de esquiador, a la misma altura; de pie, subes; agachado, bajas', () => {
     const alt = (y: number): number => {
       const F = new MapFlight(cityOf('madrid')!), P = mk();
       F.setGround(F.city.h);
@@ -165,9 +175,9 @@ describe('el vuelo del mapa con el mando de pie', () => {
       fly(F, P, 3, [0, y, 0]);
       return F.alt - a0;
     };
-    expect(Math.abs(alt(SKI))).toBeLessThan(2);
+    expect(Math.abs(alt(REF * STAND.ski))).toBeLessThan(2);
     expect(alt(REF)).toBeGreaterThan(15);
-    expect(alt(SKI - 0.08)).toBeLessThan(-5);
+    expect(alt(REF * 0.5)).toBeLessThan(-5);
   });
   it('la zancada lateral a la derecha vira a la derecha (el rumbo baja)', () => {
     const F = new MapFlight(cityOf('madrid')!), P = mk(), h0 = F.heading;
