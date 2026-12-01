@@ -103,3 +103,51 @@ describe('Flow con bastones', () => {
     expect(swing(Q, 1, 2.9, 0.8, 0.1, 1.3, 0.15)).toContain('hit');
   });
 });
+
+describe('Flow con bastones: acertar sin tener que ser exacto', () => {
+  // (el bastón barre de lado y sube `rise` m mientras barre; con `over`, su extremo de abajo pasa a esos m por encima del
+  // centro de la diana: solo la roza)
+  const sweep = (R: BatRun, over: number | null, rise: number): string[] => {
+    const evs: string[] = [], secs = 0.15, n = Math.round(secs / DT), t0 = 2.9, u0 = 0.1, u1 = 0.8;
+    for (let i = 0; i <= n; i++) {
+      const t = t0 + i * DT, u = u0 + ((u1 - u0) * i) / n, y = 1.3 - rise / 2 + (rise * i) / n;
+      const tc = t0 + (secs * (0.4 - u0)) / (u1 - u0), z = BAT.hitZ + (3 - tc) * BAT.speed;
+      const lo = over === null ? y - 0.35 : 1.3 + over;
+      const p: BatPose = { ok: true, bx: u, by: lo, bz: z, tx: u, ty: lo + 0.65, tz: z };
+      for (const e of R.step(t, DT, off(), p, 0, B.ref, B)) evs.push(e.k);
+    }
+    return evs;
+  };
+  it('vale darle con cualquier parte de la pelota (rozando su borde también)', () => {
+    const R = new BatRun();
+    R.load([note(3, 'orb', 1, 0.4, 1.3)]);
+    expect(sweep(R, BAT.r + 0.04, 0)).toContain('hit');
+    const far = new BatRun();
+    far.load([note(3, 'orb', 1, 0.4, 1.3)]);
+    expect(sweep(far, BAT.r + 0.2, 0)).not.toContain('hit'); // (lejos de ella, no)
+  });
+  it('la dirección, más o menos la del capirote: torcido unos 60°, vale', () => {
+    const R = new BatRun();
+    R.load([note(3, 'orb', 1, 0.4, 1.3)]);
+    expect(sweep(R, null, 0.7 * Math.tan(Math.PI / 3))).toContain('hit');
+  });
+  it('las pelotas, un 20 % más grandes que antes (de 32 a 38 cm; la fuerte, de 48 a 58)', () => {
+    expect(BAT.r).toBeCloseTo(0.19, 6);
+    expect(BAT.rPower).toBeCloseTo(0.29, 6);
+  });
+  it('el triángulo: basta con estar dentro un momento mientras pasa (no justo en un instante)', () => {
+    const R = new BatRun(), evs: string[] = [];
+    R.load([{ t: 2, k: 'tri', hand: 0, u: 0, y: 1.3, tri: 'squat', dx: 0, dy: 0 }]);
+    // (agachado solo un poco antes de que llegue a tus ojos; luego, de pie)
+    for (let t = 0; t < 3; t += DT) {
+      const z = BAT.hitZ + (2 - t) * BAT.speed, hy = z < 0.6 && z > 0.2 ? B.ref - 0.15 : B.ref;
+      for (const e of R.step(t, DT, off(), off(), 0, hy, B)) evs.push(e.k);
+    }
+    expect(evs).toContain('tri');
+  });
+  it('a tu medida: con los brazos más largos, las pelotas más abiertas', () => {
+    const big = batChart(0, 0.6, 12, 3, { ...B, arm: 1 }, rng(3)), small = batChart(0, 0.6, 12, 3, { ...B, arm: 0.7 }, rng(3));
+    const w = (C: BatNote[]) => Math.max(...C.filter((n) => n.k !== 'tri').map((n) => Math.abs(n.u)));
+    expect(w(big)).toBeGreaterThan(w(small));
+  });
+});

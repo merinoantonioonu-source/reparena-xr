@@ -26,6 +26,7 @@ import { head } from '../../../input/hand-model.js';
 import { haptic } from '../../../input/hand-system.js';
 import { FLY } from '../plat/fly.js';
 import { TrekSystem } from '../trek-system.js';
+import type { Runner } from '../plat/runner.js';
 import { thermalTexture } from '../thermal-tex.js';
 import { kitParts } from '../../../env/scenery.js';
 import { ROOF, RoofStop, type RoofEv } from './roof-stop.js';
@@ -34,6 +35,8 @@ import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
 import type { StandOut } from './stand-pilot.js';
 import { DETAIL, fallDist, farFactor, MEM, nearRelax, squeezeFar, squeezeNear, squeezeStep } from './map-detail.js';
 
+/** Lo que deja un volador por encima del tejado que tiene debajo (m; el dragón, que es largo, más). */
+const FOE_CLEAR = { foe: 3, boss: 8 };
 const DEG = Math.PI / 180, RE = 6371000;
 /** Lo más cerca que se pone el fondo de lo que se pinta (m: la ciudad entera; más alto, hasta el horizonte), cada cuánto se
  * mide lo que hay debajo, por delante y bajo los aros (s), lo que pueden ocupar los mapas en memoria (bytes) y el aviso. El
@@ -317,7 +320,7 @@ export class MapSystem extends createSystem({}) {
         MAPPILOT.speed = F.speed;
         MAPPILOT.scale = F.scale;
       } else if (R!.standMap) {
-        // de pie: cada sentadilla (o bajada de la zancada) es un aletazo, la zancada lateral vira, el salto es una subida
+        // de pie: la postura de esquiador vuela recto (levantarte sube, bajar baja), la zancada lateral vira, el salto es una subida
         // brusca, la sentadilla honda aguantada, el picado, la zancada adelante, una marcha y el burpee, el cohete
         // (y las paradas en azoteas: posado, el vuelo se para y toca la tanda)
         const live = T!.playing(), H = R!.env.head, RS = this.roof, rev = RS.step(dt, live, F, H.y, T!.calibRef, R!.standDeep), up = !RS.grounded;
@@ -378,6 +381,7 @@ export class MapSystem extends createSystem({}) {
         this.stepFruits(F, dt);
         // los voladores (los del vuelo de la Travesía, en la sala, a tu lado): su marco y, si te dan, frenas
         R!.ffMap(dt, F, T!.playing() && !this.roof.grounded);
+        this.foeFloors(R!, T!, F);
         if (R!.standMap) this.stepPad(F, dt);
         if (R!.ffHurt !== this.hurtSeen) {
           this.hurtSeen = R!.ffHurt;
@@ -818,6 +822,26 @@ export class MapSystem extends createSystem({}) {
     return this.hits[0].distance;
   }
 
+  /** Los voladores, sólidos con el mapa (pedido del usuario: «los edificios han de ser sólidos, de modo que los enemigos no
+   * pueden meterse dentro y atravesarlos»): de uno en uno (una consulta por fotograma), lo más alto que tiene debajo cada uno
+   * y, de ahí, lo más bajo que puede ir (por encima del tejado, con su margen; el dragón, más). */
+  private foeI = 0;
+  private foeFloors(R: Runner, T: TrekSystem, F: MapFlight): void {
+    const list = R.ffoes.foes, n = list.length;
+    for (let k = 0; k < n; k++) {
+      const Q = list[(this.foeI + k) % n];
+      if (Q.st === 'off' || Q.st === 'fall') continue;
+      this.foeI = (this.foeI + k + 1) % n;
+      const p = this.root.worldToLocal(T.ffRoom(Q.u, Q.a, Q.z, this.u3));
+      const top = this.topAt(p.x, p.z, F.alt);
+      if (Number.isNaN(top)) return;
+      const clear = Q.kind === 'boss' ? FOE_CLEAR.boss : FOE_CLEAR.foe;
+      Q.minA = Q.a + (top + clear - p.y);
+      return;
+    }
+  }
+  private readonly u3 = new Vector3();
+
   /** La altura de lo más alto que hay en (x, z), en el mapa (m: el suelo o el tejado), o NaN si aún no hay mapa ahí. Se mira
    * desde arriba del todo (por si un tejado te quedara encima). */
   private topAt(x: number, z: number, alt: number): number {
@@ -986,6 +1010,7 @@ export class MapSystem extends createSystem({}) {
   }
 
   /** De pie: lo que se nota de cada mando (vibración, un golpe de aire y, las primeras veces, dicho). */
+  private wasBraking = false;
   private standCues(F: MapFlight, o: StandOut, live: boolean): void {
     const S = this.toldStand;
     if (!live) {
@@ -993,13 +1018,15 @@ export class MapSystem extends createSystem({}) {
       this.wasDiving = false;
       return;
     }
-    if (o.flap) {
-      o.flap = false;
-      haptic('left', 0.35, 50);
-      haptic('right', 0.35, 50);
+    o.flap = false;
+    // (la zancada atrás: frenas; parado, se dice cómo arrancar)
+    if (o.braking && !this.wasBraking) {
+      haptic('left', 0.4, 80);
+      haptic('right', 0.4, 80);
       SND.whoosh(head.p, 'flyer');
-      if (S.flap++ < 2) HOOKS.say('¡Aletazo! Cada sentadilla, más arriba', '#3cf0c6', 1.4, false);
     }
+    if (o.braking && o.gear <= 0 && S.flap++ % 400 === 0) HOOKS.say('Parado · zancada adelante para arrancar', '#ffd166', 2.5, false);
+    this.wasBraking = o.braking;
     if (o.kick) {
       haptic('left', 0.7, 90);
       haptic('right', 0.7, 90);
@@ -1028,7 +1055,7 @@ export class MapSystem extends createSystem({}) {
     this.wasDiving = o.diving;
     // (para el diagnóstico: abajo de verdad y sin picado, por qué —lo que bajas, lo que pide y lo que te apartas—)
     const P = this.world.getSystem(TrekSystem)?.runner;
-    if (P && !o.diving && P.stand.down > 0.15) {
+    if (P && !o.diving && P.stand.down > 0.3) {
       this.lowT += 1 / 72;
       if (this.lowT > 1.5 && this.lowDiagT <= 0) {
         this.lowDiagT = 6;

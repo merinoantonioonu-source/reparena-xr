@@ -149,3 +149,16 @@ describe('el taichí a tu medida y para relajarse', () => {
     expect(held.map((m) => m.name)).toEqual(expect.arrayContaining(['Estirar hacia el cielo', 'Estiramiento lateral', 'Abrir el pecho']));
   });
 });
+
+describe('la medida al empezar cada ronda del Flow: solo los brazos en cruz', () => {
+  it('en cruz y quietos un segundo, ya está (sin el paso de los brazos arriba)', () => {
+    const C = new SpanCal(), L = { ok: true, u: -0.8, y: REF - 0.2 }, R = { ok: true, u: 0.8, y: REF - 0.2 };
+    C.reset(true);
+    let changed = false;
+    for (let t = 0; t < SPAN.still + 0.2 && !changed; t += DT) changed = C.update(DT, L, R, REF);
+    expect(changed).toBe(true);
+    expect(C.step).toBe('done');
+    expect(C.measured).toBe(true);
+    expect(C.span).toBeCloseTo(1.6 + 2 * SPAN.hand, 2);
+  });
+});

@@ -295,6 +295,10 @@ export class TrekSystem extends createSystem({}) {
     this.runner.ffShootAt(t.ffId, dmg, side === 'left' ? 0 : 1);
   }
 
+  /** Dónde está ahora el volador `F` (en la sala): para que no se meta en los edificios del mapa. */
+  ffRoom(u: number, a: number, z: number, out: Vector3): Vector3 {
+    return this.ffAt(u, a, z, out);
+  }
   /** Dónde va lo que está en `u`, `a`, `z` del marco de los voladores (en `ffSpace`). */
   private ffAt(u: number, a: number, z: number, out: Vector3): Vector3 {
     const R = this.runner;

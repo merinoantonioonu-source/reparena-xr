@@ -382,7 +382,10 @@ No las cambies sin preguntarle.
         delante, en curva, flotando 14 m por encima de lo que tengan debajo; se cogen pasando a través (sonido, chispas,
         vibración, puntos). Cada una llena la **energía** (el marcador la dice); llena, **turbo**: 8 s un 60 % más deprisa
         («¡TURBO!»). Invitan a bajar a ras de ciudad.
-      - **Voladores y el dragón** (D): los de la Travesía volando (abeja, murciélago y, tras derribar dos, el pulpo volador), con
+      - **Los edificios, sólidos para los enemigos** (pedido del usuario: «los enemigos no pueden meterse dentro y atravesarlos»):
+      cada volador mira lo que tiene debajo y, si es un edificio más alto, sube suave hasta pasarle por encima (3 m; el
+      dragón, 8).
+    - **Voladores y el dragón** (D): los de la Travesía volando (abeja, murciélago y, tras derribar dos, el pulpo volador), con
         «Volando: enemigos por tramo» (aquí, uno cada 60 s entre ese número: con 2, uno cada 30 s; como mucho dos a la vez; con
         0, ninguno); delante y algo por debajo, te siguen; se echan atrás, rugen y atacan, y **se esquivan virando, subiendo
         o picando** al verlos lanzarse. Tu rayo, levantando un brazo (como volando sobre el recorrido). Si te dan, frenas a la
@@ -392,15 +395,18 @@ No las cambies sin preguntarle.
     - **De pie: las piernas son el motor** (pedido del usuario: «el movimiento del cuerpo en sentadilla —normal y a los
       lados— y también zancada como mandos en el vuelo»; elegida la propuesta recomendada, con un cambio suyo: «la zancada
       lateral es lo que permite virar de forma natural a un lado y a otro, no virajes bruscos»): con «Sentadillas» o
-      «Zancada» y «De pie: volar sobre el mapa» (y la ciudad o el lugar de «Volando: sobre el mapa»). **Cada sentadilla (o
-      bajada de la zancada) es un aletazo: subes** unos 15-20 m (la perfecta, algo más); sin ellas, al segundo y medio
-      empiezas a planear bajando despacio (unos 3 m/s): una cada pocos segundos mantiene la altura. **La zancada lateral
+      «Zancada» y «De pie: volar sobre el mapa» (y la ciudad o el lugar de «Volando: sobre el mapa»). **La postura de
+      esquiador** (pedido del usuario: «la posición de esquiador —ligera sentadilla— sea la de avance normal, y que cuando el
+      usuario suba, suba en el vuelo, que cuando baje, baje»; sustituye a «cada sentadilla, un aletazo»): con una sentadilla
+      ligera (unos 12 cm por debajo de tu altura de pie) **vuelas recto**; **levantarte, subes** (de pie del todo, a tope);
+      **bajar más, bajas**, más deprisa cuanto más abajo. **La zancada lateral
       vira** hacia ese lado, tanto como te apartas (la cabeza: del todo a unos 40 cm; 6 cm no cuentan), aguantándola sigues
-      virando y al volver al centro te enderezas; su bajada no es un aletazo. En zancada, **inclinar el tronco a un lado**
-      (del todo a unos 22 cm). **El salto, una subida brusca** (unos 30 m); **la sentadilla honda aguantada** (medio segundo
-      abajo; pedido del usuario: «aunque baje el cuerpo al máximo, el vuelo no hace un picado»: la sentadilla al máximo se
-      tomaba por el burpee; ahora solo es burpee con la cabeza a menos de 55 cm del suelo), **el picado**, cada vez más deprisa (al levantarte, se acaba); **la zancada adelante** (en zancada, el tronco
-      adelante), **una marcha más** (se van perdiendo despacio, una cada 12 s, hasta la primera); y **el burpee, el cohete**
+      virando y al volver al centro te enderezas. En zancada, **inclinar el tronco a un lado**
+      (del todo a unos 22 cm). Lo que la zancada te baja la cabeza no cuenta como bajar. **El salto, una subida brusca** (unos
+      30 m); **la sentadilla honda aguantada** (un instante abajo; la sentadilla al máximo no se toma por el burpee: solo es
+      burpee con la cabeza a menos de 55 cm del suelo), **el picado**, cada vez más deprisa (al levantarte, se acaba); **la
+      zancada adelante** (en zancada, el tronco adelante), **una marcha más** (se van perdiendo despacio, una cada 12 s, hasta
+      la primera); **la zancada atrás, frenas hasta pararte** (parado, otra zancada adelante arranca); y **el burpee, el cohete**
       (unos 100 m de golpe y la marcha máxima). Cada repetición, además, **carga un rayo en cada mano, como en Combate: una
       sacudida hacia un volador lo lanza** (con su diana). Recolocarte un poco en la habitación se olvida solo (cerca del
       centro, el centro te sigue despacio); una zancada aguantada, no. De pie el horizonte no se ladea al virar (marea más):
@@ -412,7 +418,7 @@ No las cambies sin preguntarle.
       suelo, naranja, señala hacia él). Pasando por encima, cerca y bajo, **te posas** en él y el vuelo se para; toca una
       **tanda**, por turnos: **10 flexiones** (al suelo), **5 burpees** y **10 sentadillas con salto**, contadas en el aviso
       («3 de 10 flexiones»). Hecha, **el depósito se llena** y +300 puntos; **un salto, y despegas**. Sin combustible no te
-      caes: los aletazos suben la mitad. Si el helipuerto se queda muy atrás o tardas mucho, sale otro por delante.
+      caes: se sube la mitad de deprisa. Si el helipuerto se queda muy atrás o tardas mucho, sale otro por delante.
     Los créditos del mapa («Google», lo exigen) se ven hacia los pies, al mirar atrás. Solo en la Travesía (en Barras no sale). Sin clave o
     sin de dónde salir, la Travesía de siempre. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
   - En la dura, sin flexiones un rato vas perdiendo altura poco a poco (nunca te caes); en la suave, el vuelo la mantiene. La
@@ -533,6 +539,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   dos dianas bajas. **La base del triángulo, siempre paralela al suelo y en el centro** (pedido del usuario): en el de
   zancada, lo que se aparta a su lado es **la punta**. **Menos dianas** (pedido del usuario: «no deberían llegar tantísimas,
   son muy seguidas»): de dos a cuatro por compás según el rango, la fuerte y el triángulo como mucho uno cada tres compases.
+  **Acertar sin ser exacto** (pedido del usuario: «solo se acierta si el usuario golpea exactamente la pelota como se pide…
+  el requisito es que golpee cualquier parte de la pelota y que la trayectoria sea más o menos como indica el capirote»):
+  vale darle con cualquier parte del bastón a cualquier parte de la diana (y unos centímetros más), y la dirección, más o
+  menos (hasta 90° de desvío, medida con el gesto de las últimas décimas, no con un instante). **El triángulo**, en todo su
+  paso: basta con estar dentro un momento mientras pasa (bajando algo menos que antes).
   Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
   (al fallar el triángulo se dice cómo: «¡Agáchate al triángulo!»). Más denso con el rango.
 - **Las dianas, realistas** (pedido del usuario: «como las de FitXR o Supernatural, la que veas mejor, pero que sean
@@ -540,7 +551,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   encendido, el brillo del sol, el reflejo del cielo y un halo. Con su propio sombreado (no el de cómic, que las aplanaba), y
   los bastones y los triángulos también.
   - **La gota con capirote** (elegida por el usuario de los modelos, con su captura: «una bola con un capirote que indica la
-    dirección del golpe… semitransparente y con su relieve»): la bola, un 20 % más grande (de 32 cm; la fuerte, de 48), con
+    dirección del golpe… semitransparente y con su relieve»): la bola, más grande (un 20 %, y luego otro 20 %, pedido del usuario: 38 cm; la fuerte, 58), con
     **su capirote de cristal escarchado semitransparente, con nervios en relieve**, que sale de encima de su ecuador hasta la
     punta, y una franja de luz donde empieza. **Se golpea hacia la punta** (elegido por el usuario): el bastón tiene que ir
     hacia donde apunta (más o menos: vale hasta unos 70° de desvío); hacia otro lado no la rompe y, las primeras veces, se
@@ -560,13 +571,15 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   cielo, el lateral y abrir el pecho); el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima la
   mayor parte; en los bajos, además, **bajando con las piernas**. Una mano que las gafas no ven se da por buena. «Flow:
   taichí con piernas» (de serie, sí) quita las figuras de piernas.
+  - **Los brazos en cruz una vez por sesión, en los dos modos** (pedido del usuario: «no veo que se pida calibrar en
+    ninguno de los dos modos»; elegido «vale con brazos en cruz», y luego «no será en cada ronda, sino en cada sesión»): en la
+    primera ronda de cada vez que entras en las gafas, el panel pide **«Brazos en cruz y quieto»** y, quieto un segundo, vibra
+    y empieza; las rondas siguientes empiezan ya con esa medida. Con tu envergadura, las dianas de los bastones se abren a tu alcance (con brazos largos, más
+    abiertas) y las cintas del taichí, a tu medida. Si las gafas no ven las manos en 9 s, sigue con lo de la última vez.
   - **A tu medida** (pedido del usuario: «una calibración inicial de la envergadura de brazos para saber cuánto tienen que
-    abrirse los raíles»): antes de la primera oleada, **«Abre los brazos en cruz y quédate quieto»** (de mano a mano, tu
-    envergadura) y **«Ahora los brazos arriba»** (hasta dónde llegas); cada uno, quieto algo más de un segundo, con una
-    vibración al tomarlo. Las cintas se abren a lo que da tu brazo (sin estirarlo del todo) y lo de encima de la cabeza llega
-    hasta tus manos arriba. **Solo la primera vez** (pedido del usuario: «el flujo tarda muchísimo en empezar»): se recuerda y,
-    desde entonces, las cintas vienen hacia ti en cuanto empieza el ejercicio; si las gafas no ven las manos en 9 s, sigue con
-    tu altura.
+    abrirse los raíles»): con los brazos en cruz de cada ronda (de mano a mano, tu envergadura), las cintas se abren a lo que
+    da tu brazo (sin estirarlo del todo); lo de encima de la cabeza llega hasta donde llegan tus manos arriba (de tu altura o
+    de lo que se midió antes).
   - **Para relajarse** (pedido del usuario: «la idea en taichí será relajarse, estirar y respirar, soltar músculo»): **tranquilo**
     (un paso de unos 2,6 s: 2, 4 u 8 pulsos, los que más se acerquen); **los estiramientos se
     aguantan** (la postura se queda quieta un paso: la cinta va recta); **la respiración, marcada**: al empezar cada paso,
