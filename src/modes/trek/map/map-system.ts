@@ -47,6 +47,12 @@ const GROUND_T = 0.4, AHEAD_T = 0.25, RING_T = 0.5, WAIT = 20, MB = 1e6;
  * se pedían miles de trozos, la cola nunca se vaciaba (más de 1.000 esperando siempre) y el juego iba a 17 imágenes por
  * segundo, con lo de cerca borroso. */
 const FAR_K = 30, FAR_MIN = 6000, HAZE = 1.5;
+/** …y como mucho `FAR_MAX` m (con el vídeo y el registro del usuario: muy alto, se veía y se pedía mapa hasta 186 km y el
+ * juego iba a 4-8 imágenes por segundo). */
+const FAR_MAX = 40000;
+/** La nitidez solo se cambia cuando lo pedido se aleja más de este tanto de lo puesto (veces): retocarla un poco cada medio
+ * segundo hacía que los trozos cambiaran de detalle una y otra vez (los edificios parpadeaban, vídeo del usuario). */
+const DETAIL_STEP = 1.3;
 /** La nitidez (`map-detail.ts`): lo de cerca, la del ajuste desde el primer momento; lo lejano, con menos detalle. Lo que
  * tardan en asentarse sus cambios (s) y los trabajos de procesar trozos a la vez (la cola arranca como mucho estos en cada
  * imagen: con 4 y a 22 imágenes por segundo, había siempre más de 200 trozos ya bajados esperando su turno). */
@@ -133,6 +139,10 @@ export class MapSystem extends createSystem({}) {
   private fogWas: { color: number; density: number } | null = null;
   private readonly hazeC = new Color();
   private errK = 1;
+  /** La nitidez puesta en la librería (cerca, lejos y la distancia del cambio): solo se toca a saltos (`DETAIL_STEP`). */
+  private setNear = 0;
+  private setFar = 0;
+  private setFall = 0;
   /** Cuánto más error admite lo lejano que lo cercano (suavizado). */
   private farK: number = DETAIL.far;
   /** El apretón por la memoria (0-2: map-detail.ts), lo que hay en uso (MB) y cuánto lleva llena. */
@@ -152,6 +162,10 @@ export class MapSystem extends createSystem({}) {
   private padG: Group | null = null;
   private padMeasT = 0;
   private joltNext = 0;
+  /** La brújula del suelo del vuelo de pie (pedido del usuario: «marcar levemente en el suelo cuál es la ubicación correcta y
+   * cuáles la izquierda, derecha, adelante y atrás»): tu sitio, lo que hace cada lado y un punto donde estás tú. */
+  private compass: Group | null = null;
+  private compassDot: Mesh | null = null;
   private lastSetSaid = -1;
   private readonly axR = new Vector3();
   /** La foveación de antes de volar sobre el mapa (−1: sin tocar). */
@@ -328,7 +342,7 @@ export class MapSystem extends createSystem({}) {
           R!.stand.quiet();
           this.joltNext = 1.5;
         }
-        const o = R!.stand.step(dt, H.x, H.y, H.z, live && up, R!.lunge, R!.standDeep);
+        const o = R!.stand.step(dt, H.x, H.y, H.z, live && up, R!.lunge, R!.standDeep, H.yaw);
         const C = this.sctl;
         C.climb = o.climb;
         C.gear = o.gear;
@@ -348,6 +362,7 @@ export class MapSystem extends createSystem({}) {
         R!.mapFlown = F.flown;
         this.standCues(F, o, live && up);
         this.roofCues(RS, rev);
+        this.stepCompass(R!, live || R!.coaching);
       } else {
         const G = R!.glider, L = R!.handLine;
         I.ctl = null;
@@ -553,7 +568,7 @@ export class MapSystem extends createSystem({}) {
     MAPVIEW.alt = F.agl;
     // lo lejos que se pinta (y se pide mapa): unas 30 veces tu altura y, como mucho, el horizonte, con calima al fondo (a
     // saltos: no en cada fotograma)
-    const h = Math.max(0, F.agl), far = Math.min(Math.max(FAR_MIN, FAR_K * h), 1.2 * Math.sqrt(2 * RE * h + h * h) + 2000), wc = this.world.camera as PerspectiveCamera;
+    const h = Math.max(0, F.agl), far = Math.min(Math.max(FAR_MIN, FAR_K * h), 1.2 * Math.sqrt(2 * RE * h + h * h) + 2000, FAR_MAX), wc = this.world.camera as PerspectiveCamera;
     const fog = (this.world.scene as unknown as { fog: { color: Color; density: number } | null }).fog;
     if (far > this.farNow * 1.2 || far < this.farNow / 1.4) {
       this.farNow = far;
@@ -634,7 +649,7 @@ export class MapSystem extends createSystem({}) {
       tiles.parseQueue.maxJobs = PARSE_JOBS;
       tiles.addEventListener('load-root-tileset', () => {
         // la nitidez: la que elijas (lo de Google pone la suya al recibir el índice)
-        this.applyDetail(tiles, this.flight?.agl ?? MAP.alt0);
+        this.applyDetail(tiles, this.flight?.agl ?? MAP.alt0, true);
         this.log('índice del mapa recibido');
       });
       tiles.addEventListener('tile-download-start', () => {
@@ -676,6 +691,7 @@ export class MapSystem extends createSystem({}) {
       this.loaded = this.asked = false;
     }
     this.errK = 1;
+    this.setNear = this.setFar = this.setFall = 0;
     this.farK = DETAIL.far;
     this.got = 0;
     this.squeeze = this.usedMB = this.fullT = this.sqN = this.sqT = 0;
@@ -741,6 +757,63 @@ export class MapSystem extends createSystem({}) {
     return H;
   }
 
+  /** La brújula del suelo (de pie): tu sitio en el centro, MARCHA delante, FRENO detrás y VIRA a cada lado, girada hacia tu
+   * frente de ahora (te sigue al girarte: stand-pilot.ts), y un punto donde está tu cabeza (verde en tu sitio). */
+  private stepCompass(R: Runner, show: boolean): void {
+    if (!this.compass) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 512;
+      const g = c.getContext('2d')!, C = 256, px = 256 / 0.6; // (el lienzo, 1,2 m de lado)
+      g.lineWidth = 6;
+      g.strokeStyle = 'rgba(60,240,198,0.9)';
+      g.beginPath();
+      g.arc(C, C, 0.13 * px, 0, Math.PI * 2); // (tu sitio: la zona sin mando)
+      g.stroke();
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(255,255,255,0.45)';
+      g.beginPath();
+      g.arc(C, C, 0.42 * px, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      g.font = 'bold 34px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const lab = (t: string, x: number, y: number, rot: number, col: string): void => {
+        g.save();
+        g.translate(x, y);
+        g.rotate(rot);
+        g.fillStyle = col;
+        g.fillText(t, 0, 0);
+        g.restore();
+      };
+      lab('▲ MARCHA', C, C - 0.3 * px, 0, '#c8ff3a');
+      lab('FRENO ▼', C, C + 0.3 * px, 0, '#ffb04a');
+      lab('◄ VIRA', C - 0.29 * px, C, -Math.PI / 2, '#7fd4ff');
+      lab('VIRA ►', C + 0.29 * px, C, Math.PI / 2, '#7fd4ff');
+      const tex = new CanvasTexture(c);
+      const plane = new Mesh(new PlaneGeometry(1.2, 1.2), new MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, fog: false }));
+      plane.rotation.x = -Math.PI / 2;
+      plane.userData.noInk = true;
+      plane.renderOrder = 7;
+      this.compass = new Group();
+      this.compass.add(plane);
+      this.compassDot = new Mesh(new CircleGeometry(0.035, 20).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x3cf0c6, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false }));
+      this.compassDot.userData.noInk = true;
+      this.compassDot.renderOrder = 8;
+      // (en el mundo, donde está tu cabeza: no en el grupo de la sala, que va contigo)
+      const G = new Group();
+      G.add(this.compass, this.compassDot);
+      this.world.createTransformEntity(G);
+    }
+    const S = R.stand, on = show && R.standMap;
+    this.compass.visible = this.compassDot!.visible = on;
+    if (!on) return;
+    this.compass.position.set(S.cx, 0.01, S.cz);
+    this.compass.rotation.y = Math.atan2(-S.dirX, -S.dirZ);
+    this.compassDot!.position.set(head.p.x, 0.015, head.p.z);
+    (this.compassDot!.material as MeshBasicMaterial).color.setHex(S.home ? 0x3cf0c6 : 0xffb04a);
+  }
+
   private end(): void {
     this.active = false;
     MAPVIEW.on = false;
@@ -750,6 +823,7 @@ export class MapSystem extends createSystem({}) {
       this.fovWas = -1;
     }
     this.root.visible = this.room.visible = false;
+    if (this.compass) this.compass.visible = this.compassDot!.visible = false;
     if (this.pad) this.pad.visible = this.padWas;
     const fog = (this.world.scene as unknown as { fog: { color: Color; density: number } | null }).fog;
     if (fog && this.fogWas) {
@@ -785,11 +859,19 @@ export class MapSystem extends createSystem({}) {
   }
 
   /** Pone en la librería la nitidez de cerca (el ajuste) y la de lejos (su `errorFalloff`: menos detalle con la distancia). */
-  private applyDetail(tiles: TilesRenderer, agl: number): void {
+  private applyDetail(tiles: TilesRenderer, agl: number, force = false): void {
     const near = (num('flyMapSharp') || 8) * DETAIL.errK * this.errK * squeezeNear(this.squeeze), T = tiles as unknown as { errorFalloff: number; errorFalloffDensity: number };
+    const far = near * (this.farK - 1), fall = fallDist(agl);
+    // (a saltos y con margen: lo que se pide se mueve un poco todo el rato —la velocidad, la altura, la cola— y cada retoque
+    // cambiaba el detalle de los trozos del borde, que parpadeaban)
+    const off = (a: number, b: number): boolean => !(b > 0) || Math.max(a / b, b / a) > DETAIL_STEP;
+    if (!force && !off(near, this.setNear) && !off(Math.max(1, far), Math.max(1, this.setFar)) && !off(fall, this.setFall)) return;
+    this.setNear = near;
+    this.setFar = far;
+    this.setFall = fall;
     tiles.errorTarget = near;
-    T.errorFalloff = near * (this.farK - 1);
-    T.errorFalloffDensity = 1 / fallDist(agl);
+    T.errorFalloff = far;
+    T.errorFalloffDensity = 1 / fall;
   }
 
   /** Cómo va la carga: la raíz (0 sin pedir, 2 bajando, 4 recibida, −1 fallida), los trozos en cada paso, lo que ocupan en

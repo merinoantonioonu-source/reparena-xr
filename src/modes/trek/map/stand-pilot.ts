@@ -51,9 +51,12 @@ export const STAND = {
   /** El burpee: por debajo de esto, echado (m sobre el suelo); de pie otra vez (a menos de `upTol` m de tu altura de pie) en
    * menos de `burpeeT` s; el cohete: lo que sube (× la subida brusca). */
   lowY: 0.55, upTol: 0.15, burpeeT: 8, rocket: 3.3,
-  /** El centro sigue despacio a la cabeza cuando estás cerca de él (s: recolocarte en la habitación se olvida solo; una
-   * zancada aguantada, no) y cuánto es «cerca» (m). */
-  centerTau: 8, centerNear: 0.1, fwdTau: 6,
+  /** El centro y el frente te siguen (pedido del usuario: «es probable que el usuario gire levemente durante el juego… cuando
+   * se ha desplazado ya no controla el vuelo, porque es incapaz de llevar su cuerpo al punto de partida exacto»): en tu sitio
+   * (sin zancada: dentro de la zona muerta de lado y a menos de la mitad de la zancada adelante o atrás) y quieto, el centro te
+   * sigue en `centerTau` s y el frente, hacia donde miras, en `yawTau` s (si no miras a más de `yawMax` rad de él); y quieto fuera
+   * de tu sitio más de `driftAfter` s (desplazado sin darte cuenta), el centro te sigue más despacio (`driftTau` s). */
+  centerTau: 2.5, yawTau: 4, yawMax: 1, driftAfter: 8, driftTau: 6, fwdTau: 6,
 } as const;
 
 /** Los números del vuelo de pie de cada jugador (de serie, `STAND`; los mide el asistente de calibración, stand-cal.ts). */
@@ -99,6 +102,13 @@ export class StandPilot {
   private diveK = 0;
   private lastY = NaN;
   private vy = 0;
+  /** La cabeza en horizontal el fotograma anterior, lo deprisa que va (m/s) y lo que lleva quieta fuera de tu sitio (s). */
+  private lastX = NaN;
+  private lastZ = NaN;
+  private vh = 0;
+  private stillT = 0;
+  /** ¿En tu sitio (sin zancada) este fotograma? */
+  home = true;
   private jumpCd = 0;
   private fwdArmed = true;
   private lowT = -1;
@@ -122,7 +132,9 @@ export class StandPilot {
     this.diveK = this.deepT = this.vy = this.jumpCd = 0;
     this.pose = this.want = 'ski';
     this.wantT = this.climbK = this.steerK = 0;
-    this.lastY = NaN;
+    this.lastY = this.lastX = this.lastZ = NaN;
+    this.vh = this.stillT = 0;
+    this.home = true;
     this.fwdArmed = true;
     this.lowT = -1;
     this.gear = STAND.gear0;
@@ -143,6 +155,19 @@ export class StandPilot {
   get standY(): number {
     return this.ref;
   }
+  /** El centro (m, en la sala) y el frente (unitario): para la brújula del suelo. */
+  get cx(): number {
+    return this.x0;
+  }
+  get cz(): number {
+    return this.z0;
+  }
+  get dirX(): number {
+    return this.fx;
+  }
+  get dirZ(): number {
+    return this.fz;
+  }
 
   /** Posado (en una azotea): sin picado guardado para cuando despegues. */
   quiet(): void {
@@ -158,7 +183,7 @@ export class StandPilot {
 
   /** Un fotograma: la cabeza (m, en la sala), si mandas (jugando) y si es la zancada (una pierna delante); `deep`, lo que baja
    * la sentadilla honda (m). */
-  step(dt: number, hx: number, hy: number, hz: number, live: boolean, lunge: boolean, _deep: number): StandOut {
+  step(dt: number, hx: number, hy: number, hz: number, live: boolean, lunge: boolean, _deep: number, yaw = NaN): StandOut {
     const O = this.out, K = this.k;
     O.jolt = 0;
     O.kick = O.rocket = false;
@@ -174,11 +199,28 @@ export class StandPilot {
     this.dx = px * rx + pz * rz;
     const ahead = px * this.fx + pz * this.fz;
     this.down = Math.max(0, this.ref - hy);
-    // (recolocarte en la habitación se olvida solo: cerca del centro, el centro te sigue despacio)
-    if (Math.abs(this.dx) < K.centerNear && Math.abs(ahead - (lunge ? this.fwd0 : 0)) < K.centerNear && this.lowT < 0) {
-      const k = Math.min(1, dt / K.centerTau);
+    // el centro y el frente te siguen: en tu sitio, enseguida (recolocarte o girarte un poco se olvida solo); quieto fuera de
+    // él un rato, despacio (te has desplazado sin darte cuenta); una zancada no se olvida mientras la haces
+    if (!Number.isNaN(this.lastX) && dt > 0) this.vh += (Math.hypot(hx - this.lastX, hz - this.lastZ) / dt - this.vh) * Math.min(1, dt / 0.15);
+    this.lastX = hx;
+    this.lastZ = hz;
+    const az = ahead - (lunge ? this.fwd0 : 0), fwdN = lunge ? K.fwdLunge : K.fwdNeed;
+    this.home = this.lowT < 0 && Math.abs(this.dx) < (lunge ? K.lungeDead : K.sideDead) && az < fwdN * 0.5 && az > -K.backNeed * 0.5;
+    this.stillT = !this.home && this.lowT < 0 && this.vh < 0.06 ? this.stillT + dt : 0;
+    const follow = this.home && this.vh < 0.08 ? K.centerTau : this.stillT > K.driftAfter ? K.driftTau : 0;
+    if (follow > 0) {
+      const k = Math.min(1, dt / follow);
       this.x0 += px * k;
       this.z0 += pz * k;
+    }
+    if (this.home && Number.isFinite(yaw)) {
+      // (el frente, hacia donde miras: girarte poco a poco no tuerce las zancadas)
+      const tx = Math.sin(yaw), tz = -Math.cos(yaw), d = Math.atan2(this.fx * tz - this.fz * tx, this.fx * tx + this.fz * tz);
+      if (Math.abs(d) < K.yawMax) {
+        const a = d * Math.min(1, dt / K.yawTau), c = Math.cos(a), sn = Math.sin(a), nx = this.fx * c - this.fz * sn, nz = this.fx * sn + this.fz * c;
+        this.fx = nx;
+        this.fz = nz;
+      }
     }
     if (lunge) this.fwd0 += (ahead - this.fwd0) * Math.min(1, dt / K.fwdTau);
     this.dz = ahead - (lunge ? this.fwd0 : 0);

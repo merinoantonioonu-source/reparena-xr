@@ -541,7 +541,7 @@ describe('el asistente de calibración del vuelo en plancha', () => {
       s.r.coachAnswer('skip');
     }
     // el vuelo de prueba: con lo medido puesto («Vuelo: recorrido de lado», 9)
-    expect(s.until(() => s.of('coachAsk').some((e) => e.title === 'Vuelo de prueba'), 72 * 3)).toBe(true);
+    expect(s.until(() => s.of('coachAsk').some((e) => e.title.startsWith('Vuelo de prueba')), 72 * 3)).toBe(true);
     expect(s.r.calTesting).toBe(true);
     expect(s.of('set').some((e) => e.key === 'flySide' && e.val === 9)).toBe(true);
     s.r.coachAnswer('done');
@@ -606,7 +606,7 @@ describe('el asistente de calibración del vuelo en plancha', () => {
     s.r.flyBody.set(-0.6, 0);
     s.until(() => false, 72 * 2);
     expect(Math.abs(s.r.flyBody.side)).toBeLessThan(0.01);
-    expect(s.of('note').length).toBe(1);
+    expect(s.of('note').filter((e) => e.text.startsWith('vuelo: centro vuelto a poner')).length).toBe(1);
   });
 it('antes de empezar (ya pasado el asistente), en el suelo; al empezar, despega hasta la altura de vuelo', () => {
     const s = new Sim({ pushDepth: 13, trekFly: 1 });

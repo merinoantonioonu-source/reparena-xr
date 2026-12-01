@@ -286,6 +286,14 @@ No las cambies sin preguntarle.
       más que tu retroceso para coger impulso). Las teclas, en el suelo delante de las manos.
     - **De pie**: de esquiador y agachado, aguantando (las posturas se separan a medio camino entre lo que haces), la zancada
       lateral a cada lado (en zancada, el tronco), adelante y atrás, y el salto. Las teclas, delante del pecho, al alcance.
+      **Cada paso dice de qué postura se parte y a cuál se va** (pedido del usuario: «el juego parte de la idea de que el
+      usuario está SIEMPRE en la posición de esquiador»): «De esquiador → zancada lateral a la derecha → vuelve a esquiador»,
+      «De pie y derecho → salta → vuelve a quedarte de pie». **Cada vez cuenta al volver a la postura de partida** (tomada
+      donde estés quieto un momento; el salto, sobre tu altura de pie): pasar de pie a esquiador no cuenta como un salto (con
+      un solo salto se daba por hecho el paso de dos).
+    - **El vuelo de prueba, con su lista** (pedido del usuario: «el vuelo de prueba no tiene nada»): el panel lista cada mando
+      (subir, bajar, virar, marcha, frenar, subida brusca; en plancha, de lado, subir, bajar, la explosiva, la marcha y frenar)
+      y lo marca con ✓ al hacerlo, con un aviso y un sonido; con todos, «¡Todo probado!» y «Ya está».
     - **En el parapente**: tres remos normales y dos explosivos (explosivo, entre medias), tirar más de cada brazo, aguantar
       arriba y, en el combate, dejarse caer de golpe. Las teclas, entre las manos que agarran las paralelas, de cara a ti.
   - **Los retos, a la medida de los gestos**: el tiempo antes de cada uno es el de su gesto (la grieta, 4 s; el puente y el
@@ -388,6 +396,9 @@ No las cambies sin preguntarle.
       memoria del mapa se llenaba a los 18 s y desde ahí no se cargaba ni un trozo más): la memoria del mapa no se llena
       nunca; si la ciudad pide más de la que hay, el detalle se afloja solo, primero lo lejano y, si no basta, lo de cerca,
       y vuelve poco a poco cuando hay sitio. **La nitidez se cambia en plena partida** (desde la pausa) y se nota al momento.
+      **Sin parpadeos** (vídeo del usuario: muy alto, los edificios parpadeaban): la nitidez solo cambia a saltos claros (no
+      un poco cada medio segundo, que hacía que los trozos del borde cambiaran de detalle una y otra vez), y se ve y se pide
+      mapa como mucho a 40 km (muy alto se pedía hasta 186 km y el juego iba a 4-8 imágenes por segundo).
     - **Desde cualquier lugar del mundo** (elegido por el usuario: «1 y 2»; «¿por qué hay que limitar a ciudades concretas?»):
       en «Volando: sobre el mapa», además de las cuatro ciudades, **«Tu lugar»** (unas coordenadas o un enlace largo de Google
       Maps pegados en la página, en «Volar sobre el mapa» → «Tu lugar»; viaja con la sincronización) y **«Donde lo dejaste»**
@@ -433,8 +444,15 @@ No las cambies sin preguntarle.
       zancada adelante** (en zancada, el tronco adelante), **una marcha más** (se van perdiendo despacio, una cada 12 s, hasta
       la primera; la cabeza, 30 cm adelante); **la zancada atrás** (25 cm atrás), **frenas hasta pararte** (parado, otra zancada adelante arranca); y **el burpee, el cohete**
       (unos 100 m de golpe y la marcha máxima). Cada repetición, además, **carga un rayo en cada mano, como en Combate: una
-      sacudida hacia un volador lo lanza** (con su diana). Recolocarte un poco en la habitación se olvida solo (cerca del
-      centro, el centro te sigue despacio); una zancada aguantada, no. De pie el horizonte no se ladea al virar (marea más):
+      sacudida hacia un volador lo lanza** (con su diana). **Tu sitio y tu frente te siguen** (pedido del usuario: «es probable
+      que el usuario gire levemente durante el juego… cuando se ha desplazado ya no controla el vuelo, porque es incapaz de
+      llevar su cuerpo al punto de partida exacto»): quieto en tu sitio (sin zancada), el centro te sigue en un par de
+      segundos y el frente gira poco a poco hacia donde miras, así que las zancadas son siempre a tu lado y hacia tu frente de
+      ahora; y si te quedas quieto fuera de tu sitio un rato (unos 8 s: desplazado sin darte cuenta), el centro también te
+      sigue, despacio (una zancada lateral aguantada más de eso se va suavizando). **La brújula del suelo** (la propuesta del
+      usuario): a tus pies, tenue, tu sitio (un círculo turquesa), «MARCHA» delante, «FRENO» detrás y «VIRA» a cada lado,
+      girada hacia tu frente, y un punto donde estás tú (turquesa en tu sitio; naranja fuera). **Sin «¡Baja más!»**: volando
+      de pie, las posturas son sentadillas a medias a propósito y el juego no corrige la sentadilla. De pie el horizonte no se ladea al virar (marea más):
       «De pie: ladearse al virar», apagado de serie. Con todo lo demás del vuelo libre (aros, frutas, voladores y el dragón).
       La chuleta, «VOLAR DE PIE». *En pruebas*.
       **Las paradas en azoteas** (de la misma propuesta): el **combustible** se gasta volando (lleno, unos 4 minutos; el
@@ -1139,7 +1157,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   resumen de los movimientos, o en la caricatura, que ahora es demasiado genérica»): en la Travesía volando (sobre el
   recorrido o sobre el mapa) y en el parapente (sobre el mapa o el combate en el cielo), en el sitio de la caricatura (junto
   al menú principal y mientras te preparas) sale una tarjeta con cada gesto y lo que hace («Escórate a un lado → vas a ese
-  lado», «Remo explosivo → subida brusca»…), con los de esa forma de jugar.
+  lado», «Remo explosivo → subida brusca»…), con los de esa forma de jugar. **Hasta que pulses «Aceptar»** (pedido del
+  usuario: «no da tiempo a leerlo»): antes de la primera oleada, la chuleta sale además en un panel a mano con su botón
+  «Aceptar» (en plancha, en el suelo delante de las manos; de pie, delante del pecho; en el parapente, antes de colgarte), y
+  la cuenta atrás (o colgarte, en el parapente) espera a que la aceptes.
 - Cuentas de vida (opción A elegida; `LIFE`, `src/70_game.js`): encima de cada enemigo, desde que sale, una fila de bolitas
   doradas de cara al jugador, una por disparo normal; las que pierde **desaparecen** (no se quedan huecas) y las demás se
   juntan; los que aguantan más de 8, bolitas grandes de 5. Sustituyen a la barra de vida. Un solo dibujo (puntos).

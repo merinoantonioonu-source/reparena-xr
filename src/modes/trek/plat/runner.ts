@@ -312,6 +312,10 @@ export class Runner {
   private readonly plankSig: PlankSig = { side: 0, down: 0, vy: 0, back: 0, fwdV: 0 };
   private readonly standSig: StandSig = { dx: 0, dz: 0, r: 1, up: 0, vy: 0 };
   private calBrk = false;
+  /** El vuelo de prueba: cada mando por probar y si ya se ha hecho (pedido del usuario: «el vuelo de prueba no tiene nada»:
+   * ahora pide cada mando y lo marca con ✓ al hacerlo). */
+  private readonly testMarks: { k: string; label: string; done: boolean }[] = [];
+  private testAt: 'low' | 'near' = 'low';
   /** Volando sobre el mapa de una ciudad (src/modes/trek/map/): sin retos del recorrido ni aterrizajes (lo pone TrekSystem). */
   mapMode = false;
   /** Sobre el mapa, lo volado (m: lo pone MapSystem; el recorrido de la Travesía no avanza). */
@@ -552,12 +556,64 @@ export class Runner {
       e = this.standCoach.update(dt, G);
     } else e = this.coach.update(dt, this.plankSig);
     if (e) this.calEv(e, kind);
-    // (en el vuelo de prueba sobre el recorrido, lo que se nota y no se ve —el mundo espera—: dicho)
-    if (kind === 'plank' && C.testing && !this.mapMode) {
-      if (this.handLine.kick) this.cheer('¡Impulso! Una marcha más', COL_OK, 1);
-      if (this.glider.braking && !this.calBrk) this.cheer('Frenas', COL_ASK, 1);
-      this.calBrk = this.glider.braking;
+    // el vuelo de prueba: cada mando que haces, marcado
+    if (C.testing) {
+      if (kind === 'stand') {
+        const o = this.stand.out;
+        if (o.climb > 0.5) this.testMark('up');
+        if (o.climb < -0.4) this.testMark('down');
+        if (Math.abs(o.steer) > 0.5) this.testMark('turn');
+        if (o.kick) this.testMark('gear');
+        if (o.braking) this.testMark('brake');
+        if (o.jolt > 0) this.testMark('jump');
+      } else {
+        const G = this.glider, I = this.flyIn;
+        if (Math.abs(G.vU) > 1) this.testMark('side');
+        if (I.down < I.depth * 0.25) this.testMark('up');
+        if (I.down > I.depth * 0.75) this.testMark('down');
+        if (this.moves.takeoff) this.testMark('pop');
+        if (this.handLine.kick) this.testMark('gear');
+        if (G.braking && !this.calBrk) this.testMark('brake');
+        this.calBrk = G.braking;
+      }
     }
+  }
+
+  /** El vuelo de prueba: la lista de mandos por probar (en el panel, con «Ya está»). */
+  private testOpen(kind: 'plank' | 'stand', at: 'low' | 'near'): void {
+    const M = this.testMarks, L = this.lunge;
+    M.length = 0;
+    const add = (k: string, label: string): void => void M.push({ k, label, done: false });
+    if (kind === 'stand') {
+      add('up', 'Subir (de pie)');
+      add('down', 'Bajar (agachado)');
+      add('turn', L ? 'Virar (tronco a un lado)' : 'Virar (zancada lateral)');
+      add('gear', L ? 'Marcha (tronco adelante)' : 'Marcha (zancada adelante)');
+      if (!L) add('brake', 'Frenar (zancada atrás)');
+      add('jump', 'Subida brusca (salto)');
+    } else {
+      add('side', 'De lado (escórate)');
+      add('up', 'Subir (brazos estirados)');
+      add('down', 'Bajar (pecho abajo)');
+      add('pop', 'Subida brusca (explosiva)');
+      add('gear', 'Marcha (impulso adelante)');
+      add('brake', 'Frenar (cabeza atrás)');
+    }
+    this.testAt = at;
+    this.testShow();
+  }
+  private testShow(): void {
+    const M = this.testMarks, left = M.filter((m) => !m.done).length;
+    const text = M.map((m) => `${m.done ? '✓' : '·'} ${m.label}`).join('   ');
+    this.ev.push({ t: 'coachAsk', title: left ? `Vuelo de prueba · prueba cada mando (faltan ${left})` : '¡Todo probado! · «Ya está»', text, keys: ['done'], at: this.testAt });
+  }
+  private testMark(k: string): void {
+    const m = this.testMarks.find((x) => x.k === k);
+    if (!m || m.done) return;
+    m.done = true;
+    this.cheer(`✓ ${m.label}`, COL_OK, 1.2);
+    this.snd('perfect', null);
+    this.testShow();
   }
 
   private calBegin(kind: 'plank' | 'stand'): void {
@@ -577,6 +633,7 @@ export class Runner {
     this.ev.push({ t: 'store', key: MOVE_CAL, val: { ...d, seen: { ...d.seen, [kind]: true } } });
     if (this.env.s('flyPractice') > 0) this.ev.push({ t: 'set', key: 'flyPractice', val: 0 });
     this.cheer('Calibrar los mandos', COL_ASK, 3);
+    this.ev.push({ t: 'note', text: `asistente de calibración: empieza (${kind === 'plank' ? 'en plancha' : 'de pie'})` });
   }
 
   /** Lo que dice el asistente: cada paso en el aviso breve, lo contado en el marcador y la pregunta en sus teclas (TrekSystem:
@@ -595,8 +652,8 @@ export class Runner {
       // (lo medido, ya en el vuelo, para probarlo: los ajustes también)
       this.applyCal();
       if (kind === 'plank') for (const k in this.plankD.set) this.ev.push({ t: 'set', key: k, val: this.plankD.set[k] });
-      this.ev.push({ t: 'coachAsk', title: 'Vuelo de prueba', text: 'Prueba todos los movimientos; al acabar, «Ya está»', keys: ['done'], at });
-      this.say(e.text, COL_ASK, 60, false);
+      this.testOpen(kind, at);
+      this.say('Vuelo de prueba: prueba cada mando de la lista', COL_ASK, 60, false);
       this.calBrk = false;
     } else {
       this.ev.push({ t: 'coachClose' });
@@ -605,6 +662,7 @@ export class Runner {
       else this.standCal = { ...this.standD };
       this.ev.push({ t: 'store', key: MOVE_CAL, val: { ...d, [kind]: kind === 'plank' ? this.plankCal : this.standCal, seen: { ...d.seen, [kind]: true } } });
       this.applyCal();
+      this.ev.push({ t: 'note', text: `asistente de calibración: guardado ${JSON.stringify(kind === 'plank' ? this.plankCal : this.standCal)}` });
       this.coachHover = kind === 'plank';
       this.say(kind === 'plank' ? `✓ Mandos calibrados · ${this.flyHow(this.flyIn.model)}` : '✓ Mandos calibrados', COL_OK, 6, false);
       this.snd('victory', null);
