@@ -191,9 +191,12 @@ No las cambies sin preguntarle.
 - Travesía de plataformas, **volando** (elegido por el usuario de las propuestas: A, B y C; «Volando», con «Flexiones»): vuelas
   por encima del recorrido (unos 6 m; los árboles, debajo) como un planeador, sin pasarela salvo al salir. Lo que hay que ver va **por debajo de ti o sube desde abajo** (en plancha se mira al suelo). **De vuelo, no
   de flotar** (pedido del usuario: «el vuelo es muy lento en comparación con el de los mapas… los objetivos están demasiado
-  cerca… sensación de vuelo y no meramente de flotación»): volando, el mundo pasa **el triple de deprisa** que a pie con las
-  mismas flexiones (hasta unos 35 km/h), y los retos, el tramo y la zona de aterrizaje se separan lo mismo (el triple de
-  metros entre uno y otro, con el mismo tiempo para cada gesto).
+  cerca… sensación de vuelo y no meramente de flotación»): volando, el mundo pasa **4,5 veces más deprisa** que a pie con las
+  mismas flexiones (hasta unos 50 km/h; antes el triple, y el usuario lo seguía viendo «poco emocionante, por ser más bien
+  lento»), y los retos, el tramo y la zona de aterrizaje se separan lo mismo. **Más separados y más grandes** (pedido del
+  usuario: «muy próximos entre sí… aumentar de tamaño dichos elementos y también las frutas, para que pueda volar a más
+  velocidad y acertar»): entre reto y reto, un 40 % más de tiempo; el aro (1,8 m de radio), la grieta, la corriente, el
+  portal de cada tramo y las frutas del aire, más grandes.
   - **A, en plancha** (la base; afinado con `docs/PLAN-VUELO.md`, «aplica todas tus sugerencias»): **la cabeza es la palanca**,
     respecto a un centro que no se mueve en el aire. **De lado, como sobre el mapa** (elegido por el usuario: «la mecánica
     del vuelo es distinta a la de los mapas: una ligerísima inclinación hacia izquierda o derecha hace que el vuelo cambie
@@ -345,8 +348,9 @@ No las cambies sin preguntarle.
       tejados te sostienen (nunca a menos de 7 m) y ante una pared frenas hasta pararte a unos metros («¡Un edificio! Vira o
       sube»).
     - **Los aros, por encima de los monumentos** (el usuario los veía enterrados en edificios: estaban al otro lado de la
-      ciudad, con el este y el norte al revés): cada aro, grande (40 m de radio), con su borde de abajo 30 m por encima de lo
-      más alto que tenga debajo, de cara a ti (se entra por donde vengas) y con un haz de luz hacia arriba que se ve de lejos.
+      ciudad, con el este y el norte al revés): cada aro, grande (40 m de radio), con su borde de abajo **40 m por encima de lo
+      más alto que tenga alrededor** (200 m a la redonda, como en el parapente: pedido del usuario, salían entre edificios y
+      con los mandos de pie costaba pasar), de cara a ti (se entra por donde vengas) y con un haz de luz hacia arriba que se ve de lejos.
       Solo cuenta si pasas por dentro (su nombre, puntos, sonido y vibración); no hay aros fallados: el que viene espera. El
       marcador dice a cuánto está y si hay que subir o bajar. **La flecha verde y los créditos, sin estorbar** (pedido del
       usuario: molestaban, grandes y justo delante de la cara al mirar abajo): la flecha, pequeña y más adelante en el suelo,
@@ -549,7 +553,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   hacia delante, no se mira). Insistido por el usuario («sigue siendo muy difícil acertar»): con más margen alrededor de la
   pelota, un golpe más flojo vale (0,6 m/s en la punta) y el barrido mira también cómo se mueve la pelota en ese instante
   (un golpe rápido ya no la «atraviesa»); el diagnóstico apunta, de cada pelota perdida, lo cerca que pasó el bastón.
-  **El triángulo**, en todo su paso: basta con estar dentro un momento mientras pasa (bajando algo menos que antes); **más
+  **El bastón, como un bate** (pedido del usuario: «algo más grueso de la mitad al final, como un bate de béisbol, y un 10 %
+  más largo»): de 79 cm, fino hasta la mitad y cada vez más grueso hasta la punta (9 cm de grosor), y lo grueso también
+  golpea. **El triángulo**, en todo su paso: basta con estar dentro un momento mientras pasa (bajando algo menos que antes); **más
   grande** (pedido del usuario): unos 2,6 m de base y la punta apenas por debajo de tu cabeza de pie.
   Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
   (al fallar el triángulo se dice cómo: «¡Agáchate al triángulo!»). Más denso con el rango.
@@ -571,7 +577,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   seda con tramos oscuros quietos y luego un tubo de energía): cada cinta son **muchas hebras de luz finas y sueltas** que se
   trenzan y ondulan mientras corren hacia ti (el trenzado viaja con la cinta), abiertas a lo lejos y juntas en tu mano, con
   pulsos de luz que corren por ellas, y curvas suaves; **cada hebra se hincha y adelgaza** mientras corre (pedido del usuario:
-  más dinamismo). **Llegan más deprisa** hacia ti (pedido del usuario: la aproximación, «no la de la ondulación»: los gestos
+  más dinamismo). **Más gruesas y con latido** (pedido del usuario: «más gruesos los flujos… un aspecto más pulsátil, que se
+  hinchen y deshinchen»): todas las hebras se hinchan, se abren y brillan a la vez **al ritmo de la música, pero despacio**
+  (un latido cada 2, 4 u 8 pulsos, de al menos segundo y medio: relaja aunque la canción vaya deprisa). **Llegan más deprisa** hacia ti (pedido del usuario: la aproximación, «no la de la ondulación»: los gestos
   que piden son los mismos, solo que la estela viene antes y más estirada). **Los colores, para relajarse** (pedido del usuario): **amarillo** la
   izquierda y **malva suave** la derecha. **Se estira hacia tu mano** (pedido del usuario: «se adapta algo a los movimientos de
   las manos sin dejar de marcar el camino correcto»): cerca, la estela se dobla hacia donde llevas la mano, como algo elástico,
@@ -583,11 +591,12 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   pulsátil y se va ralentizando hasta desaparecer»): bien encima, seguida y fuerte; separándote, latidos cada vez más
   espaciados y flojos; fuera del todo, nada. **Más vivas** (pedido del usuario: «extremadamente lentos…
   ligeramente más rápido y con más ondulaciones»): llegan más deprisa y, entre postura y postura, **ondulan** (una ese suave;
-  en los estiramientos, apenas); **cada mano va encima de su estela** (más viva mientras la llevas encima; «Flow: margen de las cintas», 14 cm de serie). Figuras del taichí que se
+  en los estiramientos, apenas); **cada mano va encima de su estela** (más viva mientras la llevas encima). **Indulgente** (pedido del usuario: «parece que
+  exige una precisión máxima»): «Flow: margen de las cintas», 20 cm de serie, más 6 cm que se perdonan, y cada paso cuenta con
+  llevar las manos encima casi la mitad del paso. Figuras del taichí que se
   encadenan suaves: las manos como nubes, los círculos grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del
   caballo y el arquero (en zancada a un lado), empujar la montaña, la grulla blanca y tres estiramientos (estirar hacia el
-  cielo, el lateral y abrir el pecho); el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima la
-  mayor parte; en los bajos, además, **bajando con las piernas**. Una mano que las gafas no ven se da por buena. «Flow:
+  cielo, el lateral y abrir el pecho); el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima casi la mitad; en los bajos, además, **bajando con las piernas**. Una mano que las gafas no ven se da por buena. «Flow:
   taichí con piernas» (de serie, sí) quita las figuras de piernas.
   - **Los brazos en cruz una vez por sesión, en los dos modos** (pedido del usuario: «no veo que se pida calibrar en
     ninguno de los dos modos»; elegido «vale con brazos en cruz», y luego «no será en cada ronda, sino en cada sesión»): en la
@@ -714,7 +723,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Los aros, siempre por encima de los edificios** (pedido del usuario: «se colocan entre edificios y es muy difícil
     maniobrar para pasar por ellos… tienen que quedar siempre encima de los edificios, para que no tenga que pasar entre
     ellos salvo que yo quiera»): cada aro mira todo lo que tiene alrededor (200 m) y su borde de abajo pasa 40 m por encima
-    de lo más alto. (En la Travesía, como antes: por encima de lo que tienen debajo.)
+    de lo más alto. (Y también en la Travesía, pedido del usuario: «es mejor que los aros salgan del edificio».)
   **Soltarte no quita vidas** (el usuario «murió» sin saber por qué: las gafas dejaron de ver sus manos al mirar hacia los
   pies y el juego contó tres caídas): en el parapente, soltar una mano o que las gafas no las vean no es soltarse; solo irte
   de las paralelas (o la cabeza en el suelo), y entonces planea solo hasta que vuelves, sin perder vidas.
@@ -1234,8 +1243,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   calibración, fuera el que determinara dónde va»; elegido «al colgarte, cada vez»): no hay que colocarlas antes de jugar.
   Cada vez que te cuelgas (al empezar, entre oleadas y tras soltarte), **con las dos manos agarradas y a la vista y quieto un
   segundo**, el aparato virtual se pone donde están tus manos (su sitio, su giro y su altura; con dos paralelas, lo que las
-  separa) y sigue la cuenta de colgarse. Hay que **mirarse las manos** al agarrarse; si las gafas no las ven en 4 s, vale el
-  sitio de la última vez. «Colocar a mano» sigue en el menú de Barras para quien quiera.
+  separa) y sigue la cuenta de colgarse. Hay que **mirarse las manos** al agarrarse. **Espera a tus manos** (el usuario:
+  «no se colocan solas al agarrarme»; acercándote con las manos abajo, el juego tomaba enseguida el sitio de la última vez):
+  solo si las gafas no ven tus manos en 4 s y ya estás bajo el aparato de la última vez, vale ese sitio; el diagnóstico apunta,
+  cada pocos segundos, si ve tus manos y si las ve agarradas. «Colocar a mano» sigue en el menú de Barras para quien quiera.
 
 **Página web**
 - En el ordenador y en el navegador de las gafas, lo primero que se ve son los botones de entrar (realidad mixta, VR,
