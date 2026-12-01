@@ -82,6 +82,7 @@ export const REP_TIME: Record<string, number> = { squat: 2.3, curl: 1.3, curl2: 
  */
 export function repTimeOf(ex: string, mode: string, get: (k: string) => number): number {
   if (mode === 'touch') return get('tchGap');
+  if (mode === 'flow') return ex === 'flowtai' ? 2.4 : 0.7; // (el Flow: un golpe cada medio pulso o un paso del taichí)
   const t = REP_TIME[ex] ?? FLOOR_REP_TIME[ex] ?? XR_REP_TIME[ex];
   if (t !== undefined) return t;
   if (ex === 'superman') return get('supHold') + 3;

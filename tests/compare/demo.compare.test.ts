@@ -31,7 +31,7 @@ function recCtx(log: string[]): CanvasRenderingContext2D {
   }) as CanvasRenderingContext2D;
 }
 
-const MODES = Object.keys(MODE_NAMES);
+const MODES = Object.keys(MODE_NAMES).filter((m) => m !== 'flow'); // (el Flow solo lo tiene RepArena XR)
 const OPTS: DemoOpts[] = [];
 for (const perfectTime of [0, 1.5, 2]) for (const perks of [false, true]) for (const foes of ['robots', 'flyers', 'mix']) for (const [sword, pistol, swordKind] of [[false, false, ''], [false, true, ''], [true, false, 'laser'], [true, false, 'saber']] as const)
   OPTS.push({ perfectTime, perks, foes, sword, pistol, swordKind });

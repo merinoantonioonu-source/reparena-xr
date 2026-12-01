@@ -8,7 +8,7 @@ import { MODE_EX } from './catalog.js';
 export const COMBAT_PLAY_EX = ['squat', 'lunge', 'jsquat', 'slunge', 'skater', 'curl', 'curl2', 'twist', 'fraise', 'thruster', 'frontsq', 'swing', 'dlrow', 'dips', 'splank', 'superman', 'fpress', 'pushup', 'plank1', 'inchworm'];
 
 /** Los modos que ya se pueden jugar. Cada PR de modo (15 a 18) añade el suyo. */
-export const PLAY_MODES: string[] = ['combat', 'arcs', 'touch', 'bars', 'trek'];
+export const PLAY_MODES: string[] = ['combat', 'arcs', 'touch', 'bars', 'trek', 'flow'];
 
 /** Los ejercicios que ya se pueden jugar en cada modo (los de MODE_EX del modo que ya están). */
 export const PLAY_MODE_EX: Record<string, string[]> = {
@@ -16,6 +16,7 @@ export const PLAY_MODE_EX: Record<string, string[]> = {
   arcs: ['squat'],
   touch: ['slam', 'jump', 'abs', 'pushup', 'combo'], // (abdominales y combinado, encendidos a petición del usuario)
   bars: ['row', 'pullup', 'hang'],
+  flow: ['flowbat', 'flowtai'], // (RepArena XR: bastones y taichí, al ritmo de la música)
   trek: ['squat', 'lunge', 'pushup'], // (la Travesía de plataformas: con sentadillas, con zancadas o, en plancha, con flexiones —estas dos, también con el avance solo—)
 };
 

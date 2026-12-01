@@ -137,7 +137,7 @@ export function saveSettings(): void {
 // Cada modo con cada ejercicio guarda sus ajustes de juego (su rango, la partida, tu cuerpo, los enemigos, las armas, los
 // arcos, los toques y las barras): al volver a él salen como los dejaste. Lo común (entorno, sonido, menú, tu perfil y
 // las medidas de los aparatos) no cambia. Un modo o ejercicio que aún no has tocado empieza con los ajustes que tenías
-const COMBO_G = new Set(['partida', 'ejercicio', 'enemigos', 'armas', 'cada', 'arcos', 'toques', 'barras']);
+const COMBO_G = new Set(['partida', 'ejercicio', 'enemigos', 'armas', 'cada', 'arcos', 'toques', 'barras', 'flujo']);
 const COMBO_SKIP = new Set(['doorH', 'doorW', 'dipH', 'dipBars', 'dipGap', 'dipLen']);
 let _comboKeys: string[] | null = null;
 export const comboKeys = (): string[] => _comboKeys || (_comboKeys = SCHEMA.filter((f) => COMBO_G.has(f.g) && !COMBO_SKIP.has(f.key) && !f.xr).map((f) => f.key));
@@ -165,7 +165,7 @@ export const comboKnown = (id = comboId()): boolean => !!(store<Combos>(COMBO_KE
 // Lo de serie de cada modo cuando aún no lo has tocado (y, en los demás, lo de serie del ajuste): Arcos va «Al fallo»; la
 // Travesía, 7 tramos (pedido del usuario: «el número de tramos predeterminado debería ser 7»). «Al fallo» se pone en todos;
 // lo demás, solo en el modo que lo cambia (en los otros se queda lo que tenías)
-const MODE_DEF: Record<string, Record<string, SettingValue>> = { arcs: { toFail: 1 }, trek: { waves: 7 } }, MODE_DEF_KEYS = ['toFail', 'waves'], MODE_DEF_ALL = new Set(['toFail']);
+const MODE_DEF: Record<string, Record<string, SettingValue>> = { arcs: { toFail: 1 }, trek: { waves: 7 }, flow: { toFail: 0 } }, MODE_DEF_KEYS = ['toFail', 'waves'], MODE_DEF_ALL = new Set(['toFail']);
 /** Los tramos de serie de la Travesía. */
 export const TREK_TRAMOS = 7;
 /** Carga los de este modo y ejercicio; devuelve los ajustes que cambian. */
@@ -260,7 +260,7 @@ export function devSet(key: string, i: number, v: SettingValue | null, id = comb
 /** El ajuste que marca el ritmo de cada modo (lo primero que se enseña de la dificultad). */
 export function speedKey(): string | undefined {
   if (isBars()) return settings.exercise === 'hang' ? 'hangTime' : 'barArrive';
-  return ({ combat: foesHas('robots') ? 'walkTime' : 'flySpeed', arcs: 'arcSpeed', touch: 'tchArrive' } as Record<string, string>)[settings.mode];
+  return ({ combat: foesHas('robots') ? 'walkTime' : 'flySpeed', arcs: 'arcSpeed', touch: 'tchArrive', flow: 'bpm' } as Record<string, string>)[settings.mode];
 }
 /** Lo que ve el jugador en su menú si nadie ha tocado el ojo de este modo y ejercicio. */
 export function devEyeDef(): string[] {

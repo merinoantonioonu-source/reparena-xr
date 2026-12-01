@@ -43,7 +43,7 @@ export const MENU_ENV = {
 };
 
 // Los colores de RepArena (MODE_COL, SES_COL, DIFF_COL, EX_COL)
-const MODE_COL: Record<string, string> = { combat: '#ff8a3d', arcs: '#ff4fa3', bars: '#ffd166', touch: '#3cf0c6', trek: '#8fdc5a' };
+const MODE_COL: Record<string, string> = { combat: '#ff8a3d', arcs: '#ff4fa3', bars: '#ffd166', touch: '#3cf0c6', trek: '#8fdc5a', flow: '#b48cff' };
 const SES_COL = '#b9a6ff', DIFF_COL = '#5ab8ff', EX_COL = '#e4e8f2', MODE_BOX = '#8c86b4';
 const SOON: Record<string, string> = { trek: 'La Travesía llega más adelante', ses: 'Las sesiones llegan más adelante' };
 const exName = (x: string): string => EX_SHORT[x] || EX_NAMES[x] || x;
@@ -155,7 +155,7 @@ function topTabs(cur: string): Row {
 // (volando, sobre qué mapa, la cuerda…): lo que se juega al pulsar EMPEZAR, como la última vez con este ejercicio
 function lastLines(): [string, string] {
   const trek = settings.mode === 'trek', w = nWaves(), waves = num('toFail') ? 'al fallo' : w ? `${w} ${trek ? 'tramos' : 'oleadas'}` : trek ? 'tramos sin fin' : 'oleadas sin fin';
-  const l1 = [rankName(), waves, ...(trek ? [] : [nLives() ? `${nLives()} vidas` : 'vidas sin límite'])].join(' · ');
+  const l1 = [rankName(), waves, ...(trek || settings.mode === 'flow' ? [] : [nLives() ? `${nLives()} vidas` : 'vidas sin límite'])].join(' · ');
   const extra: string[] = [];
   const optName = (k: string): string => String((FIELD[k]?.opts ?? []).find((o) => o[0] === settings[k])?.[1] ?? '');
   if (trek && settings.exercise === 'pushup' && num('trekFly')) extra.push(settings.flyMap ? `volando sobre ${optName('flyMap').replace(/ \(.*$/, '')}` : 'volando');
@@ -310,10 +310,10 @@ export function progressOpen(tab: string): void {
 
 // Todo lo que suena: la música (con su pantalla), el ritmo y los volúmenes
 function soundRows(again: () => void, back: () => void): Row[] {
-  const beat = settings.mode === 'touch' || isCombat();
+  const beat = settings.mode === 'touch' || settings.mode === 'flow' || isCombat();
   return [
     { t: 'btns', items: [{ label: 'Música (Spotify) y ritmo  ▸', accent: MC.sound, onPress: () => musicScreen(back) }] },
-    ...(beat ? (tempoRows(again) as Row[]) : [{ t: 'text' as const, text: 'El ritmo de la música se marca en Toques y en Combate', color: '#a49fc8' }]),
+    ...(beat ? (tempoRows(again) as Row[]) : [{ t: 'text' as const, text: 'El ritmo de la música se marca en Toques, en Flow y en Combate', color: '#a49fc8' }]),
     ...SCHEMA.filter((f) => f.g === 'sonido' && fieldShown(f)).map((f) => ({ t: 'field' as const, key: f.key, after: f.relayout ? again : undefined })),
   ];
 }

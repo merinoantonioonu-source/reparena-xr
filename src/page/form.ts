@@ -208,8 +208,8 @@ export function syncForm(): void {
   if (st) st.textContent = `4 · Opciones de ${MODE_NAMES[settings.mode]} · ${EX_NAMES[settings.exercise]}`;
   const note = $('#exNote');
   if (note) {
-    note.hidden = !['arcs', 'bars', 'touch'].includes(settings.mode);
-    note.textContent = ({ arcs: 'El modo Arcos es solo para sentadillas.', bars: 'El modo Barras usa la barra de dominadas o las paralelas. Remo, dominadas y colgado solo se juegan en él.', touch: 'En Toques no disparas: tocas con la cabeza las amebas y con la mano que piden los diamantes que vienen hacia ti; entre un toque y otro, vuelve a la postura de partida.' } as Record<string, string>)[settings.mode] || '';
+    note.hidden = !['arcs', 'bars', 'touch', 'flow'].includes(settings.mode);
+    note.textContent = ({ arcs: 'El modo Arcos es solo para sentadillas.', bars: 'El modo Barras usa la barra de dominadas o las paralelas. Remo, dominadas y colgado solo se juegan en él.', touch: 'En Toques no disparas: tocas con la cabeza las amebas y con la mano que piden los diamantes que vienen hacia ti; entre un toque y otro, vuelve a la postura de partida.', flow: 'En Flow no disparas: rompes dianas con los bastones o sigues cintas con las manos, al ritmo de la música (el de la canción de Spotify o el que pongas en «Ritmo de la música»). No quita vidas.' } as Record<string, string>)[settings.mode] || '';
   }
   // (cada campo y sus casillas, buscados una vez: uno a uno, con más de 200 ajustes, se notaba)
   const wraps = new Map<string, HTMLElement>(), inputs = new Map<string, HTMLInputElement[]>();

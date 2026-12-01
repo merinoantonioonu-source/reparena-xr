@@ -1628,6 +1628,24 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   volando baja `flyAlt` y se ladea; la diana, los rayos, las bolas y las cuentas de vida (`LifeBeads`, con su tamaño `k` por
   la distancia) van en la sala (`FlyFoesLook.fx`, `life.points`, con `createTransformEntity`) y sus sitios pasan por
   `root.localToWorld` (`toWorld`): dentro del mundo, la diana salía descolocada y el rayo lejos de la mano.
+- **El modo Flow** (el usuario: el Flow de Supernatural/FitXR/FunFitLand; elegido un modo nuevo con Bastones y Taichí, al
+  ritmo): `src/modes/flow/`. Lógica pura: `bat.ts` (`batChart`, la coreografía por compases con sus figuras; `BatRun`, el
+  barrido del bastón de cada fotograma contra cada diana, la velocidad de la punta, la fuerte y el triángulo;
+  `tests/unit/flow-bat.test.ts`) y `tai.ts` (`TAI_MOVES`, `taiChart`, `taiAt` con Catmull-Rom, `TaiRun`;
+  `tests/unit/flow-tai.test.ts`). Lo que se ve, `flow-look.ts` (`realMat`, el sombreado «real» de metal, goma y fibra de
+  carbono; `orbMat`, el cristal con núcleo y la coraza de la fuerte por Voronoi; `makeBat`, `makeTri`, `Shards`) y
+  `ribbon-look.ts` (la seda y la perla). `FlowSystem` (`flow-system.ts`, prioridad 5, como Toques): `begin`, `calibrated`,
+  `startWave` (la primera nota en un pulso: `BEAT.beat0`), `waveLeft`, `hud`, `clear`; cada acierto, `HOOKS.arcRep` y
+  `HOOKS.score`; el bastón con `fistFrame` y `WEAPON_GRIP` (como la espada) y, con la mano desnuda, de los nudillos del
+  índice a los del meñique; esconde las compuertas (`gate-*`) mientras el modo es Flow. Alta del modo: `MODE_NAMES`,
+  `MODE_EX`, `XR_ONLY_EX`, `BODY_ZONES`, el grupo `flujo` (`GROUP_NAMES`, `GROUP_TAB`, `COMBO_G`), `PLAY_MODES`,
+  `PLAY_MODE_EX`, `MODE_DEF` (sin «Al fallo»), `speedKey` (el ritmo), `beatAny` (siempre al compás: `FLOW_BPM`), `bpm` con
+  `flow`, `repTimeOf`, `EX_MET`, `GameSystem` (`flow()`, `startRound`, `startWave`, sin detector, `waveCleared`, marcador,
+  `guideIdle`, `calibrated`, `endRound`), `duelBoss`/`duelScene`, `MODE_COL`, `lastLines` (sin vidas), el ritmo en Sonido,
+  `CALIB_LINES`, `IDLE`, `DEMO` (como el Slam y la sentadilla), la página (`index.html`, `APP_MODE`, `form.ts`, `pick.ts`) y
+  `cortInfo` (sin vidas). Cortinillas provisionales: `CORT_SAME` con las de Toques. Las comparaciones con RepArena dejan fuera
+  el modo (`demo.compare`, `dev.compare`). (Las 15 comparaciones de `settings.compare`, `dev.compare` y `view.compare` que
+  fallan con el RepArena de esta máquina ya fallaban antes.)
 - **El vuelo de pie sobre el mapa** (el usuario: sentadilla, «a los lados» y zancada como mandos; «la zancada lateral es lo
   que permite virar»): `map/stand-pilot.ts` (`StandPilot`, puro, `tests/unit/stand-pilot.test.ts`) lee la cabeza respecto a
   donde calibraste (`FlyBody`: centro y frente) y da `steer`, `climb`, `dive`, `gear` y `jolt` (`STAND`). `Runner.stand` (se

@@ -8,7 +8,8 @@ La franja de abajo de cada imagen («OLEADAS: 3 · VIDAS: 3») la tapa el juego 
 (`src/ui/cortinilla.ts`). Un ejercicio nuevo: su imagen aquí, con ese nombre (lo comprueba `tests/unit/cortinilla.test.ts`).
 
 Provisional: la Travesía con flexiones (`trek-pushup`) usa la de Combate (`combat-pushup.jpg`, `CORT_SAME` en
-`src/ui/cortinilla.ts`) hasta que haya la suya.
+`src/ui/cortinilla.ts`) hasta que haya la suya; y el Flow, las de Toques (Bastones, `touch-slam.jpg`; Taichí,
+`touch-combo.jpg`), hasta que el usuario dé las suyas (`flow-flowbat.jpg` y `flow-flowtai.jpg`).
 
 ## Fichas del menú
 

@@ -42,9 +42,10 @@ export function updateSummary(): void {
   let speed: string;
   if (isCombat()) speed = [foesHas('robots') ? `Los robots tardan ${num('walkTime')} s en alcanzarte.` : '', foesHas('flyers') ? `Los voladores van a ${fmtNum(num('flySpeed'))} km/h.` : '', autoAim() ? 'Disparo automático.' : 'Apuntas tú.'].filter(Boolean).join(' ');
   else if (settings.mode === 'touch') speed = `Cada objetivo tarda ${fmtNum(num('tchArrive'))} s en llegar y espera ${fmtNum(num('tchWindow'))} s${num('bpm') ? `, al ritmo de ${num('bpm')} BPM` : ''}.`;
+  else if (settings.mode === 'flow') speed = `Al ritmo de ${num('bpm') > 30 ? num('bpm') : 100} BPM${settings.exercise === 'flowtai' ? ', un paso cada dos pulsos (a medio tiempo si la canción va deprisa)' : ''}.`;
   else if (settings.mode === 'bars') speed = hang ? 'Si te sueltas, caes al charco.' : `Cada objetivo tarda ${fmtNum(num('barArrive'))} s en llegar a donde subirá tu cabeza.`;
   else speed = `${num('arcRate')} arcos por minuto a ${fmtNum(num('arcSpeed'))} km/h, bajando entre ${Math.min(num('arcMin'), num('arcMax'))} y ${Math.max(num('arcMin'), num('arcMax'))} cm${num('arcJump') ? `; el ${num('arcJump')} % son vallas que hay que saltar (${num('arcJumpH')} cm)` : ''}.`;
-  el.innerHTML = `${MODE_NAMES[settings.mode]} · ${EX_NAMES[settings.exercise]}: ${nWaves() ? `${nWaves()} oleadas` : `oleadas sin fin${num('toFail') ? ', al fallo' : ''} (cuento las 5 primeras)`} suman <strong>${total}</strong> ${hang ? 'segundos colgado' : settings.mode === 'touch' ? 'objetivos' : 'repeticiones'}${settings.exercise === 'curl' || settings.exercise === 'press' ? ' entre los dos brazos' : ''}, unos <strong>${Math.max(1, mins)} min</strong> con descansos. ${speed}`;
+  el.innerHTML = `${MODE_NAMES[settings.mode]} · ${EX_NAMES[settings.exercise]}: ${nWaves() ? `${nWaves()} oleadas` : `oleadas sin fin${num('toFail') ? ', al fallo' : ''} (cuento las 5 primeras)`} suman <strong>${total}</strong> ${hang ? 'segundos colgado' : settings.mode === 'touch' || settings.mode === 'flow' ? 'objetivos' : 'repeticiones'}${settings.exercise === 'curl' || settings.exercise === 'press' ? ' entre los dos brazos' : ''}, unos <strong>${Math.max(1, mins)} min</strong> con descansos. ${speed}`;
 }
 
 /** La caricatura de la página: el monigote repite el ejercicio elegido mientras se ve (RepArena: demoPage). */
