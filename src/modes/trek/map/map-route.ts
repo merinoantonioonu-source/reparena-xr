@@ -171,7 +171,10 @@ export interface MapIn {
   kick: boolean;
   /** Con otro mando (el parapente de Barras: `para.ts`), lo que sube o baja (−1 a 1) y la marcha, ya decididos: entonces no
    * cuentan la flexión ni la cabeza adelante y atrás. */
-  ctl?: { climb: number; gear: number } | null;
+  ctl?: { climb: number; gear: number; dive?: number; raw?: boolean } | null;
+  /** De pie (`stand-pilot.ts`), con `ctl.raw` (sus inercias, las de la flexión): el picado (de 0 a 1) va en `ctl.dive`, y una
+   * subida brusca (× `MAP.jolt`: el salto, 1; el cohete del burpee, más) en `jolt`. */
+  jolt?: number;
 }
 
 export class MapFlight {
@@ -371,11 +374,18 @@ export class MapFlight {
     this.jolted = 0;
     this.joltCd = Math.max(0, this.joltCd - dt);
     // (las inercias: con el mando del parapente, las de antes)
-    const k = I.ctl ? MAP.slowK : 1, r = I.ctl ? MAP.ctlRate : 1;
+    const slow = !!I.ctl && !I.ctl.raw, k = slow ? MAP.slowK : 1, r = slow ? MAP.ctlRate : 1;
     if (I.live && I.ctl) {
       this.climb = c(I.ctl.climb);
-      this.dive = 0;
+      this.dive = Math.max(0, Math.min(1, I.ctl.dive ?? 0));
       this.gear = Math.max(0, Math.min(MAP.gearMax, I.ctl.gear));
+      // (de pie, el salto y el cohete: una subida brusca, como la flexión de golpe)
+      if (I.jolt && this.joltAt < 0) {
+        this.jolted = 1;
+        this.joltD = I.jolt * MAP.jolt * this.scale;
+        this.joltAt = 0;
+        this.joltCd = MAP.joltCool;
+      }
     } else if (I.live) this.pilot(dt, I);
     else this.climb = this.dive = 0;
     // el ladeo sigue a lo que te escoras, con su inercia: entra y sale del viraje suave (antes viraba en seco)

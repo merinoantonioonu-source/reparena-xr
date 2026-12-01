@@ -1,0 +1,167 @@
+// El vuelo de pie sobre el mapa (src/modes/trek/map/stand-pilot.ts): la sentadilla es un aletazo, la zancada lateral vira,
+// el salto es una subida brusca, la sentadilla honda aguantada un picado, la zancada adelante una marcha y el burpee, el cohete.
+import { describe, expect, it } from 'vitest';
+import { MAP, MapFlight, cityOf } from '../../src/modes/trek/map/map-route';
+import { STAND, StandPilot, type StandOut } from '../../src/modes/trek/map/stand-pilot';
+
+const DT = 1 / 72, REF = 1.6, DEEP = 0.21;
+// (de pie en el origen, mirando hacia −z: la derecha es +x y adelante, −z)
+const mk = (): StandPilot => {
+  const P = new StandPilot();
+  P.reset(0, 0, 0, -1, REF);
+  return P;
+};
+/** La cabeza va de donde esté a (x, y, z) en `secs` y se queda; devuelve lo que pasó cada fotograma. */
+const move = (P: StandPilot, from: [number, number, number], to: [number, number, number], secs: number, hold = 0, lunge = false): StandOut[] => {
+  const out: StandOut[] = [];
+  const n = Math.max(1, Math.round(secs / DT)), m = Math.round(hold / DT);
+  for (let i = 1; i <= n + m; i++) {
+    const k = Math.min(1, i / n);
+    out.push({ ...P.step(DT, from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k, true, lunge, DEEP) });
+  }
+  return out;
+};
+const stand = (P: StandPilot, secs: number): StandOut[] => move(P, [0, REF, 0], [0, REF, 0], secs);
+
+describe('el vuelo de pie sobre el mapa', () => {
+  it('cada sentadilla es un aletazo: subes; sin ellas, al rato, planeas bajando despacio', () => {
+    const P = mk();
+    stand(P, 0.5);
+    expect(P.rep(false, false)).toBe(true);
+    expect(P.out.flap).toBe(true);
+    const o = stand(P, 0.1);
+    expect(o[0].climb).toBeGreaterThan(0.8);
+    const o2 = stand(P, STAND.glideAfter + STAND.glideIn + 2);
+    expect(o2[o2.length - 1].climb).toBeCloseTo(-STAND.sink, 3);
+    // la perfecta, algo más
+    const A = mk(), B = mk();
+    A.rep(false, false);
+    B.rep(true, false);
+    expect(stand(B, 0.5)[35].climb).toBeGreaterThan(stand(A, 0.5)[35].climb);
+  });
+  it('la zancada lateral vira a ese lado, tanto como te apartas; su bajada no es un aletazo', () => {
+    const P = mk();
+    const r = move(P, [0, REF, 0], [0.42, REF - 0.2, 0], 0.6, 1);
+    expect(r[r.length - 1].steer).toBeCloseTo(1, 1);
+    expect(P.rep(false, false)).toBe(false);
+    const l = move(P, [0.42, REF - 0.2, 0], [-0.2, REF - 0.1, 0], 0.6, 0.5);
+    const s = l[l.length - 1].steer;
+    expect(s).toBeLessThan(-0.3);
+    expect(s).toBeGreaterThan(-0.6);
+    // de vuelta al centro, recto
+    expect(move(P, [-0.2, REF, 0], [0, REF, 0], 0.4, 0.2).pop()!.steer).toBe(0);
+    // en zancada, inclinar el tronco (se aparta menos) ya vira del todo
+    const Z = mk();
+    expect(move(Z, [0, REF, 0], [-0.23, REF, 0], 0.5, 0.5, true).pop()!.steer).toBeCloseTo(-1, 1);
+  });
+  it('el salto: una subida brusca (una por salto); ponerse de puntillas despacio, no', () => {
+    const P = mk();
+    stand(P, 0.3);
+    const up = move(P, [0, REF, 0], [0, REF + 0.12, 0], 0.12);
+    expect(up.filter((o) => o.jolt === 1).length).toBe(1);
+    move(P, [0, REF + 0.12, 0], [0, REF, 0], 0.2, 1.5);
+    const slow = move(P, [0, REF, 0], [0, REF + 0.08, 0], 1.5);
+    expect(slow.some((o) => o.jolt)).toBe(false);
+  });
+  it('la sentadilla honda aguantada: el picado, cada vez más deprisa; una sentadilla normal, no', () => {
+    const P = mk();
+    const quick = move(P, [0, REF, 0], [0, REF - 0.3, 0], 0.4, 0.3);
+    expect(quick.some((o) => o.diving)).toBe(false);
+    const hold = move(P, [0, REF - 0.3, 0], [0, REF - 0.3, 0], 0.1, 2);
+    const last = hold[hold.length - 1];
+    expect(last.diving).toBe(true);
+    expect(last.climb).toBeLessThan(-0.6);
+    expect(last.dive).toBeGreaterThan(0.6);
+    // al levantarte, se acaba
+    expect(move(P, [0, REF - 0.3, 0], [0, REF, 0], 0.4).pop()!.diving).toBe(false);
+  });
+  it('la zancada adelante: una marcha más (y se rearma al volver); la marcha se pierde despacio', () => {
+    const P = mk();
+    const g0 = stand(P, 0.2).pop()!.gear;
+    const f = move(P, [0, REF, 0], [0, REF - 0.15, -0.32], 0.5, 0.3);
+    expect(f.filter((o) => o.kick).length).toBe(1);
+    move(P, [0, REF - 0.15, -0.32], [0, REF, 0], 0.5);
+    const f2 = move(P, [0, REF, 0], [0, REF - 0.15, -0.32], 0.5, 0.3);
+    expect(f2.filter((o) => o.kick).length).toBe(1);
+    expect(f2[f2.length - 1].gear).toBeGreaterThan(g0 + 1.8);
+    const later = move(P, [0, REF - 0.15, -0.32], [0, REF, 0], 0.5, STAND.gearLoss * 3);
+    expect(later[later.length - 1].gear).toBeCloseTo(STAND.gear0, 3);
+  });
+  it('el burpee: al suelo y de pie otra vez en pocos segundos, el cohete (la marcha máxima)', () => {
+    const P = mk();
+    stand(P, 0.3);
+    const down = move(P, [0, REF, 0], [0, 0.45, -0.4], 1, 1);
+    expect(down.some((o) => o.rocket)).toBe(false);
+    // (echado, ni viras ni aleteas)
+    expect(P.rep(false, false)).toBe(false);
+    const up = move(P, [0, 0.45, -0.4], [0, REF, 0], 1);
+    expect(up.filter((o) => o.rocket).length).toBe(1);
+    const R = up.find((o) => o.rocket)!;
+    expect(R.jolt).toBe(STAND.rocket);
+    expect(R.gear).toBeCloseTo(STAND.gearMax, 2);
+  });
+  it('recolocarte un poco en la habitación se olvida solo; una zancada aguantada, no', () => {
+    const P = mk();
+    const o = move(P, [0, REF, 0], [0.08, REF, 0], 0.3, 40);
+    expect(Math.abs(P.dx)).toBeLessThan(0.02);
+    expect(o[o.length - 1].steer).toBe(0);
+    const Q = mk();
+    const z = move(Q, [0, REF, 0], [0.35, REF - 0.2, 0], 0.5, 20);
+    expect(z[z.length - 1].steer).toBeGreaterThan(0.8);
+  });
+  it('sin mandar (antes de empezar o en el descanso), nada', () => {
+    const P = mk();
+    P.rep(false, false);
+    const o = P.step(DT, 0.4, REF + 0.2, 0, false, false, DEEP);
+    expect(o.steer).toBe(0);
+    expect(o.climb).toBe(0);
+    expect(o.jolt).toBe(0);
+  });
+});
+
+describe('el vuelo del mapa con el mando de pie', () => {
+  const ctl = { climb: 0, gear: 1, dive: 0, raw: true };
+  const fly = (F: MapFlight, P: StandPilot, secs: number, head: [number, number, number] = [0, REF, 0]): void => {
+    for (let t = 0; t < secs; t += DT) {
+      const o = P.step(DT, head[0], head[1], head[2], true, false, DEEP);
+      ctl.climb = o.climb;
+      ctl.gear = o.gear;
+      ctl.dive = o.dive;
+      F.step(DT, { live: true, steer: o.steer, head: head[1], ref: REF, lean: 0, kick: false, ctl, jolt: o.jolt });
+    }
+  };
+  it('una sentadilla sube el vuelo unos metros (como un remo del parapente); unas cuantas seguidas, mucho más', () => {
+    const F = new MapFlight(cityOf('madrid')!), P = mk();
+    F.setGround(F.city.h);
+    const a0 = F.alt;
+    P.rep(false, false);
+    fly(F, P, 3);
+    expect(F.alt - a0).toBeGreaterThan(8);
+    expect(F.alt - a0).toBeLessThan(30);
+    const a1 = F.alt;
+    for (let i = 0; i < 6; i++) {
+      P.rep(true, false);
+      fly(F, P, 1);
+    }
+    expect(F.alt - a1).toBeGreaterThan(60);
+  });
+  it('la zancada lateral a la derecha vira a la derecha (el rumbo baja)', () => {
+    const F = new MapFlight(cityOf('madrid')!), P = mk(), h0 = F.heading;
+    fly(F, P, 3, [0.4, REF - 0.2, 0]);
+    expect(F.heading).toBeLessThan(h0 - 0.5);
+  });
+  it('el salto y el cohete: subidas bruscas (el cohete, mucho más)', () => {
+    const F = new MapFlight(cityOf('madrid')!);
+    F.setGround(F.city.h);
+    const a0 = F.alt;
+    F.step(DT, { live: true, steer: 0, head: REF, ref: REF, lean: 0, kick: false, ctl, jolt: 1 });
+    for (let t = 0; t < 1.5; t += DT) F.step(DT, { live: true, steer: 0, head: REF, ref: REF, lean: 0, kick: false, ctl });
+    const jump = F.alt - a0;
+    expect(jump).toBeGreaterThan(MAP.jolt * 0.8);
+    const G = new MapFlight(cityOf('madrid')!);
+    G.setGround(G.city.h);
+    G.step(DT, { live: true, steer: 0, head: REF, ref: REF, lean: 0, kick: false, ctl, jolt: STAND.rocket });
+    for (let t = 0; t < 1.5; t += DT) G.step(DT, { live: true, steer: 0, head: REF, ref: REF, lean: 0, kick: false, ctl });
+    expect(G.alt - G.city.h - MAP.alt0).toBeGreaterThan(jump * 2.5);
+  });
+});

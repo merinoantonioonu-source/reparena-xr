@@ -389,6 +389,22 @@ No las cambies sin preguntarle.
         mitad, pierdes una marcha y se rompe la racha, sin vidas. **El dragón oriental**, cada 4 minutos (no te corta el paso:
         no hay paso), con sus ráfagas de fuego y ocho rayos para derribarlo. En la chuleta, «Pasa por frutas → energía» y
         «Levanta un brazo → rayo a los voladores».
+    - **De pie: las piernas son el motor** (pedido del usuario: «el movimiento del cuerpo en sentadilla —normal y a los
+      lados— y también zancada como mandos en el vuelo»; elegida la propuesta recomendada, con un cambio suyo: «la zancada
+      lateral es lo que permite virar de forma natural a un lado y a otro, no virajes bruscos»): con «Sentadillas» o
+      «Zancada» y «De pie: volar sobre el mapa» (y la ciudad o el lugar de «Volando: sobre el mapa»). **Cada sentadilla (o
+      bajada de la zancada) es un aletazo: subes** unos 15-20 m (la perfecta, algo más); sin ellas, al segundo y medio
+      empiezas a planear bajando despacio (unos 3 m/s): una cada pocos segundos mantiene la altura. **La zancada lateral
+      vira** hacia ese lado, tanto como te apartas (la cabeza: del todo a unos 40 cm; 6 cm no cuentan), aguantándola sigues
+      virando y al volver al centro te enderezas; su bajada no es un aletazo. En zancada, **inclinar el tronco a un lado**
+      (del todo a unos 22 cm). **El salto, una subida brusca** (unos 30 m); **la sentadilla honda aguantada** (casi un segundo
+      abajo), **el picado**, cada vez más deprisa (al levantarte, se acaba); **la zancada adelante** (en zancada, el tronco
+      adelante), **una marcha más** (se van perdiendo despacio, una cada 12 s, hasta la primera); y **el burpee, el cohete**
+      (unos 100 m de golpe y la marcha máxima). Cada repetición, además, **carga un rayo en cada mano, como en Combate: una
+      sacudida hacia un volador lo lanza** (con su diana). Recolocarte un poco en la habitación se olvida solo (cerca del
+      centro, el centro te sigue despacio); una zancada aguantada, no. De pie el horizonte no se ladea al virar (marea más):
+      «De pie: ladearse al virar», apagado de serie. Con todo lo demás del vuelo libre (aros, frutas, voladores y el dragón).
+      La chuleta, «VOLAR DE PIE». *En pruebas*.
     Los créditos del mapa («Google», lo exigen) se ven hacia los pies, al mirar atrás. Solo en la Travesía (en Barras no sale). Sin clave o
     sin de dónde salir, la Travesía de siempre. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
   - En la dura, sin flexiones un rato vas perdiendo altura poco a poco (nunca te caes); en la suave, el vuelo la mantiene. La

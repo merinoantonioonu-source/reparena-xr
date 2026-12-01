@@ -21,6 +21,7 @@ import { HOOKS } from '../../core/state.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
 import { SERPENT_BOSS, SerpentLook } from '../bars/serpent-look.js';
+import type { Target } from '../../input/target.js';
 import { FF_KIND, type FfFoe, type FfKind, type FlyFoes } from './plat/fly-foes.js';
 
 /** Cuántos de cada volador se preparan (el jefe, uno). */
@@ -34,9 +35,16 @@ const VOICE: Record<FfKind, string> = { bee: 'bee', bat: 'bat', cthulhu: 'cthulh
 /** Los rayos: lo que tardan en llegar (s, más la distancia a 1/`BOLT_V` s por m). */
 const BOLT_T = 0.06, BOLT_V = 60;
 
+/** Un volador como blanco de la sacudida (de pie sobre el mapa: `src/input/throw.ts`). */
+export interface FfTarget extends Target {
+  readonly ffId: number;
+}
+
 interface Critter {
   kind: FfKind;
   g: Group;
+  /** Vuela de verdad (ni cae ni se va). */
+  ok: boolean;
   mixer: AnimationMixer | null;
   serp: SerpentLook | null;
   fly: AnimationAction | null;
@@ -60,6 +68,10 @@ export class FlyFoesLook {
   private readonly bolts: Bolts;
   private readonly flying: { lt: Lightning; id: number; t: number; dur: number }[] = [];
   private readonly lock = new LockLines();
+  /** Los blancos de la sacudida (uno por volador preparado) y al que apuntas ahora (la diana va a él un momento). */
+  readonly targets: FfTarget[] = [];
+  private aimed: Critter | null = null;
+  private aimT = 0;
   private built = false;
   private readonly v = new Vector3();
   private readonly w = new Vector3();
@@ -93,6 +105,17 @@ export class FlyFoesLook {
       warmKeep(AssetManager.getGLTF(FOE_DEF[k].asset)!.scene); // (uno más, para precompilarlo en el menú)
     }
     this.critters.push(this.serpent());
+    for (const C of this.critters)
+      this.targets.push({
+        get alive(): boolean {
+          return C.id !== 0 && C.ok && C.g.visible;
+        },
+        get ffId(): number {
+          return C.id;
+        },
+        radius: C.lock.radius,
+        center: (out: Vector3): Vector3 => C.g.getWorldPosition(out),
+      });
     this.built = true;
     return true;
   }
@@ -141,7 +164,7 @@ export class FlyFoesLook {
       }
       return A;
     };
-    return { kind, g, mixer, serp: null, fly: act(d.clips.walk, true), bite: act(d.clips.attack, false), hit: act(d.clips.hit, false), die: act(d.clips.death, false), id: 0, spin: 0, lock: this.lockOf(g, model, S / 2) };
+    return { kind, g, mixer, serp: null, fly: act(d.clips.walk, true), bite: act(d.clips.attack, false), hit: act(d.clips.hit, false), die: act(d.clips.death, false), id: 0, ok: false, spin: 0, lock: this.lockOf(g, model, S / 2) };
   }
 
   // el jefe: el dragón oriental; su cabeza es `g` (la diana va a ella) y el cuerpo lo rehace `SerpentLook` en cada fotograma
@@ -149,7 +172,7 @@ export class FlyFoesLook {
     const S = new SerpentLook(this.root, BOSS_LOOK), g = S.g;
     S.visible = false;
     warmKeep(S.body.clone());
-    return { kind: 'boss', g, mixer: null, serp: S, fly: null, bite: null, hit: null, die: null, id: 0, spin: 0, lock: this.lockOf(g, g, BOSS_LOOK.hs * 0.7) };
+    return { kind: 'boss', g, mixer: null, serp: S, fly: null, bite: null, hit: null, die: null, id: 0, ok: false, spin: 0, lock: this.lockOf(g, g, BOSS_LOOK.hs * 0.7) };
   }
 
   private gesture(C: Critter, A: AnimationAction | null): void {
@@ -230,6 +253,7 @@ export class FlyFoesLook {
         }
       }
       C.g.visible = true;
+      C.ok = f.st !== 'fall' && f.st !== 'leave';
       C.mixer?.update(dt);
       this.toRoom(f.u, f.a, f.z, C.g.position);
       const lx = ex - C.g.position.x, ly = ey - C.g.position.y, lz = ez - C.g.position.z;
@@ -309,13 +333,22 @@ export class FlyFoesLook {
         best = f;
       }
     }
-    const b = best, C = b && this.critters.find((c) => c.id === b.id);
+    const b = best;
+    this.aimT -= dt;
+    // (de pie, al que apuntas; si no, al que va a atacar o al más cercano)
+    const C = this.aimT > 0 && this.aimed?.id && this.aimed.ok ? this.aimed : b && this.critters.find((c) => c.id === b.id);
     if (C) {
       C.lock.live = true;
       C.lock.scale = Math.min(6, Math.max(1, C.g.getWorldPosition(this.v).distanceTo(eye) / 5));
       this.lock.show(C.lock);
     }
     this.lock.step(dt, eye);
+  }
+
+  /** De pie: la diana, en el que apuntas con la mano o la mirada (un momento). */
+  aim(t: FfTarget): void {
+    this.aimed = this.critters.find((c) => c.id === t.ffId && c.id !== 0) ?? null;
+    this.aimT = 0.4;
   }
 
   /** Al acabar la ronda: nadie, sin bolas ni rayos. */

@@ -11,6 +11,16 @@ describe('la chuleta del vuelo', () => {
     expect(flyCardOf({ ...base, mode: 'bars', exercise: 'row' })).toBeNull();
   });
 
+  it('de pie sobre el mapa: las piernas son el motor (sin mapa, la Travesía de siempre: sin chuleta)', () => {
+    expect(flyCardOf({ ...base, exercise: 'squat', trekFly: false })).toBeNull();
+    const S = flyCardOf({ ...base, exercise: 'squat', trekFly: false, flyMap: 'map' })!;
+    expect(S.title).toBe('VOLAR DE PIE');
+    expect(JSON.stringify(S.rows)).toContain('Zancada a un lado');
+    expect(JSON.stringify(S.rows)).toContain('Burpee');
+    expect(JSON.stringify(flyCardOf({ ...base, exercise: 'lunge', trekFly: false, flyMap: 'map' }))).toContain('Tronco a un lado');
+    expect(S.rows.length).toBeLessThanOrEqual(7);
+  });
+
   it('cada forma, sus gestos', () => {
     const t = (I: Partial<FlyCardIn>): string => JSON.stringify(flyCardOf({ ...base, ...I }));
     expect(t({})).toContain('a media, recto');

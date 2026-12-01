@@ -63,7 +63,7 @@ export function mapStart(id: string = str('flyMap')): { city: City; agl?: number
 }
 
 /** ¿Se vuela sobre el mapa? En la Travesía, en plancha y volando, con de dónde salir y la clave puesta. */
-export const mapWanted = (): boolean => settings.mode === 'trek' && settings.exercise === 'pushup' && num('trekFly') > 0 && !!mapStart() && !!mapKey();
+export const mapWanted = (): boolean => settings.mode === 'trek' && ((settings.exercise === 'pushup' && num('trekFly') > 0) || ((settings.exercise === 'squat' || settings.exercise === 'lunge') && num('standFly') > 0)) && !!mapStart() && !!mapKey();
 
 /** ¿Se vuela en parapente? En Barras, con el remo invertido y «Remo invertido: parapente»: sobre el mapa, con de dónde salir y
  * la clave puesta (si no, el remo de siempre); o el combate en las islas del cielo («sky», sin mapa ni clave). */
