@@ -395,18 +395,21 @@ No las cambies sin preguntarle.
     - **De pie: las piernas son el motor** (pedido del usuario: «el movimiento del cuerpo en sentadilla —normal y a los
       lados— y también zancada como mandos en el vuelo»; elegida la propuesta recomendada, con un cambio suyo: «la zancada
       lateral es lo que permite virar de forma natural a un lado y a otro, no virajes bruscos»): con «Sentadillas» o
-      «Zancada» y «De pie: volar sobre el mapa» (y la ciudad o el lugar de «Volando: sobre el mapa»). **La postura de
-      esquiador** (pedido del usuario: «la posición de esquiador —ligera sentadilla— sea la de avance normal, y que cuando el
-      usuario suba, suba en el vuelo, que cuando baje, baje»; sustituye a «cada sentadilla, un aletazo»): con una sentadilla
-      ligera (unos 12 cm por debajo de tu altura de pie) **vuelas recto**; **levantarte, subes** (de pie del todo, a tope);
-      **bajar más, bajas**, más deprisa cuanto más abajo. **La zancada lateral
-      vira** hacia ese lado, tanto como te apartas (la cabeza: del todo a unos 40 cm; 6 cm no cuentan), aguantándola sigues
+      «Zancada» y «De pie: volar sobre el mapa» (y la ciudad o el lugar de «Volando: sobre el mapa»). **Las posturas, bien
+      marcadas** (pedido del usuario: «la posición de esquiador sea la de avance normal…», y luego: «demasiado sensibles: la
+      calibración inicial se hará con el usuario de pie… y calcular cuándo se agacha, cuándo salta y cuándo está más o menos a un
+      70 % de su altura (el esquiador). El cambio de una postura a otra tiene que ser bien marcado»; sustituye a «cada sentadilla,
+      un aletazo»): se calibra **de pie y derecho** (tu altura de los ojos) y, de ahí, **de pie** (más del 88 %) **subes**; **de
+      esquiador** (hacia el 70 % de tu altura) **vuelas recto**; **agachado** (menos del 60 %) **bajas**. Entre una y otra hay
+      margen, y un cambio solo vale aguantándolo un cuarto de segundo: moverte un poco o un instante no cambia nada; y subir,
+      bajar y virar arrancan suaves, sin latigazos. **La zancada lateral
+      vira** hacia ese lado, tanto como te apartas (la cabeza: del todo a unos 45 cm; 13 cm no cuentan), aguantándola sigues
       virando y al volver al centro te enderezas. En zancada, **inclinar el tronco a un lado**
       (del todo a unos 22 cm). Lo que la zancada te baja la cabeza no cuenta como bajar. **El salto, una subida brusca** (unos
-      30 m); **la sentadilla honda aguantada** (un instante abajo; la sentadilla al máximo no se toma por el burpee: solo es
-      burpee con la cabeza a menos de 55 cm del suelo), **el picado**, cada vez más deprisa (al levantarte, se acaba); **la
+      30 m); **agachado un rato** (más de un segundo; la sentadilla al máximo no se toma por el burpee: solo es burpee con la
+      cabeza a menos de 55 cm del suelo), **el picado**, cada vez más deprisa (al levantarte, se acaba); **la
       zancada adelante** (en zancada, el tronco adelante), **una marcha más** (se van perdiendo despacio, una cada 12 s, hasta
-      la primera); **la zancada atrás, frenas hasta pararte** (parado, otra zancada adelante arranca); y **el burpee, el cohete**
+      la primera; la cabeza, 30 cm adelante); **la zancada atrás** (25 cm atrás), **frenas hasta pararte** (parado, otra zancada adelante arranca); y **el burpee, el cohete**
       (unos 100 m de golpe y la marcha máxima). Cada repetición, además, **carga un rayo en cada mano, como en Combate: una
       sacudida hacia un volador lo lanza** (con su diana). Recolocarte un poco en la habitación se olvida solo (cerca del
       centro, el centro te sigue despacio); una zancada aguantada, no. De pie el horizonte no se ladea al virar (marea más):
@@ -542,8 +545,12 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   **Acertar sin ser exacto** (pedido del usuario: «solo se acierta si el usuario golpea exactamente la pelota como se pide…
   el requisito es que golpee cualquier parte de la pelota y que la trayectoria sea más o menos como indica el capirote»):
   vale darle con cualquier parte del bastón a cualquier parte de la diana (y unos centímetros más), y la dirección, más o
-  menos (hasta 90° de desvío, medida con el gesto de las últimas décimas, no con un instante). **El triángulo**, en todo su
-  paso: basta con estar dentro un momento mientras pasa (bajando algo menos que antes).
+  menos (hasta unos 105° de desvío, medida con el gesto de las últimas décimas, no con un instante; si el bastón va sobre todo
+  hacia delante, no se mira). Insistido por el usuario («sigue siendo muy difícil acertar»): con más margen alrededor de la
+  pelota, un golpe más flojo vale (0,6 m/s en la punta) y el barrido mira también cómo se mueve la pelota en ese instante
+  (un golpe rápido ya no la «atraviesa»); el diagnóstico apunta, de cada pelota perdida, lo cerca que pasó el bastón.
+  **El triángulo**, en todo su paso: basta con estar dentro un momento mientras pasa (bajando algo menos que antes); **más
+  grande** (pedido del usuario): unos 2,6 m de base y la punta apenas por debajo de tu cabeza de pie.
   Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
   (al fallar el triángulo se dice cómo: «¡Agáchate al triángulo!»). Más denso con el rango.
 - **Las dianas, realistas** (pedido del usuario: «como las de FitXR o Supernatural, la que veas mejor, pero que sean
@@ -563,12 +570,18 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   llegan hacia ti al ritmo. **La estela de hebras** (elegida por el usuario de los modelos, la B, «como la del vídeo»; antes,
   seda con tramos oscuros quietos y luego un tubo de energía): cada cinta son **muchas hebras de luz finas y sueltas** que se
   trenzan y ondulan mientras corren hacia ti (el trenzado viaja con la cinta), abiertas a lo lejos y juntas en tu mano, con
-  pulsos de luz que corren por ellas, y curvas suaves. **Los colores, para relajarse** (pedido del usuario): **amarillo** la
+  pulsos de luz que corren por ellas, y curvas suaves; **cada hebra se hincha y adelgaza** mientras corre (pedido del usuario:
+  más dinamismo). **Llegan más deprisa** hacia ti (pedido del usuario: la aproximación, «no la de la ondulación»: los gestos
+  que piden son los mismos, solo que la estela viene antes y más estirada). **Los colores, para relajarse** (pedido del usuario): **amarillo** la
   izquierda y **malva suave** la derecha. **Se estira hacia tu mano** (pedido del usuario: «se adapta algo a los movimientos de
   las manos sin dejar de marcar el camino correcto»): cerca, la estela se dobla hacia donde llevas la mano, como algo elástico,
   y lo que viene por delante sigue en su camino; con la mano lejos (más de unos 22 cm), no la sigue. **Sin bolas** (pedido del
   usuario: «el punto de contacto será la mano virtual, sin bolas de ningún tipo»): la estela acaba en tu mano y, mientras la
-  llevas encima, **la mano echa chispas y filamentos**. **Más vivas** (pedido del usuario: «extremadamente lentos…
+  llevas encima, **la mano echa chispas de muchos tamaños** (muchas pequeñas y vivas, alguna gorda y lenta, que titilan y
+  se apagan encogiéndose) **y filamentos**. **La vibración del mando** (pedido del usuario: «cuando tiene la mano bien colocada,
+  el mando debe vibrar de forma persistente y relativamente intensa, y si la va separando del flujo, el movimiento será más
+  pulsátil y se va ralentizando hasta desaparecer»): bien encima, seguida y fuerte; separándote, latidos cada vez más
+  espaciados y flojos; fuera del todo, nada. **Más vivas** (pedido del usuario: «extremadamente lentos…
   ligeramente más rápido y con más ondulaciones»): llegan más deprisa y, entre postura y postura, **ondulan** (una ese suave;
   en los estiramientos, apenas); **cada mano va encima de su estela** (más viva mientras la llevas encima; «Flow: margen de las cintas», 14 cm de serie). Figuras del taichí que se
   encadenan suaves: las manos como nubes, los círculos grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del
@@ -590,8 +603,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     aguantan** (la postura se queda quieta un paso: la cinta va recta); **la respiración, marcada**: al empezar cada paso,
     «Toma el aire…» (al abrir y subir), «Suelta el aire…» (al cerrar y bajar) o «Aguanta y estira… respira», y **las hebras
     respiran contigo** (se abren al tomar el aire y se juntan al soltarlo). **Sin ruido de juego**: ni racha ni multiplicador en el
-    marcador (la figura y los pasos), ni el aviso ni el sonido del combo, ni sonido en cada paso; con mandos, un latido muy
-    suave en cada pulso mientras vas encima; lo que no sale, dicho con calma (en azul claro) y de vez en cuando.
+    marcador (la figura y los pasos), ni el aviso ni el sonido del combo, ni sonido en cada paso; lo que no sale, dicho con calma (en azul claro) y de vez en cuando.
 - Las cortinillas, provisionales (las de Toques) hasta que el usuario dé las suyas.
 
 **Barras**

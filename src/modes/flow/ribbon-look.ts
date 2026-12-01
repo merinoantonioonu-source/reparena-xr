@@ -10,8 +10,7 @@
  *
  * Unas mallas hechas al empezar (una tira por hebra, de cara a tus ojos); en cada fotograma solo se mueven sus vértices.
  */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, Points, PointsMaterial, ShaderMaterial, Vector3 } from '@iwsdk/core';
-import { glowTexture } from './flow-look.js';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, Points, ShaderMaterial, Vector3 } from '@iwsdk/core';
 import { TAI, taiAt, type TaiFit, type TaiKey } from './tai.js';
 
 /** Los colores del taichí: amarillo (izquierda) y malva suave (derecha). */
@@ -22,7 +21,7 @@ const SEG = 72, STRANDS = 9, WIDTH = 0.014, BACK = 0.04;
  * para que la siga (m; más lejos, la sigue menos). */
 const PULL = { len: 1.3, max: 0.22 };
 /** Las chispas y los filamentos de la mano: cuántas, cuántos y de cuántos trozos. */
-const SPARKS = 40, FILS = 4, FIL_SEG = 5;
+const SPARKS = 72, FILS = 4, FIL_SEG = 5;
 
 interface Strip {
   /** Cada hebra: su malla, sus vértices, su fase, sus vueltas por metro y lo que se abre. */
@@ -36,6 +35,9 @@ interface Strip {
   sp: Points;
   spPos: Float32Array;
   spCol: Float32Array;
+  /** El tamaño de cada chispa (m) y el que tenía al nacer. */
+  spSize: Float32Array;
+  spSize0: Float32Array;
   spVel: Float32Array;
   spLife: Float32Array;
   spNext: number;
@@ -67,7 +69,7 @@ export class RibbonLook {
     for (let i = 0; i <= SEG; i++) this.pts.push(new Vector3());
     for (let h = 0; h < 2; h++) {
       const mat = strandMat(TAI_COL[h]);
-      const S: Strip = { meshes: [], pos: [], ph: [], turns: [], open: [], mat, glow: 0, sp: null!, spPos: new Float32Array(SPARKS * 3), spCol: new Float32Array(SPARKS * 3), spVel: new Float32Array(SPARKS * 3), spLife: new Float32Array(SPARKS), spNext: 0, spAcc: 0, fil: null!, filPos: new Float32Array(FILS * FIL_SEG * 6), filT: 0, col: new Color(TAI_COL[h]).lerp(new Color(0xffffff), 0.35) };
+      const S: Strip = { meshes: [], pos: [], ph: [], turns: [], open: [], mat, glow: 0, sp: null!, spPos: new Float32Array(SPARKS * 3), spCol: new Float32Array(SPARKS * 3), spSize: new Float32Array(SPARKS), spSize0: new Float32Array(SPARKS), spVel: new Float32Array(SPARKS * 3), spLife: new Float32Array(SPARKS), spNext: 0, spAcc: 0, fil: null!, filPos: new Float32Array(FILS * FIL_SEG * 6), filT: 0, col: new Color(TAI_COL[h]).lerp(new Color(0xffffff), 0.35) };
       for (let k = 0; k < STRANDS; k++) {
         const pos = new Float32Array((SEG + 1) * 6), uv = new Float32Array((SEG + 1) * 4), idx: number[] = [];
         for (let i = 0; i <= SEG; i++) {
@@ -93,7 +95,8 @@ export class RibbonLook {
       const SG = new BufferGeometry();
       SG.setAttribute('position', new BufferAttribute(S.spPos, 3));
       SG.setAttribute('color', new BufferAttribute(S.spCol, 3));
-      S.sp = new Points(SG, new PointsMaterial({ size: 0.02, map: glowTexture(), vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
+      SG.setAttribute('size', new BufferAttribute(S.spSize, 1));
+      S.sp = new Points(SG, sparkMat());
       const FG = new BufferGeometry();
       FG.setAttribute('position', new BufferAttribute(S.filPos, 3));
       S.fil = new LineSegments(FG, new LineBasicMaterial({ color: S.col, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -162,7 +165,9 @@ export class RibbonLook {
           this.e.set(cx - eyeP.x, cy - eyeP.y, cz - eyeP.z);
           this.a.crossVectors(this.t, this.e);
           if (this.a.lengthSq() < 1e-8) this.a.set(1, 0, 0);
-          this.a.normalize().multiplyScalar(WIDTH * 0.5 * (0.5 + 0.5 * Math.min(1, z / 0.3)));
+          // (el grosor cambia: cada hebra se hincha y adelgaza con lo que corre, y respira despacio)
+          const thick = 0.6 + 0.55 * (0.5 + 0.5 * Math.sin(c * 1.7 + s * 1.3 - this.time * 1.4)) + 0.2 * Math.sin(this.time * 0.9 + s);
+          this.a.normalize().multiplyScalar(WIDTH * 0.5 * thick * (0.5 + 0.5 * Math.min(1, z / 0.3)));
           const o = i * 6;
           P[o] = cx - this.a.x;
           P[o + 1] = cy - this.a.y;
@@ -187,7 +192,7 @@ export class RibbonLook {
   private stepSparks(S: Strip, dt: number, on: boolean, P: Vector3): void {
     const R = 0.03;
     if (on) {
-      S.spAcc += dt * 55;
+      S.spAcc += dt * 85;
       while (S.spAcc >= 1) {
         S.spAcc -= 1;
         const k = S.spNext++ % SPARKS, o = k * 3;
@@ -195,17 +200,20 @@ export class RibbonLook {
         S.spPos[o] = P.x + (x / n) * R;
         S.spPos[o + 1] = P.y + (y / n) * R;
         S.spPos[o + 2] = P.z + (z / n) * R;
-        const v = 0.25 + Math.random() * 0.45;
+        // (chispas de tamaños distintos: muchas pequeñas y vivas, alguna gorda y lenta)
+        const big = Math.random() < 0.12, v = big ? 0.15 + Math.random() * 0.25 : 0.35 + Math.random() * 0.9;
         S.spVel[o] = (x / n) * v;
-        S.spVel[o + 1] = (y / n) * v + 0.12;
+        S.spVel[o + 1] = (y / n) * v + 0.2;
         S.spVel[o + 2] = (z / n) * v;
-        S.spLife[k] = 0.25 + Math.random() * 0.3;
+        S.spLife[k] = big ? 0.45 + Math.random() * 0.35 : 0.2 + Math.random() * 0.35;
+        S.spSize0[k] = big ? 0.02 + Math.random() * 0.015 : 0.004 + Math.pow(Math.random(), 2) * 0.014;
       }
     }
     for (let k = 0; k < SPARKS; k++) {
       const o = k * 3;
       if (S.spLife[k] <= 0) {
         S.spCol[o] = S.spCol[o + 1] = S.spCol[o + 2] = 0;
+        S.spSize[k] = 0;
         continue;
       }
       S.spLife[k] -= dt;
@@ -216,6 +224,9 @@ export class RibbonLook {
       S.spPos[o] += S.spVel[o] * dt;
       S.spPos[o + 1] += S.spVel[o + 1] * dt;
       S.spPos[o + 2] += S.spVel[o + 2] * dt;
+      // (titilan y se apagan encogiéndose)
+      const tw = 0.75 + 0.25 * Math.sin(this.time * 40 + k * 2.3);
+      S.spSize[k] = S.spSize0[k] * (0.4 + 0.6 * f) * tw;
       S.spCol[o] = S.col.r * f;
       S.spCol[o + 1] = S.col.g * f;
       S.spCol[o + 2] = S.col.b * f;
@@ -223,6 +234,7 @@ export class RibbonLook {
     const SG = S.sp.geometry;
     (SG.getAttribute('position') as BufferAttribute).needsUpdate = true;
     (SG.getAttribute('color') as BufferAttribute).needsUpdate = true;
+    (SG.getAttribute('size') as BufferAttribute).needsUpdate = true;
     const FM = S.fil.material as LineBasicMaterial;
     S.filT -= dt;
     if (S.glow < 0.25 || !on) {
@@ -279,5 +291,36 @@ function strandMat(col: number): ShaderMaterial {
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
+  });
+}
+
+/** Las chispas de la mano: cada una de su tamaño (m, en el mundo), con el centro blanco y un halo de su color. Lejos de los
+ * ojos se ven a su tamaño; a menos de 12 cm, nada (como todas las chispas). */
+function sparkMat(): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: /* glsl */ `
+      attribute float size; attribute vec3 color;
+      varying vec3 vC;
+      void main() {
+        vC = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float d = -mv.z;
+        gl_PointSize = d > 0.12 ? min(80.0, size * projectionMatrix[1][1] * 900.0 / d) : 0.0;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vC;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        // (su color en el halo y blanco en el centro; con su color también sobre un cielo claro)
+        float core = smoothstep(0.5, 0.0, d), halo = pow(1.0 - d, 1.2), f = max(vC.r, max(vC.g, vC.b));
+        vec3 c = f > 0.0 ? mix(vC / f, vec3(1.0), core) : vec3(0.0);
+        gl_FragColor = vec4(c, clamp(halo * f * 1.9, 0.0, 1.0));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
   });
 }

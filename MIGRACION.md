@@ -1668,6 +1668,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   con la postura (`STAND.ski`, `skiDead`, `upFull`, `lungeDrop`; sin aletazos: `rep` ya no sube), la zancada atrás frena
   (`backNeed`, `brake`, `StandOut.braking`); los voladores, por encima de los tejados (`FfFoe.minA`/`minS`, `FlyFoes.floor`,
   `MapSystem.foeFloors` con `TrekSystem.ffRoom`).
+- **Tras el tercer intento del usuario** (Flow y el vuelo de pie): el taichí vibra según lo cerca del flujo (`taiBuzz`,
+  `HAPTIC`, `TaiRun.dist`), las hebras cambian de grosor, llegan más deprisa (`TAI.speed` 3,6, `ahead` 4) y la mano echa
+  chispas de tamaños distintos (`sparkMat`, con su atributo `size`). Los bastones: `BAT.slack` 0,12, `minV` 0,6, `dirMin`
+  −0,25 con `dirPlane`, el barrido con la pelota moviéndose y `BatLive.near` (el diagnóstico «Flow: pelota … perdida»); los
+  triángulos, `TRI_W` 2,4 y su punta a `ref − 0,2 × bajada`. El vuelo de pie por posturas (`StandPilot.pose`: `upIn`/`upOut`,
+  `downIn`/`downOut`, `hold`, `ski` 0,7 de tu altura; `diveAfter`; viraje y subida con `steerRate`/`climbRate`).
 - **Barras: el aparato, al colgarte** (el usuario: la barra se desplazaba entre sesiones; elegido «al colgarte, cada vez»):
   `GripFix` y `gripOk` (`src/modes/bars/place.ts`, puros, en `tests/unit/bars-place.test.ts`): en la fase `place` de
   `BarDetector.mountStep`, `BarsSystem` espera a las dos manos agarradas y quietas `GRIP.hold` s y llama a
