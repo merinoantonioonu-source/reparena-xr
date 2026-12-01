@@ -18,7 +18,7 @@ describe('las cortinillas', () => {
         expect(existsSync(f!), f!).toBe(true);
         n++;
       }
-    expect(n).toBe(38);
+    expect(n).toBe(39);
     expect(cortUrl('arcs', 'curl')).toBeNull(); // (un ejercicio que no está en ese modo)
   });
   it('la franja: oleadas y vidas de verdad; en la Travesía, solo los tramos', () => {

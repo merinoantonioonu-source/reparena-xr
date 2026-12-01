@@ -1352,6 +1352,16 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   flexiones (`UpBurst`, `FLY_POP`; sobre el mapa, la misma: `MapIn.pop`), el remo explosivo, algo más fácil (`PARA.fastT`
   0,27, `fastRel` 0,52), y el diagnóstico apunta cada flexión, cada remo y lo que pedía. **Pendiente con el usuario**: probarlo
   en las gafas (si las teclas quedan a mano en los tres vuelos —sobre todo la del parapente, entre las paralelas—).
+- **Arcos con abdominales** (RepArena XR; `arcs: ['squat', 'abs']` en `MODE_EX`, `PLAY_MODE_EX` y `XR_ONLY_EX`): la lógica,
+  `src/modes/arcs/abs.ts` (`AbsCore`: la viga, la ola, el inclinado, el túnel, el orbe y las dianas del giro; `AbsBody`: tumbado
+  —`ArcsSystem.calibrated`, que llama la calibración boca arriba de la partida— y sentado, que se afina solo y se guarda en
+  `reparenaxr-absrise`; `buildAbsWave`, que empieza siempre por la ola), con `tests/unit/arcs-abs.test.ts`. `ArcsSystem` lleva su
+  cola aparte (`absQueue`, `spawnAbs`, `stepAbs`, `absOutcome`: la diana sin tocar es `miss`, que rompe la racha con `arxHit`
+  sin `playerHit`) y la pinta con las piezas de Arcos (`createArc`: la viga; con `jump`, la ola; inclinado con su campo de
+  fuerza; el túnel, tres pares; los toques, `createOrb`). Con él no salen los orbes de los arcos ni los robots. El arco de
+  RepArena (`ArcCore`) no se toca. En el ordenador, `absD` en `GameSystem` (tumbado, C, Espacio, A/D); la partida simulada
+  juega una ronda corta. **Pendiente con el usuario**: probarlo en las gafas (si se ven llegar tumbado mirando hacia los
+  pies, las alturas de la viga, la ola y el túnel, y si el orbe y las dianas quedan a mano).
 - **Taichí, la vibración**: `taiBuzz` (`tai.ts`, `HAPTIC`): dentro del margen, seguida y fuerte (0,9); en los `HAPTIC.fade`
   (5 cm) de fuera, latidos; más lejos, nada.
 
