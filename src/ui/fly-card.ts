@@ -32,12 +32,12 @@ export function flyCardOf(I: FlyCardIn): FlyCard | null {
         title: 'VOLAR SOBRE EL MAPA',
         rows: [
           ['Escórate a un lado', 'viras (como un ave)'],
-          ['Brazos estirados', 'subes'],
-          ['Media flexión', 'recto'],
+          ['Brazos estirados', 'subes · a media, recto'],
           ['Más abajo', 'bajas · al suelo, picado'],
           ['Flexión explosiva', 'subida brusca'],
-          ['Impulso adelante', 'una marcha más'],
-          ['Echado atrás', 'frenas'],
+          ['Impulso adelante', 'marcha más · atrás, frenas'],
+          ['Pasa por frutas', 'energía · llena, turbo'],
+          ['Levanta un brazo', 'rayo a los voladores'],
         ],
       };
     const alt: [string, string][] =

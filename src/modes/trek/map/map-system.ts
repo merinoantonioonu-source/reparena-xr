@@ -11,7 +11,7 @@
  * (el aro va por encima). Los mapas, sin el estilo cómic ni niebla (son fotos de verdad), con solo el cielo alrededor
  * (`MAPVIEW`: lo pone EnvSystem, más oscuro cuanto más alto) y con sus créditos de Google a la vista (lo exigen).
  */
-import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, Box3, CanvasTexture, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, SphereGeometry, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
 import type { Material, PerspectiveCamera, WebGLRenderer } from '@iwsdk/core';
 // (el descompresor de los modelos de Google: el mismo paquete de Three que reexporta IWSDK —IWSDK lo importa igual—)
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -27,6 +27,7 @@ import { haptic } from '../../../input/hand-system.js';
 import { FLY } from '../plat/fly.js';
 import { TrekSystem } from '../trek-system.js';
 import { thermalTexture } from '../thermal-tex.js';
+import { kitParts } from '../../../env/scenery.js';
 import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, setMapLast } from './map-key.js';
 import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
 import { DETAIL, fallDist, farFactor, MEM, nearRelax, squeezeFar, squeezeNear, squeezeStep } from './map-detail.js';
@@ -65,6 +66,10 @@ const PARA_RING_CLEAR = 40, PARA_RING_PTS = 4;
 const AX_Y = new Vector3(0, 1, 0), AX_Z = new Vector3(0, 0, 1);
 /** La flecha al aro que viene: desde cuánto de lado sale y hasta cuánto se queda (rad), lo adelante que va (m por delante de
  * ti, en el suelo) y su tamaño (× el de antes). Los créditos del mapa: lo atrás que van (m hacia los pies) y su tamaño. */
+/** Las frutas sobre el mapa: cuáles (del kit de comida), su tamaño (m: grandes, para verlas desde el aire), cada cuánto se
+ * mide la altura de una (s) y su halo. */
+const MAP_FRUITS = ['Apple', 'Orange', 'Watermelon', 'Pineapple', 'Banana', 'Strawberry'] as const;
+const FRUIT_SIZE = 5, FRUIT_T = 0.15;
 const ARROW_ON = 0.6, ARROW_OFF = 0.35, ARROW_AT = 1.1, ARROW_K = 0.5, CREDITS_AT = 0.5, CREDITS_K = 0.5;
 
 /** La sombra de la vela: su silueta en arco, blanda. */
@@ -158,6 +163,12 @@ export class MapSystem extends createSystem({}) {
   private readonly cols: Mesh[] = [];
   private shade!: Mesh;
   private shadeT = 0;
+  /** Las frutas (en cuanto su kit esté cargado: una por hueco de la hilera, con su halo) y cuándo se mide la siguiente. */
+  private readonly fruitG: Group[] = [];
+  private fruitT = 0;
+  private fruitI = 0;
+  /** Los golpes de los voladores que ya se han cobrado (frenas). */
+  private hurtSeen = 0;
   private shadeY = NaN;
   private pop!: Mesh;
   private popT = -1;
@@ -318,6 +329,16 @@ export class MapSystem extends createSystem({}) {
         }
       }
       if (F.judge()) this.passed(F);
+      if (!para) {
+        this.stepFruits(F, dt);
+        // los voladores (los del vuelo de la Travesía, en la sala, a tu lado): su marco y, si te dan, frenas
+        R!.ffMap(dt, F, T!.playing());
+        if (R!.ffHurt !== this.hurtSeen) {
+          this.hurtSeen = R!.ffHurt;
+          F.speed *= 0.5;
+          F.gear = Math.max(MAP.gear0, F.gear - 1);
+        }
+      }
       // (la Tierra es redonda: lejos del punto del mapa, se vuelve a anclar debajo de ti)
       if (F.reanchor() && this.reorient) {
         this.reorient.transformLatLonHeightToOrigin(F.anchor.lat * DEG, F.anchor.lon * DEG);
@@ -372,7 +393,7 @@ export class MapSystem extends createSystem({}) {
     this.root.position.set(cx - this.v.x, eye - this.v.y, cz - this.v.z);
     this.root.updateMatrixWorld(true);
     // los aros: el que viene y el siguiente, por encima de lo que tengan debajo y de cara a ti (se entra por donde vengas)
-    // (desde un lugar cualquiera no hay ruta: ni aros ni flecha)
+    // (en el parapente, desde un lugar cualquiera no hay ruta: ni aros ni flecha; en la Travesía, salen solos)
     const route = F.rings.length > 0;
     for (let k = 0; k < 2; k++) {
       const m = this.rings[k];
@@ -602,7 +623,8 @@ export class MapSystem extends createSystem({}) {
     this.frames = this.framesT = 0;
     const fog = (this.world.scene as unknown as { fog: { color: Color; density: number } | null }).fog;
     if (fog) this.fogWas = { color: fog.color.getHex(), density: fog.density };
-    this.flight = new MapFlight(city);
+    this.flight = new MapFlight(city, Math.random, !this.para); // (los aros en cualquier lugar y las frutas, en la Travesía)
+    for (const g of this.fruitG) g.visible = false;
     // («donde lo dejaste»: a la altura y con el rumbo que llevabas)
     if (from.agl !== undefined) this.flight.startAgl = Math.max(30, Math.min(20000, from.agl));
     if (from.heading !== undefined) this.flight.heading = from.heading;
@@ -625,19 +647,23 @@ export class MapSystem extends createSystem({}) {
     const cam = this.world.camera as PerspectiveCamera;
     this.farWas = cam.far;
     this.farNow = 0;
-    HOOKS.say(city.route.length ? `${city.name} · vuelo libre · sigue los aros` : `${city.name} · vuelo libre`, '#3cf0c6', 4, false);
+    HOOKS.say(this.flight.rings.length ? `${city.name} · vuelo libre · sigue los aros` : `${city.name} · vuelo libre`, '#3cf0c6', 4, false);
     this.log(`${city.name}: empieza (clave …${key.slice(-4)})`);
     return true;
   }
 
   /** Lo que enseñan el marcador y el panel de la ronda (null: sin mapa). Sin crear nada en cada fotograma. */
-  private readonly hudOut = { city: '', next: '', dist: 0, dy: 0, kmh: 0, agl: 0, vs: 0, got: 0, gear: 0, lat: 0, lon: 0 };
-  hud(): { city: string; next: string; dist: number; dy: number; kmh: number; agl: number; vs: number; got: number; gear: number; lat: number; lon: number } | null {
+  private readonly hudOut = { city: '', next: '', dist: 0, dy: 0, kmh: 0, agl: 0, vs: 0, got: 0, gear: 0, lat: 0, lon: 0, fruity: false, energy: 0, turbo: 0 };
+  hud(): { city: string; next: string; dist: number; dy: number; kmh: number; agl: number; vs: number; got: number; gear: number; lat: number; lon: number; fruity: boolean; energy: number; turbo: number } | null {
     const F = this.flight;
     if (!this.active || !F) return null;
     const H = this.hudOut;
     H.city = F.city.name;
-    H.next = F.city.route[F.next]?.name ?? '';
+    // (desde un lugar cualquiera, los aros van numerados)
+    H.next = F.free ? `n.º ${F.got + 1}` : F.city.route[F.next]?.name ?? '';
+    H.fruity = F.fruity;
+    H.energy = F.energy;
+    H.turbo = F.turboT;
     H.gear = F.gear;
     F.where(H);
     H.dist = F.toward.dist;
@@ -770,6 +796,73 @@ export class MapSystem extends createSystem({}) {
     if (Number.isNaN(y0) || y > y0) F.ringY[i] = y;
   }
 
+  /** Las frutas, en cuanto su kit esté cargado (¿ya?): una por hueco de la hilera, a su tamaño, con un halo que se ve de
+   * lejos. */
+  private buildFruits(): boolean {
+    if (this.fruitG.length) return true;
+    const kit = kitParts('food');
+    if (!kit) return false;
+    const halo = new MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    const haloGeo = new SphereGeometry(0.75, 16, 10);
+    for (let i = 0; i < MAP.fruitN; i++) {
+      const parts = kit[MAP_FRUITS[i % MAP_FRUITS.length]] ?? [], g = new Group(), body = new Group();
+      for (const P of parts) body.add(new Mesh(P.geo, P.mat));
+      // (a su tamaño: lo más largo, `FRUIT_SIZE`; centrada)
+      const box = new Box3().setFromObject(body), size = box.getSize(this.v), c = box.getCenter(this.w), k = FRUIT_SIZE / Math.max(0.05, size.x, size.y, size.z);
+      body.position.set(-c.x * k, -c.y * k, -c.z * k);
+      body.scale.setScalar(k);
+      const h = new Mesh(haloGeo, halo);
+      h.scale.setScalar(FRUIT_SIZE);
+      h.userData.noInk = true;
+      g.add(body, h);
+      g.visible = false;
+      this.root.add(g);
+      this.fruitG.push(g);
+    }
+    return true;
+  }
+
+  /** Las frutas: su altura (una cada vez: por encima de lo que tengan debajo) y dónde se ven, girando y flotando. */
+  private stepFruits(F: MapFlight, dt: number): void {
+    const ok = F.fruity && this.buildFruits();
+    this.fruitT -= dt;
+    if (this.fruitT <= 0) {
+      this.fruitT = FRUIT_T;
+      for (let k = 0; k < F.fruits.length; k++) {
+        const i = (this.fruitI + k) % F.fruits.length, f = F.fruits[i];
+        if (!f.on || !Number.isNaN(f.y)) continue;
+        this.fruitI = i + 1;
+        const g = this.topAt(f.x, f.z, F.alt);
+        if (!Number.isNaN(g)) f.y = g + MAP.fruitUp;
+        break;
+      }
+    }
+    const t = performance.now() / 1000;
+    for (let i = 0; i < this.fruitG.length; i++) {
+      const g = this.fruitG[i], f = F.fruits[i];
+      g.visible = ok && !!f && f.on && !Number.isNaN(f.y);
+      if (!g.visible) continue;
+      g.position.set(f.x, f.y + Math.sin(t * 2 + i) * 1.2, f.z);
+      g.rotation.set(0, t * 1.5 + i, 0);
+    }
+    // lo que ha pasado: cada fruta, sus puntos y su sonido; llena la energía, el turbo
+    const E = F.ev;
+    if (E.fruit) {
+      HOOKS.score(MAP.fruitPts * E.fruit, false);
+      SND.orb(head.p, false);
+      HOOKS.sparks(this.v.set(head.p.x, head.p.y - 0.3, head.p.z - 1.2), 14, 0xffd166);
+      haptic('left', 0.3, 50);
+      haptic('right', 0.3, 50);
+      if (!E.turbo) HOOKS.say(`Energía ${Math.round(F.energy * 100)} %`, '#ffd166', 0.9, false);
+    }
+    if (E.turbo) {
+      HOOKS.say('¡TURBO!', '#3cf0c6', 1.6, false);
+      SND.orb(head.p, true);
+      haptic('left', 0.9, 200);
+      haptic('right', 0.9, 200);
+    }
+  }
+
   /** Aro pasado: se abre y se desvanece, puntos, sonido y vibración, y el nombre del monumento. */
   private passed(F: MapFlight): void {
     const done = (F.next + F.rings.length - 1) % F.rings.length;
@@ -777,11 +870,11 @@ export class MapSystem extends createSystem({}) {
     this.pop.rotation.copy(this.rings[0].rotation);
     this.pop.visible = true;
     this.popT = 0;
-    HOOKS.score(200, true);
+    HOOKS.score(F.lastPts, true);
     SND.perfect();
     haptic('left', 0.6, 80);
     haptic('right', 0.6, 80);
-    HOOKS.say(`¡${F.city.route[done].name}!`, '#3cf0c6', 1.6, false);
+    HOOKS.say(F.free ? `¡Aro ${F.got}! +${F.lastPts}` : `¡${F.city.route[done].name}!`, '#3cf0c6', 1.6, false);
   }
 
   private drawCredits(tiles: TilesRenderer): void {

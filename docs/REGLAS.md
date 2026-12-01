@@ -369,9 +369,26 @@ No las cambies sin preguntarle.
     - **Desde cualquier lugar del mundo** (elegido por el usuario: «1 y 2»; «¿por qué hay que limitar a ciudades concretas?»):
       en «Volando: sobre el mapa», además de las cuatro ciudades, **«Tu lugar»** (unas coordenadas o un enlace largo de Google
       Maps pegados en la página, en «Volar sobre el mapa» → «Tu lugar»; viaja con la sincronización) y **«Donde lo dejaste»**
-      (donde acabó tu último vuelo, a la altura y con el rumbo que llevabas). Desde un lugar no hay aros ni flecha: vuelo
-      libre, y el marcador dice por dónde vas (las coordenadas) y la marcha. Empiezas a 260 m sobre lo que haya debajo, sea
-      una playa o el Everest. Los aros siguen solo en las ciudades.
+      (donde acabó tu último vuelo, a la altura y con el rumbo que llevabas). Empiezas a 260 m sobre lo que haya debajo, sea
+      una playa o el Everest. (En el parapente de Barras, desde un lugar no hay aros ni flecha: el marcador dice por dónde
+      vas.)
+    - **Algo de juego en el vuelo libre** (pedido del usuario: «meter elementos que le den sentido al viaje libre»; elegida
+      la recomendación de la IA, «A + B + D»), solo en la Travesía:
+      - **Aros por todas partes, sin prisa** (A): desde un lugar cualquiera, los aros salen solos por delante, uno tras otro
+        (más lejos cuanto más alto vas: a 260 m, unos 400 m), algo torcidos, numerados («¡Aro 3!»), con la flecha y el haz de
+        luz; si te alejas mucho, salen otros delante de ti. En las ciudades, la ruta de monumentos de siempre. **El aro
+        espera**, pero llegar pronto da más puntos (de 400 recién salido a 200 pasados 40 s).
+      - **Frutas a ras de tejados** (B): cada 18-30 s, una hilera de seis frutas grandes (del kit de comida, con su halo) por
+        delante, en curva, flotando 14 m por encima de lo que tengan debajo; se cogen pasando a través (sonido, chispas,
+        vibración, puntos). Cada una llena la **energía** (el marcador la dice); llena, **turbo**: 8 s un 60 % más deprisa
+        («¡TURBO!»). Invitan a bajar a ras de ciudad.
+      - **Voladores y el dragón** (D): los de la Travesía volando (abeja, murciélago y, tras derribar dos, el pulpo volador), con
+        «Volando: enemigos por tramo» (aquí, uno cada 60 s entre ese número: con 2, uno cada 30 s; como mucho dos a la vez; con
+        0, ninguno); delante y algo por debajo, te siguen; se echan atrás, rugen y atacan, y **se esquivan virando, subiendo
+        o picando** al verlos lanzarse. Tu rayo, levantando un brazo (como volando sobre el recorrido). Si te dan, frenas a la
+        mitad, pierdes una marcha y se rompe la racha, sin vidas. **El dragón oriental**, cada 4 minutos (no te corta el paso:
+        no hay paso), con sus ráfagas de fuego y ocho rayos para derribarlo. En la chuleta, «Pasa por frutas → energía» y
+        «Levanta un brazo → rayo a los voladores».
     Los créditos del mapa («Google», lo exigen) se ven hacia los pies, al mirar atrás. Solo en la Travesía (en Barras no sale). Sin clave o
     sin de dónde salir, la Travesía de siempre. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
   - En la dura, sin flexiones un rato vas perdiendo altura poco a poco (nunca te caes); en la suave, el vuelo la mantiene. La

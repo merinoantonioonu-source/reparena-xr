@@ -142,6 +142,17 @@ export const MAP = {
    * todo por la altura), en cuánto (s) y la espera hasta la siguiente (s). */
   joltV: 2.5, jolt: 30, joltT: 0.8, joltCool: 1,
   ringR: 40, slack: 14, ringClear: 30, ringAgl: 150, startBack: 700,
+  /** Los aros de un lugar cualquiera (pedido del usuario: «elementos que le den sentido al viaje libre»; elegida la ruta de
+   * aros en cualquier sitio): a cuánto sale cada uno del anterior (m: tantas veces tu altura, entre estos dos), lo que se
+   * tuerce (rad, como mucho), a cuánto se da por perdido y sale otro delante (× esa distancia) y sus puntos (más el premio
+   * por llegar pronto: lo que quita cada segundo). */
+  freeK: 1.6, freeMin: 350, freeMax: 4000, freeBend: 0.6, freeLost: 4, ringPts: 200, fastPts: 200, fastLoss: 5,
+  /** Las frutas (elegidas por el usuario: hileras a ras de tejados que piden vuelos rasantes): cuántas por hilera, a cuánto
+   * sale la hilera (s de vuelo por delante, entre estos m), lo que se separan (s de vuelo, entre estos m), su vaivén de lado
+   * (m), lo que van por encima de lo que tienen debajo (m), lo cerca que hay que pasar (m), cada cuánto sale otra (s), lo que
+   * llena cada una la energía, sus puntos y el turbo al llenarla (s y × la velocidad); a cuánto se dan por perdidas (m). */
+  fruitN: 6, fruitAheadT: 8, fruitAhead: [250, 1500] as const, fruitGapT: 0.6, fruitGap: [18, 90] as const, fruitSway: 30,
+  fruitUp: 14, fruitR: 11, fruitEvery: [18, 30] as const, fruitFill: 1 / 6, fruitPts: 50, turboT: 8, turboK: 1.6, fruitLost: 2500,
   aheadT: 1.3, aheadMin: 30, stopAt: 10,
   reanchor: 25000,
 } as const;
@@ -203,38 +214,56 @@ export class MapFlight {
   next = 0;
   got = 0;
   readonly rings: { x: number; z: number }[] = [];
+  /** Un lugar cualquiera: sus aros salen solos, uno tras otro por delante (`MAP.free*`); y lo que llevas desde el último. */
+  readonly free: boolean;
+  private ringClock = 0;
+  /** Los puntos del último aro pasado (con su premio por llegar pronto). */
+  lastPts = 0;
+  /** Las frutas (con `fruity`: en la Travesía; en el parapente, no): la hilera (y, su altura: NaN, sin medir), la energía (de 0
+   * a 1), lo que le queda al turbo (s) y lo que ha pasado en este fotograma. */
+  fruity = false;
+  readonly fruits: { x: number; z: number; y: number; on: boolean }[] = [];
+  energy = 0;
+  turboT = 0;
+  private fruitT = 8;
+  readonly ev = { fruit: 0, turbo: false, row: false };
   /** La altura del centro de cada aro (m; NaN: sin medir, la del suelo de la ciudad más `ringAgl`). */
   readonly ringY: number[] = [];
   /** Hacia dónde queda el aro que viene (lo rellena `toNext`, sin crear nada en cada fotograma). */
   readonly toward = { bearing: 0, dist: 0, dy: 0 };
 
-  constructor(readonly city: City) {
+  /** `game`: con el juego del vuelo libre (la Travesía: aros también en un lugar cualquiera y frutas; en el parapente, no). */
+  constructor(readonly city: City, private readonly rnd: () => number = Math.random, game = false) {
     this.anchor.lat = city.lat;
     this.anchor.lon = city.lon;
-    for (let i = 0; i < city.route.length; i++) {
+    this.free = game && !city.route.length;
+    this.fruity = game;
+    for (let i = 0; i < (this.free ? 2 : city.route.length); i++) {
       this.rings.push({ x: 0, z: 0 });
       this.ringY.push(NaN);
     }
+    for (let i = 0; i < MAP.fruitN; i++) this.fruits.push({ x: 0, z: 0, y: NaN, on: false });
     this.place();
     this.restart();
   }
 
   /** Los aros, respecto al ancla. */
   private place(): void {
+    if (this.free) return; // (los de un lugar cualquiera ya van respecto a él)
     const R = this.city.route;
     for (let i = 0; i < R.length; i++) toLocal(this.anchor, R[i].lat, R[i].lon, this.rings[i]);
   }
 
   /** Al principio de la ruta: un poco antes del primer aro, mirando hacia él, a la altura de salida. */
   restart(): void {
-    if (this.rings.length) {
+    if (this.rings.length && !this.free) {
       const a = this.rings[0], b = this.rings[1 % this.rings.length];
       const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
       this.x = a.x - (dx / L) * MAP.startBack;
       this.z = a.z - (dz / L) * MAP.startBack;
       this.heading = headingTo(this.x, this.z, a.x, a.z);
     } else {
-      // (un lugar sin ruta: encima de él, mirando al norte)
+      // (un lugar sin ruta: encima de él, mirando al norte; sus aros, por delante)
       this.x = this.z = 0;
       this.heading = Math.PI;
     }
@@ -248,6 +277,30 @@ export class MapFlight {
     this.joltAt = -1;
     this.ahead = Infinity;
     this.next = 0;
+    this.got = this.lastPts = this.ringClock = 0;
+    this.energy = this.turboT = 0;
+    this.fruitT = 8;
+    for (const f of this.fruits) f.on = false;
+    if (this.free) this.seedRings();
+  }
+
+  /** A cuánto sale un aro del anterior en un lugar cualquiera (m: más lejos cuanto más alto vas). */
+  get freeD(): number {
+    return Math.min(MAP.freeMax, Math.max(MAP.freeMin, (Number.isFinite(this.agl) ? this.agl : MAP.alt0) * MAP.freeK));
+  }
+  // un aro a `d` m de (x, z) hacia `dir` (rad), algo torcido
+  private ringFrom(x: number, z: number, dir: number, out: { x: number; z: number }): void {
+    const a = dir + (this.rnd() * 2 - 1) * MAP.freeBend, d = this.freeD * (0.8 + 0.4 * this.rnd());
+    out.x = x - Math.sin(a) * d;
+    out.z = z - Math.cos(a) * d;
+  }
+  /** Los dos aros que vienen, por delante de ti (en un lugar cualquiera). */
+  private seedRings(): void {
+    const [a, b] = this.rings;
+    this.ringFrom(this.x, this.z, this.heading, a);
+    this.ringFrom(a.x, a.z, headingTo(this.x, this.z, a.x, a.z), b);
+    this.ringY[0] = this.ringY[1] = NaN;
+    this.ringClock = 0;
   }
 
   /** La altura sobre lo que tienes debajo (m). */
@@ -278,7 +331,7 @@ export class MapFlight {
   /** La altura del centro del aro `i` (m). */
   ringAlt(i: number): number {
     const y = this.ringY[i];
-    return Number.isNaN(y) ? this.city.h + MAP.ringAgl : y;
+    return Number.isNaN(y) ? (this.free ? this.ground : this.city.h) + MAP.ringAgl : y;
   }
 
   /** Lo que mandan la flexión (subir, recto, bajar, el picado) y la cabeza adelante y atrás (la marcha). */
@@ -344,7 +397,7 @@ export class MapFlight {
       if (this.vs < 0) this.vs = 0;
     }
     // la marcha, con su inercia (y el picado la aviva); ante una pared, no más de lo que da tiempo a frenar (y a `stopAt`, parado)
-    let want = I.live ? MAP.gear * this.gear * (1 + MAP.diveK * this.dive) * Math.pow(f, MAP.scalePow) : 0;
+    let want = I.live ? MAP.gear * this.gear * (1 + MAP.diveK * this.dive) * Math.pow(f, MAP.scalePow) * (this.turboT > 0 ? MAP.turboK : 1) : 0;
     const room = this.ahead - MAP.stopAt;
     if (room < want * MAP.aheadT) want = Math.max(0, room / MAP.aheadT);
     // (frenar, más vivo que acelerar; ante una pared, en seco)
@@ -355,6 +408,55 @@ export class MapFlight {
     this.z += -Math.cos(this.heading) * d;
     this.flown += d;
     if (Number.isFinite(this.ahead)) this.ahead -= d; // (hasta que se vuelva a mirar)
+    this.ringClock += dt;
+    // (un lugar cualquiera: si el aro que viene se ha quedado muy lejos, sale otro por delante)
+    if (this.free && Math.hypot(this.rings[0].x - this.x, this.rings[0].z - this.z) > this.freeD * MAP.freeLost) this.seedRings();
+    this.fruitStep(dt, I.live);
+  }
+
+  /** Las frutas: una hilera cada poco, por delante y a ras de lo que tengan debajo (la altura la mide quien pinta el mapa);
+   * se cogen pasando cerca; cada una llena algo la energía y, llena, el turbo. */
+  private fruitStep(dt: number, live: boolean): void {
+    const E = this.ev;
+    E.fruit = 0;
+    E.turbo = E.row = false;
+    this.turboT = Math.max(0, this.turboT - dt);
+    if (!this.fruity) return;
+    let any = false, far = true;
+    for (const F of this.fruits) {
+      if (!F.on) continue;
+      any = true;
+      const dh = Math.hypot(F.x - this.x, F.z - this.z);
+      if (dh < MAP.fruitLost) far = false;
+      if (Number.isNaN(F.y) || !live) continue;
+      if (Math.hypot(dh, F.y - this.alt) < MAP.fruitR) {
+        F.on = false;
+        E.fruit++;
+        this.energy += MAP.fruitFill;
+        if (this.energy >= 1 - 1e-6) {
+          this.energy = 0;
+          this.turboT = MAP.turboT;
+          E.turbo = true;
+        }
+      }
+    }
+    if (any && far) for (const F of this.fruits) F.on = false; // (la hilera, muy atrás: perdida)
+    if (any && !far) return;
+    this.fruitT -= dt;
+    if (this.fruitT > 0 || !live) return;
+    this.fruitT = MAP.fruitEvery[0] + (MAP.fruitEvery[1] - MAP.fruitEvery[0]) * this.rnd();
+    // la hilera: por delante, algo torcida, en una curva suave
+    const sp = Math.max(8, this.speed), dir = this.heading + (this.rnd() * 2 - 1) * 0.5;
+    const s0 = Math.min(MAP.fruitAhead[1], Math.max(MAP.fruitAhead[0], sp * MAP.fruitAheadT)), gap = Math.min(MAP.fruitGap[1], Math.max(MAP.fruitGap[0], sp * MAP.fruitGapT));
+    const fx = -Math.sin(dir), fz = -Math.cos(dir), ph = this.rnd() * 6.28;
+    for (let i = 0; i < this.fruits.length; i++) {
+      const F = this.fruits[i], s = s0 + i * gap, side = Math.sin(ph + i * 0.7) * MAP.fruitSway;
+      F.x = this.x + fx * s - fz * side;
+      F.z = this.z + fz * s + fx * side;
+      F.y = NaN;
+      F.on = true;
+    }
+    E.row = true;
   }
 
   /** ¿Has pasado por el aro que viene? (Por dentro: cerca de su centro, también en altura.) Pasado, el siguiente (y, al
@@ -364,6 +466,19 @@ export class MapFlight {
     const r = this.rings[this.next];
     if (Math.hypot(r.x - this.x, r.z - this.z, this.ringAlt(this.next) - this.alt) > MAP.ringR + MAP.slack) return false;
     this.got++;
+    // (sin prisa: el que viene espera; pero llegar pronto da más puntos)
+    this.lastPts = MAP.ringPts + Math.max(0, Math.round(MAP.fastPts - MAP.fastLoss * this.ringClock));
+    this.ringClock = 0;
+    if (this.free) {
+      // un lugar cualquiera: el siguiente pasa a ser el que viene y sale otro más allá, siguiendo el camino
+      const [a, b] = this.rings, dir = headingTo(a.x, a.z, b.x, b.z);
+      a.x = b.x;
+      a.z = b.z;
+      this.ringY[0] = this.ringY[1];
+      this.ringFrom(a.x, a.z, dir, b);
+      this.ringY[1] = NaN;
+      return true;
+    }
     this.next = (this.next + 1) % this.rings.length;
     return true;
   }
@@ -395,6 +510,9 @@ export class MapFlight {
     const up = Math.hypot(RE + this.alt, d) - RE - this.alt; // (lo que el mapa se había hundido bajo ti)
     this.alt += up;
     this.ground += up;
+    // (los aros y las frutas de un lugar cualquiera, respecto al ancla nueva)
+    if (this.free) for (const r of this.rings) (r.x -= this.x), (r.z -= this.z);
+    for (const F of this.fruits) (F.x -= this.x), (F.z -= this.z), (F.y = NaN);
     this.x = this.z = 0;
     this.place();
     this.ringY.fill(NaN);
