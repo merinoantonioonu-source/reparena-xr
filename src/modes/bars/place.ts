@@ -14,6 +14,12 @@ import { dipOne, eqKind, eqName, eqPose, equipChanged, equipCommit, type EqKind 
 
 export const PLACE_HOLD = 5;
 
+/** Colocar el aparato al colgarte (pedido del usuario: «que la barra no estuviera precolocada, sino que el usuario, al
+ * colgarse de ella al comienzo del ejercicio, durante la calibración, fuera el que determinara dónde va»; elegido «al
+ * colgarte, cada vez»): lo quietas que tienen que estar las manos agarradas (s), lo que se pueden mover (m), los cortes del
+ * seguimiento que se perdonan (s) y lo que se espera sin ver las manos antes de usar el sitio de la última vez (s). */
+export const GRIP = { hold: 1, move: 0.05, lost: 0.5, wait: 4 };
+
 /** Lo que pasa al colocar: sonidos y, ya colocado y de pie, que salgan los ajustes finos (RepArena: adjustMenu). */
 export type PlaceEvent = Extract<BarEvent, { type: 'snd' }> | { type: 'adjust' };
 
@@ -29,6 +35,74 @@ export function gripPoint(env: PlaceEnv, side: Side, out: Vector3): Vector3 | nu
 }
 
 const _pl1 = new Vector3(), _pl2 = new Vector3(), _pl3 = new Vector3(), _pl4 = new Vector3(), _pf = new Vector3();
+const _g1 = new Vector3(), _g2 = new Vector3(), _g3 = new Vector3();
+
+/** ¿Están las dos manos agarradas a un aparato de la clase `kind`? Por encima de la cabeza, separadas y a la par (lo mismo
+ * que pide colocarlo a mano). `L` y `R`, sus puntos de agarre (o null si no se ven). */
+export function gripOk(kind: 'door' | 'dip', hy: number, L: Vector3 | null, R: Vector3 | null): boolean {
+  if (!L || !R || L.y < hy + 0.12 || R.y < hy + 0.12) return false;
+  const d = Math.hypot(R.x - L.x, R.z - L.z);
+  return d > 0.22 && d < (kind === 'door' ? 1.5 : 1.1) && Math.abs(R.y - L.y) < 0.15;
+}
+
+/**
+ * Al colgarte, el aparato va donde están tus manos: agarrado (las dos manos a la vista, por encima de la cabeza) y quieto
+ * `GRIP.hold` s, la media de lo que midieron las manos es el aparato. Así no hay nada que recordar entre sesiones: cada vez
+ * que te cuelgas, se coloca. Sin ver las manos `GRIP.wait` s, vale el sitio de la última vez (`stale`).
+ */
+export class GripFix {
+  t = 0;
+  n = 0;
+  lostT = 0;
+  /** Lo que lleva sin ver las dos manos agarradas (s). */
+  blindT = 0;
+  seen = false;
+  ok = false;
+  readonly L = new Vector3();
+  readonly R = new Vector3();
+  private readonly sumL = new Vector3();
+  private readonly sumR = new Vector3();
+
+  reset(): void {
+    this.restart();
+    this.lostT = this.blindT = 0;
+    this.seen = this.ok = false;
+  }
+  private restart(): void {
+    this.t = this.n = 0;
+    this.sumL.set(0, 0, 0);
+    this.sumR.set(0, 0, 0);
+  }
+  /** ¿Toca usar el sitio de la última vez? (sin ver las manos un rato) */
+  get stale(): boolean {
+    return this.blindT > GRIP.wait;
+  }
+  /** Cada fotograma mientras te cuelgas: true cuando ya se sabe dónde está el aparato (en `L` y `R`, la media). */
+  step(dt: number, env: PlaceEnv, kind: 'door' | 'dip'): boolean {
+    const L = gripPoint(env, 'left', _g1), R = gripPoint(env, 'right', _g2);
+    this.seen = !!(L && R);
+    this.ok = gripOk(kind, env.head.p.y, L, R);
+    if (!this.ok || !L || !R) {
+      this.blindT += dt;
+      this.lostT += dt;
+      if (this.lostT > GRIP.lost) this.restart(); // (se perdonan cortes breves del seguimiento)
+      return false;
+    }
+    this.lostT = 0;
+    this.blindT = 0;
+    // (si las manos se mueven, la cuenta empieza de nuevo)
+    const mid = _g3.addVectors(L, R).multiplyScalar(0.5);
+    if (this.n && _pl4.addVectors(this.sumL, this.sumR).multiplyScalar(0.5 / this.n).distanceTo(mid) > GRIP.move) this.restart();
+    this.sumL.add(L);
+    this.sumR.add(R);
+    this.n++;
+    this.t += dt;
+    if (this.t < GRIP.hold) return false;
+    this.L.copy(this.sumL).divideScalar(this.n);
+    this.R.copy(this.sumR).divideScalar(this.n);
+    return true;
+  }
+}
 
 export class Placer {
   on = false;

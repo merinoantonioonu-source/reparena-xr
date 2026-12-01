@@ -25,3 +25,49 @@ describe('colocar los aparatos con las manos', () => {
     });
   }
 });
+
+// Al colgarte, el aparato va donde están tus manos (src/modes/bars/place.ts: GripFix; pedido del usuario: «que la barra no
+// estuviera precolocada… al colgarse de ella… fuera el que determinara dónde va»).
+import { GRIP, GripFix, gripOk } from '../../src/modes/bars/place.js';
+import type { PlaceEnv } from '../../src/modes/bars/env.js';
+
+describe('colocar el aparato al colgarte', () => {
+  const DT = 1 / 72;
+  const mk = (hy: number) => {
+    const hand = () => ({ ok: true, est: null as null | string, isHand: false, wrist: new Vector3(), J: [] });
+    const env = { head: { p: new Vector3(0.1, hy, 2) }, hands: { left: hand(), right: hand() } } as unknown as PlaceEnv;
+    return env;
+  };
+  const run = (env: PlaceEnv, G: GripFix, secs: number, wob = 0): boolean => {
+    let done = false;
+    for (let t = 0; t < secs && !done; t += DT) {
+      const e = env as unknown as { hands: { left: { wrist: Vector3 }; right: { wrist: Vector3 } } };
+      e.hands.left.wrist.set(-0.3 + Math.sin(t * 9) * wob, 2.2, 2.05);
+      e.hands.right.wrist.set(0.3 + Math.sin(t * 9) * wob, 2.2, 1.95);
+      done = G.step(DT, env, 'door');
+    }
+    return done;
+  };
+  it('colgado y quieto un segundo, la barra queda entre tus manos', () => {
+    const env = mk(1.75), G = new GripFix();
+    expect(run(env, G, GRIP.hold * 0.8)).toBe(false);
+    expect(run(env, G, 0.4)).toBe(true);
+    expect(G.L.x).toBeCloseTo(-0.3, 3);
+    expect(G.R.x).toBeCloseTo(0.3, 3);
+    expect((G.L.y + G.R.y) / 2).toBeCloseTo(2.2, 3);
+  });
+  it('moviendo las manos, no; sin verlas un rato, vale el sitio de la última vez', () => {
+    const env = mk(1.75), G = new GripFix();
+    expect(run(env, G, 3, 0.08)).toBe(false);
+    const e = env as unknown as { hands: { left: { ok: boolean }; right: { ok: boolean } } };
+    e.hands.left.ok = false;
+    for (let t = 0; t < GRIP.wait + 0.2; t += DT) G.step(DT, env, 'door');
+    expect(G.stale).toBe(true);
+  });
+  it('las manos tienen que estar arriba, separadas y a la par', () => {
+    expect(gripOk('door', 1.7, new Vector3(-0.3, 2.2, 0), new Vector3(0.3, 2.2, 0))).toBe(true);
+    expect(gripOk('door', 1.7, new Vector3(-0.3, 1.5, 0), new Vector3(0.3, 1.5, 0))).toBe(false); // (abajo: no agarras)
+    expect(gripOk('door', 1.7, new Vector3(-0.05, 2.2, 0), new Vector3(0.05, 2.2, 0))).toBe(false); // (juntas)
+    expect(gripOk('door', 1.7, new Vector3(-0.3, 2.2, 0), new Vector3(0.3, 2.45, 0))).toBe(false); // (a distinta altura)
+  });
+});

@@ -25,7 +25,7 @@ import { dipOne, EQ_KINDS, eqName, eqPose, equipAnchorFrame, equipFrame, equipRe
 import { yawOf } from './env.js';
 import { diagEvent } from '../../core/diag.js';
 import type { BarEvent, BarsEnv, PlaceEnv } from './env.js';
-import { Placer, PLACE_HOLD, type PlaceEvent } from './place.js';
+import { GRIP, GripFix, Placer, PLACE_HOLD, type PlaceEvent } from './place.js';
 import { BarField, HeadTarget, hangSecs, TGT } from './targets.js';
 import { ROPE, RopeCourse, RopeRun } from './rope.js';
 import { PARA } from './para.js';
@@ -62,6 +62,9 @@ export class BarsSystem extends createSystem({}) {
   readonly bar = new BarDetector();
   readonly field = new BarField(this.bar);
   readonly placer = new Placer();
+  /** Al colgarte, el aparato va donde están tus manos (cada vez: nada que recordar entre sesiones). */
+  readonly grip = new GripFix();
+  private gripDone = false;
   eq: Equip = loadEquip((k, v) => store(k, v));
   /** El ancla del mundo: su entidad (IWSDK la cuelga del grupo anclado), si se estaba en las gafas el fotograma anterior,
    * los fotogramas que lleva en su sitio en esta sesión y dónde está en local-floor. */
@@ -251,9 +254,18 @@ export class BarsSystem extends createSystem({}) {
 
   // ---------------------------------------------------------------- el aparato
 
-  /** ¿Está colocado el aparato de este ejercicio? */
+  /** ¿Está colocado el aparato de este ejercicio? (desde que se coloca al colgarte, siempre: no hace falta colocarlo antes) */
   placed(): boolean {
+    return true;
+  }
+  /** ¿Lo colocaste alguna vez? (si al colgarte no se ven las manos, vale ese sitio) */
+  private everPlaced(): boolean {
     return eqPose(this.eq, false, str('exercise') === 'row' ? 'dip' : 'door').set;
+  }
+  // a colgarse: el aparato, otra vez donde pongas las manos
+  private mountAgain(): void {
+    this.grip.reset();
+    this.gripDone = false;
   }
 
   /** A colocarlo con las manos (RepArena: startPlace): `back`, a dónde volver al acabar (el menú). */
@@ -301,6 +313,7 @@ export class BarsSystem extends createSystem({}) {
     this.bar.reset();
     this.bar.toMount(0, false);
     this.mstate = 'mount';
+    this.mountAgain();
     this.para.begin(paraWanted(), paraSky());
     this.env.lenient = this.para.on;
     this.env.noPower = this.para.on && !this.para.sky;
@@ -339,6 +352,7 @@ export class BarsSystem extends createSystem({}) {
   toMount(next: number): void {
     this.bar.toMount(next, false);
     this.mstate = 'mount';
+    this.mountAgain();
   }
 
   /** ¿Superada la oleada? Colgado, cuando aguantas los segundos (o te engulle); si no, sin cola ni objetivos. */
@@ -389,9 +403,16 @@ export class BarsSystem extends createSystem({}) {
     c.count = '';
     if (B.phase === 'place') {
       c.title = B.resume ? (row ? '¡A LAS PARALELAS!' : '¡A LA BARRA!') : row ? 'PARALELAS' : 'BARRA';
-      c.lines = row ? [`Túmbate bajo ${nm.the}, ${one ? 'agárrala' : 'agárralas'}`, 'y estira los brazos. Quieto 1 s.'] : ['Ponte bajo la barra, o cuélgate', 'ya de ella. Quieto 1 s.'];
-      c.note = this.near() ? ['en posición', '#3cf0c6'] : ['lejos de ' + nm.the, WARN];
-      c.bar = B.still / 0.8;
+      c.lines = row ? [`Túmbate bajo ${nm.the}, ${one ? 'agárrala' : 'agárralas'}`, 'y estira los brazos. Mira tus manos.'] : ['Cuélgate de la barra (o agárrala', 'por encima de la cabeza). Mira tus manos.'];
+      if (!this.gripDone) {
+        // (el aparato se coloca donde pongas las manos)
+        const G = this.grip;
+        c.note = !G.seen ? ['No veo tus manos: míralas', WARN] : !G.ok ? [row ? 'Agárralas con los brazos estirados' : 'Las dos manos, arriba en la barra', WARN] : ['Bien: quieto', '#3cf0c6'];
+        c.bar = G.ok ? G.t / GRIP.hold : 0;
+      } else {
+        c.note = this.near() ? ['en posición', '#3cf0c6'] : ['lejos de ' + nm.the, WARN];
+        c.bar = B.still / 0.8;
+      }
     } else {
       c.title = row ? '¡AGÁRRATE!' : '¡CUÉLGATE!';
       c.lines = [B.phase === 'count' ? '' : 'Quieto…'];
@@ -452,7 +473,17 @@ export class BarsSystem extends createSystem({}) {
     if (GAME.phase !== 'playing' || this.mstate === 'off') return;
     if (GAME.paused) return;
     if (this.mstate === 'mount') {
-      this.bar.mountStep(dt, this.env, this.out);
+      // al colgarte, primero el aparato donde están tus manos (sin verlas un rato, el sitio de la última vez)
+      if (!this.gripDone && this.bar.phase === 'place') {
+        const k = str('exercise') === 'row' ? 'dip' : 'door';
+        if (this.grip.step(dt, this.penv, k)) {
+          this.placer.fromHands(this.penv, k, this.grip.L, this.grip.R);
+          this.gripDone = true;
+          this.syncRig();
+          diagEvent(`Barras: ${this.placer.note.toLowerCase()} (al colgarte)`);
+        } else if (this.grip.stale && this.everPlaced()) this.gripDone = true;
+      }
+      if (this.gripDone || this.bar.phase !== 'place') this.bar.mountStep(dt, this.env, this.out);
       this.applyAll();
     }
     if (this.mstate === 'play' && !GAME.between) {
@@ -903,6 +934,7 @@ export class BarsSystem extends createSystem({}) {
           HOOKS.say(this.para.on ? `Vuelve a las paralelas (${ev.reason})` : `${ev.text} (${ev.reason})`, WARN, 4, true);
           this.bar.toMount(0, true);
           this.mstate = 'mount';
+          this.mountAgain();
         }
         break;
       }

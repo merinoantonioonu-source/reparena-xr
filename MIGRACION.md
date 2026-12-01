@@ -1660,6 +1660,11 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   `taiStep`), `speed` 2,4, `ahead` 5 y la ondulación (`TAI.wave`, en `taiAt`); medida solo la primera vez
   (`reparenaxr-taispan`). El picado de pie: `STAND.lowY` 0,55 (la sentadilla al máximo no es burpee), `diveHold` 0,5 y el
   diagnóstico «mapa de pie: abajo…» si bajas sin picar.
+- **Barras: el aparato, al colgarte** (el usuario: la barra se desplazaba entre sesiones; elegido «al colgarte, cada vez»):
+  `GripFix` y `gripOk` (`src/modes/bars/place.ts`, puros, en `tests/unit/bars-place.test.ts`): en la fase `place` de
+  `BarDetector.mountStep`, `BarsSystem` espera a las dos manos agarradas y quietas `GRIP.hold` s y llama a
+  `Placer.fromHands` (como colocarlo a mano, sin los 5 s); sin verlas `GRIP.wait` s, el sitio guardado. `placed()` ya no
+  pide colocarlo antes de jugar; `mountAgain` al empezar, entre oleadas y tras una caída.
 - **El vuelo de pie sobre el mapa** (el usuario: sentadilla, «a los lados» y zancada como mandos; «la zancada lateral es lo
   que permite virar»): `map/stand-pilot.ts` (`StandPilot`, puro, `tests/unit/stand-pilot.test.ts`) lee la cabeza respecto a
   donde calibraste (`FlyBody`: centro y frente) y da `steer`, `climb`, `dive`, `gear` y `jolt` (`STAND`). `Runner.stand` (se

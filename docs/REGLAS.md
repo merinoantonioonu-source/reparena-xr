@@ -1199,6 +1199,13 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   vuelve a dibujar el límite (o es el fijo, sin habitación), hay que recolocar. Además, *en pruebas*, el ancla persistente de
   IWSDK: «Barras: recordar el sitio en la habitación» (apagado de serie: al estrenarlo, la sesión de VR se cerraba sola al
   entrar); el ancla solo se crea jugando a Barras y, si la sesión se cerrara otra vez por ella, el ajuste se apaga solo.
+- **Las barras y las paralelas, al colgarte, cada vez** (pedido del usuario: «sigo teniendo problemas para colocar la barra,
+  porque se desplaza entre una sesión y otra… que el usuario, al colgarse de ella al comienzo del ejercicio, durante la
+  calibración, fuera el que determinara dónde va»; elegido «al colgarte, cada vez»): no hay que colocarlas antes de jugar.
+  Cada vez que te cuelgas (al empezar, entre oleadas y tras soltarte), **con las dos manos agarradas y a la vista y quieto un
+  segundo**, el aparato virtual se pone donde están tus manos (su sitio, su giro y su altura; con dos paralelas, lo que las
+  separa) y sigue la cuenta de colgarse. Hay que **mirarse las manos** al agarrarse; si las gafas no las ven en 4 s, vale el
+  sitio de la última vez. «Colocar a mano» sigue en el menú de Barras para quien quiera.
 
 **Página web**
 - En el ordenador y en el navegador de las gafas, lo primero que se ve son los botones de entrar (realidad mixta, VR,
