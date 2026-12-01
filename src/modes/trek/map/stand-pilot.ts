@@ -56,6 +56,9 @@ export const STAND = {
   centerTau: 8, centerNear: 0.1, fwdTau: 6,
 } as const;
 
+/** Los números del vuelo de pie de cada jugador (de serie, `STAND`; los mide el asistente de calibración, stand-cal.ts). */
+export type StandTune = { -readonly [K in keyof typeof STAND]: number };
+
 /** Lo que pide el vuelo en este fotograma (lo lee `MapFlight` como `MapIn.ctl`, `steer` y `jolt`). */
 export interface StandOut {
   /** Viraje (de −1 a 1, + a la derecha), subida (de −1 a 1), picado (de 0 a 1) y marcha (0, parado). */
@@ -75,6 +78,8 @@ export interface StandOut {
 }
 
 export class StandPilot {
+  /** Sus números (de serie, `STAND`; con el asistente, los tuyos: `tune`). */
+  readonly k: StandTune = { ...STAND };
   readonly out: StandOut = { steer: 0, climb: 0, dive: 0, gear: STAND.gear0, jolt: 0, flap: false, kick: false, rocket: false, diving: false, braking: false };
   /** El centro (m, en la sala) y el frente (unitario) de cuando calibraste; y tu altura de pie (m). */
   private x0 = 0;
@@ -125,6 +130,20 @@ export class StandPilot {
     Object.assign(this.out, { steer: 0, climb: 0, dive: 0, gear: this.gear, jolt: 0, flap: false, kick: false, rocket: false, diving: false, braking: false });
   }
 
+  /** Lo que se lee de la cabeza sin volar (para el asistente de calibración): a un lado (`dx`), adelante (`dz`), lo que baja
+   * (`down`) y la fracción de tu altura de pie (`r`). */
+  r = 1;
+  sense(hx: number, hy: number, hz: number): void {
+    const rx = -this.fz, rz = this.fx, px = hx - this.x0, pz = hz - this.z0;
+    this.dx = px * rx + pz * rz;
+    this.dz = px * this.fx + pz * this.fz;
+    this.down = Math.max(0, this.ref - hy);
+    this.r = hy / Math.max(0.5, this.ref);
+  }
+  get standY(): number {
+    return this.ref;
+  }
+
   /** Posado (en una azotea): sin picado guardado para cuando despegues. */
   quiet(): void {
     this.diveK = this.deepT = 0;
@@ -140,7 +159,7 @@ export class StandPilot {
   /** Un fotograma: la cabeza (m, en la sala), si mandas (jugando) y si es la zancada (una pierna delante); `deep`, lo que baja
    * la sentadilla honda (m). */
   step(dt: number, hx: number, hy: number, hz: number, live: boolean, lunge: boolean, _deep: number): StandOut {
-    const O = this.out, K = STAND;
+    const O = this.out, K = this.k;
     O.jolt = 0;
     O.kick = O.rocket = false;
     if (!live) {

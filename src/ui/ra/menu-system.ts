@@ -23,7 +23,7 @@ import { SND, unlockAudio } from '../../audio/sound.js';
 import { HITCH } from '../../core/hitch.js';
 import { diagEvent } from '../../core/diag.js';
 import type { Btn, Widget } from './btn.js';
-import { activeWidgets, ENV, farRecall, hideMenu, lowAnchor, menuClose, noteStand, openMenu, refreshFields, UI, updateWatch, updateWristMenu, WATCH, watchBtn, WM, wristOpen, wristReady, type Row } from './menu-core.js';
+import { activeWidgets, ENV, farRecall, hideMenu, hangAnchor, lowAnchor, nearAnchor, menuClose, noteStand, openMenu, refreshFields, UI, updateWatch, updateWristMenu, WATCH, watchBtn, WM, wristOpen, wristReady, type Row } from './menu-core.js';
 import { endMenu, lobbyMenu, MENU_ENV, pauseMenu, perkClose, perkMenu, QUICK, quickMenu } from './menus.js';
 import { fingers, pokeHold, pokeIdle, pokeWidgets, POKE } from './poke.js';
 import type { Summary } from '../../core/run.js';
@@ -155,8 +155,11 @@ export class RaMenuSystem extends createSystem({}, {}) {
       hideMenu();
     };
     HOOKS.openScreen = (rows, opts) => {
-      // (`low`: en plancha, en el suelo delante de tus manos, hacia donde apunta el cuerpo, sin «✕ Cerrar»: se pulsa con una mano)
-      const m = openMenu(rows as Row[], { accent: opts?.accent, ...(opts?.low ? { anchor: lowAnchor(), noClose: true } : {}) }, opts?.low ? 'coach' : 'screen');
+      // (`low`: en plancha, en el suelo delante de tus manos, hacia donde apunta el cuerpo, sin «✕ Cerrar»: se pulsa con una mano;
+      // `at`: el asistente de calibración, en el suelo —en plancha—, al alcance de la mano —de pie— o entre las paralelas —colgado—)
+      const at = opts?.at ?? (opts?.low ? 'low' : null);
+      const anchor = at === 'low' ? lowAnchor() : at === 'near' ? nearAnchor() : at === 'hang' ? hangAnchor() : null;
+      const m = openMenu(rows as Row[], { accent: opts?.accent, ...(anchor ? { anchor, noClose: true } : {}) }, anchor ? 'coach' : 'screen');
       if (opts?.title) m.kind = 'screen';
     };
     HOOKS.closeScreen = () => {

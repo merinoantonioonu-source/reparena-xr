@@ -21,10 +21,19 @@ import { eqAxes, type EqPose } from './equip.js';
 import { BurstJudge, DropWatch, gazeDeg, PARA, ParaPilot, THERMAL, Thermals, type ParaIn } from './para.js';
 import { num, on as isOn } from '../../core/values.js';
 import { ParaLook } from './para-look.js';
+import { calRows, loadCal, MoveCal, saveCal, seenCal, type CalEv, type ParaCal } from '../../core/move-cal.js';
+import { paraMoves, type ParaSig } from './para-cal.js';
 import { loopSound, type SoundLoop } from '../../audio/sound.js';
 
 export class ParaFlight {
   readonly pilot = new ParaPilot();
+  /** El asistente de calibración (para-cal.ts; elegido por el usuario: sale la primera vez, al colgarte, y cuando lo pidas
+   * desde la pausa; se contesta soltando una mano): si toca, lo medido (lo guardado y, mientras, el borrador) y lo que lee. */
+  readonly cal = new MoveCal<ParaSig>();
+  private calWant = false;
+  private calSaved: ParaCal = {};
+  private calD: ParaCal = {};
+  private readonly calSig: ParaSig = { rep: false, dur: 0, up: 0, rise: 0, side: 0 };
   /** ¿Esta ronda es de parapente? ¿El combate en las islas del cielo (en vez del mapa)? ¿Te has colgado ya (a la vista)? Los
    * remos que pide la oleada. */
   on = false;
@@ -49,8 +58,11 @@ export class ParaFlight {
       this.rep = true;
       // (explosivo: la subida, de golpe y bastante más deprisa que tus remos de siempre; lo del detector, `o.fast`, pedía
       // tanta prisa que casi nunca salía)
+      const limit = this.burst.limit;
       this.fast = o.dur !== undefined ? this.burst.judge(o.dur) : o.fast;
       this.dur = o.dur ?? 0;
+      // (en el diagnóstico, lo que tardó cada remo y lo que pedía el explosivo: para afinarlo con el usuario)
+      if (o.dur !== undefined) diagEvent(`parapente: remo en ${o.dur.toFixed(2)} s (explosivo, menos de ${limit.toFixed(2)} s) · ${this.fast ? 'EXPLOSIVO' : 'normal'}`);
       this.perfect = o.perfect;
     },
     // (la onda de la carga: solo en el combate; sobre el mapa, aguantar arriba solo frena)
@@ -88,6 +100,9 @@ export class ParaFlight {
 
   constructor(private readonly arenaOf: () => Object3D[], root: Group, scene: () => Scene | null = () => null, camera: () => PerspectiveCamera | null = () => null) {
     this.look = new ParaLook(root);
+    HOOKS.paraCal = () => {
+      if (this.on && !this.cal.active) this.calWant = true;
+    };
     this.fight = new SkyScene(root, scene, camera, (E) => this.onSky(E));
   }
 
@@ -107,6 +122,69 @@ export class ParaFlight {
     this.gaze = this.gazeT = 0;
     this.toldDive = this.toldBrake = 0;
     MAPPILOT.gaze = -1;
+    // (lo medido con el asistente; la primera vez, sale solo al colgarte)
+    const d = loadCal();
+    this.calSaved = { ...d.para };
+    this.applyCal(this.calSaved);
+    this.cal.stop();
+    this.calWant = want && !d.seen?.para;
+  }
+
+  /** Lo medido, en el vuelo: el remo explosivo, el viraje, el freno y el picado. */
+  private applyCal(c: ParaCal): void {
+    this.burst.tune(c.rowTyp, c.fastNeed);
+    this.pilot.sideFull = c.sideFull ?? PARA.sideFull;
+    this.pilot.brakeFrom = c.brakeUp ?? PARA.brakeFrom;
+    this.drop.dropT = c.dropT ?? PARA.dropT;
+  }
+
+  /** El asistente, cada fotograma colgado: empezarlo si toca y llevarlo. Devuelve si está midiendo (entonces el parapente
+   * planea solo: tus movimientos se miden, no vuelan). */
+  private calStep(dt: number, playing: boolean, up: number, rise: number, side: number): boolean {
+    const C = this.cal;
+    if (!C.active) {
+      if (!this.calWant || !playing) return false;
+      this.calWant = false;
+      seenCal('para');
+      this.calD = { ...this.calSaved };
+      C.begin(paraMoves(this.calD, this.sky));
+      HOOKS.say('Calibrar los mandos', '#3cf0c6', 2, false);
+    }
+    const S = this.calSig;
+    S.rep = this.rep;
+    S.dur = this.dur;
+    S.up = up < 0 ? 0 : up > 1 ? 1 : up;
+    S.rise = rise;
+    S.side = side;
+    const e = C.update(dt, S);
+    if (e) this.calEv(e);
+    return C.measuring;
+  }
+
+  private calEv(e: NonNullable<CalEv>): void {
+    const press = (k: Parameters<MoveCal<ParaSig>['press']>[0]): void => this.cal.press(k);
+    if (e.t === 'say') HOOKS.say(`Paso ${e.n} de ${e.of} · ${e.text}`, '#3cf0c6', 60, false);
+    else if (e.t === 'count') {
+      HOOKS.toast(e.text, '#3cf0c6', 1.2);
+      SND.combo();
+    } else if (e.t === 'ask') {
+      HOOKS.openScreen(calRows(e.title, e.text, e.keys, press), { accent: '#3cf0c6', at: 'hang' });
+      HOOKS.say('Contesta soltando una mano', '#3cf0c6', 60, false);
+      diagEvent(`parapente: asistente · ${e.title} · ${e.text}`);
+    } else if (e.t === 'close') HOOKS.closeScreen();
+    else if (e.t === 'test') {
+      this.applyCal(this.calD);
+      HOOKS.openScreen(calRows('Vuelo de prueba', 'Prueba todos los movimientos; al acabar, «Ya está»', ['done'], press), { accent: '#3cf0c6', at: 'hang' });
+      HOOKS.say(e.text, '#3cf0c6', 60, false);
+    } else {
+      HOOKS.closeScreen();
+      this.calSaved = { ...this.calD };
+      saveCal('para', this.calSaved);
+      this.applyCal(this.calSaved);
+      HOOKS.say('✓ Mandos calibrados', '#3cf0c6', 4, false);
+      SND.combo();
+      diagEvent(`parapente: asistente · guardado ${JSON.stringify(this.calSaved)}`);
+    }
   }
 
   /** Empieza una oleada: los remos que pide (en el combate, sus voladores, con tanta vida entre todos; `boss`, la del jefe). */
@@ -250,10 +328,12 @@ export class ParaFlight {
     }
     if (!show || paused) return;
     const I = this.inp, P = this.pilot;
-    I.playing = playing;
     I.up = up < 0 ? 0 : up > 1 ? 1 : up;
     I.low = low;
     I.side = (head.p.x - this.head0.x) * this.right.x + (head.p.z - this.head0.z) * this.right.z;
+    // (con el asistente midiendo, el parapente planea solo: tus movimientos se miden, no vuelan)
+    if (this.calStep(dt, playing, up, rise, I.side)) playing = false;
+    I.playing = playing;
     I.rep = playing && this.rep;
     I.fast = this.fast;
     I.perfect = this.perfect;
@@ -331,7 +411,11 @@ export class ParaFlight {
 
   /** Al acabar o salir: fuera el mapa y de vuelta la arena. */
   clear(): void {
-    this.on = this.placed = this.rep = this.said = false;
+    if (this.cal.active) {
+      this.cal.stop();
+      HOOKS.closeScreen();
+    }
+    this.on = this.placed = this.rep = this.said = this.calWant = false;
     this.need = 0;
     MAPPILOT.pitch = 0;
     MAPPILOT.on = false;

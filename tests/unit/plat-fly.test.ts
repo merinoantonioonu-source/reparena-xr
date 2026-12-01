@@ -215,7 +215,7 @@ describe('la Travesía volando con media flexión', () => {
   it('despega solo; a media flexión, recto; y el aro se pasa bajando un poco más hasta su altura', () => {
     const TOP = 0.45, HALF = 0.065, s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.env.calibRef = TOP;
     s.head.y = TOP - HALF;
     s.r.calibrate(TOP, 0, 0);
@@ -327,7 +327,7 @@ describe('la Travesía volando', () => {
     // (con el mando de posición: los retos se juzgan igual con cualquiera)
     const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyAlt: 1 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1); // (la práctica de vuelo, ya hecha)
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } }); // (la práctica de vuelo, ya hecha)
     s.env.calibRef = TOP;
     s.head.y = TOP;
     s.r.calibrate(TOP, 0, 0);
@@ -469,7 +469,7 @@ describe('el portal de cada tramo, volando (sin cofres ni aterrizar: pedido del 
   const setup = (u: number, h: number): { s: Sim; G: ReturnType<typeof mk>; C: ReturnType<typeof mk> } => {
     const TOP = 0.45, s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyDown: 13 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.env.calibRef = TOP;
     s.head.y = TOP - 0.065; // (a media flexión: recto)
     const G = mk(1, 'gate', 150, 0), C = mk(2, 'chest', 190, 0);
@@ -503,7 +503,7 @@ describe('el portal de cada tramo, volando (sin cofres ni aterrizar: pedido del 
 });
 
 
-describe('el asistente del vuelo', () => {
+describe('el asistente de calibración del vuelo en plancha', () => {
   const setup = (over: Record<string, number> = {}): Sim => {
     const s = new Sim({ pushDepth: 13, trekFly: 1, flySide: 15, flyDown: 13, flyUp: 18, ...over });
     s.env.ex = 'pushup';
@@ -513,45 +513,44 @@ describe('el asistente del vuelo', () => {
     s.r.calibrate(0.45, 0, 0);
     return s;
   };
-  it('la primera vez, ya calibrado y antes del primer tramo: el mundo espera y vuelas en el sitio', () => {
+  it('la primera vez, ya calibrado y antes del primer tramo: el mundo espera y pide el primer movimiento', () => {
     const s = setup();
     s.until(() => false, 72 * 1.5);
     expect(s.r.coaching).toBe(true);
-    expect(s.of('say').some((e) => e.text.startsWith('Ajuste 1/4'))).toBe(true);
+    expect(s.of('say').some((e) => e.text.startsWith('Paso 1 de 6 · Escórate'))).toBe(true);
     s.until(() => false, 72 * 6);
-    expect(s.r.flyAlt).toBeGreaterThan(3); // (vuelas para notar cada movimiento)
+    expect(s.r.flyAlt).toBeGreaterThan(3); // (vuelas en el sitio)
     expect(s.r.dist).toBeLessThan(0.01); // (el mundo espera)
   });
-  it('pregunta tras probarlo; Demasiado lo hace menos sensible y se prueba otra vez; Bien, al siguiente; al acabar, guardado', () => {
+  it('escorarte mide «Vuelo: recorrido de lado»; sin hacer nada pregunta igual (Repetir o Saltar); al final, el vuelo de prueba y se guarda', () => {
     const s = setup();
     s.until(() => false, 72 * 1.5);
-    // de lado: a la derecha y a la izquierda, y pregunta
-    s.head.x = 0.08;
-    s.until(() => false, 72);
-    s.head.x = -0.08;
-    s.until(() => false, 72);
-    s.head.x = 0;
-    expect(s.until(() => s.of('coachAsk').length > 0, 72 * 8)).toBe(true);
-    expect(s.of('coachAsk')[0].text).toBe('¿Cómo has notado ir de lado?');
-    s.r.coachAnswer('much');
-    s.until(() => false, 2);
-    const set = s.of('set');
-    expect(set[0]).toMatchObject({ key: 'flySide', val: 18 });
-    expect(s.of('say').some((e) => e.text.startsWith('Menos sensible'))).toBe(true);
-    s.env.S.flySide = 18; // (lo que hace setSetting en el juego)
-    // otra vez: sin probarlo, pregunta igual a los 20 s; Bien, al siguiente (subir y bajar)
-    expect(s.until(() => s.of('coachAsk').length > 1, 72 * 22)).toBe(true);
-    s.r.coachAnswer('ok');
-    expect(s.until(() => s.r.coach.i === 1, 72 * 3)).toBe(true);
-    // los demás, Bien (sin probar: preguntan a los 20 s; el giro se salta a los 12 s)
-    for (let n = 0; n < 2; n++) {
-      const k = s.of('coachAsk').length;
-      expect(s.until(() => s.of('coachAsk').length > k, 72 * 22)).toBe(true);
-      s.r.coachAnswer('ok');
+    // de lado: 10 cm a la derecha y a la izquierda, volviendo al centro
+    for (const x of [0.1, 0, -0.1, 0]) {
+      s.head.x = x;
+      s.until(() => false, 36);
     }
-    expect(s.until(() => !s.r.coaching, 72 * 20)).toBe(true);
-    expect(s.of('store').some((e) => e.key === 'reparenaxr-flytuto2')).toBe(true);
-    expect(s.of('say').some((e) => e.text.startsWith('✓ Vuelo ajustado'))).toBe(true);
+    expect(s.until(() => s.of('coachAsk').length > 0, 72 * 3)).toBe(true);
+    expect(s.of('coachAsk')[0]).toMatchObject({ title: '¿Está bien?', keys: ['ok', 'again'], at: 'low' });
+    expect(s.of('coachAsk')[0].text).toContain('con 9 cm');
+    s.r.coachAnswer('ok');
+    // los demás, sin hacerlos: a los 40 s pregunta igual, «No lo he notado bien»; se saltan
+    for (let n = 1; n < 6; n++) {
+      expect(s.until(() => s.of('coachAsk').length > n, 72 * 45)).toBe(true);
+      expect(s.of('coachAsk')[n].keys).toEqual(['again', 'skip']);
+      s.r.coachAnswer('skip');
+    }
+    // el vuelo de prueba: con lo medido puesto («Vuelo: recorrido de lado», 9)
+    expect(s.until(() => s.of('coachAsk').some((e) => e.title === 'Vuelo de prueba'), 72 * 3)).toBe(true);
+    expect(s.r.calTesting).toBe(true);
+    expect(s.of('set').some((e) => e.key === 'flySide' && e.val === 9)).toBe(true);
+    s.r.coachAnswer('done');
+    expect(s.until(() => s.of('coachAsk').some((e) => e.title === '¿Todo responde bien?'), 72)).toBe(true);
+    s.r.coachAnswer('save');
+    expect(s.until(() => !s.r.coaching, 72)).toBe(true);
+    const st = s.of('store').filter((e) => e.key === 'reparenaxr-movecal').pop()!;
+    expect((st.val as { seen: { plank: boolean } }).seen.plank).toBe(true);
+    expect(s.of('say').some((e) => e.text.startsWith('✓ Mandos calibrados'))).toBe(true);
     // al acabar, sigues en el aire hasta que empiece el tramo (sin posarte y despegar otra vez)
     const alt = s.r.flyAlt;
     s.until(() => false, 72 * 2);
@@ -561,7 +560,7 @@ describe('el asistente del vuelo', () => {
     for (const again of [0, 1]) {
       const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyPractice: again });
       s.env.ex = 'pushup';
-      s.env.mem.set('reparenaxr-flytuto2', 1);
+      s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
       s.load(course([mk(1, 'chest', 300, 0)]));
       s.env.state = 'ready';
       s.r.calibrate(0.45, 0, 0);
@@ -573,7 +572,7 @@ describe('el asistente del vuelo', () => {
     // desde la pausa: en el próximo descanso (el cofre)
     const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.load(course([mk(1, 'chest', 300, 0)]));
     s.r.calibrate(0.45, 0, 0);
     s.until(() => false, 72 * 1.5);
@@ -612,7 +611,7 @@ describe('el asistente del vuelo', () => {
 it('antes de empezar (ya pasado el asistente), en el suelo; al empezar, despega hasta la altura de vuelo', () => {
     const s = new Sim({ pushDepth: 13, trekFly: 1 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.env.calibRef = s.head.y = 0.45;
     s.load(course([mk(1, 'chest', 400, 0)]));
     s.r.calibrate(0.45, 0, 0);
@@ -679,7 +678,7 @@ describe('las marchas en la Travesía volando', () => {
   it('cada empujón, una marcha más (con su aviso) y más velocidad; se van perdiendo despacio', () => {
     const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.env.calibRef = s.head.y = 0.45;
     s.r.calibrate(0.45, 0, 0);
     s.load(course([mk(1, 'chest', 2000, 0)]));
@@ -709,7 +708,7 @@ describe('de canto por la grieta, sin desviarte (corregido por el usuario)', () 
   it('ladeando la cabeza, aunque se desplace a un lado, el vuelo sigue recto; enderezado, vuelves a deslizarte', () => {
     const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.env.calibRef = s.head.y = 0.45;
     s.r.calibrate(0.45, 0, 0);
     s.load(course([mk(1, 'chest', 3000, 0)]));
@@ -736,7 +735,7 @@ describe('sin acelerones ni parones que no pidas (caja negra del usuario)', () =
   it('con media flexión, bajar el pecho no da un acelerón (el picado solo acelera con el aleteo)', () => {
     const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.env.calibRef = s.head.y = 0.45;
     s.r.calibrate(0.45, 0, 0);
     s.load(course([mk(1, 'chest', 3000, 0)]));

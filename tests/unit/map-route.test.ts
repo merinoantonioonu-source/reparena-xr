@@ -6,7 +6,7 @@ import { CITIES, cityOf, headingTo, MAP, MapFlight, toLocal } from '../../src/mo
 const DT = 1 / 72;
 // (la cabeza: arriba de la plancha, 0,75 m; a media flexión, 0,6; con el pecho abajo, 0,2)
 const TOP = 0.75, MID = 0.6, LOW = 0.2;
-const IN = (o: Partial<{ live: boolean; steer: number; head: number; lean: number; kick: boolean }> = {}) => ({ live: true, steer: 0, head: MID, ref: TOP, lean: 0, kick: false, ...o });
+const IN = (o: Partial<{ live: boolean; steer: number; head: number; lean: number; kick: boolean; pop: boolean; brakeOn: number; brakeHold: number }> = {}) => ({ live: true, steer: 0, head: MID, ref: TOP, lean: 0, kick: false, ...o });
 const run = (F: MapFlight, s: number, I = IN()): void => {
   for (let t = 0; t < s; t += DT) F.step(DT, I);
 };
@@ -97,14 +97,15 @@ describe('el vuelo sobre el mapa', () => {
     expect(F.vs).toBeLessThan(-MAP.sink * 0.9);
     expect(F.speed).toBeGreaterThan(v0 * 1.3); // (en picado, más deprisa)
   });
-  it('la flexión de golpe: subir de golpe, una subida brusca; dejarte caer de golpe, un picado; una flexión normal, nada', () => {
-    // (de media flexión arriba en `secs` s, y vuelta abajo en `secs`; cuenta los golpes)
+  it('la flexión de golpe: subir de golpe (la explosiva), una subida brusca; dejarte caer de golpe, un picado; una flexión normal, nada', () => {
+    // (de media flexión arriba en `secs` s, y vuelta abajo en `secs`; cuenta los golpes; subiendo deprisa, la Travesía ve la
+    // explosiva: `pop`)
     const reps = (F: MapFlight, secs: number): number[] => {
       const got: number[] = [];
       for (let r = 0; r < 3; r++)
         for (const [a, b] of [[MID - 0.15, TOP], [TOP, MID - 0.15]]) {
           for (let t = 0; t <= secs; t += DT) {
-            F.step(DT, IN({ head: a + (b - a) * Math.min(1, t / secs) }));
+            F.step(DT, IN({ head: a + (b - a) * Math.min(1, t / secs), pop: secs < 0.5 && b > a && t < DT / 2 }));
             if (F.jolted) got.push(F.jolted);
           }
           run(F, 1.2, IN({ head: b }));
@@ -119,7 +120,7 @@ describe('el vuelo sobre el mapa', () => {
     const A = new MapFlight(cityOf('nyc')!);
     run(A, 2, IN({ head: MID - 0.15 }));
     const y0 = A.alt;
-    for (let t = 0; t <= 0.15; t += DT) A.step(DT, IN({ head: MID - 0.15 + (TOP - MID + 0.15) * Math.min(1, t / 0.15) }));
+    for (let t = 0; t <= 0.15; t += DT) A.step(DT, IN({ head: MID - 0.15 + (TOP - MID + 0.15) * Math.min(1, t / 0.15), pop: t < DT / 2 }));
     run(A, 0.85, IN({ head: MID }));
     expect(A.alt - y0).toBeGreaterThan(MAP.jolt * 0.5); // (antes bajaba: aun así, sube de golpe)
     expect(A.alt - y0).toBeLessThan(MAP.jolt * A.scale * 1.4);

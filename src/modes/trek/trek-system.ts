@@ -15,6 +15,7 @@
 import { AdditiveBlending, BackSide, BufferAttribute, DoubleSide, ShaderMaterial, SphereGeometry, TorusGeometry, CircleGeometry, AnimationMixer, AssetManager, BoxGeometry, CanvasTexture, Color, createSystem, CylinderGeometry, DataTexture, DomeTexture, Euler, Group, InstancedMesh, LinearFilter, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RGBAFormat, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
 import { bodyDir, headRoll } from '../../input/body-dir.js';
 import { FB } from '../../core/flybox.js';
+import { calRows } from '../../core/move-cal.js';
 import { FlyLook } from './fly-look.js';
 import { mapWanted } from './map/map-key.js';
 import { playSound } from '../../audio/sound.js';
@@ -1247,16 +1248,9 @@ export class TrekSystem extends createSystem({}) {
         setSetting(e.key, e.val); // (el asistente del vuelo: el ajuste del movimiento que acabas de notar)
         break;
       case 'coachAsk': {
-        // su pregunta, en las teclas de un menú (se pulsan con una mano, de rodillas o apoyado en la otra)
-        const R = this.runner, ans = (a: 'much' | 'ok' | 'little') => (): void => R.coachAnswer(a);
-        HOOKS.openScreen(
-          [
-            { t: 'title', text: e.text, color: '#3cf0c6' },
-            { t: 'text', text: 'Demasiado: se mueve con nada · Poco: cuesta moverlo', color: '#a49fc8' },
-            { t: 'btns', items: [{ label: 'Demasiado', accent: '#ff8a3d', onPress: ans('much') }, { label: 'Bien', style: 'primary', onPress: ans('ok') }, { label: 'Poco', accent: '#7fb4ff', onPress: ans('little') }], h: 0.1 },
-          ],
-          { accent: '#3cf0c6', low: true },
-        );
+        // el asistente de calibración: lo que ha medido y sus teclas (se pulsan con una mano: en plancha, en el suelo delante de
+        // las manos; de pie, al alcance de la mano)
+        HOOKS.openScreen(calRows(e.title, e.text, e.keys, (k) => this.runner.coachAnswer(k)), { accent: '#3cf0c6', at: e.at });
         break;
       }
       case 'coachClose':

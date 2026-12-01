@@ -141,6 +141,11 @@ export const MAP = {
    * entera por segundo: una flexión normal va a 1,2; una explosiva, a 3), lo que sube o baja el vuelo (m, × lo deprisa que va
    * todo por la altura), en cuánto (s) y la espera hasta la siguiente (s). */
   joltV: 2.5, jolt: 30, joltT: 0.8, joltCool: 1,
+  /** Lo que hay que aguantar echado atrás para frenar (s; pedido del usuario: el retroceso para coger impulso frenaba). La
+   * subida de golpe es la flexión explosiva de la Travesía (`MapIn.pop`: se aprende de tus flexiones y la mide el asistente
+   * de calibración; desde la mitad de la flexión no se llegaba a `joltV`: «hago la flexión desde la mitad del recorrido hacia
+   * arriba de forma brusca y no subo»). Dejarse caer sigue pidiendo `joltV`. */
+  brakeHold: 0.8,
   ringR: 40, slack: 14, ringClear: 30, ringAgl: 150, startBack: 700,
   /** Los aros de un lugar cualquiera (pedido del usuario: «elementos que le den sentido al viaje libre»; elegida la ruta de
    * aros en cualquier sitio): a cuánto sale cada uno del anterior (m: tantas veces tu altura, entre estos dos), lo que se
@@ -169,6 +174,11 @@ export interface MapIn {
   /** Lo que te has echado adelante (+) o atrás (−) respecto a como sueles estar (m) y si has dado un impulso adelante. */
   lean: number;
   kick: boolean;
+  /** Una flexión explosiva (la subida brusca) y el freno medido por el asistente: desde cuánto atrás (m) y aguantándolo
+   * cuánto (s) (sin ellos, los de serie). */
+  pop?: boolean;
+  brakeOn?: number;
+  brakeHold?: number;
   /** Con otro mando (el parapente de Barras: `para.ts`), lo que sube o baja (−1 a 1) y la marcha, ya decididos: entonces no
    * cuentan la flexión ni la cabeza adelante y atrás. */
   ctl?: { climb: number; gear: number; dive?: number; raw?: boolean } | null;
@@ -204,6 +214,8 @@ export class MapFlight {
   private joltD = 0;
   private joltCd = 0;
   jolted = 0;
+  /** Lo que llevas echado atrás (s: frena aguantándolo `brakeHold`). */
+  private backT = 0;
   /** La altura sobre el suelo a la que empiezas (m) y si ya estás puesto sobre el suelo de verdad (al medirlo la primera vez). */
   startAgl: number = MAP.alt0;
   placed = false;
@@ -276,7 +288,7 @@ export class MapFlight {
     this.bank = this.speed = this.vs = this.flown = this.climb = this.dive = 0;
     this.gear = MAP.gear0;
     this.top = this.nF = this.nL = NaN;
-    this.nV = this.joltCd = this.jolted = 0;
+    this.nV = this.joltCd = this.jolted = this.backT = 0;
     this.joltAt = -1;
     this.ahead = Infinity;
     this.next = 0;
@@ -351,8 +363,9 @@ export class MapFlight {
     // la flexión de golpe: subir de golpe, una subida brusca; dejarte caer de golpe, un picado
     if (!Number.isNaN(this.nL)) this.nV += ((n - this.nL) / dt - this.nV) * Math.min(1, dt / 0.05);
     this.nL = n;
-    if (this.joltCd <= 0 && this.joltAt < 0 && Math.abs(this.nV) > MAP.joltV) {
-      this.jolted = this.nV > 0 ? 1 : -1;
+    const drop = this.nV < -MAP.joltV;
+    if (this.joltCd <= 0 && this.joltAt < 0 && (I.pop || drop)) {
+      this.jolted = drop ? -1 : 1;
       this.joltD = this.jolted * MAP.jolt * this.scale;
       this.joltAt = 0;
       this.joltCd = MAP.joltCool;
@@ -361,9 +374,12 @@ export class MapFlight {
     this.climb = up > 0 ? up : -down;
     this.dive = c01((down - 0.6) / 0.4);
     // la marcha: cada impulso, una más; adelante y aguantando, sube poco a poco; atrás, frena; si no, se mantiene
+    // (echado atrás, frena solo aguantándolo: el retroceso para coger impulso, no)
+    const bOn = I.brakeOn ?? MAP.brakeFrom, bFull = bOn + (MAP.brakeFull - MAP.brakeFrom);
+    this.backT = I.lean < -bOn && !I.kick ? this.backT + dt : 0;
     if (I.kick) this.gear += 1;
     else if (I.lean > MAP.brakeFrom) this.gear += MAP.hold * c01((I.lean - MAP.brakeFrom) / 0.1) * dt;
-    else if (I.lean < -MAP.brakeFrom) this.gear -= MAP.brake * c01((-I.lean - MAP.brakeFrom) / (MAP.brakeFull - MAP.brakeFrom)) * dt;
+    else if (this.backT >= (I.brakeHold ?? MAP.brakeHold)) this.gear -= MAP.brake * c01((-I.lean - bOn) / (bFull - bOn)) * dt;
     this.gear = Math.max(0, Math.min(MAP.gearMax, this.gear));
   }
 

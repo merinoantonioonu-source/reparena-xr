@@ -132,7 +132,7 @@ describe('los voladores en la Travesía volando', () => {
   const setup = (over: Record<string, number>): Sim => {
     const TOP = 0.45, s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyDown: 13, ...over });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     s.env.calibRef = TOP;
     s.head.y = TOP - 0.065; // (a media flexión: recto)
     return s;
@@ -191,7 +191,7 @@ describe('los voladores sobre el mapa (vuelo libre)', () => {
   const setup = (n: number): Sim => {
     const s = new Sim({ trekAuto: 1, trekFly: 1, flyFoes: n });
     s.env.ex = 'pushup';
-    s.env.mem.set('reparenaxr-flytuto2', 1);
+    s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true } });
     return s;
   };
   it('salen solos (con 2, el primero a los 20 s), te dan si sigues igual y virar al rugir te aparta', () => {

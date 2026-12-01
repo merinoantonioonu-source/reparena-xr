@@ -39,11 +39,13 @@ export const PARA = {
   /** La marcha: la de crucero (nunca menos), la que suma un remo explosivo (solo él: el normal sube, no acelera), lo que
    * se pierde por segundo y el tope; y cuándo un remo es explosivo (`BurstJudge`: la subida, en menos de `fastT` s y de
    * `fastRel` veces lo que sueles tardar; con 0,4 s a secas, un remo normal ya hacía la subida brusca: corregido por el
-   * usuario; y con 0,3 s y seis décimas, todavía: «la flexión y la caída tienen que ser bastante más explosivas»). */
+   * usuario; y con 0,3 s y seis décimas, todavía: «la flexión y la caída tienen que ser bastante más explosivas»; con 0,22 s y
+   * 0,45, ya no salía nunca: «en parapente, no se está reconociendo la subida brusca»: entre medias, y el diagnóstico apunta
+   * lo que tarda cada remo para afinarlo). */
   gear0: 1,
   gearFast: 1,
-  fastT: 0.22,
-  fastRel: 0.45,
+  fastT: 0.27,
+  fastRel: 0.52,
   fastTypical: 0.8,
   fastLearn: 0.25,
   gearLoss: 0.08,
@@ -77,6 +79,8 @@ export const PARA = {
 /** El picado: ¿te has dejado caer de golpe desde arriba hasta los brazos estirados? (`rise`, lo subido que llevas el pecho,
  * sin recortar: 0, brazos estirados; 1, en las barras.) */
 export class DropWatch {
+  /** En cuánto hay que dejarse caer (s; de serie, `PARA.dropT`; lo mide el asistente de calibración). */
+  dropT: number = PARA.dropT;
   private clock = 0;
   private topAt = -1;
 
@@ -98,7 +102,7 @@ export class DropWatch {
     }
     if (this.topAt < 0 || rise > PARA.lowUp) return false;
     // (abajo: de golpe, picado; despacio, una bajada sin más)
-    const fast = this.clock - this.topAt <= PARA.dropT;
+    const fast = this.clock - this.topAt <= this.dropT;
     this.topAt = -1;
     return fast;
   }
@@ -112,12 +116,25 @@ export class DropWatch {
  */
 export class BurstJudge {
   typical: number = PARA.fastTypical;
+  /** Por debajo de cuánto es explosivo, medido por el asistente de calibración (NaN: lo de serie y lo aprendido). */
+  need = NaN;
+  private typ0: number = PARA.fastTypical;
   reset(): void {
-    this.typical = PARA.fastTypical;
+    this.typical = this.typ0;
+  }
+  /** Lo medido por el asistente: lo que tardas en un remo normal y por debajo de cuánto es explosivo. */
+  tune(typ?: number, need?: number): void {
+    this.typ0 = typ && typ > 0 ? typ : PARA.fastTypical;
+    this.typical = this.typ0;
+    this.need = need && need > 0 ? need : NaN;
+  }
+  /** Lo que pide ahora (s). */
+  get limit(): number {
+    return Number.isFinite(this.need) ? this.need : Math.min(PARA.fastT, this.typical * PARA.fastRel);
   }
   /** Un remo que subió en `dur` s: ¿explosivo? */
   judge(dur: number): boolean {
-    const fast = dur < PARA.fastT && dur < this.typical * PARA.fastRel;
+    const fast = dur < this.limit;
     // (lo que sueles tardar, de los remos normales: uno explosivo no lo baja)
     if (!fast && dur > 0.1 && dur < 3) this.typical += (dur - this.typical) * PARA.fastLearn;
     return fast;
@@ -157,6 +174,9 @@ export interface ParaIn {
 const c01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export class ParaPilot {
+  /** Virar del todo y aguantar arriba (de serie, `PARA`; los mide el asistente de calibración). */
+  sideFull: number = PARA.sideFull;
+  brakeFrom: number = PARA.brakeFrom;
   /** El impulso que queda (da altura), la marcha guardada y lo frenado que vas (0-1). */
   lift = 0;
   stored: number = PARA.gear0;
@@ -229,12 +249,12 @@ export class ParaPilot {
     // la marcha se va perdiendo hasta la de planeo
     this.stored = Math.max(PARA.gear0, this.stored - PARA.gearLoss * dt);
     // aguantar arriba frena (y al soltar vuelve la marcha que llevabas)
-    this.topT = I.up >= PARA.brakeFrom ? this.topT + dt : 0;
+    this.topT = I.up >= this.brakeFrom ? this.topT + dt : 0;
     const want = this.topT > PARA.brakeAfter ? 1 : 0;
     this.brake += (want - this.brake) * (1 - Math.exp(-dt / (want ? PARA.brakeIn : PARA.brakeOut)));
     this.gear = this.stored * (1 - (1 - PARA.brakeLeft) * this.brake) * (1 + PARA.diveGear * this.dive);
     // irte a un lado vira hacia ese lado, en proporción
-    const a = Math.abs(I.side), s = Math.sign(I.side) * c01((a - PARA.sideDead) / (PARA.sideFull - PARA.sideDead));
+    const dead = Math.min(PARA.sideDead, this.sideFull * 0.4), a = Math.abs(I.side), s = Math.sign(I.side) * c01((a - dead) / (this.sideFull - dead));
     this.steer += (s - this.steer) * (1 - Math.exp(-dt / PARA.sideTau));
   }
 }

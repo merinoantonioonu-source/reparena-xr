@@ -321,7 +321,8 @@ export class MapSystem extends createSystem({}) {
         // de pie: la postura de esquiador vuela recto (levantarte sube, bajar baja), la zancada lateral vira, el salto es una subida
         // brusca, la sentadilla honda aguantada, el picado, la zancada adelante, una marcha y el burpee, el cohete
         // (y las paradas en azoteas: posado, el vuelo se para y toca la tanda)
-        const live = T!.playing(), H = R!.env.head, RS = this.roof, rev = RS.step(dt, live, F, H.y, T!.calibRef, R!.standDeep), up = !RS.grounded;
+        // (con el asistente de calibración: midiendo, quieto en el aire; en su vuelo de prueba, se vuela aunque no haya empezado la ronda)
+        const live = (T!.playing() || R!.calTesting) && !R!.calHold, H = R!.env.head, RS = this.roof, rev = RS.step(dt, live, F, H.y, T!.calibRef, R!.standDeep), up = !RS.grounded;
         R!.stand.power = RS.power;
         if (rev.takeoff) {
           R!.stand.quiet();
@@ -350,12 +351,15 @@ export class MapSystem extends createSystem({}) {
       } else {
         const G = R!.glider, L = R!.handLine;
         I.ctl = null;
-        I.live = T!.playing() && !R!.coaching;
+        I.live = (T!.playing() || R!.calTesting) && !R!.calHold;
         I.steer = G.tgtU / FLY.uMax;
         I.head = R!.env.head.y;
         I.ref = T!.calibRef;
         I.lean = L.lean;
         I.kick = L.kick;
+        I.pop = R!.moves.takeoff;
+        I.brakeOn = R!.plankCal.brakeOn;
+        I.brakeHold = R!.plankCal.brakeHold;
         F.step(dt, I);
         R!.mapFlown = F.flown;
         // el impulso se nota: vibración, un golpe de aire y la marcha que llevas

@@ -165,14 +165,15 @@ describe('la medida al empezar cada ronda del Flow: solo los brazos en cruz', ()
 
 import { taiBuzz } from '../../src/modes/flow/tai';
 describe('la vibración del taichí', () => {
-  it('bien encima, seguida y fuerte; separándote, latidos cada vez más espaciados y flojos; fuera, nada', () => {
-    const tol = 0.14, on = taiBuzz(0.02, tol)!, mid = taiBuzz(tol, tol)!, edge = taiBuzz(tol * 2, tol)!;
-    expect(on.k).toBeGreaterThan(0.5);
+  it('dentro del margen, seguida y fuerte; en los 5 cm de fuera, latidos cada vez más espaciados y flojos; más lejos, nada', () => {
+    const tol = 0.26, on = taiBuzz(0.02, tol)!, edge = taiBuzz(tol, tol)!, out1 = taiBuzz(tol + 0.01, tol)!, out4 = taiBuzz(tol + 0.04, tol)!;
+    expect(on.k).toBeGreaterThan(0.8);
     expect(on.dur).toBeGreaterThan(on.every); // (seguida: cada toque dura más que lo que tarda el siguiente)
-    expect(mid.every).toBeGreaterThan(on.every);
-    expect(edge.every).toBeGreaterThan(mid.every);
-    expect(edge.k).toBeLessThan(mid.k);
-    expect(taiBuzz(tol * 3, tol)).toBeNull();
+    expect(edge).toEqual(on); // (en el borde del margen todavía seguida: la mano aún cuenta como encima)
+    expect(out1.dur).toBeLessThan(out1.every); // (fuera: latidos)
+    expect(out4.every).toBeGreaterThan(out1.every);
+    expect(out4.k).toBeLessThan(out1.k);
+    expect(taiBuzz(tol + 0.051, tol)).toBeNull();
     expect(taiBuzz(NaN, tol)).toBeNull(); // (sin ver la mano, nada)
   });
 });
