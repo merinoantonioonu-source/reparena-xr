@@ -93,10 +93,11 @@ function lobbyExRows(again: () => void, cw = MW): Row[] {
     rows.push({ t: 'btns', h: fh, items });
   }
   if (settings.mode === 'bars') {
-    const placed = HOOKS.eqPlaced(), row = settings.exercise === 'row', n = row ? 'las paralelas' : 'la barra';
+    const row = settings.exercise === 'row', n = row ? 'las paralelas' : 'la barra';
     rows.push(
-      { t: 'btns', items: [{ label: placed ? `Colocar ${n} de nuevo` : `Colocar ${n}`, style: placed ? 'normal' : 'primary', onPress: () => HOOKS.placeEq() }] },
-      { t: 'text', text: !placed ? `Primero coloca ${n}: pulsa Colocar` : row ? `Paralelas colocadas a ${num('dipH')} cm de altura` : `Barra colocada a ${num('doorH')} cm de altura`, color: !placed ? '#ffd166' : '#a49fc8' },
+      // (se colocan solas al colgarte, cada vez: pedido del usuario; colocarlas a mano queda para quien quiera)
+      { t: 'btns', items: [{ label: `Colocar ${n} a mano`, style: 'normal', onPress: () => HOOKS.placeEq() }] },
+      { t: 'text', text: `${row ? 'Las paralelas se colocan' : 'La barra se coloca'} sola al ${row ? 'agarrarte' : 'colgarte'}: mira tus manos`, color: '#a49fc8' },
     );
   }
   return rows;
