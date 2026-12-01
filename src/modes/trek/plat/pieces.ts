@@ -736,7 +736,7 @@ export function piecePuts(p: Piece, ref: number, out: Put[]): Put[] {
     case 'berries':
       // una fila de frutas en el aire (se ocultan al cogerlas)
       for (let i = 0; i < p.n; i++) {
-        const f = fruitPut(FRUIT_NORMAL[(Math.abs(p.id) + i) % FRUIT_NORMAL.length], FRUIT_SIZE * 1.3, p.u, p.h + ref);
+        const f = fruitPut(FRUIT_NORMAL[(Math.abs(p.id) + i) % FRUIT_NORMAL.length], FRUIT_SIZE * 2, p.u, p.h + ref); // (grandes: se vuela deprisa)
         f.ds += (i / Math.max(1, p.n - 1)) * p.len;
         f.tag = i;
         out.push(f);

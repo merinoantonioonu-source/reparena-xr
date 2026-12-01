@@ -542,12 +542,17 @@ export class FlowSystem extends createSystem({}) {
       const h = hands[SIDES[s]];
       this.handAt[s] = h.ok && !h.est ? this.handP[s].copy(h.wrist) : null;
     }
-    this.ribbons?.draw(T.keys, this.clk, this.ref, this.toRoomFn, T.on, head.p, this.handAt, dt, T.fit ?? undefined, swell);
+    // (laten con la música, pero despacio: un latido cada 2, 4 u 8 pulsos, de al menos segundo y medio, para que relaje)
+    const P = this.beat(), now = performance.now() / 1000;
+    let per = P;
+    while (per < TAI.pulseMin) per *= 2;
+    const ph = (((now - (BEAT.beat0 || 0)) / per) % 1 + 1) % 1, pulse = 0.5 + 0.5 * Math.cos(ph * Math.PI * 2);
+    this.ribbons?.draw(T.keys, this.clk, this.ref, this.toRoomFn, T.on, head.p, this.handAt, dt, T.fit ?? undefined, swell, pulse);
     // (las vibraciones suaves mientras vas encima: un latido en cada pulso)
     for (let s = 0; s < 2; s++) {
       this.offT[s] = T.on[s] ? 0 : this.offT[s] + dt;
       // (la vibración: bien encima, seguida y fuerte; al separarte, latidos cada vez más espaciados; fuera, nada)
-      const b = taiBuzz(T.dist[s], T.tol);
+      const b = taiBuzz(T.dist[s], T.tol + TAI.slack);
       this.buzzT[s] -= dt;
       if (!b) this.buzzT[s] = 0;
       else if (this.buzzT[s] <= 0) {

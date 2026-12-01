@@ -54,7 +54,7 @@ export class GripFix {
   t = 0;
   n = 0;
   lostT = 0;
-  /** Lo que lleva sin ver las dos manos agarradas (s). */
+  /** Lo que lleva sin ver las dos manos (s): si las ve, aunque no agarren, vuelve a cero. */
   blindT = 0;
   seen = false;
   ok = false;
@@ -83,7 +83,9 @@ export class GripFix {
     this.seen = !!(L && R);
     this.ok = gripOk(kind, env.head.p.y, L, R);
     if (!this.ok || !L || !R) {
-      this.blindT += dt;
+      // (sin ver las manos —no por verlas sin agarrar: acercándote a la barra con las manos abajo, eso no cuenta—)
+      if (!this.seen) this.blindT += dt;
+      else this.blindT = 0;
       this.lostT += dt;
       if (this.lostT > GRIP.lost) this.restart(); // (se perdonan cortes breves del seguimiento)
       return false;

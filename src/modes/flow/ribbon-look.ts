@@ -16,7 +16,7 @@ import { TAI, taiAt, type TaiFit, type TaiKey } from './tai.js';
 /** Los colores del taichí: amarillo (izquierda) y malva suave (derecha). */
 export const TAI_COL = [0xffd35c, 0xc8a2e8] as const;
 /** Cuántos tramos tiene cada estela, cuántas hebras y su ancho (m); lo que se ve por detrás de la mano (m). */
-const SEG = 72, STRANDS = 9, WIDTH = 0.014, BACK = 0.04;
+const SEG = 72, STRANDS = 9, WIDTH = 0.024, BACK = 0.04;
 /** Lo que se estira hacia la mano: hasta dónde llega el estirón (m a lo largo, campana) y lo lejos que puede estar la mano
  * para que la siga (m; más lejos, la sigue menos). */
 const PULL = { len: 1.3, max: 0.22 };
@@ -120,7 +120,7 @@ export class RibbonLook {
    * del Flow a la sala; `on`, si cada mano va encima; `eyeP`, tus ojos (las hebras se ven de cara); `hand`, dónde está cada
    * mano en la sala (o null si no se ve); `swell`, la respiración (las hebras se abren al tomar el aire).
    */
-  draw(keys: TaiKey[], t: number, ref: number, toRoom: (u: number, y: number, z: number, out: Vector3) => Vector3, on: boolean[], eyeP: Vector3, hand: (Vector3 | null)[], dt: number, fit?: TaiFit, swell = 1): void {
+  draw(keys: TaiKey[], t: number, ref: number, toRoom: (u: number, y: number, z: number, out: Vector3) => Vector3, on: boolean[], eyeP: Vector3, hand: (Vector3 | null)[], dt: number, fit?: TaiFit, swell = 1, pulse = 0): void {
     this.root.visible = keys.length > 1;
     if (!this.root.visible) return;
     this.time += dt;
@@ -157,7 +157,7 @@ export class RibbonLook {
           this.b.crossVectors(this.n, this.t).normalize();
           const z = (len * i) / SEG, c = z + this.scroll;
           const ang = ph + c * tw + 0.6 * Math.sin(c * 3.1 + ph * 2);
-          const rad = (0.012 + 0.045 * Math.min(1, z / 4) * op + 0.01 * Math.sin(c * 2 + s)) * (0.8 + 0.35 * swell);
+          const rad = (0.014 + 0.05 * Math.min(1, z / 4) * op + 0.012 * Math.sin(c * 2 + s)) * (0.8 + 0.35 * swell) * (0.85 + 0.35 * pulse);
           const cx = p.x + (this.n.x * Math.cos(ang) + this.b.x * Math.sin(ang)) * rad;
           const cy = p.y + (this.n.y * Math.cos(ang) + this.b.y * Math.sin(ang)) * rad;
           const cz = p.z + (this.n.z * Math.cos(ang) + this.b.z * Math.sin(ang)) * rad;
@@ -166,7 +166,8 @@ export class RibbonLook {
           this.a.crossVectors(this.t, this.e);
           if (this.a.lengthSq() < 1e-8) this.a.set(1, 0, 0);
           // (el grosor cambia: cada hebra se hincha y adelgaza con lo que corre, y respira despacio)
-          const thick = 0.6 + 0.55 * (0.5 + 0.5 * Math.sin(c * 1.7 + s * 1.3 - this.time * 1.4)) + 0.2 * Math.sin(this.time * 0.9 + s);
+          // (y laten con la música, a un pulso lento: se hinchan y se deshinchan todas a la vez)
+          const thick = (0.55 + 0.75 * (0.5 + 0.5 * Math.sin(c * 1.7 + s * 1.3 - this.time * 1.4)) + 0.2 * Math.sin(this.time * 0.9 + s)) * (0.7 + 0.6 * pulse);
           this.a.normalize().multiplyScalar(WIDTH * 0.5 * thick * (0.5 + 0.5 * Math.min(1, z / 0.3)));
           const o = i * 6;
           P[o] = cx - this.a.x;
@@ -183,6 +184,7 @@ export class RibbonLook {
       U.uT.value = this.time;
       U.uOn.value = S.glow;
       U.uScroll.value = this.scroll;
+      U.uPulse.value = pulse;
       U.uLen.value = len;
       this.stepSparks(S, dt, on[h] && !!H, H ?? this.p0);
     }
@@ -270,21 +272,21 @@ export class RibbonLook {
  * más viva con la mano encima; se desvanece a lo lejos y, al llegar a la mano, se funde. */
 function strandMat(col: number): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { uCol: { value: new Color(col) }, uT: { value: 0 }, uOn: { value: 0 }, uLen: { value: 6 }, uScroll: { value: 0 } },
+    uniforms: { uCol: { value: new Color(col) }, uT: { value: 0 }, uOn: { value: 0 }, uLen: { value: 6 }, uScroll: { value: 0 }, uPulse: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uCol; uniform float uT; uniform float uOn; uniform float uLen; uniform float uScroll;
+      uniform vec3 uCol; uniform float uT; uniform float uOn; uniform float uLen; uniform float uScroll; uniform float uPulse;
       varying vec2 vUv;
       void main() {
         float across = abs(vUv.x - 0.5) * 2.0, core = 1.0 - smoothstep(0.0, 1.0, across);
         float c = vUv.y * uLen + uScroll;
         float pulse = 0.5 + 0.5 * sin(c * 6.0 - uT * 1.5);
         float far = 1.0 - smoothstep(0.45, 1.0, vUv.y), near = smoothstep(0.0, 0.03, vUv.y);
-        vec3 col = mix(uCol, vec3(1.0), 0.25 * core + 0.2 * pulse * core) * (0.85 + 0.3 * uOn);
-        float a = core * (0.45 + 0.35 * pulse + 0.2 * uOn) * far * near;
+        vec3 col = mix(uCol, vec3(1.0), 0.25 * core + 0.2 * pulse * core + 0.15 * uPulse * core) * (0.85 + 0.3 * uOn + 0.25 * uPulse);
+        float a = core * (0.5 + 0.35 * pulse + 0.2 * uOn + 0.2 * uPulse) * far * near;
         gl_FragColor = vec4(col, clamp(a, 0.0, 0.9));
       }
     `,

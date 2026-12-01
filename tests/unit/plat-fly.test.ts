@@ -397,7 +397,7 @@ describe('la Travesía volando', () => {
       const s = fly();
       const A = mk(1, 'arch', 40, 0, { h: 4.5, len: 2 });
       s.load(course([A, mk(2, 'chest', 300, 0)]));
-      expect(until(s, () => A.judged, () => (s.head.y = dive && s.room(A) < 10 ? TOP - 0.1 : TOP))).toBe(true);
+      expect(until(s, () => A.judged, () => (s.head.y = dive && s.room(A) < 15 ? TOP - 0.1 : TOP))).toBe(true); // (15 m: la misma antelación que 10 m con el vuelo de antes)
       expect(A.ok, dive ? 'picando' : 'arriba').toBe(dive);
     }
   });

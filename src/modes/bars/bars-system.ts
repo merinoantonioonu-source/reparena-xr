@@ -65,6 +65,7 @@ export class BarsSystem extends createSystem({}) {
   /** Al colgarte, el aparato va donde están tus manos (cada vez: nada que recordar entre sesiones). */
   readonly grip = new GripFix();
   private gripDone = false;
+  private gripLogT = 0;
   eq: Equip = loadEquip((k, v) => store(k, v));
   /** El ancla del mundo: su entidad (IWSDK la cuelga del grupo anclado), si se estaba en las gafas el fotograma anterior,
    * los fotogramas que lleva en su sitio en esta sesión y dónde está en local-floor. */
@@ -476,12 +477,22 @@ export class BarsSystem extends createSystem({}) {
       // al colgarte, primero el aparato donde están tus manos (sin verlas un rato, el sitio de la última vez)
       if (!this.gripDone && this.bar.phase === 'place') {
         const k = str('exercise') === 'row' ? 'dip' : 'door';
+        // (para el diagnóstico: cada pocos segundos, si se ven las manos y si están agarradas)
+        this.gripLogT -= dt;
+        if (this.gripLogT <= 0) {
+          this.gripLogT = 3;
+          diagEvent(`Barras: colgándote · manos ${this.grip.seen ? 'a la vista' : 'sin ver'}${this.grip.seen ? (this.grip.ok ? ', agarradas y quietas ' + this.grip.t.toFixed(1) + ' s' : ', sin agarrar (arriba, separadas y a la par)') : ''}`);
+        }
         if (this.grip.step(dt, this.penv, k)) {
           this.placer.fromHands(this.penv, k, this.grip.L, this.grip.R);
           this.gripDone = true;
           this.syncRig();
           diagEvent(`Barras: ${this.placer.note.toLowerCase()} (al colgarte)`);
-        } else if (this.grip.stale && this.everPlaced()) this.gripDone = true;
+        } else if (this.grip.stale && this.everPlaced() && this.near()) {
+          // (sin ver las manos un rato y ya bajo el aparato de la última vez: ese sitio)
+          this.gripDone = true;
+          diagEvent('Barras: sin ver las manos al colgarte, el sitio de la última vez');
+        }
       }
       if (this.gripDone || this.bar.phase !== 'place') this.bar.mountStep(dt, this.env, this.out);
       this.applyAll();

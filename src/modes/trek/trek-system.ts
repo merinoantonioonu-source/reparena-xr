@@ -89,7 +89,7 @@ function aliasClips(acts: Map<string, AnimationAction>): void {
 /** Los que vuelan (sin andar: aletean). */
 const FLY: readonly Look[] = ['bee', 'bat'];
 /** El destello al cruzar un portal (s) y lo que mide el portal (m: el radio del aro). */
-const FLASH_T = 0.9, PORTAL_R = 1.55;
+const FLASH_T = 0.9, PORTAL_R = 2.1; // (el portal del vuelo, más grande: se vuela más deprisa)
 /** El muro de nubes del portal (m: de lado a lado y de arriba abajo, centrado en el aro). */
 const PORTAL_WALL_W = 90, PORTAL_WALL_H = 70;
 /** Las ondas del cíclope a la vez, las bolas de fuego del demonio y lo alto del arco de cada cosa que se lanza (m). */
@@ -604,7 +604,7 @@ export class TrekSystem extends createSystem({}) {
     warmKeep(new Sprite(goldMat));
     // los aros de luz del vuelo (dorados, que brillan): unos pocos, reutilizados
     const flyMat = new MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.85, depthWrite: false, blending: AdditiveBlending, toneMapped: false, side: DoubleSide });
-    const flyGeo = new TorusGeometry(RING_R, 0.12, 10, 56);
+    const flyGeo = new TorusGeometry(RING_R, 0.16, 10, 64);
     for (let i = 0; i < 6; i++) {
       const m = new Mesh(flyGeo, flyMat.clone());
       m.userData.noInk = true;
