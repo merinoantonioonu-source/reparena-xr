@@ -35,7 +35,13 @@
 import { HEAD_TOP, type TrekEnv, type TrekEv } from '../env.js';
 import { Trek, TREK_TURBO_V, TREK_VMAX, trekK } from '../path.js';
 import { buildCourse } from './course.js';
-import { ArmShot, FlyFoes, type FfKind } from './fly-foes.js';
+import { ArmShot, FF, FlyFoes, type FfKind } from './fly-foes.js';
+
+/** Los voladores sobre el mapa: la altura de tu sitio en su marco (m, a la que vuelven), lo deprisa que te siguen el rumbo y la
+ * altura (s), lo que más te aparta un viraje o un picado (m/s), lo que vuelve tu sitio al centro (1/s), el primero (s) y cada
+ * cuánto el dragón (s). */
+export const MAP_FF = { a0: 6, tau: 2.5, v: 6, back: 0.4, first: 20, boss: 240 } as const;
+const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 import { PORTAL_AT, worldLenFor, worldNo, WORLD_LEN, WORLDS } from './worlds.js';
 import { formText } from './texts.js';
 import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
@@ -244,6 +250,18 @@ export class Runner {
   private ffSpawned: number[] = [];
   private ffBossDone: boolean[] = [];
   private ffBossHold = NaN;
+  /** Sobre el mapa (vuelo libre, sin tramos): tu sitio en el marco de los voladores (de lado, m, y altura, m: virar o subir y
+   * bajar te aparta de donde apuntaban), su referencia (el rumbo y la altura que llevabas, que te siguen despacio), el reloj
+   * del próximo volador y del dragón, y los golpes que te han dado (el mapa frena con cada uno). */
+  ffU = 0;
+  ffA: number = MAP_FF.a0;
+  private ffVU = 0;
+  private ffVA = 0;
+  private ffHRef = NaN;
+  private ffARef = NaN;
+  private ffSpawnT: number = MAP_FF.first;
+  private ffBossT: number = MAP_FF.boss;
+  ffHurt = 0;
   /** Superadas y chocadas en la ronda, y las frutas cogidas (cuentan en `passed`). */
   passed = 0;
   hits = 0;
@@ -399,6 +417,12 @@ export class Runner {
     this.ffSpawned = [];
     this.ffBossDone = [];
     this.ffBossHold = NaN;
+    this.ffU = this.ffVU = this.ffVA = 0;
+    this.ffA = MAP_FF.a0;
+    this.ffHRef = this.ffARef = NaN;
+    this.ffSpawnT = MAP_FF.first;
+    this.ffBossT = MAP_FF.boss;
+    this.ffHurt = 0;
     this.passed = this.hits = this.fruits = this.keys = this.boxes = 0;
     this.golds = [];
     this.spits.length = 0;
@@ -1521,16 +1545,60 @@ export class Runner {
     }
   }
 
+  /** Sobre el mapa (vuelo libre), los mismos voladores: uno cada `60 / «Volando: enemigos por tramo»` s (como mucho dos a la
+   * vez) y el dragón cada `MAP_FF.boss` s (sin cortarte el paso: no hay paso). Te siguen a tu lado; lo que te aparta de su
+   * puntería es virar (lo que te desvías del rumbo que llevabas) y subir o bajar (lo que cambias de altura), en su marco. */
+  ffMap(dt: number, f: { speed: number; heading: number; alt: number }, play: boolean): void {
+    const F = this.ffoes, n = this.ffCount, K = MAP_FF;
+    if (Number.isNaN(this.ffHRef)) {
+      this.ffHRef = f.heading;
+      this.ffARef = f.alt;
+    }
+    // (lo que te desvías y lo que subes, frente a una referencia que te sigue despacio: un viraje o un picado, te apartan)
+    let dh = f.heading - this.ffHRef;
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    this.ffHRef += dh * Math.min(1, dt / K.tau);
+    // (ladeado a la derecha, el rumbo baja: te vas a la derecha, +u)
+    const vu = clamp(f.speed * Math.sin(-dh), -K.v, K.v), va = clamp((f.alt - this.ffARef) / K.tau, -K.v, K.v);
+    this.ffARef += (f.alt - this.ffARef) * Math.min(1, dt / K.tau);
+    this.ffVU = vu;
+    this.ffVA = va;
+    this.ffU = clamp(this.ffU + (vu - this.ffU * K.back) * dt, -FF.uMax, FF.uMax);
+    this.ffA = clamp(this.ffA + (va - (this.ffA - K.a0) * K.back) * dt, FF.aMin, FF.aMax);
+    F.step(dt, { u: this.ffU, a: this.ffA, vu: this.ffVU, va: this.ffVA, fight: play && !this.coaching });
+    if (play && n > 0 && !this.coaching) {
+      this.ffSpawnT -= dt;
+      this.ffBossT -= dt;
+      if (this.ffSpawnT <= 0 && F.alive - (F.boss ? 1 : 0) < 2) {
+        const pool: FfKind[] = this.passed < 2 ? ['bee', 'bat'] : ['bee', 'bat', 'cthulhu'];
+        if (F.spawn(pool[Math.floor(this.env.rnd() * pool.length) % pool.length])) this.ffSpawnT = 60 / n;
+      }
+      if (this.ffBossT <= 0 && !F.boss && F.spawn('boss')) {
+        this.ffBossT = K.boss;
+        this.ev.push({ t: 'trophy', title: '¡EL DRAGÓN!', sub: 'Levanta un brazo: rayo' });
+        this.say('Esquiva su fuego · vira o pica', COL_ASK, 3, false);
+      }
+    }
+    this.ffEvents();
+    const A = this.env.hands, hand = play ? this.armShot.step(dt, A.l, A.r) : -1;
+    if (hand >= 0) {
+      F.shoot(1);
+      this.ffEvents(hand);
+    }
+  }
+
   // lo que pasa con los voladores: al marcador, al sonido y a lo que se ve
   private ffEvents(hand = -1): void {
     for (const E of this.ffoes.ev) {
       if (E.k === 'hurt') {
         this.hits++;
+        this.ffHurt++;
         this.tk.v *= HIT_KEEP;
         this.ev.push({ t: 'combo0' });
         this.tk.turboSet(false);
         this.ev.push({ t: 'haptic', k: 0.9, ms: 160 });
-        this.say(E.big ? '¡Te ha quemado! Apártate al rugir' : '¡Te ha dado! Apártate al rugir', COL_WARN, 1.8, true);
+        const how = this.mapMode ? 'Vira o pica al rugir' : 'Apártate al rugir';
+        this.say(E.big ? `¡Te ha quemado! ${how}` : `¡Te ha dado! ${how}`, COL_WARN, 1.8, true);
       } else if (E.k === 'dodge') {
         this.score(60);
         this.cheer('¡Esquivado!', COL_OK, 0.8);

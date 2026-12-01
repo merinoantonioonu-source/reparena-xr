@@ -281,6 +281,15 @@ export class TrekSystem extends createSystem({}) {
   private vapor!: Vapor;
   /** Los voladores enemigos del vuelo (`plat/fly-foes.ts`), lo que se ve de ellos. */
   private ffLook!: FlyFoesLook;
+  private readonly ffSpace = new Group();
+
+  /** Dónde va lo que está en `u`, `a`, `z` del marco de los voladores (en `ffSpace`). */
+  private ffAt(u: number, a: number, z: number, out: Vector3): Vector3 {
+    const R = this.runner;
+    if (!R.mapMode) return this.world3({ s: R.dist + z, u, y: a + this.calibRef }, out);
+    const B = R.flyBody, du = u - R.ffU;
+    return out.set(B.x0 - B.fz * du + B.fx * z, this.calibRef + a - R.ffA, B.z0 + B.fx * du + B.fz * z);
+  }
   /** Las corrientes de aire del vuelo: columnas de luz en espiral (unas pocas, reutilizadas) y su textura (sube). */
   private readonly flyCols: Mesh[] = [];
   private colTex!: CanvasTexture;
@@ -612,8 +621,12 @@ export class TrekSystem extends createSystem({}) {
       this.ringPops.push({ m, t0: -1 });
     }
     this.flyLook = new FlyLook();
-    this.ffLook = new FlyFoesLook(this.runner.ffoes, (u, a, z, out) => this.world3({ s: this.runner.dist + z, u, y: a + this.calibRef }, out), this.root);
-    this.root.add(this.ffLook.root);
+    // (su marco: volando sobre el recorrido, el del mundo de la Travesía, que baja y se ladea; sobre el mapa, la sala, con el
+    // mundo escondido: delante de ti según tu sitio en su marco, `ffU`/`ffA`)
+    this.ffSpace.matrixAutoUpdate = false;
+    this.world.createTransformEntity(this.ffSpace);
+    this.ffLook = new FlyFoesLook(this.runner.ffoes, (u, a, z, out) => this.ffAt(u, a, z, out), this.ffSpace);
+    this.ffSpace.add(this.ffLook.root);
     // (la diana, los rayos, las bolas y las cuentas de vida, en la sala: el mundo de la Travesía, volando, baja y se ladea)
     this.world.createTransformEntity(this.ffLook.fx);
     this.world.createTransformEntity(this.ffLook.life.points);
@@ -846,8 +859,16 @@ export class TrekSystem extends createSystem({}) {
     this.stepWind(dt);
     {
       const R = this.runner;
-      if (R.flyGate) this.ffLook.build();
-      this.ffLook.step(dt, R.flyGate && GAME.phase === 'playing' && !LITE.on, head.p, R.glider.u, R.glider.alt, this.world.renderer);
+      const ff = R.flyGate || R.mapMode, map = R.mapMode;
+      if (ff) this.ffLook.build();
+      // (el marco: el del mundo de la Travesía o, sobre el mapa, la sala)
+      if (map) this.ffSpace.matrix.identity();
+      else {
+        this.root.updateWorldMatrix(true, false);
+        this.ffSpace.matrix.copy(this.root.matrixWorld);
+      }
+      this.ffSpace.matrixWorldNeedsUpdate = true;
+      this.ffLook.step(dt, ff && GAME.phase === 'playing' && !LITE.on, head.p, map ? R.ffU : R.glider.u, map ? R.ffA : R.glider.alt, this.world.renderer);
     }
     this.stepWorld(dt);
     // planeando de verdad (con los brazos en cruz), las alas

@@ -3,6 +3,7 @@
 // el dragón oriental, escupe ráfagas y te corta el paso en la Travesía hasta que lo derribas.
 import { describe, expect, it } from 'vitest';
 import { ArmShot, ARM, FF, FlyFoes, type FfIn } from '../../src/modes/trek/plat/fly-foes.js';
+import { MAP_FF } from '../../src/modes/trek/plat/runner.js';
 import { FLY } from '../../src/modes/trek/plat/fly.js';
 import { course, DT, piece as mk, rng, Sim } from './plat-sim.js';
 
@@ -183,5 +184,48 @@ describe('los voladores en la Travesía volando', () => {
     }
     expect(s.of('ff').some((e) => e.k === 'kill' && e.big)).toBe(true);
     expect(s.until(() => s.r.atChest(0), 72 * 240)).toBe(true);
+  });
+});
+
+describe('los voladores sobre el mapa (vuelo libre)', () => {
+  const setup = (n: number): Sim => {
+    const s = new Sim({ trekAuto: 1, trekFly: 1, flyFoes: n });
+    s.env.ex = 'pushup';
+    s.env.mem.set('reparenaxr-flytuto2', 1);
+    return s;
+  };
+  it('salen solos (con 2, el primero a los 20 s), te dan si sigues igual y virar al rugir te aparta', () => {
+    const s = setup(2), R = s.r, f = { speed: 30, heading: 0, alt: 300 };
+    const go = (secs: number, turn = 0, until?: () => boolean): void => {
+      for (let t = 0; t < secs && !until?.(); t += DT) {
+        f.heading -= turn * DT;
+        R.ffMap(DT, f, true);
+      }
+    };
+    go(MAP_FF.first - 1);
+    expect(R.ffoes.alive).toBe(0);
+    go(2);
+    expect(R.ffoes.alive).toBe(1);
+    // quieto, te da
+    go(20, 0, () => R.ffHurt > 0);
+    expect(R.ffHurt).toBe(1);
+    // al lanzarse otra vez, viras a la derecha: te apartas (de lado, en su marco) y lo esquivas
+    const F = R.ffoes, hurt = R.ffHurt;
+    go(20, 0, () => F.foes.some((q) => q.st === 'go'));
+    go(1.5, 0.6);
+    expect(R.ffU).toBeGreaterThan(0.8);
+    expect(R.ffHurt).toBe(hurt);
+  });
+  it('el dragón, cada pocos minutos; con 0, ninguno', () => {
+    const s = setup(2), f = { speed: 30, heading: 0, alt: 300 };
+    let big = false;
+    for (let t = 0; t < MAP_FF.boss + 2 && !big; t += DT) {
+      s.r.ffMap(DT, f, true);
+      big = !!s.r.ffoes.boss;
+    }
+    expect(big).toBe(true);
+    const z = setup(0);
+    for (let t = 0; t < MAP_FF.boss + 2; t += DT) z.r.ffMap(DT, f, true);
+    expect(z.r.ffoes.alive).toBe(0);
   });
 });

@@ -743,12 +743,14 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         // Travesía: metros y velocidad (y el turbo) y lo que falta hasta el cofre del tramo
         const h = this.trek()?.hud(), M = this.mapFly()?.hud();
         if (M) {
-          // sobre el mapa: la ciudad, la velocidad y la altura, y el aro que viene (nada de mundos, energía ni doradas)
+          // sobre el mapa: la ciudad, la velocidad y la altura, el aro que viene y la energía de las frutas (nada de mundos ni doradas)
           const far = (m: number): string => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`);
           lines[0] = `${M.city} · ${Math.round(M.kmh)} km/h · a ${far(M.agl)} del suelo`;
           // (con ruta, el aro que viene; desde un lugar cualquiera, por dónde vas)
           lines[1] = M.next ? `Aro: ${M.next} · ${far(M.dist)}${Math.abs(M.dy) > 25 ? ` · ${M.dy > 0 ? 'sube' : 'baja'} ${far(Math.abs(M.dy))}` : ''}` : placeText(M.lat, M.lon);
-          lines[2] = `Marcha ${Math.round(M.gear)}${M.next ? ` · Aros: ${M.got}` : ''}`;
+          // (en la Travesía, la energía de las frutas; llena, el turbo)
+          const en = M.fruity ? (M.turbo > 0 ? ` · ¡TURBO! ${Math.ceil(M.turbo)} s` : ` · Energía ${Math.round(M.energy * 100)} %`) : '';
+          lines[2] = `Marcha ${Math.round(M.gear)}${M.next ? ` · Aros: ${M.got}` : ''}${en}`;
         } else if (h) {
           lines[0] = `${Math.floor(h.dist)} m · ${h.kmh.toFixed(1).replace('.', ',')} km/h${h.turbo ? ' · TURBO' : ''}`;
           lines[1] = (h.stop === 'chest' ? `Tramo ${h.tramo + 1}: ¡cofre!` : h.boss ? `Tramo ${h.tramo + 1}: ¡jefe! Le quedan ${h.boss}` : `Tramo ${h.tramo + 1}: faltan ${Math.ceil(h.left)} m`) + (h.goldOf ? ` · ★ ${h.gold}/${h.goldOf}` : '');

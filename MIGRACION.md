@@ -1628,6 +1628,19 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   volando baja `flyAlt` y se ladea; la diana, los rayos, las bolas y las cuentas de vida (`LifeBeads`, con su tamaño `k` por
   la distancia) van en la sala (`FlyFoesLook.fx`, `life.points`, con `createTransformEntity`) y sus sitios pasan por
   `root.localToWorld` (`toWorld`): dentro del mundo, la diana salía descolocada y el rayo lejos de la mano.
+- **El juego del vuelo libre sobre el mapa** (el usuario pidió propuestas y eligió la recomendación, «A + B + D»; solo la
+  Travesía: `new MapFlight(city, rnd, game)`, con `game` = no es el parapente). `map-route.ts` (puro, `map-route.test.ts`):
+  **A**, con `free` (un lugar sin ruta) dos aros procedurales (`seedRings`, `ringFrom`, `freeD` según la altura: `MAP.free*`)
+  que corren al pasar uno (`judge`) o al alejarte (`freeLost`), y los puntos por llegar pronto en todos (`lastPts`,
+  `ringClock`, `ringPts`/`fastPts`/`fastLoss`); **B**, `fruity`: `fruits` (una hilera de `fruitN` por delante, `fruitStep`),
+  `energy` y `turboT` (×`turboK` a la velocidad), y lo que pasa en el fotograma en `ev`. `MapSystem` mide la altura de cada
+  fruta (una cada `FRUIT_T`, `topAt` + `fruitUp`), las pinta con `kitParts('food')` (`buildFruits`, `stepFruits`) y suena;
+  `hud()` da `fruity`, `energy` y `turbo` al marcador (`game.ts`). **D**: `Runner.ffMap` (sin tramos: un volador cada
+  `60 / flyFoes` s y el dragón cada `MAP_FF.boss` s, sin `ffBossHold`) con tu sitio en su marco (`ffU`, `ffA`: lo que te
+  desvías del rumbo y de la altura que llevabas, con referencias que te siguen en `MAP_FF.tau`); `MapSystem` lo llama tras
+  `F.step` y, con cada golpe (`ffHurt`), frena a la mitad y quita una marcha. Lo que se ve, el mismo `FlyFoesLook`, ahora en
+  `TrekSystem.ffSpace` (en la sala, con `createTransformEntity`): volando sobre el recorrido copia la matriz del mundo de la
+  Travesía; sobre el mapa (con el mundo escondido), la identidad, y `ffAt` los coloca delante según `flyBody` y `ffU`/`ffA`.
 - **Volando sobre el recorrido, sin cofres: el portal de cada tramo** (el usuario: «no hará falta bajar ni abrir cofres,
   sino únicamente pasar por el portal»): `buildCourse` pone con `env.fly` una pieza `gate` (en `u` y `h`, `GATE_*` de
   `types.ts`) justo antes del cofre, que se queda (sin verse: `TrekSystem` le da `looks` vacíos) como la parada del final del

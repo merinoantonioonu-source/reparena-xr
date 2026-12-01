@@ -245,3 +245,85 @@ describe('el vuelo sobre el mapa', () => {
     expect(headingTo(0, 0, -10, 0)).toBeCloseTo(Math.PI / 2, 6);
   });
 });
+
+describe('el juego del vuelo libre (la Travesía sobre el mapa)', () => {
+  const place = { id: 'place', name: 'Tu lugar', lat: 40.4, lon: -3.7, h: 0, route: [] };
+  const seq = (...v: number[]) => {
+    let i = 0;
+    return () => v[i++ % v.length];
+  };
+  it('desde un lugar cualquiera, los aros salen solos por delante; pasado uno, otro más allá (en el parapente, no)', () => {
+    expect(new MapFlight(place, seq(0.5)).rings.length).toBe(0);
+    const F = new MapFlight(place, seq(0.5), true);
+    expect(F.free).toBe(true);
+    expect(F.rings.length).toBe(2);
+    F.setGround(0);
+    // (mirando al norte: el primero, a unos cientos de metros por delante)
+    const T = F.toNext();
+    expect(Math.abs(T.bearing)).toBeLessThan(0.05);
+    expect(T.dist).toBeGreaterThan(MAP.freeMin * 0.79);
+    expect(T.dist).toBeLessThan(MAP.freeMax);
+    const r1 = { ...F.rings[1] };
+    F.x = F.rings[0].x;
+    F.z = F.rings[0].z;
+    F.alt = F.ringAlt(0);
+    expect(F.judge()).toBe(true);
+    expect(F.got).toBe(1);
+    // (el siguiente pasa a ser el que viene y sale otro más allá)
+    expect(F.rings[0]).toEqual(r1);
+    expect(Math.hypot(F.rings[1].x - r1.x, F.rings[1].z - r1.z)).toBeGreaterThan(MAP.freeMin * 0.79);
+  });
+  it('sin prisa: el aro espera, pero llegar pronto da más puntos', () => {
+    const F = new MapFlight(cityOf('madrid')!, seq(0.5), true);
+    const go = (): void => {
+      const r = F.rings[F.next];
+      F.x = r.x;
+      F.z = r.z;
+      F.alt = F.ringAlt(F.next);
+    };
+    go();
+    expect(F.judge()).toBe(true);
+    expect(F.lastPts).toBe(MAP.ringPts + MAP.fastPts);
+    run(F, 60, IN({ live: false }));
+    go();
+    expect(F.judge()).toBe(true);
+    expect(F.lastPts).toBe(MAP.ringPts);
+  });
+  it('las frutas: una hilera por delante; pasando por ellas se llena la energía y, llena, el turbo (más deprisa)', () => {
+    const F = new MapFlight(place, seq(0.5), true);
+    F.setGround(0);
+    run(F, 9, IN());
+    const row = F.fruits.filter((f) => f.on);
+    expect(row.length).toBe(MAP.fruitN);
+    // (la altura la mide quien pinta el mapa; aquí, a la tuya)
+    for (const f of row) {
+      f.y = F.alt;
+      expect(Math.hypot(f.x - F.x, f.z - F.z)).toBeGreaterThan(MAP.fruitAhead[0] - 1);
+    }
+    let got = 0, turbo = false;
+    for (const f of row) {
+      F.x = f.x;
+      F.z = f.z;
+      F.alt = f.y;
+      F.step(DT, IN());
+      got += F.ev.fruit;
+      turbo ||= F.ev.turbo;
+    }
+    expect(got).toBe(MAP.fruitN);
+    expect(turbo).toBe(true);
+    expect(F.turboT).toBeGreaterThan(MAP.turboT - 0.1);
+    // con turbo, más deprisa que sin él
+    const A = new MapFlight(place, seq(0.5), true), B = new MapFlight(place, seq(0.5), true);
+    A.setGround(0);
+    B.setGround(0);
+    B.turboT = 100;
+    run(A, 6, IN());
+    run(B, 6, IN());
+    expect(B.speed).toBeGreaterThan(A.speed * 1.3);
+  });
+  it('en el parapente, sin frutas', () => {
+    const F = new MapFlight(place, seq(0.5));
+    run(F, 40, IN());
+    expect(F.fruits.some((f) => f.on)).toBe(false);
+  });
+});
