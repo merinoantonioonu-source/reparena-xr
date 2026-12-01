@@ -76,7 +76,11 @@ interface AbsEntry {
   core: AbsCore;
   grp: Group;
   arcs: ArcParts[];
-  wall?: Mesh;
+  /** La reja del oblicuo (las de Arcos) y su base, que cierra el hueco por abajo. */
+  walls?: WallsParts;
+  sill?: Mesh;
+  /** Las cuchillas del túnel, en horizontal (las hélices de Arcos). */
+  blades?: BladeLook[];
   orb?: OrbParts;
   zapT: number;
 }
@@ -523,25 +527,43 @@ export class ArcsSystem extends createSystem({}) {
     if (spec.kind === 'beam') arc(core.barY, false);
     else if (spec.kind === 'wave') arc(core.lowY, true);
     else if (spec.kind === 'tilt') {
-      // el inclinado: la barra sube hacia el lado libre; bajo ella, del lado bajo hasta pasado el centro, el campo de fuerza;
-      // y la ola por debajo (sin tumbarse)
-      const s = core.side, hw = ABS.tiltHw, yC = core.barAt(0, B);
-      arc(yC, false, s * Math.atan(1.2), hw);
-      arc(core.lowY, true);
-      const xa = -s * hw, xe = s * (ABS.tiltShift - 0.04), y = (x: number): number => Math.max(0.05, core.barAt(x, B) - 0.04), g = new BufferGeometry();
-      g.setAttribute('position', new Float32BufferAttribute([xa, y(xa), 0, xe, y(xe), 0, xa, 0.05, 0, xe, 0.05, 0], 3));
-      g.setIndex([0, 2, 1, 1, 2, 3]);
-      e.wall = new Mesh(g, fieldMaterial());
-      e.wall.userData.noInk = true;
-      grp.add(e.wall);
+      // el oblicuo: la reja de Arcos con su hueco a un lado (con su canto verde) y, abajo, una base de reja hasta media altura
+      // (por el hueco se pasa sentado e inclinado, no tumbado)
+      const W = createWalls(), gx = core.gapAt, half = ABS.gapW / 2;
+      W.walls[0].position.x = gx - half;
+      W.walls[1].position.x = gx + half;
+      const sm = new MeshBasicMaterial({ map: W.mats[0].map, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: DoubleSide });
+      const sill = new Mesh(new PlaneGeometry(ABS.gapW, core.lowY), sm);
+      sill.position.set(gx, core.lowY / 2, 0);
+      sill.userData.noInk = true;
+      W.own.push(sm);
+      W.grp.add(sill);
+      grp.add(W.grp);
+      e.walls = W;
+      e.sill = sill;
     } else if (spec.kind === 'tunnel') {
-      // el túnel: cuchillas arriba y la ola abajo, a lo largo
+      // el túnel: la ola abajo y, arriba, cuchillas en horizontal (las hélices de Arcos) por debajo de tu cabeza sentado; sin
+      // sus modelos aún, los arcos
+      const B: BladeLook[] = [];
       for (let i = 0; i < 3; i++) {
-        arc(core.barY, false, 0, 1, (-i * core.len) / 2);
-        arc(core.lowY, true, 0, 1, (-i * core.len) / 2);
+        const z = (-i * core.len) / 2;
+        arc(core.lowY, true, 0, 1, z);
+        if (!bladesReady()) {
+          arc(core.barY, false, 0, 1, z);
+          continue;
+        }
+        for (const x of [-0.75, 0, 0.75]) {
+          const L = createBladeLook('spin');
+          if (!L) continue;
+          L.grp.position.set(x, core.barY + 0.04, z);
+          L.spin.rotation.y = (i + x) * 1.3;
+          grp.add(L.grp);
+          B.push(L);
+        }
       }
+      e.blades = B;
     } else {
-      // los toques: un orbe (el del giro, turquesa)
+      // los toques: un orbe (el del giro, turquesa; el de la reja y el de las rodillas, dorados)
       e.orb = createOrb();
       if (spec.kind === 'twist') {
         e.orb.bodyMat.color.setHex(0x7ff7e0);
@@ -591,7 +613,8 @@ export class ArcsSystem extends createSystem({}) {
         P.coreMat.color.setHex(c.danger ? 0xffffff : 0xffb0a0);
       }
       if (e.zapT <= 0) e.zapT = 0.045;
-      if (e.wall) e.wall.material = fieldMaterial(c.danger);
+      if (e.walls) for (const m of e.walls.mats) m.opacity = c.danger ? 0.8 + 0.2 * Math.sin(t * 30) : 0.9;
+      if (e.blades) for (const L of e.blades) L.spin.rotation.y += dt * 13 * (L.grp.position.x >= 0 ? 1 : -1);
     }
     if (c.beep) SND.beep(c.beep);
     if (out) this.absOutcome(out, !!e.orb);
@@ -618,9 +641,11 @@ export class ArcsSystem extends createSystem({}) {
   private freeAbs(e: AbsEntry): void {
     this.root.remove(e.grp);
     if (e.orb) e.orb.grp.remove(e.orb.gem); // (la talla de la gema es compartida: no se tira)
+    if (e.blades) for (const L of e.blades) L.grp.parent?.remove(L.grp); // (las hojas y su estela son compartidas: no se tiran)
     this.disposeTree(e.grp);
     for (const p of e.arcs) for (const m of p.own) m.dispose();
     if (e.orb) for (const m of e.orb.own) m.dispose();
+    if (e.walls) for (const m of e.walls.own) m.dispose();
   }
 
   // ---------------------------------------------------------------- un arco

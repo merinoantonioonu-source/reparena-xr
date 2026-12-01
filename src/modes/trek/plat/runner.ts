@@ -48,6 +48,7 @@ import { formText } from './texts.js';
 import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
 import { BodyMoves, WAVE_BACK, LUNGE_FWD, LUNGE_SIDE_K, moveCfg, PRONE_FWD, PRONE_SIDE_K, PRONE_SIDE_MIN, type MoveCfg } from './moves.js';
 import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, HL, type FlyIn } from './fly.js';
+import { ECHO_COL, EchoTrack } from '../../../core/ctrl-echo.js';
 import { MOVE_CAL, MoveCal, type CalEv, type CalKey, type MoveCalData, type PlankCal, type StandCal } from '../../../core/move-cal.js';
 import { plankDraft, plankMoves, type PlankDraft, type PlankSig } from './plank-cal.js';
 import { standMoves, tuneStand, type StandSig } from '../map/stand-cal.js';
@@ -316,6 +317,10 @@ export class Runner {
    * ahora pide cada mando y lo marca con ✓ al hacerlo). */
   private readonly testMarks: { k: string; label: string; done: boolean }[] = [];
   private testAt: 'low' | 'near' = 'low';
+  /** Lo que entiende el mando volando sobre el recorrido, para decirlo en el suelo (sobre el mapa lo dice MapSystem). */
+  private readonly eSide = new EchoTrack();
+  private readonly eAlt = new EchoTrack();
+  private eBrk = false;
   /** Volando sobre el mapa de una ciudad (src/modes/trek/map/): sin retos del recorrido ni aterrizajes (lo pone TrekSystem). */
   mapMode = false;
   /** Sobre el mapa, lo volado (m: lo pone MapSystem; el recorrido de la Travesía no avanza). */
@@ -908,6 +913,7 @@ export class Runner {
         this.flyGear = Math.min(FLY_GEARS, Math.ceil(this.flyGear - 1e-6) + 1);
         const g = this.flyGear;
         this.cheer(`¡Impulso! Marcha ${g}`, COL_OK, 1);
+        if (!this.mapMode) this.ev.push({ t: 'echo', text: `Acelerón · marcha ${g}`, col: ECHO_COL.gear });
         this.snd('whoosh', null, 'arc');
         this.ev.push({ t: 'haptic', k: Math.min(1, 0.4 + 0.1 * g), ms: 90 });
       }
@@ -1657,6 +1663,16 @@ export class Runner {
       this.say(this.flyHow(I.model), COL_ASK, 4, false);
     }
     G.step(dt, I);
+    // (lo que entiende el mando, en el suelo: a un lado, subir o bajar, la frenada y la subida brusca)
+    if (live && !this.mapMode && !G.rising) {
+      const sd = this.eSide.step(G.vU / FLY.slideV, 0.3, 0.12, 'A la derecha ►', '◄ A la izquierda');
+      if (sd) this.ev.push({ t: 'echo', text: sd, col: ECHO_COL.turn });
+      const al = this.eAlt.step(G.vAlt, 1, 0.35, '▲ Subes', '▼ Bajas', 'Recto');
+      if (al) this.ev.push({ t: 'echo', text: al, col: al === '▲ Subes' ? ECHO_COL.up : al === '▼ Bajas' ? ECHO_COL.down : '#ffffff' });
+      if (G.braking && !this.eBrk) this.ev.push({ t: 'echo', text: 'Frenada', col: ECHO_COL.brake });
+      this.eBrk = G.braking;
+      if (I.flap) this.ev.push({ t: 'echo', text: '¡Subida brusca!', col: ECHO_COL.jolt });
+    }
     // la subida brusca (la explosiva, con media flexión) se nota: vibración fuerte y, las primeras veces, dicho
     if (I.flap && I.model === 'mid' && !this.mapMode) {
       this.ev.push({ t: 'haptic', k: 0.85, ms: 180 });

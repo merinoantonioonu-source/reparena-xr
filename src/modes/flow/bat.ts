@@ -86,12 +86,15 @@ type Fig = 'alt' | 'pair' | 'power' | 'tri';
 /** El arco de cada mano: el ángulo (rad, 0 delante del hombro, + hacia fuera y arriba) da dónde va la diana y hacia dónde va
  * el golpe (la tangente del arco: los golpes seguidos de una mano barren, ida y vuelta). */
 function arcPoint(hand: 0 | 1, a: number, s: number, B: BatBody, low: boolean, out: { u: number; y: number; dx: number; dy: number }): void {
-  const sh = B.ref - 0.18, side = hand ? 1 : -1, R = low ? 0.42 : 0.55;
+  // (más abiertas y más bajas, pedido del usuario: «las esferas aparecen todas muy cerca del cuerpo, el ejercicio no exige
+  // estirarse a los lados… deberían aparecer algo más abajo, para que tuviera que agacharse un poco»: de unos 10 cm a algo
+  // más de un metro a cada lado, y desde encima de la cabeza hasta poco más de la cadera)
+  const sh = B.ref - 0.18, side = hand ? 1 : -1, R = low ? 0.5 : 0.7;
   // (a tu alcance: con los brazos más largos, más abiertas; con los cortos, más cerradas)
   const k = B.arm ? Math.max(REACH.min, Math.min(REACH.max, B.arm / REACH.arm)) : 1;
-  out.u = Math.max(-0.95 * k, Math.min(0.95 * k, side * (0.32 + R * Math.sin(a) * 0.9) * k));
-  out.y = Math.max(0.55, Math.min(B.ref + 0.3, (low ? sh - B.depth * 0.9 : sh) + R * Math.cos(a) * 0.75 - 0.18));
-  const du = side * R * 0.9 * Math.cos(a) * s, dv = -R * 0.75 * Math.sin(a) * s, L = Math.hypot(du, dv) || 1;
+  out.u = Math.max(-1.2 * k, Math.min(1.2 * k, side * (0.4 + R * Math.sin(a)) * k));
+  out.y = Math.max(0.55, Math.min(B.ref + 0.3, (low ? sh - B.depth * 0.9 : sh) + R * Math.cos(a) * 0.85 - 0.3));
+  const du = side * R * Math.cos(a) * s, dv = -R * 0.85 * Math.sin(a) * s, L = Math.hypot(du, dv) || 1;
   out.dx = du / L;
   out.dy = dv / L;
 }
@@ -107,7 +110,9 @@ export function batChart(t0: number, beat: number, bars: number, rank: number, B
   const out: BatNote[] = [], p = { u: 0, y: 0, dx: 0, dy: 0 };
   const ang = [0.3, 0.3], sgn = [1, 1], beats = BEATS[rank < 3 ? 0 : rank < 5 ? 1 : 2];
   let lastTri = -9, lastPow = -9, hand: 0 | 1 = rnd() < 0.5 ? 0 : 1;
-  const push = (t: number, k: BatKind, h: 0 | 1, low: boolean): void => {
+  const push = (t: number, k: BatKind, h: 0 | 1, low0: boolean): void => {
+    // (de vez en cuando, una baja también fuera de los triángulos: agacharse un poco)
+    const low = low0 || (k === 'orb' && rnd() < 0.15);
     // (el arco: cada golpe de una mano va hacia la siguiente; al llegar al borde, se da la vuelta)
     let a = ang[h] + sgn[h] * (0.7 + rnd() * 0.4);
     if (a > 1.9 || a < -0.5) {

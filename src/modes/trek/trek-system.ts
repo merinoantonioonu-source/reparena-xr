@@ -16,6 +16,7 @@ import { AdditiveBlending, BackSide, BufferAttribute, DoubleSide, ShaderMaterial
 import { bodyDir, headRoll } from '../../input/body-dir.js';
 import { FB } from '../../core/flybox.js';
 import { calRows } from '../../core/move-cal.js';
+import { echo } from '../../core/ctrl-echo.js';
 import { FlyLook } from './fly-look.js';
 import { mapWanted } from './map/map-key.js';
 import { playSound } from '../../audio/sound.js';
@@ -1255,6 +1256,9 @@ export class TrekSystem extends createSystem({}) {
       }
       case 'coachClose':
         HOOKS.closeScreen();
+        break;
+      case 'echo':
+        echo(e.text, e.col); // (lo que entiende el mando, en el suelo: src/ui/echo-system.ts)
         break;
       case 'note':
         diagEvent(`Travesía: ${e.text}`);

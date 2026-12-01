@@ -1373,6 +1373,14 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   guardado). **Pendiente con el usuario**: el «todo va a saltos» tras el asistente no se ve en el diagnóstico (el mapa ya iba
   a 12-16 imágenes por segundo antes; en Nueva York, 4-8, con 600 mil triángulos y unos 250 trozos procesándose): con lo de
   ahora (sin parpadeo y con tope de distancia), pedirle otro diagnóstico si sigue.
+- **Lo que entiende el mando, en el suelo**: `src/core/ctrl-echo.ts` (`echo`, `EchoTrack`: solo los cambios, con margen) y
+  `src/ui/echo-system.ts` (`EchoSystem`: un lienzo que se repinta solo al cambiar el texto; de pie, en plancha o colgado).
+  Lo dicen `MapSystem` (de pie y en plancha sobre el mapa; `MapFlight.braking`), el corredor sobre el recorrido (suceso
+  `echo`, que pasa `TrekSystem`) y `ParaFlight`. **Abdominales**: el oblicuo es la reja de Arcos (`createWalls` y su base,
+  `ABS.gapX/gapW/sillF`) con el orbe lateral detrás (`grab`, en `buildAbsWave` siempre tras `tilt`); el túnel, la ola y las
+  hélices de Arcos en horizontal a `tunnelHi` 0,68 (sin sus modelos, los arcos); `freeAbs` no tira las hojas compartidas.
+  **Flow, bastones**: `arcPoint` más abiertas (hasta 1,2 × tu medida) y bajas, y alguna baja suelta; la bola, con claroscuro
+  (`lit`, del `SUN`).
 - **Taichí, la vibración**: `taiBuzz` (`tai.ts`, `HAPTIC`): dentro del margen, seguida y fuerte (0,9); en los `HAPTIC.fade`
   (5 cm) de fuera, latidos; más lejos, nada.
 

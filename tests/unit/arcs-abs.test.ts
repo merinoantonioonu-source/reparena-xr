@@ -37,11 +37,28 @@ describe('arcos con abdominales', () => {
     expect(run('wave', head(0, 0.6))).toMatchObject({ kind: 'pass', rep: true });
     expect(run('wave', head(0, 0.15))?.say?.[0]).toBe('¡Incorpórate!');
   });
-  it('el inclinado (oblicuo): inclinado hacia el lado libre pasa; en el centro o tumbado, no', () => {
+  it('el oblicuo (la reja con su hueco a un lado): inclinado por el hueco pasa; en el centro o tumbado, no', () => {
     expect(run('tilt', head(0.2, 0.62), 1)).toMatchObject({ kind: 'pass' });
     expect(run('tilt', head(-0.2, 0.62), -1)).toMatchObject({ kind: 'pass' });
-    expect(run('tilt', head(0, 0.7), 1)?.say?.[0]).toBe('¡Inclínate a la derecha!');
+    expect(run('tilt', head(0, 0.7), 1)?.say?.[0]).toBe('¡Por el hueco: inclínate a la derecha!');
     expect(run('tilt', head(0.2, 0.15), 1)?.say?.[0]).toBe('¡Arriba, sin tumbarte!');
+  });
+  it('tras la reja, el orbe a ese lado: se toca estirando el brazo', () => {
+    const B = body();
+    const got = run('grab', (_t, E, Hn) => {
+      E.head.x = 0.2;
+      E.head.y = 0.7;
+      Object.assign(Hn.r, { ok: true, x: ABS.grabX, y: B.sit - ABS.grabY, z: B.sitZ - ABS.grabZ });
+    }, 1, B);
+    expect(got).toMatchObject({ kind: 'pass', rep: true });
+    expect(run('grab', head(0, 0.15))?.say?.[0]).toBe('¡Estira el brazo y tócalo!');
+    // (en la oleada, la reja siempre con su orbe detrás, del mismo lado)
+    let seed = 3;
+    const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const q = buildAbsWave(200, 0.5, rnd);
+    q.forEach((s, i) => {
+      if (s.kind === 'tilt' && q[i + 1]) expect(q[i + 1]).toMatchObject({ kind: 'grab', side: s.side });
+    });
   });
   it('el túnel: a media altura todo su largo pasa; subir o bajar a mitad, te da', () => {
     expect(run('tunnel', head(0, 0.45))).toMatchObject({ kind: 'pass', rep: true });

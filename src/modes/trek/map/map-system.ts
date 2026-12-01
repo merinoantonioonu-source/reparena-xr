@@ -33,6 +33,7 @@ import { ROOF, RoofStop, type RoofEv } from './roof-stop.js';
 import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, setMapLast } from './map-key.js';
 import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
 import type { StandOut } from './stand-pilot.js';
+import { echo, ECHO_COL, EchoTrack } from '../../../core/ctrl-echo.js';
 import { DETAIL, fallDist, farFactor, MEM, nearRelax, squeezeFar, squeezeNear, squeezeStep } from './map-detail.js';
 
 /** Lo que deja un volador por encima del tejado que tiene debajo (m; el dragón, que es largo, más). */
@@ -165,6 +166,12 @@ export class MapSystem extends createSystem({}) {
   /** La brújula del suelo del vuelo de pie (pedido del usuario: «marcar levemente en el suelo cuál es la ubicación correcta y
    * cuáles la izquierda, derecha, adelante y atrás»): tu sitio, lo que hace cada lado y un punto donde estás tú. */
   private compass: Group | null = null;
+  /** Lo que entiende el mando, en el suelo (src/core/ctrl-echo.ts): el giro, la altura y lo que ya se dijo. */
+  private readonly eTurn = new EchoTrack();
+  private readonly eAlt = new EchoTrack();
+  private ePose = '';
+  private eBrk = false;
+  private eDive = false;
   private compassDot: Mesh | null = null;
   private lastSetSaid = -1;
   private readonly axR = new Vector3();
@@ -363,6 +370,22 @@ export class MapSystem extends createSystem({}) {
         this.standCues(F, o, live && up);
         this.roofCues(RS, rev);
         this.stepCompass(R!, live || R!.coaching);
+        // (lo que entiende el mando, en el suelo)
+        if (live && up) {
+          const tn = this.eTurn.step(o.steer, 0.5, 0.25, 'Giro a la derecha ►', '◄ Giro a la izquierda');
+          if (tn) echo(tn, ECHO_COL.turn);
+          const P = R!.stand.pose;
+          if (P !== this.ePose) {
+            this.ePose = P;
+            echo(P === 'up' ? '▲ Subes (de pie)' : P === 'down' ? '▼ Bajas (agachado)' : 'Recto (esquiador)', P === 'up' ? ECHO_COL.up : P === 'down' ? ECHO_COL.down : '#ffffff');
+          }
+          if (o.kick) echo(`Acelerón · marcha ${Math.round(o.gear)}`, ECHO_COL.gear);
+          if (o.braking && !this.eBrk) echo(`Frenada · marcha ${Math.floor(o.gear)}`, ECHO_COL.brake);
+          this.eBrk = o.braking;
+          if (o.diving && !this.eDive) echo('▼▼ Picado', ECHO_COL.down);
+          this.eDive = o.diving;
+          if (o.jolt > 0) echo(o.rocket ? '¡Cohete!' : '¡Subida brusca!', ECHO_COL.jolt);
+        }
       } else {
         const G = R!.glider, L = R!.handLine;
         I.ctl = null;
@@ -377,6 +400,17 @@ export class MapSystem extends createSystem({}) {
         I.brakeHold = R!.plankCal.brakeHold;
         F.step(dt, I);
         R!.mapFlown = F.flown;
+        // (lo que entiende el mando, en el suelo: el giro, la altura y la frenada)
+        if (I.live) {
+          const tn = this.eTurn.step(I.steer, 0.5, 0.25, 'Giro a la derecha ►', '◄ Giro a la izquierda');
+          if (tn) echo(tn, ECHO_COL.turn);
+          const al = this.eAlt.step(F.climb, 0.3, 0.12, '▲ Subes', '▼ Bajas', 'Recto');
+          if (al) echo(al, al === '▲ Subes' ? ECHO_COL.up : al === '▼ Bajas' ? ECHO_COL.down : '#ffffff');
+          if (F.braking && !this.eBrk) echo(`Frenada · marcha ${Math.floor(F.gear)}`, ECHO_COL.brake);
+          this.eBrk = F.braking;
+          if (I.kick) echo(`Acelerón · marcha ${Math.round(F.gear)}`, ECHO_COL.gear);
+          if (F.jolted) echo(F.jolted > 0 ? '¡Subida brusca!' : '¡Picado!', ECHO_COL.jolt);
+        }
         // el impulso se nota: vibración, un golpe de aire y la marcha que llevas
         if (I.live && I.kick) {
           haptic('left', 0.7, 90);

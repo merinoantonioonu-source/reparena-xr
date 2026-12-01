@@ -38,8 +38,11 @@ describe('Flow con bastones', () => {
     for (const n of C) {
       expect(n.y).toBeGreaterThan(0.5);
       expect(n.y).toBeLessThan(B.ref + 0.31);
-      expect(Math.abs(n.u)).toBeLessThanOrEqual(0.95);
+      expect(Math.abs(n.u)).toBeLessThanOrEqual(1.2);
     }
+    // (abiertas, pedido del usuario: alguna pasa del metro a un lado, para estirarse; y alguna baja, para agacharse)
+    expect(C.some((n) => Math.abs(n.u) > 0.95)).toBe(true);
+    expect(C.some((n) => n.k !== 'tri' && n.y < B.ref - 0.6)).toBe(true);
     expect(batChart(10, beat, 24, 6, B, rng(4)).length).toBeGreaterThan(C.length);
   });
   it('salen antes y pasan por el plano del golpe justo en su pulso', () => {

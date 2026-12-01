@@ -577,7 +577,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   mandos); se hacen añicos (esquirlas de cristal, chispas y sonido). **La diana fuerte** (dorada, más grande, con coraza de
   placas y vetas de luz) pide **un golpe fuerte** («Flow: fuerza de las dianas fuertes», 3,2 m/s de serie): floja, se
   agrieta (las vetas se abren y laten) y hay que volver a darle; rota, estalla con vibración fuerte. Las dianas siguen
-  **arcos amplios** (los brazos barren de arriba abajo y de dentro afuera). **Los triángulos** (un marco de acero con un tubo
+  **arcos amplios** (los brazos barren de arriba abajo y de dentro afuera), **abiertas y bajas** (pedido del usuario: «aparecen
+  todas muy cerca del cuerpo… algo más de apertura… y algo más abajo, para que tuviera que agacharse un poco»): de unos 10 cm
+  a algo más de un metro a cada lado (a la medida de tu envergadura) y desde encima de la cabeza hasta poco más de la cadera,
+  con alguna baja de vez en cuando. **Con su luz** (pedido del usuario: el brillo no cambiaba con la luz): la bola tiene su
+  lado del sol claro y el contrario en sombra, y el brillo del sol se mueve por ella según llega. **Los triángulos** (un marco de acero con un tubo
   de luz): al pasar por ti, **la cabeza dentro**: el derecho, **en sentadilla**; el ladeado, **en zancada a su lado**; detrás,
   dos dianas bajas. **La base del triángulo, siempre paralela al suelo y en el centro** (pedido del usuario): en el de
   zancada, lo que se aparta a su lado es **la punta**. **Menos dianas** (pedido del usuario: «no deberían llegar tantísimas,
@@ -1024,10 +1028,13 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Vigas y suelo**: la **viga** pasa a media altura (túmbate: por debajo); la **ola**, unas sierras a ras de suelo
     (incorpórate: por encima); y el **abdominal completo**, una viga y enseguida una ola (o al revés), más a menudo con la
     dificultad.
-  - **Oblicuos**: el **arco inclinado**, con su campo de fuerza desde el lado bajo hasta pasado el centro y la ola debajo:
-    sin tumbarte, **inclina o gira el tronco hacia el lado libre** (unos 14 cm la cabeza).
-  - **Aguante a media altura**: el **túnel de cuchillas** (cuchillas arriba y la ola abajo, unos 2,4 m de largo): medio
-    tumbado, sin subir ni bajar, mientras pasa.
+  - **Oblicuos**: **la reja de Arcos con un hueco claro a un lado** (corregido por el usuario: el arco inclinado con su campo
+    de fuerza y la ola «es muy confuso, se mezclan muchísimos elementos»): por el hueco se pasa **sentado e inclinado o
+    girando el tronco hacia ese lado** (la reja cierra el hueco por abajo hasta media altura: tumbado no se pasa); y justo
+    detrás, del mismo lado, **un orbe al que estirar el brazo**.
+  - **Aguante a media altura**: el **túnel** (unos 2,4 m de largo): la ola abajo y, arriba, **cuchillas en horizontal**
+    (las hélices de Arcos, girando) **por debajo de tu cabeza sentado** (corregido por el usuario: en vertical «habrían
+    destrozado la cabeza»): medio tumbado, sin subir ni bajar, mientras pasa.
   - **Tocar con las manos**: el **orbe dorado sobre las rodillas** (se para a tu alcance: incorpórate con los brazos estirados
     y tócalo con cualquier mano) y las **dianas turquesas junto a la cadera**, a un lado y luego al otro, que se tocan con
     **la mano contraria, cruzando** (el giro ruso). Sin tocarlas, solo se rompe la racha (sin quitar vida); si las gafas no
@@ -1161,6 +1168,14 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   usuario: «no da tiempo a leerlo»): antes de la primera oleada, la chuleta sale además en un panel a mano con su botón
   «Aceptar» (en plancha, en el suelo delante de las manos; de pie, delante del pecho; en el parapente, antes de colgarte), y
   la cuenta atrás (o colgarte, en el parapente) espera a que la aceptes.
+  **Lo que entiende el mando, en el suelo** (pedido del usuario: «que en el suelo aparezca el resultado de cada movimiento:
+  giro a la izquierda, acelerón 1, acelerón 2, frenada 1…, para entender qué movimientos de su cuerpo se traducen en mando y
+  están bien hechos»): en los vuelos con asistente (de pie, en plancha y en el parapente), un letrero tenue dice cada cambio
+  del mando («◄ Giro a la izquierda», «▲ Subes», «Recto», «Acelerón · marcha 2», «Frenada», «¡Subida brusca!», «▼▼ Picado»…)
+  y se apaga a los 2,5 s: de pie, en el suelo por delante de los pies; en plancha, por delante de las manos; colgado, entre
+  las manos. **La calibración se queda** (pedido del usuario): hecha una vez, el asistente no vuelve a salir solo y el vuelo
+  usa siempre lo último que calibraste, hasta que lo abras tú desde la pausa («Calibrar los mandos») o con «Vuelo: asistente
+  en la próxima partida».
 - Cuentas de vida (opción A elegida; `LIFE`, `src/70_game.js`): encima de cada enemigo, desde que sale, una fila de bolitas
   doradas de cara al jugador, una por disparo normal; las que pierde **desaparecen** (no se quedan huecas) y las demás se
   juntan; los que aguantan más de 8, bolitas grandes de 5. Sustituyen a la barra de vida. Un solo dibujo (puntos).

@@ -124,14 +124,18 @@ export function orbMat(col: number, power: boolean): ShaderMaterial {
         vec3 N = normalize(vN), V = normalize(cameraPosition - vW), n = normalize(vL);
         float ndv = max(dot(N, V), 0.0), fr = pow(1.0 - ndv, 3.0);
         vec3 H = normalize(SUN + V);
-        float spec = pow(max(dot(N, H), 0.0), 140.0) * 2.2 + pow(max(dot(N, H), 0.0), 18.0) * 0.18;
+        // (el brillo del sol se mueve por la bola según llega, y un brillo ancho a su alrededor)
+        float spec = pow(max(dot(N, H), 0.0), 90.0) * 2.6 + pow(max(dot(N, H), 0.0), 12.0) * 0.32;
         vec3 env = skyRefl(reflect(-V, N));
+        // el claroscuro (pedido del usuario: «no veo que el brillo de las esferas vaya cambiando según el origen de la luz a
+        // medida que se acerca»): el lado del sol, claro; el contrario, en sombra, con la sombra suave del cristal
+        float ndl = dot(N, SUN), lit = 0.42 + 0.78 * smoothstep(-0.35, 0.75, ndl);
         // el cristal: oscuro, pulido, con el núcleo de energía que se ve a través (más vivo hacia el centro) y se arremolina
         float swirl = noise(n * 3.0 + vec3(0.0, uT * 1.3, uT * 0.7)) * 0.6 + noise(n * 7.0 - uT * 0.9) * 0.4;
         float core = pow(ndv, 2.2) * (0.55 + 0.6 * swirl);
         vec3 c = uCol * 0.05 + uCol * core * 1.6 + vec3(1.0) * pow(ndv, 9.0) * 0.35;
-        c = mix(c, env, 0.12 + fr * 0.55);
-        c += uCol * fr * 1.1 + vec3(1.0, 0.98, 0.92) * spec;
+        c = mix(c, env, 0.12 + fr * 0.55) * lit;
+        c += uCol * fr * (0.55 + 0.7 * lit) + vec3(1.0, 0.98, 0.92) * spec;
         if (uPower > 0.5) {
           // la coraza: placas de metal dorado con vetas de luz; agrietada, las vetas se abren y laten
           float e = cells(n * 2.6);

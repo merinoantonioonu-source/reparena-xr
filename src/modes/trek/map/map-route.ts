@@ -214,8 +214,9 @@ export class MapFlight {
   private joltD = 0;
   private joltCd = 0;
   jolted = 0;
-  /** Lo que llevas echado atrás (s: frena aguantándolo `brakeHold`). */
+  /** Lo que llevas echado atrás (s: frena aguantándolo `brakeHold`) y si ya frena (para decirlo en el suelo). */
   private backT = 0;
+  braking = false;
   /** La altura sobre el suelo a la que empiezas (m) y si ya estás puesto sobre el suelo de verdad (al medirlo la primera vez). */
   startAgl: number = MAP.alt0;
   placed = false;
@@ -380,6 +381,7 @@ export class MapFlight {
     if (I.kick) this.gear += 1;
     else if (I.lean > MAP.brakeFrom) this.gear += MAP.hold * c01((I.lean - MAP.brakeFrom) / 0.1) * dt;
     else if (this.backT >= (I.brakeHold ?? MAP.brakeHold)) this.gear -= MAP.brake * c01((-I.lean - bOn) / (bFull - bOn)) * dt;
+    this.braking = this.backT >= (I.brakeHold ?? MAP.brakeHold);
     this.gear = Math.max(0, Math.min(MAP.gearMax, this.gear));
   }
 

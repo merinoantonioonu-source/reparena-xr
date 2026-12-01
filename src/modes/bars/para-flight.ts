@@ -23,6 +23,7 @@ import { num, on as isOn } from '../../core/values.js';
 import { ParaLook } from './para-look.js';
 import { calRows, loadCal, MoveCal, saveCal, seenCal, type CalEv, type ParaCal } from '../../core/move-cal.js';
 import { paraMoves, type ParaSig } from './para-cal.js';
+import { echo, ECHO_COL, EchoTrack } from '../../core/ctrl-echo.js';
 import { loopSound, type SoundLoop } from '../../audio/sound.js';
 
 export class ParaFlight {
@@ -34,6 +35,10 @@ export class ParaFlight {
   private calSaved: ParaCal = {};
   private calD: ParaCal = {};
   private readonly calSig: ParaSig = { rep: false, dur: 0, up: 0, rise: 0, side: 0 };
+  /** Lo que entiende el mando, dicho entre las manos (src/core/ctrl-echo.ts): el giro y lo que ya se dijo. */
+  private readonly eTurn = new EchoTrack();
+  private eBrk = false;
+  private eDive = false;
   /** ¿Esta ronda es de parapente? ¿El combate en las islas del cielo (en vez del mapa)? ¿Te has colgado ya (a la vista)? Los
    * remos que pide la oleada. */
   on = false;
@@ -231,6 +236,7 @@ export class ParaFlight {
       haptic('right', 0.8, 180);
       SND.whoosh(head.p);
       if (this.toldJolt[up ? 1 : 0]++ < 2) HOOKS.say(up ? '¡Arriba!' : '¡Picado!', '#3cf0c6', 1.2, false);
+      echo(up ? '¡Subida brusca!' : '¡Picado!', ECHO_COL.jolt);
       diagEvent(`parapente: combate · ${up ? 'subida brusca' : 'picado'} · a ${Math.round(this.fight.fight.y)} m`);
     } else if (E.k === 'heart') {
       // el corazón: una vida (si ya no te falta, unos puntos)
@@ -382,6 +388,16 @@ export class ParaFlight {
       diagEvent(`parapente: bajas con los brazos estirados · a ${Math.round(this.sky ? this.fight.fight.y : MAPPILOT.agl)} m${this.sky ? '' : ' del suelo'}`);
     }
     if (!braked && P.brake > 0.6 && this.toldBrake++ < 2) HOOKS.say('Frenas · baja para seguir', '#3cf0c6', 2.5, false);
+    // (lo que entiende el mando, entre las manos: el giro, el remo, el acelerón, la frenada y la bajada)
+    if (playing) {
+      const tn = this.eTurn.step(P.steer, 0.5, 0.25, 'Giro a la derecha ►', '◄ Giro a la izquierda');
+      if (tn) echo(tn, ECHO_COL.turn);
+      if (P.kicked) echo(P.boosted ? `Acelerón · marcha ${Math.round(P.stored)}` : '▲ Remo: subes', P.boosted ? ECHO_COL.gear : ECHO_COL.up);
+      if (P.brake > 0.6 && !this.eBrk) echo('Frenada', ECHO_COL.brake);
+      this.eBrk = P.brake > 0.6;
+      if (P.dive > 0.05 && !this.eDive) echo('▼ Bajas', ECHO_COL.down);
+      this.eDive = P.dive > 0.05;
+    }
     // el viento en la cara: más cerca (más fuerte) cuanto más deprisa vas
     if (!this.wind) this.wind = loopSound('viento', 1, 1);
     if (this.wind) {

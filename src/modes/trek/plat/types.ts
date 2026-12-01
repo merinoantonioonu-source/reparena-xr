@@ -452,6 +452,7 @@ export type PlatEv =
   /** El asistente del vuelo: su pregunta (las teclas Demasiado · Bien · Poco), quitarla y cambiar un ajuste del esquema. */
   | { t: 'coachAsk'; title: string; text: string; keys: CalKey[]; at: 'low' | 'near' }
   | { t: 'coachClose' }
+  | { t: 'echo'; text: string; col: string }
   /** Algo para el diagnóstico (no se ve). */
   | { t: 'note'; text: string }
   | { t: 'set'; key: string; val: number }
