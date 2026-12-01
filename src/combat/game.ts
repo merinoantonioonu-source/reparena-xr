@@ -581,6 +581,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   // Lo de arriba del panel: lo que hay que hacer en ese ejercicio (en la Travesía, según la forma)
   private guideIdle(): string {
     const ex = settings.exercise;
+    const RS = settings.mode === 'trek' && this.trek()?.runner.standMap ? this.mapFly()?.roof : null;
+    if (RS?.grounded) return RS.phase === 'go' ? 'Salta para despegar' : RS.kind === 'push' ? `Repostaje: al suelo, ${RS.of} flexiones` : RS.kind === 'burpee' ? `Repostaje: ${RS.of} burpees` : `Repostaje: ${RS.of} sentadillas con salto`;
     if (settings.mode === 'trek' && this.trek()?.runner.standMap) return ex === 'lunge' ? 'Cada bajada sube · tronco a un lado, viras' : 'Cada sentadilla sube · zancada a un lado, viras';
     if (settings.mode === 'trek' && ex === 'pushup' && num('trekFly')) return num('flyBoard') ? 'Vuela: inclina la tabla; media flexión, recto' : 'Vuela: escórate; media flexión, recto';
     if (settings.mode === 'trek') return ex === 'pushup' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en plancha' : 'Cada flexión te empuja') : ex === 'lunge' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en zancada' : 'Cada bajada te empuja') : 'Cada repetición te empuja';
@@ -753,6 +755,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
           // (en la Travesía, la energía de las frutas; llena, el turbo)
           const en = M.fruity ? (M.turbo > 0 ? ` · ¡TURBO! ${Math.ceil(M.turbo)} s` : ` · Energía ${Math.round(M.energy * 100)} %`) : '';
           lines[2] = `Marcha ${Math.round(M.gear)}${M.next ? ` · Aros: ${M.got}` : ''}${en}`;
+          // (de pie: el combustible y, cuando hace falta, el helipuerto o la tanda)
+          if (M.fuel >= 0) {
+            lines[2] = `Marcha ${Math.round(M.gear)} · Combustible ${Math.round(M.fuel * 100)} %${en}`;
+            if (M.roof) lines[1] = M.roof;
+          }
         } else if (h) {
           lines[0] = `${Math.floor(h.dist)} m · ${h.kmh.toFixed(1).replace('.', ',')} km/h${h.turbo ? ' · TURBO' : ''}`;
           lines[1] = (h.stop === 'chest' ? `Tramo ${h.tramo + 1}: ¡cofre!` : h.boss ? `Tramo ${h.tramo + 1}: ¡jefe! Le quedan ${h.boss}` : `Tramo ${h.tramo + 1}: faltan ${Math.ceil(h.left)} m`) + (h.goldOf ? ` · ★ ${h.gold}/${h.goldOf}` : '');

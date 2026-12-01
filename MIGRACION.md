@@ -1640,7 +1640,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   sacudida**: `game.ts` (`trekRep` → `throwCharge`; en el bloque de `throwStep`, `env.targets` = `TrekSystem.ffTargets` y
   `env.on` de pie sobre el mapa); `ThrowEnv.fire`/`lockShow` con un `FfTarget` (`ffId`) van a `TrekSystem.ffFire`
   (`Runner.ffShootAt` → `FlyFoes.shootAt`) y `ffAim` (la diana, `FlyFoesLook.aim`). En plancha, el brazo levantado sigue
-  igual (`ArmShot` solo con `prone`). La chuleta, `flyCardOf` (de pie, con `flyMap`).
+  igual (`ArmShot` solo con `prone`). La chuleta, `flyCardOf` (de pie, con `flyMap`). **Las paradas en azoteas**:
+  `map/roof-stop.ts` (`RoofStop`, puro, `tests/unit/roof-stop.test.ts`: el combustible, el helipuerto, posarse, la tanda y el
+  despegue; `ROOF`). `MapSystem.roof`: en la rama de pie, posado (`grounded`) no se llama a `F.step` (lo mueve `RoofStop`),
+  `StandPilot.power` (vacío, la mitad) y `quiet` al despegar (con `joltNext`); `stepPad` mide la altura del helipuerto
+  (`topAt`) y lo pinta (`padLook`), la flecha va a él y `roofCues` lo avisa; `RoofStop.shift` al volver a anclar el mapa;
+  `hud()` da `fuel` y `roof` al marcador y `GameSystem.guideIdle` la tanda.
 - **El juego del vuelo libre sobre el mapa** (el usuario pidió propuestas y eligió la recomendación, «A + B + D»; solo la
   Travesía: `new MapFlight(city, rnd, game)`, con `game` = no es el parapente). `map-route.ts` (puro, `map-route.test.ts`):
   **A**, con `free` (un lugar sin ruta) dos aros procedurales (`seedRings`, `ringFrom`, `freeD` según la altura: `MAP.free*`)
