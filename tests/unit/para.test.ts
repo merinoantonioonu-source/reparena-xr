@@ -268,8 +268,9 @@ describe('el picado del combate en el cielo: dejarse caer de golpe', () => {
     for (let t = 0; t < 0.5; t += 1 / 72) hit = D.step(1 / 72, 0, true) || hit;
     return hit;
   };
-  it('de golpe (medio segundo o menos), picado; bajando controlado (un segundo), no', () => {
+  it('soltándote de golpe, picado; bajando al acabar un remo (medio segundo) o controlado (un segundo), no', () => {
     expect(fall(0.3)).toBe(true);
+    expect(fall(0.6)).toBe(false);
     expect(fall(1)).toBe(false);
   });
   it('sin jugar (en el descanso), nunca', () => {
@@ -288,12 +289,14 @@ describe('el remo explosivo del parapente (la subida brusca y el acelerón)', ()
     // (remos normales, de 0,5-0,7 s: ninguno explosivo; con 0,4 s a secas, alguno lo era)
     for (const d of [0.6, 0.5, 0.55, 0.7, 0.45, 0.5]) expect(J.judge(d)).toBe(false);
     expect(J.judge(0.38)).toBe(false);
-    expect(J.judge(0.22)).toBe(true);
+    // (uno algo rápido tampoco: hay que subir de golpe; corregido por el usuario, «bastante más explosivas»)
+    expect(J.judge(0.25)).toBe(false);
+    expect(J.judge(0.16)).toBe(true);
     // quien rema siempre deprisa necesita ir aún más deprisa
     const K = new BurstJudge();
     for (let i = 0; i < 12; i++) K.judge(0.32);
-    expect(K.judge(0.24)).toBe(false);
-    expect(K.judge(0.15)).toBe(true);
-    expect(P.fastT).toBeLessThan(0.4);
+    expect(K.judge(0.2)).toBe(false);
+    expect(K.judge(0.12)).toBe(true);
+    expect(P.fastT).toBeLessThan(0.25);
   });
 });
