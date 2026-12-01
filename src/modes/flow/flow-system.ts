@@ -87,6 +87,8 @@ export class FlowSystem extends createSystem({}) {
   private lastMove = -1;
   private offT = [0, 0];
   private readonly f = { u: 0, y: 0, z: 0 };
+  private readonly handP = [new Vector3(), new Vector3()];
+  private readonly handAt: (Vector3 | null)[] = [null, null];
   private readonly toRoomFn = (u: number, y: number, z: number, out: Vector3): Vector3 => this.toRoom(u, y, z, out);
 
   init(): void {
@@ -528,15 +530,20 @@ export class FlowSystem extends createSystem({}) {
     this.readHands();
     const evs = T.update(this.clk, dt, this.HL, this.HR, head.p.y, this.ref, this.body().depth);
     for (const e of evs) this.taiEvent(e);
-    // las cintas: lo que viene por delante y un poco de lo pasado; las perlas respiran contigo (crecen al tomar el aire)
+    // las cintas: lo que viene por delante y un poco de lo pasado; las hebras respiran contigo (se abren al tomar el aire)
     const swell = T.breath === 'in' ? T.phase : T.breath === 'out' ? 1 - T.phase : 1;
-    this.ribbons?.draw(T.keys, this.clk, this.ref, this.toRoomFn, T.on, head.p, head.q, dt, T.fit ?? undefined, swell);
+    // (la mano virtual es el punto de contacto: la estela se estira hacia ella y echa chispas desde ella)
+    for (let s = 0; s < 2; s++) {
+      const h = hands[SIDES[s]];
+      this.handAt[s] = h.ok && !h.est ? this.handP[s].copy(h.wrist) : null;
+    }
+    this.ribbons?.draw(T.keys, this.clk, this.ref, this.toRoomFn, T.on, head.p, this.handAt, dt, T.fit ?? undefined, swell);
     // (las vibraciones suaves mientras vas encima: un latido en cada pulso)
     for (let s = 0; s < 2; s++) {
       this.offT[s] = T.on[s] ? 0 : this.offT[s] + dt;
       if (BEAT.hit && T.on[s]) haptic(SIDES[s], 0.08, 25);
     }
-    if (Math.max(this.offT[0], this.offT[1]) > 4 && this.told.off++ % 600 === 0) HOOKS.say('Lleva cada mano a su perla de luz', CALM, 2, true);
+    if (Math.max(this.offT[0], this.offT[1]) > 4 && this.told.off++ % 600 === 0) HOOKS.say('Lleva cada mano a su estela', CALM, 2, true);
   }
 
   // el taichí, tranquilo (pedido del usuario: «relajarse, estirar y respirar»): sin rachas ni sonidos de combo; la respiración
@@ -554,7 +561,7 @@ export class FlowSystem extends createSystem({}) {
     } else {
       GAME.combo = 0;
       if (!e.legs && this.told.low++ < 3) HOOKS.say('Baja despacio con las piernas', CALM, 2, true);
-      else if (e.hand >= 0 && this.told.off++ < 4) HOOKS.say(e.hand === 2 ? 'Las manos, sobre sus perlas' : `La mano ${e.hand ? 'derecha' : 'izquierda'}, sobre su perla`, CALM, 2, true);
+      else if (e.hand >= 0 && this.told.off++ < 4) HOOKS.say(e.hand === 2 ? 'Las manos, en sus estelas' : `La mano ${e.hand ? 'derecha' : 'izquierda'}, en su estela`, CALM, 2, true);
     }
   }
 }
