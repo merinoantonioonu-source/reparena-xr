@@ -452,6 +452,7 @@ export class ArcsSystem extends createSystem({}) {
     L.grp.position.set(b.x, b.y, b.z);
     L.grp.rotation.set(0, 0, b.bank);
     L.spin.rotation.y = b.ang;
+    L.disc.scale.y = b.dir; // (la estela, siempre detrás de las puntas)
     // (aparece creciendo)
     L.grp.scale.setScalar(Math.min(1, b.t / 0.35));
     if (f.whoosh) SND.whoosh(this.tmp.set(b.x, b.y, b.z), 'arc');

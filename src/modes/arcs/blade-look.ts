@@ -3,9 +3,11 @@
  * hachas): el sable del Capitán (la hélice), la espada del tiburón (la rueda) y el ancla de la isla pirata (la rasante), del
  * Pirate Kit de Quaternius. Se sacan de sus modelos una vez (su malla y su material, compartidos: nada se crea en plena
  * ronda), se centran y se ponen a 85 cm (con 1,4 m se veían descomunales), con la hoja a lo largo de su eje X; y,
- * girando, un disco de luz tenue marca el barrido de la hoja (se lee de un vistazo por dónde corta).
+ * girando, **la estela de su barrido**: detrás de cada punta, un abanico de luz que se desvanece (más vivo hacia la punta, con
+ * rayitas de velocidad), que gira con la hoja. Antes era un disco entero de luz lisa, que el usuario veía como «un círculo
+ * blanco sólido» sin sensación de movimiento.
  */
-import { AdditiveBlending, AssetManager, Box3, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3, type Object3D } from '@iwsdk/core';
+import { AssetManager, Box3, BufferAttribute, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3, type Object3D } from '@iwsdk/core';
 import { warmKeep } from '../../style/warm.js';
 import { BLADE_R, type BladeKind } from './blades.js';
 
@@ -18,7 +20,29 @@ const SRC: Record<BladeKind, [string, string]> = {
 
 const protos = new Map<BladeKind, Object3D>();
 let discGeo: RingGeometry | null = null;
-const discMat = new MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.24, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false });
+// (blanca y algo azulada, con su transparencia en cada vértice: sumando luz, sobre la arena clara apenas se veía)
+const discMat = new MeshBasicMaterial({ color: 0xeaf6ff, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false });
+/** La estela: lo que se alarga detrás de cada punta (rad) y lo que empieza desde el centro (m). */
+const TRAIL = 1.5, HUB = 0.1;
+
+// el barrido: un anillo entero con su transparencia en cada vértice (lo transparente no se ve). La hoja va a lo largo de X y gira
+// hacia los ángulos que crecen: detrás de cada punta (en 0 y en π) la luz se apaga hacia atrás; hacia fuera, más viva (la
+// punta corre más) y con rayitas de velocidad a lo largo del giro
+function trailGeometry(): RingGeometry {
+  const G = new RingGeometry(HUB, BLADE_R * 1.04, 96, 6), P = G.getAttribute('position'), c = new Float32Array(P.count * 4);
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), r = Math.hypot(x, y), phi = Math.atan2(y, x);
+    const behind = (((-phi % Math.PI) + Math.PI) % Math.PI) / TRAIL, along = behind < 1 ? Math.pow(1 - behind, 2.2) : 0;
+    const out = Math.pow(Math.max(0, (r - HUB) / (BLADE_R - HUB)), 1.6), streak = 0.7 + 0.3 * Math.cos(r * 70);
+    // (el filo de la punta, algo más blanco; lo de atrás, más azulado)
+    c[i * 4] = 0.8 + 0.2 * along;
+    c[i * 4 + 1] = 0.9 + 0.1 * along;
+    c[i * 4 + 2] = 1;
+    c[i * 4 + 3] = along * out * streak;
+  }
+  G.setAttribute('color', new BufferAttribute(c, 4));
+  return G;
+}
 
 /** La hoja de su clase, ya centrada, con su eje largo en X y de 2·BLADE_R de largo (null si su modelo aún no ha cargado). */
 function proto(kind: BladeKind): Object3D | null {
@@ -49,6 +73,10 @@ function proto(kind: BladeKind): Object3D | null {
   });
   protos.set(kind, wrap);
   warmKeep(wrap.clone(true));
+  if (!discGeo) {
+    discGeo = trailGeometry();
+    warmKeep(new Mesh(discGeo, discMat)); // (la estela, precompilada en el menú)
+  }
   return wrap;
 }
 
@@ -58,7 +86,8 @@ export function bladesReady(): boolean {
 }
 
 export interface BladeLook {
-  /** Va donde va la cuchilla; `spin` gira con su hoja (en su plano de giro) y `disc` es el barrido. */
+  /** Va donde va la cuchilla; `spin` gira con su hoja (en su plano de giro) y `disc` es la estela de su barrido (gira con
+   * ella; girando al revés, en espejo: `scale.y` = −1). */
   grp: Group;
   spin: Group;
   disc: Mesh;
@@ -71,11 +100,12 @@ export function createBladeLook(kind: BladeKind): BladeLook | null {
   const grp = new Group(), plane = new Group(), spin = new Group();
   grp.name = 'blade';
   spin.add(p.clone(true));
-  discGeo ??= new RingGeometry(0.12, BLADE_R, 40, 1);
+  discGeo ??= trailGeometry();
   const disc = new Mesh(discGeo, discMat);
   disc.userData.noInk = true;
-  disc.rotation.x = -Math.PI / 2; // (el disco, en el plano de giro: horizontal)
-  plane.add(spin, disc);
+  disc.rotation.x = -Math.PI / 2; // (la estela, en el plano de giro: horizontal; gira con la hoja)
+  spin.add(disc);
+  plane.add(spin);
   // la rueda gira de canto (su plano, el de la pista: de pie y de frente a ti)
   if (kind === 'wheel') plane.rotation.z = Math.PI / 2;
   grp.add(plane);

@@ -1606,6 +1606,9 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   (`portalWall`, `PORTAL_WALL_W/H` en `trek-system.ts`: un plano de 90 × 70 m con nubes de ruido, opaco en el camino y con
   un hueco del aro; el remolino, opaco). Ojo en los sombreadores: `smoothstep` con el primer borde mayor que el segundo no
   vale en todas las tarjetas (en el emulador el muro salía transparente): `1.0 - smoothstep(a, b, x)` con a < b.
+- **Las cuchillas de Arcos, con estela**: `blade-look.ts` cambia el disco liso por `trailGeometry` (un anillo con la
+  transparencia en cada vértice: `vertexColors` de 4 componentes, sin sumar luz, que sobre la arena no se veía), hijo de
+  `spin` (gira con la hoja) y en espejo según `BladeCore.dir`; `BLADE_SPIN` 9 → 13 rad/s.
 - **El parapente, la subida brusca y el picado, más explosivos** (el usuario: «siguen interpretándose siempre como subida y
   caída en picado»): `PARA.fastT` 0,3 → 0,22 s y `fastRel` 0,6 → 0,45 (`BurstJudge`), y `PARA.dropT` 0,5 → 0,25 s
   (`DropWatch`). El diagnóstico dice lo que tardó cada subida («parapente: remo… subida en … s») para afinarlo.
