@@ -9,7 +9,7 @@
  */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, type Quaternion } from '@iwsdk/core';
 import { FLOW_COL, orbMat } from './flow-look.js';
-import { TAI, taiAt, type TaiKey } from './tai.js';
+import { TAI, taiAt, type TaiFit, type TaiKey } from './tai.js';
 
 /** Cuántos tramos tiene cada cinta, su ancho (m) y lo que se ve detrás de la mano (m). */
 const SEG = 90, WIDTH = 0.085, BACK = 0.7;
@@ -74,7 +74,7 @@ export class RibbonLook {
    * Un fotograma: las cintas de la coreografía `keys` en el instante `t` (s), con tu altura `ref`; `toRoom` lleva del marco
    * del Flow a la sala; `on`, si cada mano va encima; `eye`, el giro de la cabeza (para que la cinta se vea de cara).
    */
-  draw(keys: TaiKey[], t: number, ref: number, toRoom: (u: number, y: number, z: number, out: Vector3) => Vector3, on: boolean[], eyeP: Vector3, eye: Quaternion, dt: number): void {
+  draw(keys: TaiKey[], t: number, ref: number, toRoom: (u: number, y: number, z: number, out: Vector3) => Vector3, on: boolean[], eyeP: Vector3, eye: Quaternion, dt: number, fit?: TaiFit, swell = 1): void {
     this.root.visible = keys.length > 1;
     if (!this.root.visible) return;
     this.time += dt;
@@ -83,7 +83,7 @@ export class RibbonLook {
       const S = this.strips[h];
       for (let i = 0; i <= SEG; i++) {
         const z = -BACK + ((far + BACK) * i) / SEG;
-        taiAt(keys, t + (z - TAI.handZ) / TAI.speed, ref, A);
+        taiAt(keys, t + (z - TAI.handZ) / TAI.speed, ref, A, fit);
         toRoom(h ? A.ru : A.lu, h ? A.ry : A.ly, z, this.pts[i]);
       }
       // la cara de la cinta: de lado respecto a su camino y a tu mirada
@@ -105,11 +105,13 @@ export class RibbonLook {
       (S.mesh.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
       // la perla: donde tiene que ir la mano ahora; viva y con su aro encendido si la llevas encima
       S.glow += ((on[h] ? 1 : 0) - S.glow) * Math.min(1, dt * 6);
-      taiAt(keys, t, ref, A);
+      taiAt(keys, t, ref, A, fit);
       toRoom(h ? A.ru : A.lu, h ? A.ry : A.ly, TAI.handZ, S.pearl.position);
       S.ring.position.copy(S.pearl.position);
       S.ring.quaternion.copy(eye);
-      S.ring.scale.setScalar(1 + 0.25 * S.glow + 0.05 * Math.sin(this.time * 6));
+      // (la perla respira contigo: crece al tomar el aire y mengua al soltarlo)
+      S.pearl.scale.setScalar(0.8 + 0.6 * swell);
+      S.ring.scale.setScalar((1 + 0.25 * S.glow) * (0.85 + 0.45 * swell));
       (S.ring.material as MeshBasicMaterial).opacity = 0.25 + 0.6 * S.glow;
       S.pearlMat.uniforms.uT.value = this.time;
       S.pearlMat.uniforms.uFlash.value = 0.35 * S.glow;

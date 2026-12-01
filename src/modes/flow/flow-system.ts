@@ -11,7 +11,7 @@
  */
 import { Group, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, createSystem, type Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
-import { rankIdx, waveReps } from '../../core/settings.js';
+import { rankIdx, store, waveReps } from '../../core/settings.js';
 import { BEAT, FLOW_BPM } from '../../core/beat-hub.js';
 import { GAME, HOOKS, VIEW } from '../../core/state.js';
 import { num, on, settings } from '../../core/values.js';
@@ -22,7 +22,13 @@ import { WEAPON_GRIP } from '../../input/skin-hand.js';
 import { warmKeep } from '../../style/warm.js';
 import { BAT, batChart, BatRun, type BatEv, type BatPose } from './bat.js';
 import { FLOW_COL, makeBat, makeOrb, makeTri, POWER_COL, Shards, type OrbLook } from './flow-look.js';
-import { TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
+import { fitFrom, SpanCal, TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
+
+/** La medida de tus brazos de la última vez (por si las gafas no ven las manos al medir): envergadura y lo que llegan por
+ * encima de los ojos (m). */
+const SPAN_KEY = 'reparenaxr-taispan';
+/** El color tranquilo de los avisos del taichí. */
+const CALM = '#9fe8ff';
 import { RibbonLook } from './ribbon-look.js';
 
 /** Cuántas dianas de cada clase se preparan (las que pueden estar a la vez en el aire). */
@@ -63,6 +69,11 @@ export class FlowSystem extends createSystem({}) {
   private readonly HL = { ok: false, u: 0, y: 0 };
   private readonly HR = { ok: false, u: 0, y: 0 };
   private told = { tri: 0, power: 0, low: 0, off: 0 };
+  /** El taichí: la medida de tus brazos antes de la primera oleada, los pasos que pide la oleada y la última figura dicha. */
+  private readonly span = new SpanCal();
+  private spanOn = false;
+  private taiSteps = 12;
+  private lastMove = -1;
   private offT = [0, 0];
   private readonly f = { u: 0, y: 0, z: 0 };
   private readonly toRoomFn = (u: number, y: number, z: number, out: Vector3): Vector3 => this.toRoom(u, y, z, out);
@@ -122,6 +133,9 @@ export class FlowSystem extends createSystem({}) {
     this.bat.combo = this.bat.best = this.bat.hits = this.bat.misses = this.bat.score = 0;
     this.tai.combo = this.tai.best = this.tai.good = this.tai.bad = this.tai.score = 0;
     this.told = { tri: 0, power: 0, low: 0, off: 0 };
+    this.spanOn = false;
+    this.lastMove = -1;
+    this.tai.fit = null;
   }
 
   /** Calibrado: tu altura de pie y tu sitio. */
@@ -153,14 +167,34 @@ export class FlowSystem extends createSystem({}) {
       this.bat.load(batChart(t0, P, Math.max(12, reps), rank, this.body(), rnd));
     } else {
       this.tai.tol = (num('flowTol') || TAI.tol * 100) / 100;
-      this.tai.load(taiChart(t0, P, Math.max(12, reps), on('flowLegs'), rnd));
+      this.taiSteps = Math.max(12, reps);
+      if (i === 0) {
+        // la primera oleada: antes, la medida de tus brazos (las cintas se abren hasta donde llegas)
+        this.span.reset();
+        this.spanOn = true;
+        this.tai.load([]);
+        HOOKS.say('Abre los brazos en cruz y quédate quieto', '#9fe8ff', 6, false);
+      } else this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), rnd));
     }
     this.waveOn = true;
   }
 
+  // la medida, hecha (o sin manos a la vista: la de la última vez o la de tu altura): la coreografía, a tu medida
+  private spanDone(): void {
+    this.spanOn = false;
+    const S = this.span, saved = store<{ span: number; top: number }>(SPAN_KEY);
+    let fit = S.fit(this.ref);
+    if (S.measured) store(SPAN_KEY, { span: Math.round(S.span * 100) / 100, top: Math.round((S.top - this.ref) * 100) / 100 });
+    else if (saved && saved.span > 0.8) fit = fitFrom(saved.span, this.ref + saved.top);
+    this.tai.fit = fit;
+    const P = this.beat(), now = performance.now() / 1000, b0 = BEAT.beat0 || now, tStart = b0 + Math.ceil((now + 2.5 - b0) / P) * P;
+    this.tai.load(taiChart(this.clk + (tStart - now), P, this.taiSteps, on('flowLegs'), Math.random));
+    HOOKS.say(S.measured ? '¡Listo! Respira y sigue las cintas' : 'Sigue las cintas con las manos', '#9fe8ff', 3, false);
+  }
+
   /** ¿Queda algo de esta oleada? */
   waveLeft(): boolean {
-    return this.waveOn && !(this.isBat ? this.bat.done : this.tai.done);
+    return this.waveOn && (this.spanOn || !(this.isBat ? this.bat.done : this.tai.done));
   }
 
   /** Lo que se enseña en el marcador. */
@@ -403,27 +437,46 @@ export class FlowSystem extends createSystem({}) {
         H.y = f.y;
       }
     }
+    // antes de empezar, la medida de tus brazos: en cruz y luego arriba
+    if (this.spanOn) {
+      this.ribbons?.hide();
+      if (this.span.update(dt, this.HL, this.HR, this.ref)) {
+        haptic('left', 0.3, 60);
+        haptic('right', 0.3, 60);
+        if (this.span.step === 'up') HOOKS.say('Ahora los brazos arriba, por encima de la cabeza', '#9fe8ff', 6, false);
+        else this.spanDone();
+      }
+      return;
+    }
     const evs = T.update(this.clk, dt, this.HL, this.HR, head.p.y, this.ref, this.body().depth);
     for (const e of evs) this.taiEvent(e);
-    // las cintas: lo que viene por delante y un poco de lo pasado
-    this.ribbons?.draw(T.keys, this.clk, this.ref, this.toRoomFn, T.on, head.p, head.q, dt);
+    // las cintas: lo que viene por delante y un poco de lo pasado; las perlas respiran contigo (crecen al tomar el aire)
+    const swell = T.breath === 'in' ? T.phase : T.breath === 'out' ? 1 - T.phase : 1;
+    this.ribbons?.draw(T.keys, this.clk, this.ref, this.toRoomFn, T.on, head.p, head.q, dt, T.fit ?? undefined, swell);
     // (las vibraciones suaves mientras vas encima: un latido en cada pulso)
     for (let s = 0; s < 2; s++) {
       this.offT[s] = T.on[s] ? 0 : this.offT[s] + dt;
-      if (BEAT.hit && T.on[s]) haptic(SIDES[s], 0.12, 25);
+      if (BEAT.hit && T.on[s]) haptic(SIDES[s], 0.08, 25);
     }
-    if (Math.max(this.offT[0], this.offT[1]) > 2.5 && this.told.off++ % 400 === 0) HOOKS.say('Sigue tu cinta con la mano', '#3cf0c6', 1.5, true);
+    if (Math.max(this.offT[0], this.offT[1]) > 4 && this.told.off++ % 600 === 0) HOOKS.say('Lleva cada mano a su perla de luz', CALM, 2, true);
   }
 
+  // el taichí, tranquilo (pedido del usuario: «relajarse, estirar y respirar»): sin rachas ni sonidos de combo; la respiración
+  // de cada paso, en el aviso; lo que no sale, dicho con calma y de vez en cuando
   private taiEvent(e: TaiEv): void {
-    if (e.k === 'step') {
-      HOOKS.arcRep(false);
+    if (e.k === 'breath') {
+      const name = TAI_MOVES[e.move]?.name ?? '';
+      if (e.move !== this.lastMove && name) {
+        this.lastMove = e.move;
+        HOOKS.say(name, CALM, 2.2, false);
+      } else HOOKS.say(e.breath === 'in' ? 'Toma el aire…' : e.breath === 'out' ? 'Suelta el aire…' : 'Aguanta y estira… respira', CALM, 2.2, false);
+    } else if (e.k === 'step') {
+      HOOKS.arcRep(false, true);
       HOOKS.score(e.pts, false);
-      SND.orb(head.p, false);
     } else {
       GAME.combo = 0;
-      if (!e.legs && this.told.low++ < 4) HOOKS.say('Baja con las piernas', '#ff8a3d', 1.6, true);
-      else if (e.hand >= 0 && this.told.off++ < 6) HOOKS.say(e.hand === 2 ? 'Las manos, en sus cintas' : `La mano ${e.hand ? 'derecha' : 'izquierda'}, en su cinta`, '#ff8a3d', 1.4, true);
+      if (!e.legs && this.told.low++ < 3) HOOKS.say('Baja despacio con las piernas', CALM, 2, true);
+      else if (e.hand >= 0 && this.told.off++ < 4) HOOKS.say(e.hand === 2 ? 'Las manos, sobre sus perlas' : `La mano ${e.hand ? 'derecha' : 'izquierda'}, sobre su perla`, CALM, 2, true);
     }
   }
 }

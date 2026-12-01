@@ -1634,7 +1634,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   `tests/unit/flow-bat.test.ts`) y `tai.ts` (`TAI_MOVES`, `taiChart`, `taiAt` con Catmull-Rom, `TaiRun`;
   `tests/unit/flow-tai.test.ts`). Lo que se ve, `flow-look.ts` (`realMat`, el sombreado «real» de metal, goma y fibra de
   carbono; `orbMat`, el cristal con núcleo y la coraza de la fuerte por Voronoi; `makeBat`, `makeTri`, `Shards`) y
-  `ribbon-look.ts` (la seda y la perla). `FlowSystem` (`flow-system.ts`, prioridad 5, como Toques): `begin`, `calibrated`,
+  `ribbon-look.ts` (la seda y la perla). **El taichí, a tu medida y tranquilo** (el usuario: «calibración inicial de la
+  envergadura», «relajarse, estirar y respirar»): `SpanCal` (en cruz y arriba; si no ve las manos, `reparenaxr-taispan` o tu
+  altura), `TaiFit` (`fitFrom`, `taiAt(…, fit)`: el brazo, `armOfSpan` × media envergadura, y lo de arriba hasta tus manos),
+  `TAI.beats` 4 y `speed` 1,6, los estiramientos que se aguantan (dos pasos iguales) y la respiración (`breathOf`, el suceso
+  `breath`, `TaiRun.phase`: las perlas crecen y menguan); `HOOKS.arcRep(perfect, calm)` sin el aviso ni el sonido del combo.
+  `FlowSystem` (`flow-system.ts`, prioridad 5, como Toques): `begin`, `calibrated`,
   `startWave` (la primera nota en un pulso: `BEAT.beat0`), `waveLeft`, `hud`, `clear`; cada acierto, `HOOKS.arcRep` y
   `HOOKS.score`; el bastón con `fistFrame` y `WEAPON_GRIP` (como la espada) y, con la mano desnuda, de los nudillos del
   índice a los del meñique; esconde las compuertas (`gate-*`) mientras el modo es Flow. Alta del modo: `MODE_NAMES`,

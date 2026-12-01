@@ -539,11 +539,24 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - **Taichí** (elegido por el usuario: «otra modalidad taichí»; con **brazos y piernas**): **dos cintas de seda**, una por mano
   y de su color, llegan hacia ti al ritmo; **cada mano va encima de su cinta**, donde está su **perla de luz** (más viva y con
   su aro encendido mientras la llevas encima; «Flow: margen de las cintas», 14 cm de serie). Figuras del taichí que se
-  encadenan suaves, un paso cada dos pulsos (a medio tiempo si la canción va deprisa): las manos como nubes, los círculos
-  grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del caballo y el arquero (en zancada a un lado), empujar la
-  montaña y la grulla blanca; el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima la mayor parte;
-  en los bajos, además, **bajando con las piernas** (si no, «Baja con las piernas»). Con mandos, un latido suave en cada pulso
-  mientras vas encima. Una mano que las gafas no ven se da por buena. «Flow: taichí con piernas» (de serie, sí) las quita.
+  encadenan suaves: las manos como nubes, los círculos grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del
+  caballo y el arquero (en zancada a un lado), empujar la montaña, la grulla blanca y tres estiramientos (estirar hacia el
+  cielo, el lateral y abrir el pecho); el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima la
+  mayor parte; en los bajos, además, **bajando con las piernas**. Una mano que las gafas no ven se da por buena. «Flow:
+  taichí con piernas» (de serie, sí) quita las figuras de piernas.
+  - **A tu medida** (pedido del usuario: «una calibración inicial de la envergadura de brazos para saber cuánto tienen que
+    abrirse los raíles»): antes de la primera oleada, **«Abre los brazos en cruz y quédate quieto»** (de mano a mano, tu
+    envergadura) y **«Ahora los brazos arriba»** (hasta dónde llegas); cada uno, quieto algo más de un segundo, con una
+    vibración al tomarlo. Las cintas se abren a lo que da tu brazo (sin estirarlo del todo) y lo de encima de la cabeza llega
+    hasta tus manos arriba. Se recuerda: si las gafas no ven las manos en 14 s, sigue con la de la última vez (o con tu
+    altura).
+  - **Para relajarse** (pedido del usuario: «la idea en taichí será relajarse, estirar y respirar, soltar músculo»): **lento**
+    (un paso cada cuatro pulsos; a medio tiempo si la canción va deprisa) y las cintas llegan despacio; **los estiramientos se
+    aguantan** (la postura se queda quieta un paso: la cinta va recta); **la respiración, marcada**: al empezar cada paso,
+    «Toma el aire…» (al abrir y subir), «Suelta el aire…» (al cerrar y bajar) o «Aguanta y estira… respira», y **las perlas
+    respiran contigo** (crecen al tomar el aire y menguan al soltarlo). **Sin ruido de juego**: ni racha ni multiplicador en el
+    marcador (la figura y los pasos), ni el aviso ni el sonido del combo, ni sonido en cada paso; con mandos, un latido muy
+    suave en cada pulso mientras vas encima; lo que no sale, dicho con calma (en azul claro) y de vez en cuando.
 - Las cortinillas, provisionales (las de Toques) hasta que el usuario dé las suyas.
 
 **Barras**
