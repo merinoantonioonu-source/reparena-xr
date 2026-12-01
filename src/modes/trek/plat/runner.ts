@@ -36,7 +36,7 @@ import { HEAD_TOP, type TrekEnv, type TrekEv } from '../env.js';
 import { Trek, TREK_TURBO_V, TREK_VMAX, trekK } from '../path.js';
 import { buildCourse } from './course.js';
 import { ArmShot, FF, FlyFoes, type FfKind } from './fly-foes.js';
-import { StandPilot } from '../map/stand-pilot.js';
+import { STAND, StandPilot } from '../map/stand-pilot.js';
 
 /** Los voladores sobre el mapa: la altura de tu sitio en su marco (m, a la que vuelven), lo deprisa que te siguen el rumbo y la
  * altura (s), lo que más te aparta un viraje o un picado (m/s), lo que vuelve tu sitio al centro (1/s), el primero (s) y cada
@@ -47,15 +47,16 @@ import { PORTAL_AT, worldLenFor, worldNo, WORLD_LEN, WORLDS } from './worlds.js'
 import { formText } from './texts.js';
 import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
 import { BodyMoves, WAVE_BACK, LUNGE_FWD, LUNGE_SIDE_K, moveCfg, PRONE_FWD, PRONE_SIDE_K, PRONE_SIDE_MIN, type MoveCfg } from './moves.js';
-import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, type FlyIn } from './fly.js';
-import { FlyCoach, type CoachAnswer } from './fly-coach.js';
-import { GATE_BOUNCE, GATE_HELP, GATE_LO, GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, FLY_TUTO, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
+import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, HL, type FlyIn } from './fly.js';
+import { MOVE_CAL, MoveCal, type CalEv, type CalKey, type MoveCalData, type PlankCal, type StandCal } from '../../../core/move-cal.js';
+import { plankDraft, plankMoves, type PlankDraft, type PlankSig } from './plank-cal.js';
+import { standMoves, tuneStand, type StandSig } from '../map/stand-cal.js';
+import { GATE_BOUNCE, GATE_HELP, GATE_LO, GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
 
 /** La Travesía de plataformas va más deprisa que la clásica (la «Velocidad de avance» por esto) y acelera antes (m/s² de
  * más mientras empuja una repetición). */
 export const PLAT_SPEED = 1.35, PLAT_ACCEL = 0.6;
 /** Lo de serie de los ajustes que cambia el asistente del vuelo (por si aún no están guardados). */
-const COACH_DEF: Record<string, number> = { flySide: 15, flyDown: 13, flyUp: 18, flyFlap: 100 };
 /** Lo que espera el asistente tras calibrar (s: lo que tarda el mundo en recolocarte, 0,8 s, y algo más), lo más lejos que
  * puede ir la cabeza del centro del vuelo en plancha (m) y cuánto así para volver a centrarlo (s). */
 const COACH_WAIT = 1.2, FLY_FAR = 0.35, FLY_FAR_T = 1.5;
@@ -296,11 +297,21 @@ export class Runner {
   readonly handLine = new HandLine();
   private flyRepN = 0;
   private wristsT = 0;
-  /** El asistente del vuelo (fly-coach.ts: antes del primer tramo, o en un cofre si lo pides, con el mundo esperando), si
-   * toca (`coachWant`), si ya calibraste (no antes: el centro aún no está), si sigues en el sitio al acabar hasta que empiece
-   * el tramo (`coachHover`: sin posarte y despegar otra vez) y si ya se dijo cómo se vuela. */
-  readonly coach = new FlyCoach();
+  /** El asistente de calibración de los mandos (src/core/move-cal.ts; propuesto por el usuario): en plancha (plank-cal.ts) y
+   * de pie sobre el mapa (stand-cal.ts). Sale solo la primera vez (ya calibrado, antes del primer tramo, con el mundo
+   * esperando) y cuando lo pidas desde la pausa (`coachWant`: en el próximo cofre; sobre el mapa, ya). Lo medido (lo guardado
+   * en `reparenaxr-movecal`; mientras se calibra, el borrador) y lo que se lee para él. */
+  readonly coach = new MoveCal<PlankSig>();
+  readonly standCoach = new MoveCal<StandSig>();
   coachWant = false;
+  private calAuto = true;
+  plankCal: PlankCal = {};
+  standCal: StandCal = {};
+  private plankD: PlankDraft = plankDraft(undefined);
+  private standD: StandCal = {};
+  private readonly plankSig: PlankSig = { side: 0, down: 0, vy: 0, back: 0, fwdV: 0 };
+  private readonly standSig: StandSig = { dx: 0, dz: 0, r: 1, up: 0, vy: 0 };
+  private calBrk = false;
   /** Volando sobre el mapa de una ciudad (src/modes/trek/map/): sin retos del recorrido ni aterrizajes (lo pone TrekSystem). */
   mapMode = false;
   /** Sobre el mapa, lo volado (m: lo pone MapSystem; el recorrido de la Travesía no avanza). */
@@ -317,6 +328,7 @@ export class Runner {
   private farT = 0;
   private coachHover = false;
   private howSaid = false;
+  private joltSaid = 0;
   /** Las muñecas: su altura del fotograma anterior y su velocidad vertical (m/s; NaN, no se ven). */
   private readonly wy = [NaN, NaN];
   private readonly wvy = [0, 0];
@@ -447,7 +459,14 @@ export class Runner {
     this.flyRepN = 0;
     this.wristsT = 0;
     this.coach.stop();
-    this.coachWant = this.fly && (!this.env.store(FLY_TUTO) || this.env.s('flyPractice') > 0);
+    this.standCoach.stop();
+    // (lo medido con el asistente; sale solo la primera vez —o con «Vuelo: asistente en la próxima partida»—)
+    const cal = this.calData();
+    this.plankCal = { ...cal.plank };
+    this.standCal = { ...cal.stand };
+    this.applyCal();
+    this.calAuto = true;
+    this.coachWant = this.env.s('flyPractice') > 0;
     this.calibOk = this.coachHover = this.howSaid = this.landed = this.landSaid = false;
     this.flyBody.set(this.env.head.x, this.env.head.z, this.env.head.yaw);
     this.uShift = 0;
@@ -469,17 +488,127 @@ export class Runner {
     this.calibAt = this.time;
   }
 
-  /** El asistente del vuelo: ¿está en marcha? (la partida espera: no cuenta el descanso ni la cuenta atrás) */
+  /** El asistente de calibración: ¿está en marcha? (la partida espera: no cuenta el descanso ni la cuenta atrás) ¿Midiendo
+   * (sobre el mapa, el vuelo se queda quieto)? ¿En el vuelo de prueba (sobre el mapa se vuela, aunque la ronda no haya
+   * empezado)? */
   get coaching(): boolean {
-    return this.coach.active;
+    return this.coach.active || this.standCoach.active;
+  }
+  get calHold(): boolean {
+    return this.coach.measuring || this.standCoach.measuring;
+  }
+  get calTesting(): boolean {
+    return this.coach.testing || this.standCoach.testing;
   }
   /** La tecla de su pregunta. */
-  coachAnswer(a: CoachAnswer): void {
-    this.coach.answerWith(a);
+  coachAnswer(k: CalKey): void {
+    this.coach.press(k);
+    this.standCoach.press(k);
   }
-  /** Desde la pausa, «Ajustar el vuelo»: en el próximo cofre (o ya, si aún no ha empezado el primer tramo). */
+  /** Desde la pausa, «Calibrar los mandos»: en el próximo cofre (sobre el mapa, ya; o ya, si aún no ha empezado el primer
+   * tramo). */
   coachAgain(): void {
-    if (this.fly && !this.coach.active) this.coachWant = true;
+    if ((this.fly || this.standMap) && !this.coaching) this.coachWant = true;
+  }
+
+  /** Lo guardado del asistente. */
+  private calData(): MoveCalData {
+    const d = this.env.store(MOVE_CAL) as MoveCalData | null;
+    return d && typeof d === 'object' ? d : {};
+  }
+  /** Lo medido, en el vuelo: la explosiva, el impulso y el freno (en plancha) y las posturas y los pasos (de pie). */
+  private applyCal(): void {
+    const P = this.plankD.cal && this.coach.active ? this.plankD.cal : this.plankCal;
+    this.moves.tunePop(P.upTyp, P.popNeed);
+    this.handLine.kickV = P.kickV ?? HL.kickV;
+    this.handLine.kickD = P.kickD ?? HL.kickD;
+    this.glider.pikeOn = P.brakeOn ?? FLY.pikeOn;
+    this.glider.pikeOff = P.brakeOn ? P.brakeOn * 0.6 : FLY.pikeOff;
+    this.glider.pikeHold = P.brakeHold ?? FLY.pikeHold;
+    tuneStand(this.stand.k, this.standCoach.active ? this.standD : this.standCal, STAND);
+  }
+
+  /** El asistente, cada fotograma: empezarlo cuando toca y llevarlo (lo que se lee, sus avisos y sus teclas). */
+  private calStep(dt: number, st: string): void {
+    const kind = this.fly ? 'plank' : this.standMap ? 'stand' : null;
+    if (!kind) return;
+    const C = kind === 'plank' ? this.coach : this.standCoach;
+    if (!C.active) {
+      const want = this.coachWant || (this.calAuto && !this.calData().seen?.[kind]);
+      // (ya calibrado; al calibrar, el mundo se desliza 0,8 s para recolocarte: el asistente espera a que acabe y toma el centro
+      // donde estás entonces)
+      if (want && this.calibOk && this.time - this.calibAt > COACH_WAIT && (st === 'ready' || st === 'rest' || (this.mapMode && this.coachWant))) this.calBegin(kind);
+      return;
+    }
+    let e: CalEv;
+    if (kind === 'stand') {
+      const S = this.stand, H = this.env.head, G = this.standSig;
+      S.sense(H.x, H.y, H.z);
+      G.dx = S.dx;
+      G.dz = S.dz;
+      G.r = S.r;
+      G.up = H.y - S.standY;
+      G.vy = this.moves.vy;
+      e = this.standCoach.update(dt, G);
+    } else e = this.coach.update(dt, this.plankSig);
+    if (e) this.calEv(e, kind);
+    // (en el vuelo de prueba sobre el recorrido, lo que se nota y no se ve —el mundo espera—: dicho)
+    if (kind === 'plank' && C.testing && !this.mapMode) {
+      if (this.handLine.kick) this.cheer('¡Impulso! Una marcha más', COL_OK, 1);
+      if (this.glider.braking && !this.calBrk) this.cheer('Frenas', COL_ASK, 1);
+      this.calBrk = this.glider.braking;
+    }
+  }
+
+  private calBegin(kind: 'plank' | 'stand'): void {
+    this.coachWant = this.calAuto = false;
+    this.howSaid = true;
+    if (kind === 'plank') {
+      this.flyBody.set(this.env.head.px ?? this.env.head.x, this.env.head.pz ?? this.env.head.z);
+      this.handLine.reset();
+      this.plankD = plankDraft(this.plankCal);
+      this.coach.begin(plankMoves(this.plankD, this.mapMode));
+    } else {
+      this.standD = { ...this.standCal };
+      this.standCoach.begin(standMoves(this.standD, this.lunge));
+    }
+    // (ya visto: no vuelve a salir solo, aunque lo dejes a medias; «Vuelo: asistente en la próxima partida» se apaga al usarse)
+    const d = this.calData();
+    this.ev.push({ t: 'store', key: MOVE_CAL, val: { ...d, seen: { ...d.seen, [kind]: true } } });
+    if (this.env.s('flyPractice') > 0) this.ev.push({ t: 'set', key: 'flyPractice', val: 0 });
+    this.cheer('Calibrar los mandos', COL_ASK, 3);
+  }
+
+  /** Lo que dice el asistente: cada paso en el aviso breve, lo contado en el marcador y la pregunta en sus teclas (TrekSystem:
+   * en plancha, en el suelo delante de las manos; de pie, al alcance de la mano). */
+  private calEv(e: NonNullable<CalEv>, kind: 'plank' | 'stand'): void {
+    const at = kind === 'plank' ? 'low' : 'near';
+    if (e.t === 'say') this.say(`Paso ${e.n} de ${e.of} · ${e.text}`, COL_ASK, 60, false);
+    else if (e.t === 'count') {
+      this.cheer(e.text, COL_OK, 1);
+      this.snd('perfect', null);
+    } else if (e.t === 'ask') {
+      this.ev.push({ t: 'coachAsk', title: e.title, text: e.text, keys: e.keys, at });
+      this.say('Contesta con una mano', COL_ASK, 60, false);
+    } else if (e.t === 'close') this.ev.push({ t: 'coachClose' });
+    else if (e.t === 'test') {
+      // (lo medido, ya en el vuelo, para probarlo: los ajustes también)
+      this.applyCal();
+      if (kind === 'plank') for (const k in this.plankD.set) this.ev.push({ t: 'set', key: k, val: this.plankD.set[k] });
+      this.ev.push({ t: 'coachAsk', title: 'Vuelo de prueba', text: 'Prueba todos los movimientos; al acabar, «Ya está»', keys: ['done'], at });
+      this.say(e.text, COL_ASK, 60, false);
+      this.calBrk = false;
+    } else {
+      this.ev.push({ t: 'coachClose' });
+      const d = this.calData();
+      if (kind === 'plank') this.plankCal = { ...this.plankD.cal };
+      else this.standCal = { ...this.standD };
+      this.ev.push({ t: 'store', key: MOVE_CAL, val: { ...d, [kind]: kind === 'plank' ? this.plankCal : this.standCal, seen: { ...d.seen, [kind]: true } } });
+      this.applyCal();
+      this.coachHover = kind === 'plank';
+      this.say(kind === 'plank' ? `✓ Mandos calibrados · ${this.flyHow(this.flyIn.model)}` : '✓ Mandos calibrados', COL_OK, 6, false);
+      this.snd('victory', null);
+    }
   }
 
   /** Monta el tramo i detrás de lo que ya hay (si no está): `len`, lo que mide hasta su cofre. */
@@ -647,6 +776,7 @@ export class Runner {
     else if (this.lunge) this.cfg.sideNeed *= LUNGE_SIDE_K;
     if (this.lunge) this.legStep(dt, st);
     this.moves.prone = prone;
+    this.moves.fly = this.fly; // (volando, la explosiva se aprende de tus flexiones o la mide el asistente)
     this.moves.hold = this.sideAhead() || !!this.hop?.glide || this.fly; // (planeando, la cabeza a un lado coge las frutas; volando, el centro no se mueve)
     this.armsStep();
     this.moves.sway = CLIMB_SWAY;
@@ -656,6 +786,7 @@ export class Runner {
       this.flyStep(dt, st);
       this.uShift = this.glider.u; // (volando, el mundo se desplaza a tu lado: lo que te apartas se ve)
     }
+    this.calStep(dt, st);
     // (en plancha, «abrir los brazos» para planear es aguantar abajo)
     if (prone) this.armsOpen = this.moves.plank;
     // trepar (en plancha, en la dura): en una cuesta empinada, cada vaivén de ir mano a mano empuja como una flexión
@@ -1369,20 +1500,6 @@ export class Runner {
     // desviarte; las gafas van un palmo por delante del cuello y, al girarla, se iban a un lado)
     const hx = H.px ?? H.x, hz = H.pz ?? H.z;
     const board = this.env.s('flyBoard') > 0;
-    // el asistente: ya calibrado, antes del primer tramo o en el descanso de un cofre (el mundo espera)
-    // (al calibrar, el mundo se desliza 0,8 s para recolocarte: el asistente espera a que acabe y toma el centro donde estás
-    // entonces; antes lo tomaba a medio deslizar, se quedaba a 60 cm y escorarte no movía nada: caja negra del usuario)
-    if (this.coachWant && this.calibOk && (st === 'ready' || st === 'rest') && this.time - this.calibAt > COACH_WAIT) {
-      this.coachWant = false;
-      this.howSaid = true;
-      B.set(hx, hz);
-      this.handLine.reset();
-      // (ya visto: no vuelve a salir solo, aunque lo dejes a medias; «Vuelo: asistente en la próxima partida» se apaga al usarse)
-      this.ev.push({ t: 'store', key: FLY_TUTO, val: 1 });
-      if (this.env.s('flyPractice') > 0) this.ev.push({ t: 'set', key: 'flyPractice', val: 0 });
-      this.coach.begin(flyModel(this.env.s('flyAlt'), this.auto));
-      this.cheer('Ajuste del vuelo', COL_ASK, 3);
-    }
     const coach = this.coach.active, live = play || coach;
     if (play) this.coachHover = false;
     // (sin flexiones solo cuenta jugando y ya en el aire: antes de empezar, calibrando, despegando o entre tramos no se pierde
@@ -1413,7 +1530,9 @@ export class Runner {
     // (posado, despegando o fuera del tramo, la referencia te sigue: al echar a volar, lo que te hayas movido en el suelo no
     // cuenta como echado adelante o atrás; en la caja negra del usuario, al despegar se leían 30 cm adelante que tardaban medio
     // minuto en olvidarse)
-    L.step(dt, hx, hz, A.l, A.r, B.fx, B.fz, B.fwd, H.y, !play || G.rising || G.alt < 0.3);
+    L.step(dt, hx, hz, A.l, A.r, B.fx, B.fz, B.fwd, H.y, (!play && !coach) || G.rising || G.alt < 0.3);
+    // (el impulso adelante: el retroceso para cogerlo no frena)
+    if (L.kick) G.kicked();
     I.back = live ? -L.lean : 0;
     I.down = live ? Math.max(M.down, board ? B.fwd - 0.02 : 0) : 0;
     // (los recorridos, los de los ajustes «Vuelo: recorrido para bajar / para subir / de lado», que pone a tu gusto el asistente)
@@ -1462,17 +1581,32 @@ export class Runner {
     if (coach || (this.coachHover && !play)) I.land = 0;
     // (con el asistente, la altura solo responde en su paso, el de subir y bajar: en los demás vuelas recto, sin que te suba
     // o te baje lo que no se está probando)
-    if (coach && this.coach.steps[this.coach.i]?.key !== 'alt') {
+    // (lo que lee el asistente de calibración; midiendo, la altura no responde —cada movimiento, en el sitio—; en el vuelo de
+    // prueba, todo)
+    const P = this.plankSig;
+    P.side = B.side;
+    P.down = I.down;
+    P.vy = M.vy;
+    P.back = -L.lean;
+    P.fwdV = L.fwdV;
+    if (this.coach.measuring) {
       I.down = I.model === 'mid' ? I.depth / 2 : 0;
       I.rep = 0;
       I.flap = I.pair = false;
     }
-    if (coach) this.coachStep(dt);
-    else if (play && !this.howSaid) {
+    if (!coach && play && !this.howSaid) {
       this.howSaid = true;
       this.say(this.flyHow(I.model), COL_ASK, 4, false);
     }
     G.step(dt, I);
+    // la subida brusca (la explosiva, con media flexión) se nota: vibración fuerte y, las primeras veces, dicho
+    if (I.flap && I.model === 'mid' && !this.mapMode) {
+      this.ev.push({ t: 'haptic', k: 0.85, ms: 180 });
+      if (this.joltSaid++ < 4) this.cheer('¡Arriba!', COL_OK, 1);
+      this.ev.push({ t: 'note', text: `vuelo: subida brusca (la cabeza subió a ${M.popPeak.toFixed(2)} m/s; pide ${M.popNeed.toFixed(2)})` });
+    }
+    // (cada flexión que no fue de golpe, también: lo deprisa que subió y lo que pedía, para afinarlo con el usuario)
+    if (live && M.popPlain && M.popPeak > 0.15) this.ev.push({ t: 'note', text: `vuelo: flexión a ${M.popPeak.toFixed(2)} m/s (la de golpe pide ${M.popNeed.toFixed(2)})` });
     // (sobre el mapa, la altura la lleva el mapa, sin techo: el planeador se queda en la suya y solo dice lo que sube o baja)
     if (this.mapMode && !G.rising && I.land <= 0) G.alt = FLY.alt0;
   }
@@ -1483,32 +1617,6 @@ export class Runner {
     if (this.mapMode) return 'Brazos estirados: subes · Media flexión: recto · Al suelo: picado';
     const go = ' · Empujón adelante: una marcha más';
     return (m === 'mid' ? 'Brazos estirados: subes · Media flexión: recto · Más abajo: bajas' : m === 'pos' ? 'Escórate: a un lado · Pecho abajo: bajas · Cadera arriba: subes' : 'Escórate: a un lado · Cada flexión, un aletazo · Abajo quieto: picas') + go;
-  }
-
-  /** El asistente del vuelo (fly-coach.ts): cada paso en el aviso breve, la pregunta en sus teclas (TrekSystem), cada
-   * respuesta cambia su ajuste y, al acabar, cómo se vuela. */
-  private coachStep(dt: number): void {
-    const I = this.flyIn, C = this.coach;
-    const e = C.update(dt, this.flyBody.side, I.down, I.back, this.moves.roll, I.depth / 2, (k) => this.env.s(k) || COACH_DEF[k] || 0);
-    if (!e) return;
-    if (e.t === 'say') this.say(`Ajuste ${e.n}/${e.of} · ${e.text}`, COL_ASK, 60, false);
-    else if (e.t === 'ask') {
-      this.ev.push({ t: 'coachAsk', text: e.text });
-      this.say('Contesta con una mano', COL_ASK, 60, false);
-    } else if (e.t === 'set') {
-      this.ev.push({ t: 'coachClose' }, { t: 'set', key: e.key, val: e.val });
-      const S = C.steps[C.i];
-      this.say(`${e.edge ? 'Ya está al tope' : e.calmer ? 'Menos sensible' : 'Más sensible'} · ${S.text}`, COL_ASK, 60, false);
-    } else if (e.t === 'done') {
-      this.ev.push({ t: 'coachClose' });
-      this.say(e.text, e.text.startsWith('✓') ? COL_OK : COL_ASK, 1.4, false);
-      if (e.text.startsWith('✓')) this.snd('perfect', null);
-    } else {
-      this.ev.push({ t: 'coachClose' }, { t: 'store', key: FLY_TUTO, val: 1 });
-      this.coachHover = true;
-      this.say(`✓ Vuelo ajustado · ${this.flyHow(I.model)}`, COL_OK, 6, false);
-      this.snd('victory', null);
-    }
   }
 
   /** El reto del aire que viene (o null) y lo que le falta para llegar (m): para las reglillas y la caja negra del vuelo. */

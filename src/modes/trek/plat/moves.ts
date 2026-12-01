@@ -36,6 +36,8 @@
  * Lógica pura, sin IWSDK (se prueba con trazas de cabeza en tests/unit/plat-runner.test.ts).
  */
 
+import { UpBurst } from './burst.js';
+
 /** Los umbrales (de los ajustes de Arcos: los mismos que ya conoces de las vallas y los inclinados). */
 export interface MoveCfg {
   /** En plancha: lo que hay que bajar la cabeza para que cuente como agachado o abajo (m). */
@@ -81,6 +83,10 @@ export const CENTER_TAU = 4;
 export const LUNGE_SIDE_K = 0.6, LUNGE_FWD = 0.14;
 export const PRONE_VY = 0.5, PRONE_TOP = 0.04, PRONE_AIR = 0.45, PAIR_T = 1.6, PRONE_FWD = 0.09, PRONE_SIDE_K = 0.35, PRONE_SIDE_MIN = 0.08;
 /** La ola: lo que va la cabeza atrás en la pica (m), lo adelante que sale en cobra (m) y lo que puede durar cada paso (s). */
+/** Volando: la explosiva se aprende de tus flexiones (`UpBurst`: como poco `min` m/s y `k` veces lo que subes en una normal,
+ * que de serie es `typ`) y basta con llegar a `top` m de arriba (desde la mitad de la flexión, de golpe, no siempre se estira
+ * del todo). */
+export const FLY_POP = { min: 0.34, k: 1.6, typ: 0.25, on: 0.08, top: 0.08 } as const;
 export const WAVE_BACK = 0.06, WAVE_OUT = 0.04, WAVE_STEP = 2.2;
 
 export class BodyMoves {
@@ -127,6 +133,24 @@ export class BodyMoves {
   /** Lo que hay que apartar la cabeza a cada lado al trepar (m; lo pone la marcha). */
   sway = 0.035;
   private swaySide = 0;
+  /** Volando (lo pone la marcha): la explosiva, con `FLY_POP`. Lo más deprisa que subió la cabeza en la última subida y lo que
+   * pide ahora (m/s; para el diagnóstico). */
+  fly = false;
+  private readonly pop = new UpBurst(FLY_POP.min, FLY_POP.k, FLY_POP.typ, FLY_POP.on);
+  get popPeak(): number {
+    return this.pop.peak;
+  }
+  get popNeed(): number {
+    return this.pop.need;
+  }
+  /** Lo medido por el asistente de calibración (src/modes/trek/plat/plank-cal.ts). */
+  tunePop(typ?: number, need?: number): void {
+    this.pop.tune(typ, need);
+  }
+  /** Este fotograma acabó una subida que no fue de golpe (para el diagnóstico). */
+  get popPlain(): boolean {
+    return this.fly && this.pop.done && !this.pop.fired;
+  }
 
   /** Al calibrar o empezar la ronda: tu altura de pie y el centro. */
   reset(ref: number, x0: number, z0 = 0): void {
@@ -198,11 +222,13 @@ export class BodyMoves {
     this.fwd = this.z0 - head.z; // (delante es −z)
     this.takeoff = false;
     // la explosiva: subiendo de golpe hasta arriba (cerca de la altura de los brazos estirados)
-    this.fastT = this.vy > PRONE_VY ? 0 : this.fastT + d;
+    // (volando, comparada con lo que subes en tus flexiones normales y sin tener que estirar del todo)
+    const fast = this.fly ? this.pop.step(this.vy) : this.vy > PRONE_VY;
+    this.fastT = fast ? 0 : this.fastT + d;
     this.airT += d;
     this.boostT += d;
     this.pairT += d;
-    if (!this.air && this.fastT < JUMP_FRESH && y > this.ref - PRONE_TOP) {
+    if (!this.air && this.fastT < JUMP_FRESH && y > this.ref - (this.fly ? FLY_POP.top : PRONE_TOP)) {
       this.air = this.takeoff = true;
       this.airT = 0;
       // (dos seguidas: el supersalto)

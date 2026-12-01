@@ -272,21 +272,21 @@ export function breathOf(a: Pose, b: Pose): Breath {
 
 /**
  * La vibración de cada mando en el taichí (pedido del usuario: «cuando el usuario tiene la mano bien colocada, el mando debe
- * vibrar de forma persistente y relativamente intensa, y si la va separando del flujo, el movimiento será más pulsátil y se va
- * ralentizando hasta desaparecer»): de lo lejos que va la mano (`d`, m) y del margen (`tol`, m), lo fuerte (0-1), lo que dura
- * cada toque (s) y cada cuánto (s); null, nada. Bien encima, seguida y fuerte; separándose, latidos cada vez más espaciados y
- * flojos; fuera del todo (más de `HAPTIC.out` × el margen), nada.
+ * vibrar de forma persistente y relativamente intensa…»; y luego: «sigo notando que los mandos vibran poco cuando la mano está
+ * tocando en su mayor parte el flujo; solo debe hacer movimiento pulsátil cuando ya está prácticamente fuera del flujo, no
+ * antes, y parar si la separa a unos 5 cm mínimo»): de lo lejos que va la mano (`d`, m) y del margen (`tol`, m: lo que cuenta
+ * como encima), lo fuerte (0-1), lo que dura cada toque (s) y cada cuánto (s); null, nada. Dentro del margen, seguida y
+ * fuerte; en los `HAPTIC.fade` m de fuera, latidos cada vez más espaciados y flojos; más lejos, nada.
  */
-export const HAPTIC = { strong: 0.65, weak: 0.18, cont: 0.06, slow: 0.7, out: 2.2, onK: 0.6 };
+export const HAPTIC = { strong: 0.9, cont: 0.06, fade: 0.05, pulse: 0.7, weak: 0.3, fast: 0.12, slow: 0.4 };
 export function taiBuzz(d: number, tol: number): { k: number; dur: number; every: number } | null {
   if (!Number.isFinite(d)) return null;
-  const x = d / Math.max(0.01, tol);
-  if (x >= HAPTIC.out) return null;
-  if (x <= HAPTIC.onK) return { k: HAPTIC.strong, dur: HAPTIC.cont * 1.4, every: HAPTIC.cont };
-  // (de la mano bien puesta al borde: de seguida a latidos espaciados, y cada vez más flojos)
-  const f = (x - HAPTIC.onK) / (HAPTIC.out - HAPTIC.onK);
-  const every = HAPTIC.cont + (HAPTIC.slow - HAPTIC.cont) * f;
-  return { k: HAPTIC.strong + (HAPTIC.weak - HAPTIC.strong) * f, dur: Math.min(0.09, every * 0.5), every };
+  if (d <= tol) return { k: HAPTIC.strong, dur: HAPTIC.cont * 1.4, every: HAPTIC.cont };
+  const f = (d - tol) / HAPTIC.fade;
+  if (f >= 1) return null;
+  // (saliéndose: latidos, de seguidos a espaciados, y cada vez más flojos)
+  const every = HAPTIC.fast + (HAPTIC.slow - HAPTIC.fast) * f;
+  return { k: HAPTIC.pulse + (HAPTIC.weak - HAPTIC.pulse) * f, dur: 0.05, every };
 }
 
 /** La partida de taichí: lo que llevas encima de cada cinta en el paso de ahora, la racha y los puntos. */

@@ -6,8 +6,8 @@
  * va donde va tu cabeza, en proporción y sin memoria, respecto a un centro que no se mueve mientras vuelas (`FlyBody`: se toma
  * al calibrar y, posado en cada cofre, en plancha arriba):
  * - **A los lados** (escorarte), como sobre el mapa (elegido por el usuario): lo que te escoras es lo deprisa que te deslizas
- *   a ese lado (zona muerta de 2,5 cm; del todo, con «Vuelo: recorrido de lado», que pone a tu gusto el asistente:
- *   fly-coach.ts); vuelves al centro y te quedas donde estás.
+ *   a ese lado (zona muerta de 2,5 cm; del todo, con «Vuelo: recorrido de lado», que mide el asistente de
+ *   calibración: plank-cal.ts); vuelves al centro y te quedas donde estás.
  * - **Abajo** (bajar el pecho) y **atrás** (subir la cadera, la pica): la altura, según el mando de altura (`FlyModel`):
  *   - **P, posición** («el cuerpo es el avión»): tu altura sale de tu cabeza. Bajar el pecho baja el vuelo en proporción
  *     (la flexión entera, 3,5 m); la pica lo sube (hasta 3 m) y frena. En la dura, cada flexión sube el crucero y sin
@@ -75,8 +75,11 @@ export const FLY = {
    * (m de cabeza → `pikeAlt` m de vuelo en P; en A, hasta `pikeV` m/s de subida). */
   pikeOn: 0.04,
   pikeOff: 0.025,
-  /** Lo que hay que aguantar atrás para que frene (s: retrasarse un momento para coger impulso no frena; pedido del usuario). */
-  pikeHold: 0.25,
+  /** Lo que hay que aguantar atrás para que frene (s) y, tras un impulso adelante, lo que no frena (s). Pedido del usuario: «para
+   * parar tengo que quedarme atrás un tiempo prudencial, pero cuando retrocedo para dar el empujón hacia adelante, también se
+   * para» (con un cuarto de segundo, el retroceso para coger impulso ya frenaba). */
+  pikeHold: 0.8,
+  pikeAfterKick: 0.6,
   pikeFrom: 0.06,
   pikeTo: 0.18,
   pikeAlt: 3,
@@ -92,6 +95,12 @@ export const FLY = {
   cruiseSink: 0.3,
   cruiseBack: 0.3,
   burst: 1.2,
+  /** Media flexión: la subida brusca de una explosiva (m; dos seguidas, × `joltPair`) y lo que dura (s: arranca y frena suave).
+   * Pedido del usuario: «hago la flexión desde la mitad del recorrido hacia arriba de forma brusca y no subo» (antes era un
+   * empujón de velocidad que se apagaba en un instante: menos de un metro, y arriba ya se subía casi igual sin él). */
+  jolt: 2.6,
+  joltPair: 1.5,
+  joltT: 0.7,
   /** P: el muelle de la altura (s) y sus topes de velocidad (m/s) y de aceleración (m/s²), por comodidad. */
   altTau: 0.18,
   altV: 2.5,
@@ -214,7 +223,16 @@ export class Glider {
   pike = false;
   brakeK = 0;
   private pikeT = 0;
+  private noPikeT = 0;
+  /** El freno: desde cuánto atrás (m), hasta cuánto sigue (m) y lo que hay que aguantarlo (s) (de serie, `FLY`; los mide el
+   * asistente de calibración). */
+  pikeOn: number = FLY.pikeOn;
+  pikeOff: number = FLY.pikeOff;
+  pikeHold: number = FLY.pikeHold;
   private lowT = 0;
+  /** La subida brusca en marcha (s desde que empezó; −1, ninguna) y lo que sube entera (m). */
+  private joltAt = -1;
+  private joltD = 0;
   private lastDown = NaN;
   private vDown = 0;
   /** Lo que se baja ahora (de 0 a 1 de la flexión entera; para las alas) y si este fotograma hubo un aletazo. */
@@ -233,9 +251,16 @@ export class Glider {
     this.alt = alt;
     this.tgtAlt = this.cruise = FLY.alt0;
     this.diving = this.pike = this.flapped = false;
-    this.brakeK = this.lowT = this.dip = this.vDown = this.pikeT = 0;
+    this.brakeK = this.lowT = this.dip = this.vDown = this.pikeT = this.noPikeT = 0;
+    this.joltAt = -1;
     this.lastDown = NaN;
     this.rising = alt < FLY.alt0;
+  }
+
+  /** Has dado un impulso adelante: el retroceso para cogerlo y la vuelta no frenan. */
+  kicked(): void {
+    this.pikeT = 0;
+    this.noPikeT = FLY.pikeAfterKick;
   }
 
   /** Te paras de lado de golpe (al chocar con el muro de nubes de un portal). */
@@ -271,10 +296,13 @@ export class Glider {
     }
     // la pica (la cabeza atrás) manda sobre el picado, con su margen para no parpadear entre los dos
     // (y aguantada un instante: echarte atrás un momento para coger impulso no frena)
-    this.pikeT = I.back >= FLY.pikeOn ? this.pikeT + dt : 0;
-    if (this.pike) this.pike = I.back >= FLY.pikeOff;
-    else this.pike = this.pikeT >= FLY.pikeHold;
-    const b = this.pike ? clamp((I.back - FLY.pikeFrom) / Math.max(0.03, I.backTo - FLY.pikeFrom), 0, 1) : 0;
+    this.noPikeT = Math.max(0, this.noPikeT - dt);
+    this.pikeT = I.back >= this.pikeOn && this.noPikeT <= 0 ? this.pikeT + dt : 0;
+    if (this.pike) this.pike = I.back >= this.pikeOff;
+    else this.pike = this.pikeT >= this.pikeHold;
+    // (lo que frena, desde un poco más atrás de donde empieza a contar: con el freno de serie, `pikeFrom`)
+    const from = this.pikeOn + (FLY.pikeFrom - FLY.pikeOn);
+    const b = this.pike ? clamp((I.back - from) / Math.max(0.03, I.backTo - from), 0, 1) : 0;
     const depth = Math.max(0.04, I.depth);
     this.dip = this.pike ? 0 : clamp((I.down - FLY.downDead) / (depth - FLY.downDead), 0, 1);
     // el picado: abajo y aguantando quieto (la velocidad de la cabeza, suavizada); ya picando, sigue mientras estés abajo
@@ -295,6 +323,7 @@ export class Glider {
       this.cruise = FLY.alt0;
       this.diving = false;
       this.brakeK = 0;
+      this.joltAt = -1;
       this.rising = true;
       return;
     }
@@ -339,13 +368,21 @@ export class Glider {
     let want = (e > 0 ? MID.up : MID.down) * e * I.rateK;
     if (I.updraft) want += FLY.lift;
     if (I.flap) {
-      this.vAlt = Math.max(this.vAlt, (I.pair ? FLY.pair : FLY.flapBurst) * I.flapK);
+      // la explosiva: una subida brusca de verdad (unos metros, de golpe pero suave), desde donde estés de la flexión
+      this.joltD = FLY.jolt * (I.pair ? FLY.joltPair : 1) * I.flapK;
+      this.joltAt = 0;
       this.flapped = true;
     }
     if (I.rep) this.flapped = true;
     // (bajar o subir la cabeza deprisa, el vuelo responde deprisa: como de lado)
     this.vAlt += (want - this.vAlt) * Math.min(1, (dt * Math.min(MID.fast, fastK(Math.abs(this.vDown)))) / MID.tau);
     this.alt += this.vAlt * dt;
+    if (this.joltAt >= 0) {
+      const ease = (u: number): number => u * u * (3 - 2 * u), a = this.joltAt / FLY.joltT, b = Math.min(1, (this.joltAt + dt) / FLY.joltT);
+      this.alt = Math.min(FLY.altMax, this.alt + this.joltD * (ease(b) - ease(a)));
+      if (this.vAlt < 0) this.vAlt = 0; // (subiendo de golpe no se baja a la vez)
+      this.joltAt = b >= 1 ? -1 : this.joltAt + dt;
+    }
     if (this.alt > FLY.altMax) this.vAlt = Math.min(0, this.vAlt);
     // (para la reglilla: dónde estarás en un segundo y medio si sigues así)
     this.tgtAlt = clamp(this.alt + this.vAlt * 1.5, FLY.altMin, FLY.altMax);
@@ -495,6 +532,9 @@ export class HandLine {
   kick = false;
   /** Si se mide con las manos (su línea) o con el centro del vuelo. */
   hands = false;
+  /** El impulso: lo deprisa (m/s) y lo lejos (m) que hay que echar la cabeza (de serie, `HL`; los mide el asistente). */
+  kickV: number = HL.kickV;
+  kickD: number = HL.kickD;
   private base = NaN;
   private armed = true;
   private t = 0;
@@ -515,6 +555,11 @@ export class HandLine {
     this.rawPrev = NaN;
     this.rv = 0;
     this.going = false;
+  }
+
+  /** Lo deprisa que va ahora la cabeza hacia delante (m/s; para el asistente de calibración). */
+  get fwdV(): number {
+    return this.rv;
   }
 
   /** Lo que acelera (0 a 1): echado adelante, pasada la zona muerta. */
@@ -569,20 +614,20 @@ export class HandLine {
     this.rawPrev = d;
     this.rv += (rv - this.rv) * Math.min(1, dt / 0.05);
     if (!this.going) {
-      if (this.armed && this.rv > HL.kickV) {
+      if (this.armed && this.rv > this.kickV) {
         this.going = true;
         this.d0 = d - this.rv * dt;
         this.y0 = hy;
       }
     } else {
       const tr = d - this.d0;
-      if (tr > HL.kickD) {
+      if (tr > this.kickD) {
         this.going = false;
         if (Math.abs(hy - this.y0) < HL.kickFlat * tr + 0.02) {
           this.kick = true;
           this.armed = false;
         }
-      } else if (this.rv < HL.kickV * 0.3) this.going = false;
+      } else if (this.rv < this.kickV * 0.3) this.going = false;
     }
     if (!this.armed && this.rv < 0.05) this.armed = true;
   }

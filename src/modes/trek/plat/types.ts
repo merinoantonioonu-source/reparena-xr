@@ -8,6 +8,7 @@
  * Sin IWSDK. Las distancias van en metros a lo largo del sendero (`s`, hacia delante) y a su derecha (`u`); la altura, `y`,
  * sobre el suelo de la pasarela. La cabeza, en la arena (x a un lado, y arriba, z hacia ti).
  */
+import type { CalKey } from '../../../core/move-cal.js';
 import { WORLD_LEN, worldEnd, worldOf } from './worlds.js';
 
 /** Lo que hay en el recorrido. */
@@ -65,9 +66,6 @@ export const FLUID: readonly PieceKind[] = ['gap', 'step', 'crawl', 'low', 'side
 /** El paso lateral en plancha (elegido por el usuario: caminar con las manos, no con los pies, a un lado): lo que mide (m) y
  * lo que hay que llevar la cabeza al otro lado mientras dura (m, desde el centro: más que escorarse). */
 export const LANE_MIN = 3, LANE_MAX = 5, LANE_NEED = 0.26;
-/** Ya pasaste el asistente del vuelo (no sale más, salvo con «Vuelo: asistente en cada partida» o «Ajustar el vuelo» en la
- * pausa; el «2»: tras arreglar el centro del vuelo, que quedaba desplazado al calibrar, sale una vez más). */
-export const FLY_TUTO = 'reparenaxr-flytuto2';
 /** Lo que hay en el vuelo (`CourseEnv.fly`). */
 export const FLY_KINDS: readonly PieceKind[] = ['ring', 'pillar', 'arch', 'crack', 'updraft', 'berries'];
 /** El vuelo: el radio del aro (m: lo cerca de su centro que hay que pasar), el ancho de la columna (m), lo que hay que pasar
@@ -452,7 +450,7 @@ export type PlatEv =
   | { t: 'trophy'; title: string; sub: string }
   | { t: 'store'; key: string; val: unknown }
   /** El asistente del vuelo: su pregunta (las teclas Demasiado · Bien · Poco), quitarla y cambiar un ajuste del esquema. */
-  | { t: 'coachAsk'; text: string }
+  | { t: 'coachAsk'; title: string; text: string; keys: CalKey[]; at: 'low' | 'near' }
   | { t: 'coachClose' }
   /** Algo para el diagnóstico (no se ve). */
   | { t: 'note'; text: string }

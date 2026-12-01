@@ -552,8 +552,8 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   cuchillas).
 
 - **El asistente del vuelo** (elegido por el usuario: «paso a paso con preguntas»; sustituye a la práctica, que empezaba sola
-  en pleno vuelo): `FlyCoach` (`src/modes/trek/plat/fly-coach.ts`, lógica pura con `tests/unit/fly-coach.test.ts`) corre en
-  el corredor (`Runner.coachStep`) ya calibrado y antes del primer tramo (o en el descanso de un cofre, con «Ajustar el
+  en pleno vuelo; **ya sustituido por el asistente de calibración**, abajo): `FlyCoach` (borrado) corría en
+  el corredor ya calibrado y antes del primer tramo (o en el descanso de un cofre, con «Ajustar el
   vuelo» de la pausa: `HOOKS.flyCoach`); la partida espera (`TrekSystem.holding`: ni cuenta atrás ni caricatura). Su
   pregunta es un menú de tipo `coach` (`HOOKS.openScreen(…, { low: true })`): en el suelo delante de las manos (`lowAnchor`),
   más tumbado, nunca en la muñeca, sin «✕ Cerrar», que no aligera la escena ni lo cierra la partida. Cada respuesta cambia el
@@ -1333,6 +1333,27 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   `arrive`. No apliques daño al dispararlo: llega unas décimas después, como en RepArena.
 - PR 24a: la mano que se ve se aparta lo de `HOLD` (`src/input/hold.ts`) para apoyarse en los paneles; lo que pinte manos nuevas
   (armas del PR 9…), que lo sume.
+
+- **El asistente de calibración de los mandos** (propuesto por el usuario; en plancha, de pie y en el parapente): el motor,
+  `MoveCal` (`src/core/move-cal.ts`, lógica pura), lleva los pasos (`CalMove`: `begin`, `feed`, `ready`, `fit`), sus teclas
+  (`CalKey`; las filas, `calRows`) y el vuelo de prueba; cada vuelo pone sus movimientos y lo que cambian en un borrador que
+  solo se guarda con «Todo bien» (`reparenaxr-movecal`: `plank`, `stand`, `para` y `seen`): `plank-cal.ts` (la explosiva,
+  `BodyMoves.tunePop` → `UpBurst`; el impulso, `HandLine.kickV/kickD`; el freno, `Glider.pikeOn/pikeOff/pikeHold` y, sobre
+  el mapa, `MapIn.brakeOn/brakeHold`; y los ajustes «Vuelo: recorrido de lado / para bajar», que se ponen al empezar el vuelo
+  de prueba), `stand-cal.ts` (`tuneStand` sobre `StandPilot.k`, una copia de `STAND`; lo lee sin volar `StandPilot.sense`) y
+  `bars/para-cal.ts` (`BurstJudge.tune`, `ParaPilot.sideFull/brakeFrom`, `DropWatch.dropT`). En la Travesía lo lleva el
+  corredor (`Runner.calStep`: `coaching` hace esperar a la partida, `calHold` deja quieto el mapa, `calTesting` lo deja volar
+  aunque no haya empezado la ronda); en el parapente, `ParaFlight.calStep` (midiendo, planea solo y los remos no cuentan).
+  Las teclas: un menú `coach` con su ancla (`HOOKS.openScreen(…, { at })`: `lowAnchor` en plancha, `nearAnchor` de pie y
+  `hangAnchor` colgado, de cara hacia abajo con `Anchor.tilt` negativo y más pequeño, `Anchor.k`). Desde la pausa y la tira,
+  «Calibrar los mandos» (`HOOKS.flyCoach`, `HOOKS.paraCal`). Pruebas: `tests/unit/move-cal.test.ts`. Con él: frenar pide
+  aguantar (`FLY.pikeHold` 0,8 s y `MAP.brakeHold`; tras un impulso, `Glider.kicked` no deja frenar `pikeAfterKick`), la
+  explosiva con media flexión es una subida brusca de verdad (`FLY.jolt`, suave en `joltT`), volando se aprende de tus
+  flexiones (`UpBurst`, `FLY_POP`; sobre el mapa, la misma: `MapIn.pop`), el remo explosivo, algo más fácil (`PARA.fastT`
+  0,27, `fastRel` 0,52), y el diagnóstico apunta cada flexión, cada remo y lo que pedía. **Pendiente con el usuario**: probarlo
+  en las gafas (si las teclas quedan a mano en los tres vuelos —sobre todo la del parapente, entre las paralelas—).
+- **Taichí, la vibración**: `taiBuzz` (`tai.ts`, `HAPTIC`): dentro del margen, seguida y fuerte (0,9); en los `HAPTIC.fade`
+  (5 cm) de fuera, latidos; más lejos, nada.
 
 - Fase 0 cerrada (PR 1-5 + el cierre de la comprobación del sonido en la VR simulada): `window.__rx.snapshot().steam`
   cuenta el vapor de las compuertas (lanzado y visto a la vez) y la partida simulada lo exige.

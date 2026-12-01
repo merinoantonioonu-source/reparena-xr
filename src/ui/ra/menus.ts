@@ -400,6 +400,17 @@ const PAUSE = { diag: false, gaze: false };
 /** El parapente de Barras: ¿se juega? Y «Ajustar a mi mirada»: pone la inclinación del mapa a los grados a los que mirabas
  * colgado (de 5 en 5); `false`, si aún no se sabe (no te has colgado lo bastante). */
 const paraOn = (): boolean => settings.mode === 'bars' && settings.exercise === 'row' && !!settings.barPara && !!FIELD.barParaTilt && fieldVisible(FIELD.barParaTilt);
+/** ¿Un vuelo con asistente de calibración? (la Travesía volando en plancha o de pie sobre el mapa, y el parapente) */
+const trekFlyOn = (): boolean => settings.mode === 'trek' && settings.exercise === 'pushup' && num('trekFly') > 0;
+const standOn = (): boolean => settings.mode === 'trek' && (settings.exercise === 'squat' || settings.exercise === 'lunge') && num('standFly') > 0;
+const calOn = (): boolean => trekFlyOn() || standOn() || paraOn();
+/** El asistente, otra vez: sobre el recorrido, en el próximo cofre (o ya, antes del primer tramo); sobre el mapa y en el
+ * parapente, ya. */
+function calAgain(): void {
+  if (paraOn()) HOOKS.paraCal();
+  else HOOKS.flyCoach();
+  HOOKS.toast(trekFlyOn() && !settings.flyMap ? 'Calibrar los mandos: en el próximo cofre' : 'Calibrar los mandos', '#3cf0c6', 3);
+}
 const gazeLabel = (): string => (MAPPILOT.gaze < 0 ? 'Ajustar a mi mirada' : `Ajustar a mi mirada (${tiltOfGaze(MAPPILOT.gaze)}°)`);
 function gazeTilt(): boolean {
   if (MAPPILOT.gaze < 0) return false;
@@ -422,8 +433,9 @@ export function pauseMenu(): void {
       ...(fieldVisible(FIELD.handsNew) ? [{ t: 'field' as const, key: 'handsNew' }] : []),
       // (el parapente: la inclinación del mapa, que se nota al momento, y ponerla a donde mirabas colgado)
       ...(paraOn() ? [{ t: 'field' as const, key: 'barParaTilt' }, { t: 'btns' as const, items: [{ label: gazeLabel(), accent: '#3cf0c6', onPress: () => ((PAUSE.gaze = !gazeTilt()), pauseMenu()) }] }, ...(PAUSE.gaze ? [{ t: 'text' as const, text: GAZE_WAIT, color: '#ff8a3d' }] : [])] : []),
-      // (la Travesía volando: el asistente, en el próximo cofre o, si aún no ha empezado el primer tramo, ya)
-      ...(settings.mode === 'trek' && settings.exercise === 'pushup' && num('trekFly') > 0 ? [{ t: 'btns' as const, items: [{ label: 'Ajustar el vuelo', accent: '#3cf0c6', onPress: () => (HOOKS.flyCoach(), HOOKS.resume(), HOOKS.toast('Ajuste del vuelo: en el próximo cofre', '#3cf0c6', 3)) }] }] : []),
+      // (los vuelos: el asistente de calibración de los mandos; sobre el recorrido, en el próximo cofre o, si aún no ha empezado
+      // el primer tramo, ya; sobre el mapa y en el parapente, ya)
+      ...(calOn() ? [{ t: 'btns' as const, items: [{ label: 'Calibrar los mandos', accent: '#3cf0c6', onPress: () => (calAgain(), HOOKS.resume()) }] }] : []),
       { t: 'btns', items: [{ label: 'Sonido  ▸', accent: MC.sound, onPress: () => soundMenu(pauseMenu) }, { label: 'Entorno  ▸', accent: MC.scene, onPress: () => sceneMenu(pauseMenu) }, { label: 'Ajustes  ▸', accent: MC.set, onPress: () => settingsMenu(pauseMenu) }] },
       { t: 'btns', items: [{ label: bars ? 'Volver a colgarme' : 'Recalibrar', accent: MC.body, onPress: () => (HOOKS.resume(), HOOKS.recalibrate()) }, { label: 'Guardar diagnóstico', onPress: () => (HOOKS.diagSave('con el botón de la pausa'), (PAUSE.diag = true), pauseMenu()) }] },
       { t: 'btns', items: [{ label: 'Terminar ronda', onPress: () => (HOOKS.resume(), HOOKS.endRound()) }, { label: 'Menú principal', onPress: () => (HOOKS.resume(), HOOKS.toLobby()) }, { label: 'Salir del juego', style: 'danger', onPress: () => (HOOKS.resume(), MENU_ENV.exit()) }] },
@@ -479,8 +491,7 @@ export function quickMenu(low = false): void {
   } else {
     if (!fields.length) rows.push({ t: 'text', text: 'Nada que cambiar en este ejercicio', color: '#a49fc8' });
     for (const k of fields) rows.push({ t: 'field', key: k, after: () => (QUICK.pressT = performance.now() / 1000) });
-    if (settings.mode === 'trek' && settings.exercise === 'pushup' && num('trekFly') > 0)
-      rows.push({ t: 'btns', items: [{ label: 'Ajustar el vuelo', accent: '#3cf0c6', onPress: touch(() => (HOOKS.flyCoach(), hideMenu(), HOOKS.toast('Ajuste del vuelo: en el próximo cofre', '#3cf0c6', 3))) }] });
+    if (calOn()) rows.push({ t: 'btns', items: [{ label: 'Calibrar los mandos', accent: '#3cf0c6', onPress: touch(() => (calAgain(), hideMenu())) }] });
     if (paraOn()) rows.push({ t: 'btns', items: [{ label: gazeLabel(), accent: '#3cf0c6', onPress: touch(() => (gazeTilt() ? again() : HOOKS.toast(GAZE_WAIT, '#ff8a3d', 4))) }] });
   }
   rows.push({ t: 'btns', h: 0.065, items: [

@@ -96,6 +96,9 @@ export interface Menu extends PokeMenu {
 interface Anchor {
   pos: Vector3;
   yaw: number;
+  /** Lo inclinado (rad; negativo: de cara hacia abajo, para quien está tumbado boca arriba) y su tamaño (× el de serie). */
+  tilt?: number;
+  k?: number;
 }
 
 /** La bandeja: 90 cm de ancho (cabe a la distancia del brazo sin girar la cabeza), su margen, el hueco entre filas y el ancho
@@ -208,6 +211,20 @@ export function lowAnchor(): Anchor {
   pos.y = Math.max(0.25, head.p.y - 0.25); // (su borde de arriba: el panel cuelga de él, tumbado, sin llegar al suelo)
   return { pos, yaw: a };
 }
+
+/** Colgado boca arriba (el asistente del parapente): entre las manos que agarran las paralelas, algo hacia los pies, de
+ * cara hacia abajo, a tu cara, y más pequeño (cabe entre los brazos; se pulsa soltando una mano). */
+export function hangAnchor(): Anchor {
+  const a = bodyYaw(), L = hands.left, R = hands.right;
+  const pos = new Vector3();
+  if (L.ok && R.ok && !L.est && !R.est) pos.copy(L.wrist).add(R.wrist).multiplyScalar(0.5);
+  else pos.set(head.p.x, head.p.y + 0.4, head.p.z);
+  pos.x -= Math.sin(a) * 0.12;
+  pos.z -= Math.cos(a) * 0.12;
+  return { pos, yaw: a, tilt: -0.9, k: 0.6 };
+}
+/** De pie (el asistente del vuelo de pie): delante del pecho, al alcance de la mano. */
+export const nearAnchor = (): Anchor => ({ ...placeAnchor(0.42), tilt: 0.38 });
 
 /** La distancia del menú grande (m) y su escala: a 2,5 m, 2,5 veces la bandeja de 90 cm (2,25 m de ancho, unos 48° a la
  * vista: como el de antes al alcance de la mano), y con «Tamaño del menú». */
@@ -658,10 +675,10 @@ function openMenuNow(rows: Row[], opts: MenuOpts, kind: string): Menu {
     group.position.set(A.pos.x, Math.max(A.pos.y, (H * fs) / 2 + 0.12), A.pos.z);
   } else {
     // cuelga de su borde de arriba (inclinado hacia ti): el centro, más abajo y algo más cerca
-    const A = UI.anchor!, s = ENV.inXR() ? k : 1, Hs = H * s, hz = (Hs / 2) * Math.sin(tilt);
+    const A = UI.anchor!, s = (ENV.inXR() ? k : 1) * (A.k ?? 1), t = A.tilt ?? tilt, Hs = H * s, hz = (Hs / 2) * Math.sin(t);
     group.scale.setScalar(s);
-    group.rotation.set(-tilt, A.yaw, 0);
-    group.position.set(A.pos.x + hz * Math.sin(A.yaw), A.pos.y - (Hs / 2) * Math.cos(tilt), A.pos.z + hz * Math.cos(A.yaw));
+    group.rotation.set(-t, A.yaw, 0);
+    group.position.set(A.pos.x + hz * Math.sin(A.yaw), A.pos.y - (Hs / 2) * Math.cos(t), A.pos.z + hz * Math.cos(A.yaw));
   }
   if (wasClosed && !wrist) {
     // cerrado sigue cerrado (lo trae el botón de la muñeca)

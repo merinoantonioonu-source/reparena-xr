@@ -289,14 +289,16 @@ describe('el remo explosivo del parapente (la subida brusca y el acelerón)', ()
     // (remos normales, de 0,5-0,7 s: ninguno explosivo; con 0,4 s a secas, alguno lo era)
     for (const d of [0.6, 0.5, 0.55, 0.7, 0.45, 0.5]) expect(J.judge(d)).toBe(false);
     expect(J.judge(0.38)).toBe(false);
-    // (uno algo rápido tampoco: hay que subir de golpe; corregido por el usuario, «bastante más explosivas»)
-    expect(J.judge(0.25)).toBe(false);
+    // (el de golpe, sí: con 0,22 s y 0,45 no salía nunca, «no se está reconociendo la subida brusca»)
+    expect(J.judge(0.25)).toBe(true);
+    // (uno algo rápido no: hay que subir de golpe; corregido por el usuario, «bastante más explosivas»)
+    expect(J.judge(0.3)).toBe(false);
     expect(J.judge(0.16)).toBe(true);
     // quien rema siempre deprisa necesita ir aún más deprisa
     const K = new BurstJudge();
     for (let i = 0; i < 12; i++) K.judge(0.32);
     expect(K.judge(0.2)).toBe(false);
     expect(K.judge(0.12)).toBe(true);
-    expect(P.fastT).toBeLessThan(0.25);
+    expect(P.fastT).toBeLessThan(0.3);
   });
 });

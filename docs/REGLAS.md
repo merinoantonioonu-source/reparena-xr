@@ -230,14 +230,19 @@ No las cambies sin preguntarle.
     **La altura, con media flexión** (elegido por el usuario entre tres: la reglilla de altura no respondía a la cabeza con el
     aleteo): **aguantando a media flexión vuelas recto**; con los brazos estirados (la cabeza arriba), **subes**; con el pecho
     más abajo de la mitad, **bajas**, más deprisa cuanto más lejos (la mitad, la de «Vuelo: recorrido para bajar»). Al
-    despegar subes solo hasta la altura de vuelo. **La pica frena** (y manda: en pica ni subes ni bajas). Una explosiva, un
-    empujón hacia arriba (nunca hace falta); de canto, un **giro** (se llamaba «tonel» y, con los barriles de los premios,
+    despegar subes solo hasta la altura de vuelo. **La pica frena** (y manda: en pica ni subes ni bajas). **Una explosiva,
+    una subida brusca** de unos 2,5 m (pedido del usuario: «hago la flexión desde la mitad del recorrido hacia arriba de
+    forma brusca y no subo»; antes era un empujón que se apagaba en menos de un metro): vale **desde la mitad de la flexión**
+    y sin estirar del todo, y se compara con **lo deprisa que suben tus flexiones normales** (lo aprende el juego o lo mide
+    el asistente); con vibración fuerte y «¡Arriba!» las primeras veces; de canto, un **giro** (se llamaba «tonel» y, con los barriles de los premios,
     se entendía como un barril que no estaba). Los otros mandos, para comparar en «Vuelo: mando de altura»: **posición** (tu altura sale de tu pecho; la pica sube) y **aleteo** (cada flexión, un aletazo; abajo quieto,
     el picado).
   - **Acelerar con marchas y frenar con la línea de las manos** (propuesto por el usuario: «las gafas detectan las manos que
     están en el suelo»): con las dos manos apoyadas y a la vista, **la cabeza por detrás de la línea que las une frena** (la
-    pica también, porque echa la cabeza atrás), **aguantándolo un instante** (un cuarto de segundo: retrasarte un momento
-    para coger impulso no frena). **Para acelerar, las marchas** (propuesto por el usuario: con la cabeza por delante de la
+    pica también, porque echa la cabeza atrás), **aguantándolo casi un segundo** (pedido del usuario: «para parar tengo que
+    quedarme atrás un tiempo prudencial, pero cuando retrocedo para dar el empujón hacia adelante, también se para»; con un
+    cuarto de segundo, el retroceso para coger impulso ya frenaba), y **tras cada impulso, el retroceso y la vuelta no
+    frenan**; con el asistente, lo que tarda tu retroceso, con margen. Sobre el mapa, igual. **Para acelerar, las marchas** (propuesto por el usuario: con la cabeza por delante de la
     línea había que retrasarse para coger impulso y el juego lo leía como frenar; «un empujón brusco hacia delante manteniendo
     el plano de la flexión, sin bajar ni subir demasiado, para acumular marchas»): **cada empujón brusco de la cabeza hacia
     delante** (al menos 7 cm, deprisa y sin subir ni bajar casi: una flexión no cuenta), **desde donde estés**, es **una
@@ -262,15 +267,27 @@ No las cambies sin preguntarle.
     dentro**, «pasa por aquí» (opción A del usuario: las franjas de luz se veían azul pálido y no se entendían), bajo el
     puente, al lado libre de la columna y en la raja de la grieta; y **dos reglillas** en el suelo, por delante de las manos (dónde vas de lado y
     a qué altura, con la ventana del reto que viene en verde: «Vuelo: instrumentos», de serie sí).
-  - **El asistente del vuelo** (elegido por el usuario: «paso a paso con preguntas»; sustituye a la práctica de vuelo, que
-    empezaba sola en pleno vuelo y no se entendía): **solo la primera vez** (pedido del usuario: que no salga siempre; al
-    empezar ya cuenta como visto) y **cuando tú quieras**: «Vuelo: asistente en la próxima partida» (se apaga solo) o, desde
-    la pausa, «Ajustar el vuelo» (en el próximo cofre); ya calibrado y antes del primer tramo, **con el mundo esperando** y
-    volando en el sitio: te explica cada movimiento (de lado, subir y bajar, frenar con la cadera arriba y de canto), lo
-    pruebas y pregunta **«¿Cómo lo has notado?»** con tres teclas, **Demasiado · Bien · Poco**, que se pulsan con una mano:
-    Demasiado lo hace menos sensible y Poco, más (cambian «Vuelo: recorrido de lado / para bajar / para subir» o la fuerza
-    del aletazo), y se prueba otra vez; Bien, al siguiente. Al acabar, cómo se vuela, y sigues en el aire hasta que empieza
-    el tramo.
+  - **El asistente de calibración de los mandos** (propuesto por el usuario: «un asistente que te pida hacer todos los
+    movimientos y que el usuario, al hacer cada movimiento, diga si está bien o no… tras hacer todos los movimientos, hará
+    un vuelo de prueba»; sustituye al de «Demasiado · Bien · Poco»): en el vuelo en plancha (sobre el recorrido y sobre el
+    mapa), **en el vuelo de pie** (pedido del usuario: «quiero que el asistente también aparezca en vuelo de sentadillas») y
+    en el parapente. Sale **la primera vez y cuando quieras** (elegido por el usuario): «Vuelo: asistente en la próxima
+    partida» o, desde la pausa y la tira de la muñeca, **«Calibrar los mandos»** (sobre el recorrido, en el próximo cofre;
+    sobre el mapa y en el parapente, ya). Paso a paso, te pide un movimiento (las veces que haga falta, contadas), lo mide y
+    te dice lo que ha entendido («Explosivas a 0,62 m/s; normales, hasta 0,31 · la subida brusca, desde 0,44»), y contestas
+    **soltando una mano y pulsando** (elegido por el usuario): **Bien** o **Repetir**; si no lo ha notado (o lo que haces
+    no se distingue, como unas explosivas igual de rápidas que las normales), **Repetir** o **Saltar**. Al acabar, **el vuelo
+    de prueba** con todo lo medido, hasta «Ya está», y **¿Todo responde bien?**: «Todo bien» lo guarda; «Calibrar otra
+    vez», desde el principio. Midiendo, el vuelo se queda en el sitio (sobre el recorrido, con el mundo esperando; sobre el
+    mapa, quieto en el aire; en el parapente, planea solo y los remos no cuentan para la oleada).
+    - **En plancha**: escorarte a cada lado («Vuelo: recorrido de lado»), sobre el recorrido bajar el pecho («para bajar»),
+      tres flexiones normales y dos explosivas desde la mitad (la subida brusca pide algo menos que tus explosivas y bastante
+      más que tus normales), dos impulsos adelante (la marcha) y frenar con la cabeza atrás (desde dónde y cuánto aguantar:
+      más que tu retroceso para coger impulso). Las teclas, en el suelo delante de las manos.
+    - **De pie**: de esquiador y agachado, aguantando (las posturas se separan a medio camino entre lo que haces), la zancada
+      lateral a cada lado (en zancada, el tronco), adelante y atrás, y el salto. Las teclas, delante del pecho, al alcance.
+    - **En el parapente**: tres remos normales y dos explosivos (explosivo, entre medias), tirar más de cada brazo, aguantar
+      arriba y, en el combate, dejarse caer de golpe. Las teclas, entre las manos que agarran las paralelas, de cara a ti.
   - **Los retos, a la medida de los gestos**: el tiempo antes de cada uno es el de su gesto (la grieta, 4 s; el puente y el
     aro, 3 s; lo demás, 2,4 s; en el primer tramo, un 40 % más; «Volando: tiempo entre retos» y el rango); dos seguidos que
     piden ir arriba y abajo, el doble; el primer tramo, solo premios (aros, corrientes y frutas); columnas y puentes desde el
@@ -339,7 +356,7 @@ No las cambies sin preguntarle.
       Barras, con su mando, sigue como estaba).
     - **La marcha, acumulativa** (pedido del usuario): **cada impulso brusco hacia delante es una marcha más** (hasta 8; con su
       vibración, su golpe de aire y «¡Impulso! Marcha 3») y **se mantiene** aunque vuelvas a tu sitio; echado adelante y
-      aguantando, sube poco a poco; **echado atrás, frenas** (más cuanto más atrás, hasta pararte: «Frenado · un impulso
+      aguantando, sube poco a poco; **echado atrás, frenas** (aguantándolo casi un segundo, como sobre el recorrido; más cuanto más atrás, hasta pararte: «Frenado · un impulso
       adelante para arrancar»). Empiezas en la primera.
     - **Con inercia, como un ave** (pedido del usuario: «el giro es una sacudida que se frena en seco»): escorarte te ladea y el
       ladeo te hace virar; entra y sale del viraje suave y, al enderezarte, sigues virando un poco. El horizonte se ladea al
@@ -589,8 +606,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   llevas encima, **la mano echa chispas de muchos tamaños** (muchas pequeñas y vivas, alguna gorda y lenta, que titilan y
   se apagan encogiéndose) **y filamentos**. **La vibración del mando** (pedido del usuario: «cuando tiene la mano bien colocada,
   el mando debe vibrar de forma persistente y relativamente intensa, y si la va separando del flujo, el movimiento será más
-  pulsátil y se va ralentizando hasta desaparecer»): bien encima, seguida y fuerte; separándote, latidos cada vez más
-  espaciados y flojos; fuera del todo, nada. **Más vivas** (pedido del usuario: «extremadamente lentos…
+  pulsátil y se va ralentizando hasta desaparecer»): **encima, seguida y fuerte**, mientras la mano cuente como encima (todo
+  el margen); **latidos solo casi fuera** (corregido por el usuario: «sigo notando que los mandos vibran poco cuando la mano
+  está tocando en su mayor parte el flujo; solo debe hacer movimiento pulsátil cuando ya está prácticamente fuera del flujo,
+  no antes, y parar si la separa a unos 5 cm mínimo»): en los 5 cm de fuera del margen, latidos cada vez más espaciados y
+  flojos; más lejos, nada. **Más vivas** (pedido del usuario: «extremadamente lentos…
   ligeramente más rápido y con más ondulaciones»): llegan más deprisa y, entre postura y postura, **ondulan** (una ese suave;
   en los estiramientos, apenas); **cada mano va encima de su estela** (más viva mientras la llevas encima). **Indulgente** (pedido del usuario: «parece que
   exige una precisión máxima»): «Flow: margen de las cintas», 20 cm de serie, más 6 cm que se perdonan, y cada paso cuenta con
@@ -704,10 +724,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     antes daba altura y marcha a la vez, y solo se notaba la velocidad): un impulso de altura que se va perdiendo, unos 15 m
     por remo a ras de ciudad (más cuanto más alto vas); uno cada 12 s, más o menos, mantiene la altura. Se nota: vibración y
     un golpe de aire.
-  - **Remo explosivo** (subir de golpe: en menos de 0,22 s y mucho más deprisa que tus remos de siempre —menos de la mitad
-    de lo que sueles tardar, que el juego aprende de tus remos normales—; corregido dos veces por el usuario: «con una flexión
-    más o menos normal hago una elevación brusca» y, con 0,3 s y seis décimas, «la flexión y la caída tienen que ser bastante
-    más explosivas»; antes bastaba con menos de 0,4 s): **acelera** (elegido por el usuario entre tres: «no se me ocurre
+  - **Remo explosivo** (subir de golpe: en menos de 0,27 s y bastante más deprisa que tus remos de siempre —un 52 % de lo
+    que sueles tardar, que el juego aprende de tus remos normales; con el asistente, entre tus explosivos y tus normales—;
+    corregido tres veces por el usuario: «con una flexión más o menos normal hago una elevación brusca», con 0,3 s y seis
+    décimas «la flexión y la caída tienen que ser bastante más explosivas», y con 0,22 s y menos de la mitad, «no se está
+    reconociendo la subida brusca»; antes bastaba con menos de 0,4 s): **acelera** (elegido por el usuario entre tres: «no se me ocurre
     cómo aumentar la velocidad»; como el acelerador de pie de un parapente de verdad, pero con los brazos): sube lo mismo y,
     además, **una marcha más** (hasta 8), con una vibración más fuerte y «¡Acelerón! Marcha 3». La marcha se va perdiendo
     despacio hasta la de crucero (un remo normal no acelera).
