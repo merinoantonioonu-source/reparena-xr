@@ -362,8 +362,17 @@ describe('el asistente en la Travesía de pie sobre el mapa', () => {
     expect(s.until(() => s.of('coachAsk').length > 0, 72 * 3)).toBe(true);
     expect(s.of('coachAsk')[0]).toMatchObject({ title: '¿Está bien?', at: 'near' });
     expect(s.of('coachAsk')[0].text).toContain('72 %');
-    // (ya visto: no vuelve a salir solo)
-    const st = s.of('store').find((e) => e.key === 'reparenaxr-movecal')!;
-    expect((st.val as { seen: { stand: boolean } }).seen.stand).toBe(true);
+    // (a medias no cuenta como hecho: no se guarda nada hasta acabarlo; si se corta, vuelve a salir)
+    expect(s.of('store').some((e) => e.key === 'reparenaxr-movecal')).toBe(false);
+  });
+});
+
+describe('el asistente, hecho solo al guardarlo', () => {
+  it('a medias (o solo marcado como visto) vuelve a salir; acabado y guardado, no', async () => {
+    const { calDone } = await import('../../src/core/move-cal');
+    expect(calDone({}, 'para')).toBe(false);
+    expect(calDone({ seen: { para: true } }, 'para')).toBe(false);
+    expect(calDone({ seen: { para: true }, para: { rowTyp: 0.5 } as never }, 'para')).toBe(true);
+    expect(calDone({ seen: { para: true }, para: {} as never }, 'stand')).toBe(false);
   });
 });

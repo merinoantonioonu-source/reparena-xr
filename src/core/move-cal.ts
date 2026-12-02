@@ -227,12 +227,10 @@ export function saveCal<K extends 'plank' | 'stand' | 'para'>(k: K, v: MoveCalDa
   d.seen = { ...d.seen, [k]: true };
   store(MOVE_CAL, d);
 }
-/** Marca el asistente de un vuelo como visto (aunque lo dejes a medias: no vuelve a salir solo). */
-export function seenCal(k: 'plank' | 'stand' | 'para'): void {
-  const d = loadCal();
-  d.seen = { ...d.seen, [k]: true };
-  store(MOVE_CAL, d);
-}
+/** ¿Ya se hizo entero el asistente de este vuelo (acabado y guardado)? Hasta entonces sale solo, cada partida (el usuario: «para
+ * saber si el movimiento se detecta bien debería salir al menos una vez»; antes contaba como visto en cuanto empezaba, y si se
+ * cortaba —te soltabas, acababa la ronda— no volvía a salir). Desde la pausa sale siempre que se pida. */
+export const calDone = (d: MoveCalData, k: 'plank' | 'stand' | 'para'): boolean => !!d.seen?.[k] && !!d[k];
 
 /** La media (0 sin nada) y lo de en medio entre dos, para los ajustes: `f` de a a b. */
 export const mean = (v: number[]): number => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);

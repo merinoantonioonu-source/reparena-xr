@@ -1390,6 +1390,9 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   a `bugFire`; en el ordenador, sin manos, el abdominal rápido dispara solo. Los siete ajustes, `abs*` (`xr: true`). **Pendiente
   con el usuario**: probarlo en las gafas (si el jefe y los bichos se ven bien tumbado, si el escudo se pone fácil y si el remo
   se nota).
+- **El asistente, hecho solo al guardarlo**: `calDone` (`move-cal.ts`) mira que haya `seen` y lo medido de ese vuelo.
+  `ParaFlight` y `Runner.calStep` lo usan en vez de `seen`, y ya no se marca como visto al empezar (`seenCal` se quitó).
+  Lo que el usuario tenía «visto» sin acabar vuelve a salir.
 - **Los rápidos del río** (propuesta A del usuario para los abdominales): en `src/modes/arcs/river-look.ts`.
   - `RiverScene` monta el agua (un `Sea` en franja, que ahora acepta `tint`) y las orillas: un trozo de bosque repetido, con
     instancias; corre el grupo entero. También monta la balsa.
