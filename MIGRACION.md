@@ -1390,6 +1390,19 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   a `bugFire`; en el ordenador, sin manos, el abdominal rápido dispara solo. Los siete ajustes, `abs*` (`xr: true`). **Pendiente
   con el usuario**: probarlo en las gafas (si el jefe y los bichos se ven bien tumbado, si el escudo se pone fácil y si el remo
   se nota).
+- **Tras el vídeo del usuario (abdominales, Flow, menú, dragón del mapa)**:
+  - Abdominales: las sierras de la ola, tumbadas (`spawnAbs` les quita el giro de `createArc` y las escala ×1,6).
+    `ABS.speedK` pasa a 1 y el hueco entre retos, a ×1,05 (mínimo 1,9 s).
+  - Bastones: `BatRun.sweep` también prueba el capirote (`BAT.capC`, `BAT.capR`). Con el bastón del otro color, el suceso
+    `other`. La dorada, `rPower` = `r`. Los puntos por fuerza, hasta ×3 (`BAT.fast` 2). `FlowSystem.forceTag` pinta la palabra
+    de la fuerza (`FORCE`). Los avisos de lo que no rompe salen cada vez (con 1,2 s entre uno y otro) y van al diagnóstico.
+  - Se comprobó que el capirote apunta bien: el giro es alrededor de −Z.
+  - Taichí sin oleadas: `TaiRun.more` alarga la coreografía y olvida lo pasado, y `FlowSystem.waveLeft` sigue mientras
+    haya ronda. El bosque, `BarsSystem.calmForest` → `HangScene.calm` (fuera de Barras, centrado donde estás). El choque,
+    `RibbonLook`: resplandor `glowSp` y gotas en corona.
+  - El botón ≡ del mando izquierdo: `h.btnOpt` (`InputComponent.Menu`, botón 7 del perfil de los Touch Plus) →
+    `ENV.onOptions`. Si el navegador no lo diera, no pasa nada: siguen X/Y.
+  - Dragón sobre el mapa: si te dan, `F.speed` ×0,8 y una marcha menos, como mucho cada 1,5 s (`hurtCool`).
 - **El mapa, más ligero y todo suelto al acabar** (con el diagnóstico del usuario: tras volar de pie sobre Nueva York, el
   parapente y los menús iban a saltos hasta salir de la VR):
   - El presupuesto, lo que se guarda y los topes, más justos: `MEM` 380/400/680/1000 MB, antes 540/560/950/1300. La librería

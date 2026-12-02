@@ -90,6 +90,7 @@ export class RaMenuSystem extends createSystem({}, {}) {
     ENV.inXR = () => this.inXR();
     ENV.placing = () => HOOKS.placing();
     ENV.onWatch = () => this.onWatch();
+    ENV.onOptions = () => this.onOptions();
     ENV.playing = () => GAME.phase === 'playing';
     ENV.renderer = this.world.renderer;
     // lo que cambia en Spotify (cada pocos segundos se le pregunta): se pone al día sin rehacer el menú si no hace falta
@@ -312,6 +313,21 @@ export class RaMenuSystem extends createSystem({}, {}) {
       m.rebuild?.();
     } else this.open(() => (GAME.phase === 'playing' ? pauseMenu() : lobbyMenu()));
     SND.tick();
+  }
+  /** El botón de opciones (≡) del mando izquierdo (pedido del usuario: «que abra el menú, que es la función que tiene en
+   * prácticamente todos los juegos»): en la ronda, la pausa (el menú grande); en la pausa, sigue la ronda; fuera, el menú
+   * delante de ti. */
+  private onOptions(): void {
+    if (GAME.phase === 'playing' && !HOOKS.placing()) {
+      if (GAME.paused) HOOKS.resume();
+      else {
+        if (UI.menu?.kind === 'quick') hideMenu();
+        HOOKS.pause();
+      }
+      SND.tick();
+      return;
+    }
+    this.onWatch();
   }
   private watchLabel(): string {
     const m = UI.menu;

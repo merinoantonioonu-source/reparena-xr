@@ -124,6 +124,7 @@ export const ENV = {
   placing: (): boolean => false,
   /** El botón MENÚ de la muñeca (o X/Y del mando). */
   onWatch: (): void => {},
+  onOptions: (): void => {},
   /** En plena ronda (no en los menús). */
   playing: (): boolean => false,
   /** Para subir las texturas de un menú nuevo a la tarjeta gráfica antes de pintarlo (WebGLRenderer.initTexture). */
@@ -965,7 +966,7 @@ export function updateWristMenu(dt: number): void {
 
 // ---------------------------------------------------------------- el botón MENÚ de la muñeca
 
-export const WATCH: { b: Btn | null; btnPrev: boolean; lookT: number; armT: number } = { b: null, btnPrev: false, lookT: 0, armT: 0 };
+export const WATCH: { b: Btn | null; btnPrev: boolean; optPrev: boolean; lookT: number; armT: number } = { b: null, btnPrev: false, optPrev: false, lookT: 0, armT: 0 };
 const _wu = new Vector3(), _wh = new Vector3(), _wo = new Vector3();
 /** ¿Miras la muñeca izquierda? (dorso o palma hacia la cara; con mando, el mando levantado delante) */
 export function wristLook(lim = 0.72): boolean {
@@ -996,6 +997,9 @@ export function updateWatch(dt: number, labelFor: () => string): boolean {
     else ENV.onWatch();
   }
   WATCH.btnPrev = h.btnMenu;
+  // el botón de opciones (≡) del mando izquierdo: el menú, como en casi todos los juegos (en la ronda, la pausa; otra vez, sigue)
+  if (h.btnOpt && !WATCH.optPrev) ENV.onOptions();
+  WATCH.optPrev = h.btnOpt;
   // con el panel abierto delante, el botón sobra; pero si miras la muñeca más de un segundo, sale igual
   const look = ENV.inXR() && wristLook();
   WATCH.lookT = look ? WATCH.lookT + dt : 0;

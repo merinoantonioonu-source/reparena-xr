@@ -324,6 +324,20 @@ export class TaiRun {
   get done(): boolean {
     return this.step >= this.keys.length;
   }
+
+  /** El taichí sin fin (pedido del usuario: «no tiene sentido que haya oleadas, porque no hay nada que ganar; debe ser
+   * continuo»): si quedan pocos pasos, añade otra tanda tras el último (sin su postura de reposo) y olvida los ya pasados. */
+  more(beat: number, legs: boolean, rnd: () => number, min = 8): void {
+    if (!this.keys.length || this.keys.length - this.step > min) return;
+    const last = this.keys[this.keys.length - 1], add = taiChart(last.t + taiStep(beat), beat, 16, legs, rnd);
+    add.shift();
+    this.keys.push(...add);
+    if (this.step > 24) {
+      const cut = this.step - 12;
+      this.keys.splice(0, cut);
+      this.step -= cut;
+    }
+  }
   get move(): number {
     return this.keys[Math.min(this.keys.length - 1, this.step)]?.move ?? -1;
   }

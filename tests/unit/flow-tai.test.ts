@@ -177,3 +177,20 @@ describe('la vibración del taichí', () => {
     expect(taiBuzz(NaN, tol)).toBeNull(); // (sin ver la mano, nada)
   });
 });
+
+describe('taichí sin fin', () => {
+  it('la coreografía se alarga sola (sin oleadas) y olvida lo ya pasado: nunca se acaba', () => {
+    const R = new TaiRun(), beat = 0.6;
+    R.load(taiChart(0, beat, 12, true, Math.random));
+    const off = { ok: false, u: 0, y: 0 };
+    let maxKeys = 0;
+    for (let t = 0; t < 600; t += 1 / 30) {
+      R.more(beat, true, Math.random);
+      R.update(t, 1 / 30, off, off, 1.6, 1.6, 0.3);
+      maxKeys = Math.max(maxKeys, R.keys.length);
+      expect(R.done).toBe(false);
+    }
+    expect(R.good).toBeGreaterThan(150);
+    expect(maxKeys).toBeLessThan(80);
+  });
+});

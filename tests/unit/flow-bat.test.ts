@@ -134,9 +134,37 @@ describe('Flow con bastones: acertar sin tener que ser exacto', () => {
     R.load([note(3, 'orb', 1, 0.4, 1.3)]);
     expect(sweep(R, null, 0.7 * Math.tan(Math.PI / 3))).toContain('hit');
   });
-  it('las pelotas, un 20 % más grandes que antes (de 32 a 38 cm; la fuerte, de 48 a 58)', () => {
+  it('las pelotas, de 38 cm; la dorada, del mismo tamaño (la diferencia es el color y el golpe fuerte que pide)', () => {
     expect(BAT.r).toBeCloseTo(0.19, 6);
-    expect(BAT.rPower).toBeCloseTo(0.29, 6);
+    expect(BAT.rPower).toBe(BAT.r);
+  });
+  it('el capirote también cuenta: un golpe que solo le da a él la rompe', () => {
+    // (el capirote apunta a la derecha, +u: el bastón pasa por encima de la punta del capirote, lejos de la bola)
+    const R = new BatRun();
+    R.load([note(3, 'orb', 1, 0.4, 1.3, 1, 0)]);
+    const capU = 0.4 + BAT.r * BAT.capC;
+    const evs: string[] = [];
+    const n = Math.round(0.15 / DT);
+    for (let i = 0; i <= n; i++) {
+      const t = 2.9 + i * DT, u = capU - 0.2 + (0.4 * i) / n, z = BAT.hitZ + (3 - 2.975) * BAT.speed;
+      // (el bastón, de canto, cruza a la altura de la bola pero solo por la zona del capirote: barriendo hacia +u)
+      const p: BatPose = { ok: true, bx: u, by: 1.3 - 0.05, bz: z, tx: u, ty: 1.3 + 0.05, tz: z };
+      if (u < capU - 0.08) Object.assign(p, { bx: capU - 0.08, tx: capU - 0.08 });
+      for (const e of R.step(t, DT, off(), p, 0, B.ref, B)) evs.push(e.k);
+    }
+    expect(evs).toContain('hit');
+  });
+  it('con el bastón del otro color no se rompe, pero se avisa (para que no parezca que el golpe no ha contado)', () => {
+    const R = new BatRun();
+    R.load([note(3, 'orb', 1, 0.4, 1.3)]);
+    expect(swing(R, 0, 2.9, 0.1, 0.8, 1.3, 0.15)).toContain('other');
+  });
+  it('cuanto más fuerte el golpe, más puntos (hasta el triple)', () => {
+    const fast = new BatRun(), slow = new BatRun();
+    for (const R of [fast, slow]) R.load([note(3, 'orb', 1, 0.4, 1.3)]);
+    swing(fast, 1, 2.95, 0.1, 0.8, 1.3, 0.05);
+    swing(slow, 1, 2.75, 0.1, 0.8, 1.3, 0.45);
+    expect(fast.score).toBeGreaterThan(slow.score * 1.8);
   });
   it('el triángulo: basta con estar dentro un momento mientras pasa (no justo en un instante)', () => {
     const R = new BatRun(), evs: string[] = [];

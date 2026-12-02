@@ -50,6 +50,8 @@ export interface Hand {
   /** Mandos: el agarre y el botón de menú (X/Y o A/B). */
   grip: boolean;
   btnMenu: boolean;
+  /** El botón de opciones (≡) del mando izquierdo: abre el menú, como en casi todos los juegos (pedido del usuario). */
+  btnOpt: boolean;
   /** El rayo de apuntar (de dónde sale, su giro y su dirección). */
   rayOk: boolean;
   rayO: Vector3;
@@ -82,6 +84,7 @@ export function mkHand(): Hand {
     trig: false,
     grip: false,
     btnMenu: false,
+    btnOpt: false,
     rayOk: false,
     rayO: new Vector3(),
     rayQ: new Quaternion(),
