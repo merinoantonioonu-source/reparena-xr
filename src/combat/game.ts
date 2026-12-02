@@ -1290,7 +1290,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       c.note = (holdsWeights() && ex !== 'dlrow') || oneArm() || ex === 'superman' || (aimManual() && settings.aim === 'hands' && handsFree()) || pistolOn() ? (hands.left.ok || hands.right.ok ? (BODY.now ? this.cBody : this.cHands) : this.cNoHands) : null;
       c.bar = Math.min(1, this.calibT / 2);
       VIEW.center = c;
-    } else if (!GAME.wave && !this.resting && this.restT > 0 && !this.trek()?.holding()) {
+    } else if (!GAME.wave && !this.resting && this.restT > 0 && !this.trek()?.holding() && !(settings.mode === 'arcs' && this.arcs()?.holding())) {
       // (con el asistente del vuelo, ni la cuenta atrás ni la caricatura: sus pasos van en el aviso breve)
       this.cReady.count = String(Math.max(1, Math.ceil(this.restT)));
       VIEW.center = this.cReady;
@@ -2262,9 +2262,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
           this.rw.lateStart = false;
           if (this.restT <= 3) this.restT = 3; // (elegida tarde: 3 s para prepararte)
         }
-        // (con el asistente del vuelo en marcha, la Travesía espera: ni descanso ni cuenta atrás; y, antes de la primera
-        // oleada, hasta que se acepte la chuleta de los mandos)
-        const hold = (this.trek()?.holding() ?? false) || (!this.resting && !GAME.wave && this.cardStep());
+        // (con el asistente del vuelo en marcha, la Travesía espera: ni descanso ni cuenta atrás; con el de los abdominales,
+        // Arcos también; y, antes de la primera oleada, hasta que se acepte la chuleta de los mandos)
+        const hold = (this.trek()?.holding() ?? false) || (settings.mode === 'arcs' && !GAME.wave && (this.arcs()?.holding() ?? false)) || (!this.resting && !GAME.wave && this.cardStep());
         if (hold) this.restT = Math.max(this.restT, 3);
         else if (this.restT > 0) this.restT -= dt;
         if (!hold && this.restT <= 0 && !(this.resting && this.rw.waits())) this.endRest();

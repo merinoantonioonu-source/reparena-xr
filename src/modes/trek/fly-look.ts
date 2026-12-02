@@ -19,9 +19,9 @@ import { GROUND_Y } from './plat/pieces.js';
 import { GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, LAND_D, PILLAR_W, RING_R, STOP_AT, UPDRAFT_W, type Piece } from './plat/types.js';
 import { WORLDS } from './plat/worlds.js';
 
-/** Lo que se ve de lejos (m), el verde de las ventanas y su contorno oscuro, el grueso del marco (m) y lo que miden sus
+/** Lo que se ve de lejos (m) y el verde de las ventanas y su contorno oscuro (el grueso del marco, 0,14 m, y lo que miden sus
  * flechas (m). */
-const SEE = 70, WIN_COL = 0x39ff88, WIN_DARK = 0x06301a, WIN_T = 0.14, ARROW = 0.7;
+const SEE = 70, WIN_COL = 0x39ff88, WIN_DARK = 0x06301a;
 /** Las reglillas: lo que miden (m), por delante de la cabeza (m) y la de la altura, a un lado (m). */
 const G_W = 0.5, G_L = 0.4, G_AHEAD = 0.55, G_SIDE = 0.34;
 /** Lo que flota el marco de aterrizaje sobre la pasarela (m: donde pisas, la altura 0 del recorrido). */
@@ -66,14 +66,25 @@ function arrowTex(): DataTexture {
   return t;
 }
 
+/** Los tres materiales de los marcos (la barra verde, su contorno oscuro y la flecha): para quien los use fuera del vuelo
+ * (los retos del río de los abdominales). */
+export function winMaterials(): [MeshBasicMaterial, MeshBasicMaterial, MeshBasicMaterial] {
+  return [
+    new MeshBasicMaterial({ color: WIN_COL, transparent: true, opacity: 0.95, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false }),
+    new MeshBasicMaterial({ color: WIN_DARK, transparent: true, opacity: 0.7, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false }),
+    new MeshBasicMaterial({ map: arrowTex(), transparent: true, opacity: 0.95, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false }),
+  ];
+}
+
 /** Un marco de ventana: cuatro barras verdes (con su contorno oscuro detrás) y cuatro flechas por fuera que señalan hacia
- * dentro. `set` lo ajusta a un rectángulo de `w` × `h` m (las barras y las flechas no se estiran). */
-class WinFrame {
+ * dentro. `set` lo ajusta a un rectángulo de `w` × `h` m (las barras y las flechas no se estiran). `k`: lo grueso del marco y
+ * lo grande de las flechas (1, las del vuelo; de cerca, menos). */
+export class WinFrame {
   readonly g = new Group();
   private readonly bars: Mesh[] = [];
   private readonly outs: Mesh[] = [];
   private readonly arrows: Mesh[] = [];
-  constructor(plane: PlaneGeometry, bar: MeshBasicMaterial, out: MeshBasicMaterial, arrow: MeshBasicMaterial) {
+  constructor(plane: PlaneGeometry, bar: MeshBasicMaterial, out: MeshBasicMaterial, arrow: MeshBasicMaterial, private readonly k = 1) {
     for (let i = 0; i < 4; i++) {
       const o = new Mesh(plane, out), b = new Mesh(plane, bar), a = new Mesh(plane, arrow);
       for (const m of [o, b, a]) {
@@ -91,7 +102,7 @@ class WinFrame {
     this.g.visible = false;
   }
   set(w: number, h: number, clock: number): void {
-    const hw = w / 2, hh = h / 2, bob = 0.12 * Math.sin(clock * 6);
+    const hw = w / 2, hh = h / 2, k = this.k, bob = 0.12 * k * Math.sin(clock * 6), WIN_T = 0.14 * k, ARROW = 0.7 * k;
     // arriba, abajo, izquierda, derecha: dónde va cada barra y hacia dónde apunta su flecha (hacia dentro)
     for (let i = 0; i < 4; i++) {
       const hor = i < 2, sx = hor ? 0 : i === 2 ? -1 : 1, sy = hor ? (i === 0 ? 1 : -1) : 0;
@@ -141,9 +152,7 @@ export class FlyLook {
     this.shadow.renderOrder = 2;
     this.inWorld.add(this.shadow);
     // (de color liso, no de luz que se suma: sobre el cielo claro, la luz verde se veía azul pálida)
-    const bar = new MeshBasicMaterial({ color: WIN_COL, transparent: true, opacity: 0.95, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false });
-    const out = new MeshBasicMaterial({ color: WIN_DARK, transparent: true, opacity: 0.7, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false });
-    const arrow = new MeshBasicMaterial({ map: arrowTex(), transparent: true, opacity: 0.95, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false });
+    const [bar, out, arrow] = winMaterials();
     this.winMats = [bar, out, arrow];
     for (let i = 0; i < 4; i++) {
       const f = new WinFrame(plane, bar, out, arrow);

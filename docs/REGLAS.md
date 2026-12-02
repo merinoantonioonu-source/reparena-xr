@@ -1062,15 +1062,32 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     y tócalo con cualquier mano) y las **dianas turquesas junto a la cadera**, a un lado y luego al otro, que se tocan con
     **la mano contraria, cruzando** (el giro ruso). Sin tocarlas, solo se rompe la racha (sin quitar vida); si las gafas no
     ven ninguna mano, vale llevar la cabeza hacia ellas.
-  Las alturas, a tu medida: tumbado, la de la calibración; sentado, lo que subes, que se afina solo al sentarte (el primer
-  reto de cada oleada es siempre la ola) y se recuerda para la próxima vez. Todo llega algo más despacio que los arcos de
+  Las alturas, a tu medida: tumbado, la de la calibración; sentado, **lo que subes, medido por un asistente antes de empezar**
+  (pedido del usuario: «el tronco que me obliga a incorporarme está demasiado alto… la app tendría que calibrar mi altura
+  antes de empezar»; antes se suponía que subías 55 cm): tras calibrar tumbado, el aviso pide **«Incorpórate del todo y
+  aguanta»** dos veces (y «Túmbate otra vez» entre medias), vibra al tomar cada medida y dice lo que subes («¡Listo! Subes
+  38 cm»); la cuenta atrás espera. Una vez por sesión de gafas (lo medido se recuerda para la próxima); si no se hace en 40 s,
+  sigue con lo de la última vez. Luego se sigue afinando solo al sentarte. **El tronco que rueda, algo más bajo** (al 36 % de
+  lo que subes; antes, al 42 %).
+  **Por dónde pasar la cabeza** (pedido del usuario: «no tengo ni idea de por dónde tengo que pasar la cabeza cuando viene»):
+  cada reto de esquivar (la rama, el tronco, el paso entre rocas y la cascada) llega con **el marco verde de las ventanas del
+  vuelo**, con sus flechas hacia dentro, alrededor de por dónde se pasa (bajo la rama, sobre el tronco, en el hueco de las
+  rocas, entre la losa y los troncos de la cascada). Todo llega algo más despacio que los arcos de
   pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. Su cortinilla, la de los
   abdominales de Toques hasta que el usuario dé la suya. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
   A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
   **Los rápidos del río** (el usuario, con su vídeo: «sigue siendo muy aburrido y sin sentido»; elegida la propuesta A): los
-  abdominales se juegan **bajando un río del bosque en una balsa**. Las orillas, con su bosque (árboles, arbustos, rocas,
-  hierba y flores del kit de naturaleza), pasan a tu lado; el agua corre bajo ti y la balsa (un tramo de muelle de la isla)
-  cabecea con cada palada. Sin la arena, sus compuertas ni la pista de luz. Los retos, con piezas de los kits:
+  abdominales se juegan **bajando un río del bosque en una balsa**. Las orillas, **irregulares como las de un río de verdad**
+  (pedido del usuario: nada de líneas rectas; cada lado, la suya, con su ribazo de barro), con su bosque (árboles, arbustos,
+  rocas, hierba y flores del kit de naturaleza) siguiéndolas, pasan a tu lado. **La balsa, de troncos atados** (los postes
+  del muelle, juntos, con dos travesaños debajo), **quieta y firme bajo ti** (el usuario: la de antes «se hunde y
+  desaparece»): su cara de arriba, a ras del suelo de la sala, medio hundida en el agua. **Cada abdominal, una palada que se
+  nota** (pedido del usuario): el río corre más deprisa un momento, la balsa cabecea, salpica a los lados y la espuma
+  alrededor crece. **El agua, realista** (pedido del usuario: «tremendamente pixelado y la ondulación es muy artificial»):
+  ondas que corren con la corriente, estiradas a lo largo del río y en tres capas que se cruzan (sin cuadros ni parpadeos de
+  cerca ni de lejos), el reflejo del cielo y, rasante, de los árboles de las orillas, el brillo del sol, lo hondo verde y la
+  orilla más clara y terrosa, con espuma donde el agua lame la orilla y alrededor de la balsa y hebras de espuma que bajan
+  con la corriente; las cascadas, hebras de agua que caen a dos pasos, con los bordes deshechos y espuma al pie. Sin la arena, sus compuertas ni la pista de luz. Los retos, con piezas de los kits:
   - **la rama baja** (la viga), un tronco atravesado de orilla a orilla y apoyado en dos rocas: túmbate;
   - **el tronco que rueda** (la ola), flotando hacia ti: incorpórate;
   - **el paso entre rocas** (el oblicuo), unas peñas con un hueco a un lado: inclínate hacia él;
@@ -1087,12 +1104,13 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **El jefe al final de cada oleada**: no hay modelo de gólem, así que es un monstruito del catálogo, grande, al fondo de
     la pista (el cíclope, el yeti o el demonio verde, por oleadas). Lanza por turnos una piedra **alta** (túmbate), una
     **baja que rueda** (incorpórate) y una **a un lado de la cara** (aparta la cabeza al otro lado: un oblicuo). Tras tres,
-    se marea y **un abdominal explosivo** (de tumbado a sentado en menos de 0,8 s) le da. Dos golpes, o tres en la última
+    se marea y **un abdominal explosivo** (subir entero en menos de 1,7 s, más o menos) le da, con un rayo desde tu mano. Dos golpes, o tres en la última
     oleada, y está derrotado. Si no le das mareado, se recupera; tras dos veces, vale cualquier abdominal. Si te da, una vida
     y la racha.
-  - **Los bichos**: dos o tres abejas o murciélagos se plantan sobre tus piernas; **cada abdominal rápido carga un rayo en
-    cada mano**, que se lanza con una sacudida hacia ellos, como en Combate (con su diana). Si no los derribas a tiempo,
-    muerden: el primero quita una vida y la racha.
+  - **Los bichos**: dos o tres abejas o murciélagos se plantan sobre tus piernas; **cada abdominal explosivo lanza solo un
+    rayo desde cada mano** (uno a cada bicho; el de Combate, con su fogonazo), sin sacudida (el usuario: «el abdominal
+    explosivo nunca hace que salgan rayos»; tumbado, la sacudida no salía); uno lento avisa «¡Más deprisa! El explosivo
+    dispara». Si no los derribas a tiempo, muerden: el primero quita una vida y la racha.
   - **La serpiente de orbes**: una fila de ocho perlas doradas que sube, baja y va de lado a lado; se cogen con la cabeza al
     pasar. Todas, perfecta; seis o más, vale; menos, se rompe la racha (sin quitar vida).
   - **Los meteoritos**: caen desde delante y arriba hacia donde tienes la cara, con su **sombra en el suelo** donde van a dar
@@ -1101,7 +1119,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **El escudo**: tres bolas de plasma seguidas hacia la cara; se paran **aguantando medio tumbado con los brazos arriba,
     delante de la cara**, y entonces sale un escudo hexagonal de luz entre las manos. Si las gafas no ven las manos, solo
     cuenta la altura.
-  - **El remo en barca**: vas en una balsa (un tramo de muelle de la isla pirata) por un río que corre bajo ti. Cada
+  - **El remo en barca**: vas en una balsa de troncos por un río que corre bajo ti. Cada
     abdominal es una palada, con chapoteo y vibración, que te lleva más deprisa, así que todo llega antes (hasta un 25 % más,
     y la rápida empuja más). Sin remar, la corriente te lleva despacio (un 15 % menos).
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos

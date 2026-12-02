@@ -16,6 +16,8 @@
  */
 import { AdditiveBlending, AnimationMixer, AssetManager, CircleGeometry, DataTexture, DoubleSide, Group, LinearFilter, LoopOnce, LoopRepeat, Mesh, MeshBasicMaterial, RGBAFormat, SphereGeometry, Sprite, SpriteMaterial, UnsignedByteType, Vector3, type AnimationAction, type Object3D, type SkinnedMesh } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
+import { Bolts } from '../../combat/bolt.js';
+import { boltColor } from '../../combat/fx.js';
 import { FOE_DEF } from '../../combat/foes.js';
 import { HOOKS } from '../../core/state.js';
 import type { LockTarget } from '../../combat/lockline.js';
@@ -102,6 +104,8 @@ export class AbsPlusLook {
   private readonly v = new Vector3();
   private readonly w = new Vector3();
   private shadeTex!: DataTexture;
+  /** Los rayos del abdominal explosivo (a los bichos y al jefe mareado). */
+  private readonly bolts = new Bolts({ sparks: (p, n, hex) => HOOKS.sparks(p, n, hex), zap: (p) => SND.zap(p) }, 4);
 
   /** Lo de siempre (sin modelos): perlas, meteoritos, plasma y el escudo. */
   build(): void {
@@ -144,6 +148,7 @@ export class AbsPlusLook {
     this.root.add(this.shieldDisc);
     this.bossFx = new Missile({ kind: 'meteor', size: 0.17 });
     this.root.add(this.bossFx.group);
+    this.root.add(this.bolts.group);
     warmKeep(new Mesh(pg, pm));
   }
 
@@ -531,8 +536,20 @@ export class AbsPlusLook {
     if (this.shieldDisc) this.shieldDisc.visible = false;
   }
 
-  /** Cada fotograma: las bolas (lo que sueltan al volar). */
-  tick(dt: number): void {
+  /** Un rayo de `from` a `to` (el abdominal explosivo; el de Combate, con su fogonazo). */
+  zap(from: Vector3, to: Vector3): void {
+    this.bolts.start(from, to, 1, boltColor(false, 1), 1 + from.distanceTo(to) / 6);
+  }
+
+  /** Dónde está el jefe (su pecho), para el rayo. */
+  bossAt(out: Vector3): Vector3 {
+    const B = this.bossOf(this.bossK);
+    return B ? out.copy(B.g.position).setY(B.g.position.y + BOSSES[this.bossK].h * 0.6) : out.set(0, 1.5, -ABOSS.dist);
+  }
+
+  /** Cada fotograma: las bolas (lo que sueltan al volar) y los rayos. */
+  tick(dt: number, eye: Vector3): void {
+    this.bolts.update(dt, eye);
     for (const s of this.meteors) s.fx.update(dt);
     for (const P of this.plasma) P.fx.update(dt);
   }

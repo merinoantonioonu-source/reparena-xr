@@ -31,7 +31,7 @@ export const ABS_KINDS: AbsKind[] = ['beam', 'wave', 'tilt', 'tunnel', 'reach', 
 export const ABS = {
   /** La viga, a esta altura (por encima, a medias, te da) y la ola, hasta esta (por debajo, te da). */
   beamF: 0.42,
-  waveF: 0.42,
+  waveF: 0.36, // (el tronco que rueda, algo más bajo: pedido del usuario, «está demasiado alto»)
   /** Lo que se perdona por encima y por debajo de los ojos (m: la cara). */
   face: 0.05,
   /** El oblicuo: la reja de Arcos con un hueco a un lado (pedido del usuario: el inclinado con la ola «es muy confuso…
@@ -78,7 +78,7 @@ export class AbsBody {
   /** Al calibrar, tumbado: tu altura y, si se sabe, lo que subes al sentarte (m). */
   reset(lie: number, rise = 0.55): void {
     this.lie = lie;
-    this.sit = lie + clamp(rise, 0.35, 0.9);
+    this.sit = lie + clamp(rise, 0.2, 0.9); // (desde 20 cm: quien sube poco, con lo suyo)
     this.sitZ = -0.4;
     this.lastY = NaN;
     this.stillT = 0;

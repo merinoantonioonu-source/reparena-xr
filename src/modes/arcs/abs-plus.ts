@@ -7,15 +7,16 @@
  *    cambia de color, tramo a tramo; con música, todo sale a compás (como los arcos).
  * 2. **El jefe al final de cada oleada** (`AbsBoss`): lanza por turnos una piedra alta (túmbate), una baja que rueda (incorpórate)
  *    y una a un lado de la cara (apártate al otro: un oblicuo); tras tres, se marea y **un abdominal explosivo** le da.
- * 3. **Los bichos** (`AbsBugs`): se plantan sobre tus piernas; **cada abdominal rápido carga un rayo en cada mano**, que se
- *    lanza con una sacudida hacia ellos (como en Combate). Si no los derribas a tiempo, muerden.
+ * 3. **Los bichos** (`AbsBugs`): se plantan sobre tus piernas; **cada abdominal explosivo lanza solo un rayo desde cada
+ *    mano** (ArcsSystem). Si no los derribas a tiempo, muerden.
  * 4. **La serpiente de orbes** (`AbsSnake`): una fila de perlas que sube, baja y va de lado a lado; se sigue con la cabeza.
  * 5. **Los meteoritos** (`AbsMeteor`): caen hacia tu cara, con su sombra donde van a dar; se esquivan rodando la cabeza a un lado.
  * 6. **El escudo** (`AbsShield`): tres bolas de plasma seguidas hacia la cara; se paran medio tumbado y con los brazos arriba.
  * 7. **El remo** (`AbsRow`): cada abdominal es una palada que te lleva río abajo (más deprisa, llega todo antes); sin remar, la
  *    corriente te lleva despacio.
  *
- * Los abdominales los cuenta `SitUps` (de tumbado a sentado; rápido, en menos de 0,8 s).
+ * Los abdominales los cuenta `SitUps` (de tumbado a sentado; rápido, el tramo del medio en menos de 0,6 s). Lo que subes al incorporarte lo
+ * mide antes de empezar `SitCal` (el asistente: «incorpórate del todo y aguanta», dos veces).
  */
 import { ABS, type AbsBody, type AbsHands, type AbsOutcome } from './abs.js';
 import type { ArcsEnv } from './env.js';
@@ -24,11 +25,13 @@ const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? 
 
 /** Los números. */
 export const ABSX = {
-  /** Un abdominal: de menos de `downF` (tumbado) a más de `upF` (incorporado; fracción de lo que subes); rápido, en menos de
-   * `fastT` s. */
-  upF: 0.7,
+  /** Un abdominal: de menos de `downF` (tumbado) a más de `upF` (incorporado; fracción de lo que subes, la medida por
+   * `SitCal`: el usuario, «el explosivo nunca hace que salgan rayos»; con lo que subes supuesto, quien sube menos no llegaba
+   * nunca arriba); rápido (el explosivo), si de una a otra tarda menos de `fastT` s (subir entero en menos de 1,7 s, más o
+   * menos). */
+  upF: 0.65,
   downF: 0.3,
-  fastT: 0.8,
+  fastT: 0.6,
   /** La racha: cada `tierReps` seguidos, un tramo más (hasta `tiers`); cada tramo, `tierGap` menos de hueco y `tierSpeed` más
    * de velocidad. */
   tierReps: 5,
@@ -98,6 +101,80 @@ export class SitUps {
     this.low = true;
     this.n = 0;
     this.lowT = this.clock;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- lo que subes, medido
+
+/** Los números del asistente: lo que hay que subir como poco para que cuente (m), lo quieto que hay que estar arriba (m/s) y
+ * cuánto (s), las veces, y lo que espera como mucho (s; luego, con lo que tenga o lo de la última vez). */
+export const SITCAL = { min: 0.15, still: 0.12, hold: 0.45, reps: 2, max: 40 } as const;
+
+/**
+ * El asistente de los abdominales (pedido del usuario: «el tronco que me obliga a incorporarme está demasiado alto… la app
+ * tendría que calibrar mi altura antes de empezar para saber la altura máxima que puedo alcanzar en el abdominal y dónde está
+ * mi cabeza al tumbarme»): tumbado ya está medido (la calibración de la partida); pide incorporarte del todo y aguantar, dos
+ * veces, y se queda con lo más alto de cada vez (la media). `st`: 'up' (incorpórate), 'down' (túmbate), 'done'.
+ */
+export class SitCal {
+  st: 'up' | 'down' | 'done' = 'up';
+  /** Las veces medidas y lo que subes (m; NaN si no se ha medido nada). */
+  n = 0;
+  rise = NaN;
+  /** El fotograma en que cambia de paso (para avisar). */
+  changed = true;
+  private lie = 0.15;
+  private top = -Infinity;
+  private sum = 0;
+  private t = 0;
+  private stillT = 0;
+  private lastY = NaN;
+
+  begin(lie: number): void {
+    this.lie = lie;
+    this.st = 'up';
+    this.n = 0;
+    this.rise = NaN;
+    this.sum = this.t = this.stillT = 0;
+    this.top = -Infinity;
+    this.lastY = NaN;
+    this.changed = true;
+  }
+
+  /** Un fotograma con la altura de la cabeza (m). */
+  step(dt: number, y: number): void {
+    this.changed = false;
+    if (this.st === 'done') return;
+    this.t += dt;
+    const v = Number.isNaN(this.lastY) || dt <= 0 ? 0 : Math.abs(y - this.lastY) / dt;
+    this.lastY = y;
+    this.stillT = v < SITCAL.still ? this.stillT + dt : 0;
+    if (this.st === 'up') {
+      if (y > this.top) this.top = y;
+      // (arriba y quieto un momento: esa es lo más alto que llegas)
+      if (y - this.lie > SITCAL.min && this.stillT > SITCAL.hold && y > this.top - 0.04) {
+        this.n++;
+        this.sum += this.top - this.lie;
+        this.rise = this.sum / this.n;
+        this.go(this.n >= SITCAL.reps ? 'done' : 'down');
+      }
+    } else if (y - this.lie < Math.max(0.06, this.rise * 0.25)) {
+      // (tumbado otra vez: la siguiente)
+      this.top = -Infinity;
+      this.go('up');
+    }
+    if (this.t > SITCAL.max && !this.over) this.go('done');
+  }
+
+  /** ¿Ya ha acabado? */
+  get over(): boolean {
+    return this.st === 'done';
+  }
+
+  private go(st: 'up' | 'down' | 'done'): void {
+    this.st = st;
+    this.stillT = 0;
+    this.changed = true;
   }
 }
 
@@ -387,7 +464,7 @@ export interface Bug {
 }
 
 /** Dos o tres bichos que se plantan sobre tus piernas (uno a cada lado y, si son tres, en el centro): cada abdominal rápido
- * carga un rayo y, con una sacudida, va al que apuntas. Si no los derribas, muerden uno tras otro (el primero quita una vida y
+ * lanza un rayo desde cada mano. Si no los derribas, muerden uno tras otro (el primero quita una vida y
  * la racha; los demás, solo se van). Todos derribados, una repetición. */
 export class AbsBugs implements AbsChallenge {
   readonly kind = 'bugs' as const;

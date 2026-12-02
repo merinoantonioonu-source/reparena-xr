@@ -2,7 +2,8 @@
 // meteoritos, el escudo y el remo, cada uno con la cabeza (y las manos) donde hay que llevarlas y donde no.
 import { describe, expect, it } from 'vitest';
 import { AbsBody, buildAbsWave, type AbsHands, type AbsOutcome } from '../../src/modes/arcs/abs';
-import { ABOSS, ABSX, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitUps, type AbsChallenge } from '../../src/modes/arcs/abs-plus';
+import { ABOSS, ABSX, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SITCAL, SitCal, SitUps, type AbsChallenge } from '../../src/modes/arcs/abs-plus';
+import { BANK_MAX, BANK_MIN, bankX, RIVER } from '../../src/modes/arcs/river-bank';
 import type { ArcsEnv } from '../../src/modes/arcs/env';
 
 const DT = 1 / 72;
@@ -27,7 +28,7 @@ function run(c: AbsChallenge, E: ArcsEnv, at: (t: number, E: ArcsEnv, H: AbsHand
 }
 
 describe('abdominales: contados', () => {
-  it('de tumbado a sentado, uno; rápido si tarda menos de 0,8 s; quedarse arriba no cuenta otro', () => {
+  it('de tumbado a sentado, uno; rápido si sube entero en menos de 1,7 s; quedarse arriba no cuenta otro', () => {
     const S = new SitUps();
     let n = 0, fast = 0;
     const go = (secs: number, f0: number, f1: number): void => {
@@ -43,6 +44,62 @@ describe('abdominales: contados', () => {
     go(2, 0, 1); // (lento)
     expect(n).toBe(2);
     expect(fast).toBe(1);
+  });
+});
+
+describe('abdominales: el asistente de lo que subes', () => {
+  /** Sube de tumbado (0,15) a `top` en 0,8 s, aguanta `hold` s y vuelve a tumbarse. */
+  const situp = (C: SitCal, top: number, hold: number): void => {
+    for (let t = 0; t < 0.8; t += DT) C.step(DT, 0.15 + (top - 0.15) * (t / 0.8));
+    for (let t = 0; t < hold; t += DT) C.step(DT, top);
+    for (let t = 0; t < 0.8; t += DT) C.step(DT, top - (top - 0.15) * (t / 0.8));
+    for (let t = 0; t < 0.5; t += DT) C.step(DT, 0.15);
+  };
+  it('incorporarse del todo y aguantar, dos veces: lo que subes es la media de lo más alto', () => {
+    const C = new SitCal();
+    C.begin(0.15);
+    situp(C, 0.5, 1);
+    expect(C.n).toBe(1);
+    expect(C.st).toBe('up');
+    situp(C, 0.56, 1);
+    expect(C.st).toBe('done');
+    expect(C.rise).toBeCloseTo(0.38, 2);
+  });
+  it('un amago (subir poco o sin aguantar) no cuenta; si no se hace, acaba solo sin medida', () => {
+    const C = new SitCal();
+    C.begin(0.15);
+    situp(C, 0.25, 1); // (10 cm: un amago)
+    situp(C, 0.6, 0.2); // (sin aguantar arriba)
+    expect(C.n).toBe(0);
+    for (let t = 0; t < SITCAL.max + 1; t += DT) C.step(DT, 0.15);
+    expect(C.st).toBe('done');
+    expect(Number.isNaN(C.rise)).toBe(true);
+  });
+  it('con lo medido, el tronco de la ola queda a tu alcance (subiendo poco, 25 cm)', () => {
+    const B = new AbsBody();
+    B.reset(0.15, 0.25);
+    expect(B.sit).toBeCloseTo(0.4, 5);
+  });
+});
+
+describe('abdominales: el río y sus orillas', () => {
+  it('las orillas, irregulares, cada lado la suya y sin costuras al repetirse el trozo', () => {
+    let lo = 9, hi = 0, diff = 0;
+    for (let z = 0; z < RIVER.tile; z += 0.5) {
+      for (const sd of [-1, 1]) {
+        const x = bankX(z, sd);
+        lo = Math.min(lo, x);
+        hi = Math.max(hi, x);
+        expect(bankX(z + RIVER.tile, sd)).toBeCloseTo(x, 6);
+        expect(bankX(z - 2 * RIVER.tile, sd)).toBeCloseTo(x, 6);
+      }
+      diff = Math.max(diff, Math.abs(bankX(z, 1) - bankX(z, -1)));
+    }
+    expect(hi - lo).toBeGreaterThan(1.5); // (nada de líneas rectas)
+    expect(diff).toBeGreaterThan(0.5); // (no son un espejo)
+    expect(lo).toBeGreaterThanOrEqual(BANK_MIN - 1e-9);
+    expect(hi).toBeLessThanOrEqual(BANK_MAX + 1e-9);
+    expect(BANK_MIN).toBeGreaterThan(2.5); // (siempre cabe la balsa con agua a los lados)
   });
 });
 
@@ -159,7 +216,7 @@ describe('abdominales: el jefe del final de la oleada', () => {
   it('si no te apartas, te da (y dice cómo); si no le das mareado, se recupera y, tras dos, vale cualquier abdominal', () => {
     const B = body(), J = new AbsBoss(rnd), says: string[] = [];
     J.start(1);
-    const E = { x: 0, y: B.y(0.5), strike: false, rep: false, playing: true };
+    const E = { x: 0, y: B.y(0.4), strike: false, rep: false, playing: true }; // (a media altura: ni por debajo de la alta ni por encima de la baja)
     let recov = 0;
     for (let t = 0; t < 120 && J.on; t += DT) {
       E.rep = recov >= 2 && J.st === 'dizzy';
