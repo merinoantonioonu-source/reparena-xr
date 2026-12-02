@@ -105,6 +105,12 @@ export class Sea {
    * que se desplaza en una bifurcación) y el color de la niebla y su densidad. En el atardecer (`dusk`), el cielo reflejado es
    * naranja.
    */
+  /** Tiñe lo hondo del agua (el río de los abdominales, del color del tramo de la racha; mezclado con el de siempre). */
+  tint(hex: number): void {
+    (this.mat.uniforms.uDeep.value as Color).setHex(0x0d4a5a).lerp(this.tmpC.setHex(hex), 0.35);
+  }
+  private readonly tmpC = new Color();
+
   update(on: boolean, t: number, x: number, z: number, th: number, du: number, fog: number, dens: number, dusk: number): void {
     this.mesh.visible = on;
     if (!on) return;

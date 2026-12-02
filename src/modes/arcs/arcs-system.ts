@@ -12,7 +12,7 @@ import type { Material, Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { haptic } from '../../input/hand-system.js';
 import { dv, nWaves, store } from '../../core/settings.js';
-import { GAME, HOOKS } from '../../core/state.js';
+import { GAME, HOOKS, RIVERVIEW } from '../../core/state.js';
 import { num, on, settings, str } from '../../core/values.js';
 import { hands, head } from '../../input/hand-model.js';
 import { createArcTrack, type ArcTrackParts } from '../../scene-assets/arc-track.scene-asset.js';
@@ -24,8 +24,9 @@ import { HEAD_TOP, type ArcsEnv } from './env.js';
 import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './obstacles.js';
 import { BladeCore, bladeMix, type BladeKind } from './blades.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
-import { ABOSS_SAY, ABS_TINT, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
+import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
 import { AbsPlusLook, type AbsBugTarget } from './abs-plus-look.js';
+import { RiverScene } from './river-look.js';
 import { throwCharge } from '../../input/throw.js';
 import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
@@ -86,7 +87,15 @@ interface AbsEntry {
   blades?: BladeLook[];
   orb?: OrbParts;
   zapT: number;
+  /** En el río (river-look.ts): sus piezas son de los kits (compartidas: no se tiran), los troncos que ruedan y la fruta. */
+  river?: boolean;
+  rolls?: Group[];
+  fruit?: Group;
 }
+/** Las frutas que saltan del agua en cada toque (no hay modelo de pez: se cambió el elemento). */
+const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.3], grab: ['Pineapple', 0.3], twist: ['Grapes', 0.26] };
+/** Lo que se ve del entorno de siempre y se aparta en el río (la arena y sus compuertas). */
+const RIVER_HIDE = ['player-pad', 'gate-left', 'gate-center', 'gate-right'];
 /** Lo que subes al sentarte (m), medido en la última partida de abdominales (para empezar ya con lo tuyo). */
 const ABS_RISE = 'reparenaxr-absrise';
 
@@ -130,6 +139,10 @@ export class ArcsSystem extends createSystem({}) {
   private tier = 0;
   private flowK = 1;
   private stroke = 0;
+  /** Los rápidos del río (river-look.ts: elegida por el usuario la propuesta A) y lo que se aparta mientras se ve. */
+  private readonly river = new RiverScene();
+  private riverHidden: Object3D[] = [];
+  private bigFall: Group | null = null;
   /** Lo que lleva esperando el orbe que toca a que haya hueco (s) y lo que mira dónde va cada cosa (reutilizado). */
   private orbWait = 0;
   private readonly hz: { z: number; speed: number }[] = [];
@@ -196,13 +209,15 @@ export class ArcsSystem extends createSystem({}) {
     // lo nuevo de los abdominales (sus piezas, hechas ya; los bichos y el jefe, al cargar sus modelos)
     this.xlook.build();
     this.world.createTransformEntity(this.xlook.root);
+    this.world.createTransformEntity(this.river.root);
     // (el orbe, compilado en el menú: su primer brillo no da un tirón en plena ronda)
     warmKeep(createOrb().grp);
   }
 
   // RepArena: arxDeco (sin la tormenta del cielo): la pista y las farolas corren hacia ti; del color de la racha (rojo en la fiebre)
   private stepTrack(dt: number, play: boolean): void {
-    const T = this.track, live = this.on && GAME.phase === 'playing' && (on('arcMove') || this.rowOn);
+    // (en el río, sin pista: sus arcos de luz no pintaban nada entre las orillas)
+    const T = this.track, live = this.on && GAME.phase === 'playing' && on('arcMove') && !this.absOn;
     T.grp.visible = live;
     if (!live) return;
     // (con abdominales, cada tramo de la racha, su color: abs-plus.ts)
@@ -318,6 +333,7 @@ export class ArcsSystem extends createSystem({}) {
     for (const e of this.abs) this.freeAbs(e);
     this.xs.length = 0;
     this.xlook.clear();
+    this.dropBigFall();
     this.boss.stop();
     this.bossDone = true;
     this.sit.reset();
@@ -335,6 +351,7 @@ export class ArcsSystem extends createSystem({}) {
   update(dt: number): void {
     fieldTick(this.clock);
     this.clock += dt;
+    this.stepRiver(dt);
     const live = GAME.phase === 'playing';
     if (!this.on) {
       if (this.arcs.length || this.obstacles.length || this.orbs.length || this.blades.length || this.abs.length) this.clear();
@@ -383,7 +400,6 @@ export class ArcsSystem extends createSystem({}) {
       if (!this.xs.some((c) => c.kind === 'shield' && !c.judged)) this.xlook.hideShield();
       this.stepBoss(dt, play);
       this.xlook.tick(dt);
-      this.xlook.stepRow(this.rowOn, arxSpeed(this.env, this.arx) * this.flowK, dt, this.clock, head.p, this.stroke);
     }
     // los arcos y los obstáculos
     for (const e of this.arcs) this.stepArc(e, dt, judging);
@@ -585,7 +601,21 @@ export class ArcsSystem extends createSystem({}) {
       grp.add(p.grp);
       e.arcs.push(p);
     };
-    if (spec.kind === 'beam') arc(core.barY, false);
+    if (this.river.ready) {
+      // en el río, con sus piezas: la rama baja, el tronco que rueda, el paso entre rocas, la cascada y las frutas que saltan
+      const Rv = this.river;
+      e.river = true;
+      if (spec.kind === 'beam') Rv.branch(core.barY, grp);
+      else if (spec.kind === 'wave') e.rolls = [Rv.log(core.lowY, grp)];
+      else if (spec.kind === 'tilt') Rv.rocks(core.gapAt, ABS.gapW, core.lowY, grp);
+      else if (spec.kind === 'tunnel') e.rolls = Rv.fall(core.barY, core.lowY, core.len, grp);
+      else {
+        const [name, size] = RIVER_FRUIT[spec.kind] ?? RIVER_FRUIT.reach, f = new Group();
+        Rv.fruit(name, size, f);
+        grp.add(f);
+        e.fruit = f;
+      }
+    } else if (spec.kind === 'beam') arc(core.barY, false);
     else if (spec.kind === 'wave') arc(core.lowY, true);
     else if (spec.kind === 'tilt') {
       // el oblicuo: la reja de Arcos con su hueco a un lado (con su canto verde) y, abajo, una base de reja hasta media altura
@@ -645,6 +675,23 @@ export class ArcsSystem extends createSystem({}) {
     this.root.add(grp);
     this.abs.push(e);
     this.nextAbs(spec);
+  }
+
+  /** Los rápidos del río: se ven jugando a los abdominales (la arena y sus compuertas se apartan, y el entorno de siempre). */
+  private stepRiver(dt: number): void {
+    const want = this.on && this.absOn && GAME.phase === 'playing' && this.river.build();
+    if (want !== RIVERVIEW.on) {
+      RIVERVIEW.on = want;
+      if (want) {
+        this.riverHidden = RIVER_HIDE.map((id) => this.world.getSceneEntity(id)?.object3D).filter((o): o is Object3D => !!o && o.visible);
+        for (const o of this.riverHidden) o.visible = false;
+      } else {
+        for (const o of this.riverHidden) o.visible = true;
+        this.riverHidden = [];
+      }
+    }
+    const v = GAME.paused ? 0 : arxSpeed(this.env, this.arx) * this.flowK * (GAME.between ? 0.4 : 1);
+    this.river.update(want, v, dt, this.clock, head.p, ABS_TINT[this.tier], this.stroke);
   }
 
   /** Lo que falta para el siguiente: su hueco (con la racha, menos). */
@@ -773,7 +820,23 @@ export class ArcsSystem extends createSystem({}) {
           break;
       }
     }
-    this.xlook.stepBoss(J, dt, head.p, this.absBody);
+    // en el río, el jefe se planta en una roca al pie de una gran cascada
+    const riverBoss = this.river.ready && RIVERVIEW.on && J.st !== 'off' && !(J.st === 'down' && J.t > 3);
+    if (riverBoss && !this.bigFall) {
+      this.bigFall = new Group();
+      this.river.bigFall(head.p.z - ABOSS.dist, 0.35, this.bigFall);
+      this.root.add(this.bigFall);
+    } else if (!riverBoss && this.bigFall) this.dropBigFall();
+    this.xlook.stepBoss(J, dt, head.p, this.absBody, this.bigFall ? 0.35 : 0);
+  }
+  private dropBigFall(): void {
+    if (!this.bigFall) return;
+    this.root.remove(this.bigFall);
+    this.bigFall.traverse((o) => {
+      const m = o as Mesh;
+      if (m.isMesh && m.material === this.river.fallMat) m.geometry.dispose();
+    });
+    this.bigFall = null;
   }
 
   // las manos para los toques (la punta del índice si se ve; si no, la muñeca; la calculada al perderla, no)
@@ -791,7 +854,21 @@ export class ArcsSystem extends createSystem({}) {
   private stepAbs(e: AbsEntry, dt: number, judging: boolean): void {
     const c = e.core, t = this.clock, out = c.update(dt, this.env, this.absBody, this.absHands, judging);
     e.grp.position.z = c.z;
-    if (e.orb) {
+    if (e.river) {
+      // (los troncos ruedan hacia ti; la fruta salta del agua, se queda a tu alcance meciéndose y, cogida, se va)
+      if (e.rolls) for (const R of e.rolls) R.rotation.x += (dt * c.speed) / Math.max(0.1, R.userData.r as number);
+      if (e.fruit) {
+        const up = Math.min(1, c.t / 0.6), f = c.judged ? Math.max(0, 1 - c.waitT / 0.5) : 1;
+        const y = -0.15 + (c.at.y + 0.15) * (1 - (1 - up) * (1 - up)) + Math.sin(c.t * Math.PI / 0.6) * 0.25 * (1 - up) + 0.03 * Math.sin(t * 3);
+        e.fruit.position.set(c.at.x, y, 0);
+        e.fruit.rotation.y = t * 1.2;
+        e.fruit.scale.setScalar(Math.max(0.01, f));
+        if (c.t - dt <= 0) {
+          HOOKS.sparks(this.tmp.set(c.at.x, -0.1, c.z), 14, 0xbfe8ff);
+          SND.splash(this.tmp);
+        }
+      }
+    } else if (e.orb) {
       const P = e.orb, f = c.judged ? Math.max(0, 1 - c.waitT / 0.5) : Math.min(1, c.t / 0.4);
       P.grp.position.set(c.at.x, c.at.y, 0);
       P.grp.scale.setScalar(0.7 * f * (1 + 0.12 * Math.sin(t * 6))); // (a un brazo de la cara: más pequeño que el de Arcos)
@@ -814,7 +891,7 @@ export class ArcsSystem extends createSystem({}) {
       if (e.blades) for (const L of e.blades) L.spin.rotation.y += dt * 13 * (L.grp.position.x >= 0 ? 1 : -1);
     }
     if (c.beep) SND.beep(c.beep);
-    if (out) this.absOutcome(out, !!e.orb);
+    if (out) this.absOutcome(out, !!e.orb || !!e.fruit);
   }
 
   private absOutcome(o: AbsOutcome, touch: boolean): void {
@@ -837,6 +914,14 @@ export class ArcsSystem extends createSystem({}) {
 
   private freeAbs(e: AbsEntry): void {
     this.root.remove(e.grp);
+    if (e.river) {
+      // (las piezas del río son de los kits: compartidas, no se tiran; solo las cortinas de agua, hechas para este reto)
+      e.grp.traverse((o) => {
+        const m = o as Mesh;
+        if (m.isMesh && m.material === this.river.fallMat) m.geometry.dispose();
+      });
+      return;
+    }
     if (e.orb) e.orb.grp.remove(e.orb.gem); // (la talla de la gema es compartida: no se tira)
     if (e.blades) for (const L of e.blades) L.grp.parent?.remove(L.grp); // (las hojas y su estela son compartidas: no se tiran)
     this.disposeTree(e.grp);
