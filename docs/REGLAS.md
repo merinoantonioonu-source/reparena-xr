@@ -271,7 +271,9 @@ No las cambies sin preguntarle.
     movimientos y que el usuario, al hacer cada movimiento, diga si está bien o no… tras hacer todos los movimientos, hará
     un vuelo de prueba»; sustituye al de «Demasiado · Bien · Poco»): en el vuelo en plancha (sobre el recorrido y sobre el
     mapa), **en el vuelo de pie** (pedido del usuario: «quiero que el asistente también aparezca en vuelo de sentadillas») y
-    en el parapente. Sale **la primera vez y cuando quieras** (elegido por el usuario): «Vuelo: asistente en la próxima
+    en el parapente. Sale **la primera vez y cuando quieras** (elegido por el usuario; **en cada vuelo, el suyo**, y **hasta que
+    se acaba y se guarda una vez**: el usuario, «¿por qué no sale el asistente en parapente?… debería salir al menos una
+    vez»; antes contaba como visto en cuanto empezaba y, si se cortaba, no volvía a salir): «Vuelo: asistente en la próxima
     partida» o, desde la pausa y la tira de la muñeca, **«Calibrar los mandos»** (sobre el recorrido, en el próximo cofre;
     sobre el mapa y en el parapente, ya). Paso a paso, te pide un movimiento (las veces que haga falta, contadas), lo mide y
     te dice lo que ha entendido («Explosivas a 0,62 m/s; normales, hasta 0,31 · la subida brusca, desde 0,44»), y contestas

@@ -21,7 +21,7 @@ import { eqAxes, type EqPose } from './equip.js';
 import { BurstJudge, DropWatch, gazeDeg, PARA, ParaPilot, THERMAL, Thermals, type ParaIn } from './para.js';
 import { num, on as isOn } from '../../core/values.js';
 import { ParaLook } from './para-look.js';
-import { calRows, loadCal, MoveCal, saveCal, seenCal, type CalEv, type ParaCal } from '../../core/move-cal.js';
+import { calDone, calRows, loadCal, MoveCal, saveCal, type CalEv, type ParaCal } from '../../core/move-cal.js';
 import { paraMoves, type ParaSig } from './para-cal.js';
 import { echo, ECHO_COL, EchoTrack } from '../../core/ctrl-echo.js';
 import { loopSound, type SoundLoop } from '../../audio/sound.js';
@@ -127,12 +127,12 @@ export class ParaFlight {
     this.gaze = this.gazeT = 0;
     this.toldDive = this.toldBrake = 0;
     MAPPILOT.gaze = -1;
-    // (lo medido con el asistente; la primera vez, sale solo al colgarte)
+    // (lo medido con el asistente; hasta que se acabe y se guarde una vez, sale solo al colgarte)
     const d = loadCal();
     this.calSaved = { ...d.para };
     this.applyCal(this.calSaved);
     this.cal.stop();
-    this.calWant = want && !d.seen?.para;
+    this.calWant = want && !calDone(d, 'para');
   }
 
   /** Lo medido, en el vuelo: el remo explosivo, el viraje, el freno y el picado. */
@@ -150,7 +150,6 @@ export class ParaFlight {
     if (!C.active) {
       if (!this.calWant || !playing) return false;
       this.calWant = false;
-      seenCal('para');
       this.calD = { ...this.calSaved };
       C.begin(paraMoves(this.calD, this.sky));
       HOOKS.say('Calibrar los mandos', '#3cf0c6', 2, false);

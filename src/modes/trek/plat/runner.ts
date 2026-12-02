@@ -49,7 +49,7 @@ import { buildGrade, gradeH, gradeK, gradeSlope, type Grade } from './grade.js';
 import { BodyMoves, WAVE_BACK, LUNGE_FWD, LUNGE_SIDE_K, moveCfg, PRONE_FWD, PRONE_SIDE_K, PRONE_SIDE_MIN, type MoveCfg } from './moves.js';
 import { boardSide, boardTilt, FLY, FlyBody, flyIn, flyModel, Glider, HandLine, HL, type FlyIn } from './fly.js';
 import { ECHO_COL, EchoTrack } from '../../../core/ctrl-echo.js';
-import { MOVE_CAL, MoveCal, type CalEv, type CalKey, type MoveCalData, type PlankCal, type StandCal } from '../../../core/move-cal.js';
+import { calDone, MOVE_CAL, MoveCal, type CalEv, type CalKey, type MoveCalData, type PlankCal, type StandCal } from '../../../core/move-cal.js';
 import { plankDraft, plankMoves, type PlankDraft, type PlankSig } from './plank-cal.js';
 import { standMoves, tuneStand, type StandSig } from '../map/stand-cal.js';
 import { GATE_BOUNCE, GATE_HELP, GATE_LO, GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
@@ -543,7 +543,7 @@ export class Runner {
     if (!kind) return;
     const C = kind === 'plank' ? this.coach : this.standCoach;
     if (!C.active) {
-      const want = this.coachWant || (this.calAuto && !this.calData().seen?.[kind]);
+      const want = this.coachWant || (this.calAuto && !calDone(this.calData(), kind));
       // (ya calibrado; al calibrar, el mundo se desliza 0,8 s para recolocarte: el asistente espera a que acabe y toma el centro
       // donde estás entonces)
       if (want && this.calibOk && this.time - this.calibAt > COACH_WAIT && (st === 'ready' || st === 'rest' || (this.mapMode && this.coachWant))) this.calBegin(kind);
@@ -633,9 +633,8 @@ export class Runner {
       this.standD = { ...this.standCal };
       this.standCoach.begin(standMoves(this.standD, this.lunge));
     }
-    // (ya visto: no vuelve a salir solo, aunque lo dejes a medias; «Vuelo: asistente en la próxima partida» se apaga al usarse)
-    const d = this.calData();
-    this.ev.push({ t: 'store', key: MOVE_CAL, val: { ...d, seen: { ...d.seen, [kind]: true } } });
+    // (cuenta como hecho al guardarlo, no al empezar: si se corta, vuelve a salir; «Vuelo: asistente en la próxima partida» se
+    // apaga al usarse)
     if (this.env.s('flyPractice') > 0) this.ev.push({ t: 'set', key: 'flyPractice', val: 0 });
     this.cheer('Calibrar los mandos', COL_ASK, 3);
     this.ev.push({ t: 'note', text: `asistente de calibración: empieza (${kind === 'plank' ? 'en plancha' : 'de pie'})` });
