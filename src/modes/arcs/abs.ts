@@ -59,8 +59,8 @@ export const ABS = {
   twistX: 0.34,
   twistY: 0.22,
   twistR: 0.22,
-  /** Lo que va de deprisa lo que llega (× la de los arcos: tumbado se reacciona más despacio). */
-  speedK: 0.8,
+  /** Lo que va de deprisa lo que llega (× la de los arcos; antes, 0,8: el usuario lo quería «todo un poco más deprisa»). */
+  speedK: 1,
   /** Dónde se paran el orbe y las dianas, y desde dónde se acercan (s antes). */
   settle: 0.9,
 } as const;

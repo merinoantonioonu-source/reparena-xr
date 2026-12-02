@@ -275,6 +275,31 @@ export class HangScene {
     this.forest.visible = on;
     for (const o of this.hidden) o.visible = !on;
   }
+  /**
+   * El bosque de noche sin la barra (el taichí de Flow; pedido del usuario: «el bosque de barra colgado, algo nemoroso que
+   * incite a la relajación»): solo el bosque, su cielo con luna y su niebla, con el suelo entero y centrado donde estás (`x`,
+   * `z`). Lo llama el sistema de Barras por FlowSystem (fuera de Barras, su `update` no corre y no lo apaga).
+   */
+  calm(on: boolean, t: number, x: number, z: number): void {
+    this.setForest(on);
+    this.pool.visible = this.vortex.visible = false;
+    if (!on) return;
+    this.forest.position.set(x, 0, z);
+    this.sky.uniforms.time.value = t % 600;
+    if (this.groundR > 0.03) {
+      this.groundR = 0;
+      this.ground.geometry.dispose();
+      this.ground.geometry = new RingGeometry(0.001, 60, 64, 1);
+      this.ground.position.x = this.ground.position.z = 0;
+    }
+    const sc = this.scene as unknown as { fog: FogExp2 | null };
+    if (sc.fog) {
+      // (algo menos cerrada que colgado: se ven más árboles, más hondo)
+      sc.fog.color.setHex(0x0a1411);
+      sc.fog.density = 0.045;
+    }
+  }
+
   /** Los objetos de la arena que se esconden de noche (los pone el sistema de Barras: compuertas, valle, nubes). */
   setArena(list: Object3D[]): void {
     this.hidden = list;
@@ -362,6 +387,7 @@ export class HangScene {
     const vortexOn = s.door && s.hang && s.pit === 'vortex', poolOn = s.door && !vortexOn;
     this.setForest(s.door && s.hang);
     if (this.forestOn) {
+      this.forest.position.set(0, 0, 0); // (el taichí lo pone donde estás: colgado, en su sitio de siempre)
       this.sky.uniforms.time.value = t % 600;
       const sc = this.scene as unknown as { fog: FogExp2 | null };
       if (sc.fog) {

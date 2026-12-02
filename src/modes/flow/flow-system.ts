@@ -9,7 +9,8 @@
  * El marco: tú donde calibraste, mirando a −Z (a donde miran las compuertas, que en Flow no están: llega todo de campo
  * abierto, como en Supernatural).
  */
-import { Group, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, VisibilityState, createSystem, type Object3D } from '@iwsdk/core';
+import { CanvasTexture, Group, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Sprite, SpriteMaterial, Vector3, VisibilityState, createSystem, type Object3D } from '@iwsdk/core';
+import { FD } from '../../ui/canvas-kit.js';
 import { SND } from '../../audio/sound.js';
 import { diagEvent } from '../../core/diag.js';
 import { rankIdx, store, waveReps } from '../../core/settings.js';
@@ -31,6 +32,7 @@ const SPAN_KEY = 'reparenaxr-taispan';
 /** El color tranquilo de los avisos del taichí. */
 const CALM = '#9fe8ff';
 import { RibbonLook } from './ribbon-look.js';
+import { BarsSystem } from '../bars/bars-system.js';
 
 /** Cuántas dianas de cada clase se preparan (las que pueden estar a la vez en el aire). */
 const POOL = 14, POOL_POWER = 3, POOL_TRI = 3;
@@ -38,6 +40,14 @@ const POOL = 14, POOL_POWER = 3, POOL_TRI = 3;
 const TRI_W = 2.4, TRI_H = 1.35, TRI_APEX = 0.75; // (más grande: pedido del usuario, «los triángulos son muy pequeños»)
 /** Las formas de triángulo, en el orden de sus montones: el de la sentadilla (la punta en el centro) y los de zancada. */
 const TRI_SHAPES = ['squat', 'lungeL', 'lungeR'] as const;
+/** La fuerza de cada golpe, dicha donde rompe (pedido del usuario: «si la app puede detectar la fuerza con la que se asesta el
+ * golpe… más puntos»): lo deprisa que iba la punta del bastón (m/s) desde la que se dice cada palabra, y su color. */
+const FORCE = [
+  { v: 0, text: 'Flojo', col: '#bfc8d6' },
+  { v: 1.6, text: 'Bien', col: '#7fd4ff' },
+  { v: 2.6, text: '¡Fuerte!', col: '#ffd166' },
+  { v: 3.8, text: '¡Brutal!', col: '#ff5a78' },
+] as const;
 
 export class FlowSystem extends createSystem({}) {
   private readonly root = new Group();
@@ -75,6 +85,12 @@ export class FlowSystem extends createSystem({}) {
   private readonly HL = { ok: false, u: 0, y: 0 };
   private readonly HR = { ok: false, u: 0, y: 0 };
   private told = { tri: 0, power: 0, low: 0, off: 0, dir: 0 };
+  /** Lo último que se dijo de un golpe que no rompe (s del reloj: se dice cada vez, pero no encima de lo anterior). */
+  private sayT = -9;
+  /** Las palabras de la fuerza de cada golpe (una textura por palabra, hechas una vez) y los letreros que suben y se apagan. */
+  private forceTex: CanvasTexture[] = [];
+  private readonly forceTags: { s: Sprite; t: number }[] = [];
+  private forceI = 0;
   /** El taichí: la medida de tus brazos antes de la primera oleada, los pasos que pide la oleada y la última figura dicha. */
   private readonly span = new SpanCal();
   private spanOn = false;
@@ -138,6 +154,30 @@ export class FlowSystem extends createSystem({}) {
       this.bats.push(B);
     }
     this.root.add(this.shards.mesh);
+    // las palabras de la fuerza (cada una, su dibujo; los letreros, reutilizados)
+    this.forceTex = FORCE.map((F) => {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 160;
+      const g = c.getContext('2d')!;
+      g.font = `900 96px ${FD}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 14;
+      g.strokeStyle = 'rgba(10,8,24,0.85)';
+      g.strokeText(F.text, 256, 84);
+      g.fillStyle = F.col;
+      g.fillText(F.text, 256, 84);
+      return new CanvasTexture(c);
+    });
+    for (let i = 0; i < 6; i++) {
+      const sp = new Sprite(new SpriteMaterial({ map: this.forceTex[0], transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+      sp.userData.noInk = true;
+      sp.renderOrder = 30;
+      sp.visible = false;
+      this.root.add(sp);
+      this.forceTags.push({ s: sp, t: 9 });
+    }
     this.ribbons = new RibbonLook();
     this.root.add(this.ribbons.root);
     // (para que no dé tirones la primera vez que se ven)
@@ -260,7 +300,9 @@ export class FlowSystem extends createSystem({}) {
 
   /** ¿Queda algo de esta oleada? */
   waveLeft(): boolean {
-    return this.waveOn && (this.spanOn || !(this.isBat ? this.bat.done : this.tai.done));
+    // (el taichí, sin oleadas: sigue hasta que lo acabas desde la pausa)
+    if (!this.isBat) return this.waveOn;
+    return this.waveOn && (this.spanOn || !this.bat.done);
   }
 
   /** Lo que se enseña en el marcador. */
@@ -305,6 +347,8 @@ export class FlowSystem extends createSystem({}) {
   // ---------------------------------------------------------------- cada fotograma
 
   update(dt: number): void {
+    // el taichí, en el bosque de noche de Barras (pedido del usuario: «algo nemoroso que incite a la relajación»)
+    this.world.getSystem(BarsSystem)?.calmForest(this.on && !this.isBat, this.clk, this.cx, this.cz);
     if (!this.on) {
       if (this.gatesHidden.length) this.showGates(true);
       if (this.built) {
@@ -395,6 +439,7 @@ export class FlowSystem extends createSystem({}) {
     const hu = head.p.x - this.cx, B = this.body();
     const evs = this.bat.step(this.clk, dt, this.P[0], this.P[1], hu, head.p.y, B);
     for (const e of evs) this.batEvent(e);
+    this.stepForceTags(dt);
     // las que vuelan: cada una, su dibujo (de su mano y su clase), donde va
     for (const n of this.bat.live) {
       if (n.k === 'tri') {
@@ -476,6 +521,32 @@ export class FlowSystem extends createSystem({}) {
     }
   }
 
+  /** La fuerza del golpe, donde rompe: sube y se apaga. */
+  private forceTag(at: Vector3, v: number): void {
+    let k = 0;
+    for (let i = 0; i < FORCE.length; i++) if (v >= FORCE[i].v) k = i;
+    const T = this.forceTags[this.forceI++ % this.forceTags.length];
+    (T.s.material as SpriteMaterial).map = this.forceTex[k];
+    T.s.position.copy(at);
+    T.s.position.y += 0.25;
+    T.t = 0;
+    T.s.visible = true;
+  }
+  private stepForceTags(dt: number): void {
+    for (const T of this.forceTags) {
+      if (!T.s.visible) continue;
+      T.t += dt;
+      const k = T.t / 0.9;
+      if (k >= 1) {
+        T.s.visible = false;
+        continue;
+      }
+      T.s.position.y += dt * 0.35;
+      T.s.scale.set(0.5, 0.156, 1).multiplyScalar(0.8 + 0.4 * Math.min(1, k * 4));
+      (T.s.material as SpriteMaterial).opacity = 1 - k * k;
+    }
+  }
+
   private batEvent(e: BatEv): void {
     const n = e.n, side: Side = SIDES[n.hand], at = this.toRoom(n.u, n.y, n.z, this.w);
     if (e.k === 'hit') {
@@ -502,6 +573,17 @@ export class FlowSystem extends createSystem({}) {
       }
       HOOKS.arcRep(power || fast > 0.6);
       HOOKS.score(e.pts, false);
+      this.forceTag(at, e.v);
+      if (this.missLog++ < 60) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} rota · punta a ${e.v.toFixed(1)} m/s · ${e.pts} puntos`);
+    } else if (e.k === 'other') {
+      // (con el bastón del otro color: no rompe; se dice cada vez, para que no parezca que el golpe no ha contado)
+      haptic(SIDES[1 - n.hand], 0.3, 40);
+      SND.metalHit(at, false);
+      if (this.clk - this.sayT > 1.2) {
+        this.sayT = this.clk;
+        HOOKS.say(`¡Con el bastón ${n.hand ? 'naranja' : 'azul'}!`, n.hand ? '#ffb04a' : '#7fd4ff', 1.2, true);
+      }
+      if (this.missLog++ < 60) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} golpeada con el otro bastón`);
     } else if (e.k === 'crack') {
       SND.metalHit(at, false);
       haptic(side, 0.45, 35);
@@ -514,7 +596,12 @@ export class FlowSystem extends createSystem({}) {
     } else if (e.k === 'wrong') {
       // (golpe hacia otro lado: no la rompe; se dice cómo, las primeras veces)
       haptic(side, 0.25, 30);
-      if (this.told.dir++ < 4) HOOKS.say('¡Hacia la punta!', '#ffd166', 1.2, true);
+      SND.metalHit(at, false);
+      if (this.clk - this.sayT > 1.2) {
+        this.sayT = this.clk;
+        HOOKS.say('¡Hacia la punta!', '#ffd166', 1.2, true);
+      }
+      if (this.missLog++ < 60) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} golpeada hacia otro lado`);
     } else if (e.k === 'tri') {
       SND.whoosh(head.p);
       haptic('left', 0.3, 60);
@@ -533,6 +620,7 @@ export class FlowSystem extends createSystem({}) {
   private stepTai(dt: number): void {
     const T = this.tai;
     this.readHands();
+    T.more(this.beat(), on('flowLegs'), Math.random);
     const evs = T.update(this.clk, dt, this.HL, this.HR, head.p.y, this.ref, this.body().depth);
     for (const e of evs) this.taiEvent(e);
     // las cintas: lo que viene por delante y un poco de lo pasado; las hebras respiran contigo (se abren al tomar el aire)

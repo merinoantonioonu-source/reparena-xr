@@ -1166,7 +1166,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       this.spawnT += WAVE_INTRO; // (llegan cuando se va el panel)
     }
     if (this.failBest > 0 && i + 1 === this.failBest + 1) this.trophy('¡RÉCORD AL FALLO!', `Oleada ${i + 1}: nunca habías llegado tan lejos`);
-    const W1 = this.mapFree() ? 'VUELO LIBRE' : settings.mode === 'trek' ? `TRAMO ${i + 1}` : `OLEADA ${i + 1}`;
+    const W1 = this.mapFree() ? 'VUELO LIBRE' : this.taiFree() ? 'TAICHÍ' : settings.mode === 'trek' ? `TRAMO ${i + 1}` : `OLEADA ${i + 1}`;
     this.message(rk ? `${W1} · +${Math.round(rk * 100)} % DIFICULTAD` : W1, 1.6);
     SND.horn();
   }
@@ -1320,7 +1320,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       this.restT = 3;
       SND.charge();
       this.trek()?.calibrated(y, turned);
-      this.message(this.mapFree() ? 'PREPÁRATE · VUELO LIBRE' : nWaves() ? `PREPÁRATE · ${nWaves()} ${settings.mode === 'trek' ? 'TRAMOS' : 'OLEADAS'}` : 'PREPÁRATE · AL FALLO', 3);
+      this.message(this.mapFree() ? 'PREPÁRATE · VUELO LIBRE' : this.taiFree() ? 'PREPÁRATE · TAICHÍ SIN FIN' : nWaves() ? `PREPÁRATE · ${nWaves()} ${settings.mode === 'trek' ? 'TRAMOS' : 'OLEADAS'}` : 'PREPÁRATE · AL FALLO', 3);
       return;
     }
     this.fl.reset(y, { left: hands.left.ok ? hands.left.wrist.y : null, right: hands.right.ok ? hands.right.wrist.y : null });
@@ -1562,6 +1562,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   /** ¿Esta ronda es el vuelo libre sobre el mapa? (Sin tramos ni cofres.) */
   private mapFree(): boolean {
     return settings.mode === 'trek' && !!this.trek()?.runner.mapMode;
+  }
+  /** ¿El taichí de Flow? (Sin oleadas: continuo, hasta acabarlo desde la pausa.) */
+  private taiFree(): boolean {
+    return settings.mode === 'flow' && settings.exercise === 'flowtai';
   }
 
   /** El vuelo sobre el mapa (si está en marcha, su `hud()`). */

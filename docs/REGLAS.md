@@ -424,8 +424,10 @@ No las cambies sin preguntarle.
     - **Voladores y el dragón** (D): los de la Travesía volando (abeja, murciélago y, tras derribar dos, el pulpo volador), con
         «Volando: enemigos por tramo» (aquí, uno cada 60 s entre ese número: con 2, uno cada 30 s; como mucho dos a la vez; con
         0, ninguno); delante y algo por debajo, te siguen; se echan atrás, rugen y atacan, y **se esquivan virando, subiendo
-        o picando** al verlos lanzarse. Tu rayo, levantando un brazo (como volando sobre el recorrido). Si te dan, frenas a la
-        mitad, pierdes una marcha y se rompe la racha, sin vidas. **El dragón oriental**, cada 4 minutos (no te corta el paso:
+        o picando** al verlos lanzarse. Tu rayo, levantando un brazo (como volando sobre el recorrido). Si te dan, vas algo
+        más despacio, pierdes una marcha y se rompe la racha, sin vidas, como mucho una vez por ráfaga. **El dragón no te
+        para** (el usuario: «cuando sale el dragón no hay avance, ¿tiene sentido?»; sobre el mapa no hay paso que cortar):
+        antes, cada bola te dejaba a la mitad y sus ráfagas de tres te dejaban casi parado. **El dragón oriental**, cada 4 minutos (no te corta el paso:
         no hay paso), con sus ráfagas de fuego y ocho rayos para derribarlo. En la chuleta, «Pasa por frutas → energía» y
         «Levanta un brazo → rayo a los voladores».
     - **De pie: las piernas son el motor** (pedido del usuario: «el movimiento del cuerpo en sentadilla —normal y a los
@@ -596,6 +598,13 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   hacia delante, no se mira). Insistido por el usuario («sigue siendo muy difícil acertar»): con más margen alrededor de la
   pelota, un golpe más flojo vale (0,6 m/s en la punta) y el barrido mira también cómo se mueve la pelota en ese instante
   (un golpe rápido ya no la «atraviesa»); el diagnóstico apunta, de cada pelota perdida, lo cerca que pasó el bastón.
+  Insistido otra vez («les doy y no se revientan… ¿hay algún problema con la mecánica?»): **el capirote también cuenta** (antes
+  solo la bola, y el capirote, que se ve y se golpea, sobresale casi otro tanto); y lo que no rompe se dice **cada vez** (antes,
+  solo las primeras): con el bastón del otro color, «¡Con el bastón azul!» (o naranja), y hacia otro lado, «¡Hacia la punta!»,
+  con un golpe seco y vibración; el diagnóstico lo apunta todo, también la fuerza de cada golpe que rompe.
+  **La fuerza del golpe** (pedido del usuario: «si la app puede detectar la fuerza con la que se asesta el golpe… más puntos»):
+  se mide lo deprisa que va la punta del bastón; donde rompe, sale su palabra («Flojo», «Bien», «¡Fuerte!», «¡Brutal!») y
+  los puntos suben con ella, hasta el triple.
   **El bastón, como un bate** (pedido del usuario: «algo más grueso de la mitad al final, como un bate de béisbol, y un 10 %
   más largo»): de 79 cm, fino hasta la mitad y cada vez más grueso hasta la punta (9 cm de grosor), y lo grueso también
   golpea. **El triángulo**, en todo su paso: basta con estar dentro un momento mientras pasa (bajando algo menos que antes); **más
@@ -607,7 +616,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   encendido, el brillo del sol, el reflejo del cielo y un halo. Con su propio sombreado (no el de cómic, que las aplanaba), y
   los bastones y los triángulos también.
   - **La gota con capirote** (elegida por el usuario de los modelos, con su captura: «una bola con un capirote que indica la
-    dirección del golpe… semitransparente y con su relieve»): la bola, más grande (un 20 %, y luego otro 20 %, pedido del usuario: 38 cm; la fuerte, 58), con
+    dirección del golpe… semitransparente y con su relieve»): la bola, más grande (un 20 %, y luego otro 20 %, pedido del usuario: 38 cm; **la dorada, del mismo tamaño**: pedido del usuario, «el color es lo que las diferencia y exigen un golpe más fuerte»), con
     **su capirote de cristal escarchado semitransparente, con nervios en relieve**, que sale de encima de su ecuador hasta la
     punta, y una franja de luz donde empieza. **Se golpea hacia la punta** (elegido por el usuario): el bastón tiene que ir
     hacia donde apunta (más o menos: vale hasta unos 70° de desvío); hacia otro lado no la rompe y, las primeras veces, se
@@ -659,6 +668,12 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     «Toma el aire…» (al abrir y subir), «Suelta el aire…» (al cerrar y bajar) o «Aguanta y estira… respira», y **las hebras
     respiran contigo** (se abren al tomar el aire y se juntan al soltarlo). **Sin ruido de juego**: ni racha ni multiplicador en el
     marcador (la figura y los pasos), ni el aviso ni el sonido del combo, ni sonido en cada paso; lo que no sale, dicho con calma (en azul claro) y de vez en cuando.
+- **El taichí, sin oleadas** (pedido del usuario: «no tiene sentido que haya oleadas, porque no hay nada que ganar; debe ser
+  continuo»): la coreografía sigue sin fin, figura tras figura, hasta que lo acabas desde la pausa. **En el bosque de noche**
+  (pedido del usuario: «el bosque de barra colgado, algo nemoroso que incite a la relajación»): el de Barras colgado, con su
+  luna, sus árboles y su niebla, a tu alrededor. **El choque con la mano, como un chorro de agua** (pedido del usuario: «más
+  luminoso, como si fuera un chorro de agua que choca contra la mano»): un resplandor que late en la mano y gotas de luz que
+  salen en corona y caen.
 - Las cortinillas, provisionales (las de Toques) hasta que el usuario dé las suyas.
 
 **Barras**
@@ -1031,6 +1046,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Vigas y suelo**: la **viga** pasa a media altura (túmbate: por debajo); la **ola**, unas sierras a ras de suelo
     (incorpórate: por encima); y el **abdominal completo**, una viga y enseguida una ola (o al revés), más a menudo con la
     dificultad.
+  - **Las sierras de la ola, tumbadas** (corregido por el usuario con su vídeo: «giran en perpendicular con el suelo y llegan
+    frente a la cara»): discos planos que giran en paralelo al suelo, como una sierra de mesa, un poco por debajo de tu cabeza
+    al incorporarte. **Todo, algo más deprisa** (pedido del usuario): llega a la velocidad de los arcos de pie y más seguido.
   - **Oblicuos**: **la reja de Arcos con un hueco claro a un lado** (corregido por el usuario: el arco inclinado con su campo
     de fuerza y la ola «es muy confuso, se mezclan muchísimos elementos»): por el hueco se pasa **sentado e inclinado o
     girando el tronco hacia ese lado** (la reja cierra el hueco por abajo hasta media altura: tumbado no se pasa); y justo
@@ -1284,6 +1302,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     plancha**, sale con la palma izquierda hacia la cara medio segundo, en el suelo delante de las manos, y se pulsa con una
     mano (se va sola a los 12 s sin tocarla o al ponerte de pie). **En Barras no** (con el vídeo del usuario: colgado de las
     paralelas, la mano que agarra la barra mira hacia la cara y la tira salía una y otra vez): allí, solo con el botón MENÚ. La «Nitidez en las gafas» nunca va aquí (se elige al entrar).
+  - **El botón de opciones (≡) del mando izquierdo abre el menú** (pedido del usuario: «la función que tiene en prácticamente
+    todos los juegos»): en la ronda, la pausa (el menú grande); otra vez, sigue la ronda; fuera, el menú delante de ti.
   - Fuera de la ronda (o en la pausa), el botón MENÚ trae el menú grande delante de ti. Las cartas de mejora siguen saliendo
     de la muñeca y quedándose quietas delante; el asistente del vuelo, en el suelo delante de las manos.
 - **Cada menú sale donde estaba el anterior**: el menú grande, siempre en su sitio de la habitación (si ya no te queda

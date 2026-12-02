@@ -42,7 +42,11 @@ export const BAT = {
   lead: 2.2, speed: 8,
   /** El plano del golpe (m por delante), el radio de la diana y de la fuerte (m), cuándo se puede dar (m por delante y por
    * detrás del plano) y cuándo se da por perdida (m por detrás). */
-  hitZ: 0.55, r: 0.19, rPower: 0.29, near: 1.4, far: -0.45, lost: -0.9,
+  hitZ: 0.55, r: 0.19, rPower: 0.19, near: 1.4, far: -0.45, lost: -0.9,
+  /** El capirote también cuenta (el usuario: «les doy y no se revientan»; se ve y se golpea como parte de la bola): su centro y
+   * su radio (× el de la bola), hacia su punta. La dorada, del mismo tamaño que las demás (pedido del usuario: la diferencia es
+   * el color y el golpe fuerte que pide). */
+  capC: 1.5, capR: 0.5,
   /** Lo que se perdona alrededor de la diana (m: vale darle con cualquier parte de ella, y un poco más; pedido del usuario: «no
    * se debe ser tan exacto: que golpee cualquier parte de la pelota»; insistido: «sigue siendo muy difícil acertar») y la
    * dirección del golpe, más o menos la del capirote (coseno: hasta unos 105° de desvío), medida con lo que se movió la punta
@@ -57,7 +61,7 @@ export const BAT = {
    * que da todos los puntos (m/s). */
   minV: 0.6, powerV: 3.2, topV: 4.5,
   /** Sus puntos (la fuerte, más; el triángulo) y lo que añade golpear deprisa (× hasta). */
-  pts: 50, ptsPower: 150, ptsTri: 100, fast: 1,
+  pts: 50, ptsPower: 150, ptsTri: 100, fast: 2,
   /** El triángulo: lo que hay que bajar (× la bajada de tu sentadilla) y apartarte en el de zancada (m), y dónde se mira (m
    * al pasar por tu cabeza). */
   triDown: 0.4, triSide: 0.12,
@@ -173,7 +177,7 @@ export interface BatLive extends BatNote {
 /** Lo que pasa en un fotograma (para lo que se ve y se oye): rota (con lo deprisa que iba la punta), agrietada (la fuerte,
  * floja), perdida, el triángulo pasado o fallado. */
 export interface BatEv {
-  k: 'hit' | 'crack' | 'miss' | 'tri' | 'triMiss' | 'wrong';
+  k: 'hit' | 'crack' | 'miss' | 'tri' | 'triMiss' | 'wrong' | 'other';
   n: BatLive;
   v: number;
   pts: number;
@@ -288,26 +292,17 @@ export class BatRun {
       if (dz > BAT.near || dz < BAT.far) continue;
       // su bastón (el de su mano): el barrido de este fotograma contra la diana
       const p = P[n.hand], q = this.prev[n.hand];
-      if (!p.ok || !this.had[n.hand]) continue;
-      const R0 = n.k === 'power' ? BAT.rPower : BAT.r, r = R0 + BAT.slack;
-      // (el barrido de este fotograma —el bastón de antes al de ahora— contra la diana, que también se ha movido: puntos a lo
-      // largo del bastón y en varios instantes del fotograma, para que un golpe rápido no la «atraviese»)
-      const z0 = n.z + BAT.speed * dt;
-      let touch = false, best = Infinity;
-      for (let j = 0; j <= 4 && !touch; j++) {
-        const tj = j / 4, oz = z0 + (n.z - z0) * tj;
-        for (let i = 0; i <= 8 && !touch; i++) {
-          const k = i / 8;
-          const ax = q[0] + (q[3] - q[0]) * k, ay = q[1] + (q[4] - q[1]) * k, az = q[2] + (q[5] - q[2]) * k;
-          const bx = p.bx + (p.tx - p.bx) * k, by = p.by + (p.ty - p.by) * k, bz = p.bz + (p.tz - p.bz) * k;
-          const x = ax + (bx - ax) * tj - n.u, y = ay + (by - ay) * tj - n.y, z = az + (bz - az) * tj - oz;
-          const d2 = x * x + y * y + z * z, br = batR(k), rr = r + br;
-          if (d2 < best) best = d2;
-          touch = d2 < rr * rr;
+      const R0 = n.k === 'power' ? BAT.rPower : BAT.r;
+      const touch = p.ok && this.had[n.hand] && this.sweep(n, p, q, dt, R0, true);
+      if (!touch) {
+        // (con el bastón del otro color no se rompe: se dice, cada vez, para que no parezca que el golpe no ha contado)
+        const o = 1 - n.hand, po = P[o];
+        if (!n.wrong && po.ok && this.had[o] && this.tipV[o] >= BAT.minV && this.sweep(n, po, this.prev[o], dt, R0, false)) {
+          n.wrong = true;
+          this.ev.push({ k: 'other', n, v: this.tipV[o], pts: 0 });
         }
+        continue;
       }
-      n.near = Math.min(n.near, Math.sqrt(best) - R0 - BAT.thinR);
-      if (!touch) continue;
       const v = this.tipV[n.hand];
       if (v < BAT.minV) continue; // (apoyar el bastón no la rompe: hay que golpear)
       // más o menos hacia la punta del capirote (en tu plano: hacia dónde va la punta del bastón estas últimas décimas)
@@ -349,6 +344,32 @@ export class BatRun {
     for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i].done && this.live[i].z < -3) this.pool.push(this.live.splice(i, 1)[0]);
     for (const n of this.live) if (n.done) n.z = BAT.hitZ + (n.t - t) * BAT.speed;
     return this.ev;
+  }
+
+  /** ¿El barrido de este fotograma del bastón (`p`, y `q` el de antes) toca la diana o su capirote? Contra la diana, que
+   * también se ha movido: puntos a lo largo del bastón y en varios instantes del fotograma, para que un golpe rápido no la
+   * «atraviese». Con `near`, apunta lo cerca que pasó (para el diagnóstico). */
+  private sweep(n: BatLive, p: BatPose, q: Float32Array, dt: number, R0: number, near: boolean): boolean {
+    const r = R0 + BAT.slack, cr = R0 * BAT.capR + BAT.slack, cu = n.u + n.dx * R0 * BAT.capC, cy = n.y + n.dy * R0 * BAT.capC;
+    const z0 = n.z + BAT.speed * dt;
+    let best = Infinity;
+    for (let j = 0; j <= 4; j++) {
+      const tj = j / 4, oz = z0 + (n.z - z0) * tj;
+      for (let i = 0; i <= 8; i++) {
+        const k = i / 8;
+        const ax = q[0] + (q[3] - q[0]) * k, ay = q[1] + (q[4] - q[1]) * k, az = q[2] + (q[5] - q[2]) * k;
+        const bx = p.bx + (p.tx - p.bx) * k, by = p.by + (p.ty - p.by) * k, bz = p.bz + (p.tz - p.bz) * k;
+        const px = ax + (bx - ax) * tj, py = ay + (by - ay) * tj, z = az + (bz - az) * tj - oz, br = batR(k);
+        const x = px - n.u, y = py - n.y, d2 = x * x + y * y + z * z;
+        if (d2 < best) best = d2;
+        if (d2 < (r + br) * (r + br)) return true;
+        // (el capirote)
+        const cx = px - cu, cyy = py - cy;
+        if (cx * cx + cyy * cyy + z * z < (cr + br) * (cr + br)) return true;
+      }
+    }
+    if (near) n.near = Math.min(n.near, Math.sqrt(best) - R0 - BAT.thinR);
+    return false;
   }
 
   private good(): void {

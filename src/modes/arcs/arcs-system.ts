@@ -280,7 +280,7 @@ export class ArcsSystem extends createSystem({}) {
       this.boss.stop();
       this.bossDone = !on('absBoss');
       this.xlook.bossFor(GAME.wave);
-      this.spawnInterval = Math.max(2.4, (60 / dv('arcRate', GAME.ramp)) * 1.3);
+      this.spawnInterval = Math.max(1.9, (60 / dv('arcRate', GAME.ramp)) * 1.05); // (más ágil: pedido del usuario, «todo un poco más deprisa»)
       this.spawnT = 1.2;
       return;
     }
@@ -634,6 +634,13 @@ export class ArcsSystem extends createSystem({}) {
       } else this.paintOrb(e.orb);
       grp.add(e.orb.grp);
     }
+    // las sierras de la ola, tumbadas (pedido del usuario: «giran en perpendicular con el suelo y llegan frente a la cara;
+    // deberían girar en paralelo al suelo, un poco por debajo de mi cabeza»): discos planos que giran como una sierra de mesa
+    for (const P of e.arcs)
+      for (const sw of P.saws) {
+        sw.rotation.set(0, 0, 0);
+        sw.scale.set(1.6, 1, 1.6);
+      }
     grp.position.z = core.z;
     this.root.add(grp);
     this.abs.push(e);

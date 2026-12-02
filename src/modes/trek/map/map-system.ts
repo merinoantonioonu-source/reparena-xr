@@ -207,6 +207,7 @@ export class MapSystem extends createSystem({}) {
   private fruitI = 0;
   /** Los golpes de los voladores que ya se han cobrado (frenas). */
   private hurtSeen = 0;
+  private hurtCool = 0;
   private shadeY = NaN;
   private pop!: Mesh;
   private popT = -1;
@@ -435,10 +436,17 @@ export class MapSystem extends createSystem({}) {
         R!.ffMap(dt, F, T!.playing() && !this.roof.grounded);
         this.foeFloors(R!, T!, F);
         if (R!.standMap) this.stepPad(F, dt);
+        // (si te dan: algo más despacio y una marcha menos, como mucho una vez por ráfaga. Antes, cada bola te dejaba a la
+        // mitad y el dragón escupe de tres en tres y aguanta ocho rayos: mientras peleaba, el vuelo se quedaba casi parado —el
+        // usuario: «cuando sale el dragón no hay avance»—; sobre el mapa no hay paso que cortar)
+        this.hurtCool -= dt;
         if (R!.ffHurt !== this.hurtSeen) {
           this.hurtSeen = R!.ffHurt;
-          F.speed *= 0.5;
-          F.gear = Math.max(MAP.gear0, F.gear - 1);
+          if (this.hurtCool <= 0) {
+            this.hurtCool = 1.5;
+            F.speed *= 0.8;
+            F.gear = Math.max(MAP.gear0, F.gear - 1);
+          }
         }
       }
       // (la Tierra es redonda: lejos del punto del mapa, se vuelve a anclar debajo de ti)

@@ -216,6 +216,12 @@ export class BarsSystem extends createSystem({}) {
     HOOKS.cancelPlace = () => void this.cancelPlace();
   }
 
+  /** El bosque de noche, sin la barra: el entorno del taichí de Flow (lo pide FlowSystem cada fotograma). */
+  calmForest(on: boolean, t: number, x: number, z: number): void {
+    if (this.on || !this.hang) return;
+    if (on || this.hang.forestOn) this.hang.calm(on, t, x, z);
+  }
+
   /** ¿Es de noche en el bosque (colgado de la barra)? Entonces los entornos de día se apartan. */
   get nightForest(): boolean {
     return !!this.hang?.forestOn;

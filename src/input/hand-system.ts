@@ -110,7 +110,7 @@ export class HandSystem extends createSystem({}, {}) {
     head.prev.copy(head.p);
     for (const s of SIDES) {
       const h = hands[s];
-      h.ok = h.tipOk = h.tipSm = h.pinch = h.rayOk = h.trig = h.grip = h.btnMenu = h.virt = false;
+      h.ok = h.tipOk = h.tipSm = h.pinch = h.rayOk = h.trig = h.grip = h.btnMenu = h.btnOpt = h.virt = false;
       for (const J of h.J) J.ok = false;
       COLLAPSE[s] = false;
     }
@@ -175,6 +175,7 @@ export class HandSystem extends createSystem({}, {}) {
     const gp = this.input.xr.gamepads[s];
     h.trig = !!gp?.getButtonPressed(InputComponent.Trigger);
     h.grip = !!gp?.getButtonPressed(InputComponent.Squeeze);
+    h.btnOpt = !!gp && gp.getButtonPressed(InputComponent.Menu);
     h.btnMenu = !!gp && (gp.getButtonPressed(InputComponent.X_Button) || gp.getButtonPressed(InputComponent.Y_Button) || gp.getButtonPressed(InputComponent.A_Button) || gp.getButtonPressed(InputComponent.B_Button));
     if (this.pose(frame, src.gripSpace ?? src.targetRaySpace, ref, h.wrist, h.wristQ)) {
       h.ok = true;

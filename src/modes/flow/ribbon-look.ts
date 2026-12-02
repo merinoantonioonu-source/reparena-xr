@@ -6,11 +6,13 @@
  * usuario): **amarillo** la izquierda y **malva suave** la derecha. **Se estira hacia tu mano**: cerca, la estela se dobla un
  * poco hacia donde la llevas (como algo elástico), sin que lo que viene por delante deje de marcar el camino; con la mano muy
  * lejos, no la sigue. **Sin bolas** (pedido del usuario: «el punto de contacto será la mano virtual, sin bolas de ningún
- * tipo»): la estela acaba en tu mano y, mientras la llevas encima, **echa chispas y filamentos** desde ella.
+ * tipo»): la estela acaba en tu mano y, mientras la llevas encima, **echa chispas y filamentos** desde ella. **Como un chorro de
+ * agua contra la mano** (pedido del usuario: «el choque del rayo con la mano podría ser más luminoso»): un resplandor que late
+ * en la mano y gotas de luz que salen despedidas en corona, de lado a la estela, y caen.
  *
  * Unas mallas hechas al empezar (una tira por hebra, de cara a tus ojos); en cada fotograma solo se mueven sus vértices.
  */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, Points, ShaderMaterial, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, Points, ShaderMaterial, Sprite, SpriteMaterial, Vector3 } from '@iwsdk/core';
 import { TAI, taiAt, type TaiFit, type TaiKey } from './tai.js';
 
 /** Los colores del taichí: amarillo (izquierda) y malva suave (derecha). */
@@ -21,7 +23,7 @@ const SEG = 72, STRANDS = 9, WIDTH = 0.024, BACK = 0.04;
  * para que la siga (m; más lejos, la sigue menos). */
 const PULL = { len: 1.3, max: 0.22 };
 /** Las chispas y los filamentos de la mano: cuántas, cuántos y de cuántos trozos. */
-const SPARKS = 72, FILS = 4, FIL_SEG = 5;
+const SPARKS = 150, FILS = 4, FIL_SEG = 5;
 
 interface Strip {
   /** Cada hebra: su malla, sus vértices, su fase, sus vueltas por metro y lo que se abre. */
@@ -46,6 +48,21 @@ interface Strip {
   filPos: Float32Array;
   filT: number;
   col: Color;
+  /** El resplandor de la mano (donde choca el chorro). */
+  glowSp: Sprite;
+}
+
+/** Un resplandor redondo y blando (blanco en el centro), para la mano. */
+function glowTexture(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.25, 'rgba(255,255,255,0.7)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  return new CanvasTexture(c);
 }
 
 export class RibbonLook {
@@ -62,6 +79,7 @@ export class RibbonLook {
   private readonly e = new Vector3();
   private readonly up = new Vector3(0, 1, 0);
   private time = 0;
+  private glowTex: CanvasTexture | null = null;
   /** Lo que ha corrido la estela hacia ti (m): el trenzado viaja con ella. */
   private scroll = 0;
 
@@ -69,7 +87,7 @@ export class RibbonLook {
     for (let i = 0; i <= SEG; i++) this.pts.push(new Vector3());
     for (let h = 0; h < 2; h++) {
       const mat = strandMat(TAI_COL[h]);
-      const S: Strip = { meshes: [], pos: [], ph: [], turns: [], open: [], mat, glow: 0, sp: null!, spPos: new Float32Array(SPARKS * 3), spCol: new Float32Array(SPARKS * 3), spSize: new Float32Array(SPARKS), spSize0: new Float32Array(SPARKS), spVel: new Float32Array(SPARKS * 3), spLife: new Float32Array(SPARKS), spNext: 0, spAcc: 0, fil: null!, filPos: new Float32Array(FILS * FIL_SEG * 6), filT: 0, col: new Color(TAI_COL[h]).lerp(new Color(0xffffff), 0.35) };
+      const S: Strip = { meshes: [], pos: [], ph: [], turns: [], open: [], mat, glow: 0, sp: null!, spPos: new Float32Array(SPARKS * 3), spCol: new Float32Array(SPARKS * 3), spSize: new Float32Array(SPARKS), spSize0: new Float32Array(SPARKS), spVel: new Float32Array(SPARKS * 3), spLife: new Float32Array(SPARKS), spNext: 0, spAcc: 0, fil: null!, filPos: new Float32Array(FILS * FIL_SEG * 6), filT: 0, col: new Color(TAI_COL[h]).lerp(new Color(0xffffff), 0.5), glowSp: null! };
       for (let k = 0; k < STRANDS; k++) {
         const pos = new Float32Array((SEG + 1) * 6), uv = new Float32Array((SEG + 1) * 4), idx: number[] = [];
         for (let i = 0; i <= SEG; i++) {
@@ -106,6 +124,11 @@ export class RibbonLook {
         o.userData.noInk = true;
       }
       this.root.add(S.sp, S.fil);
+      this.glowTex ??= glowTexture();
+      S.glowSp = new Sprite(new SpriteMaterial({ map: this.glowTex, color: new Color(TAI_COL[h]).lerp(new Color(0xffffff), 0.4), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+      S.glowSp.userData.noInk = true;
+      S.glowSp.renderOrder = 7;
+      this.root.add(S.glowSp);
       this.strips.push(S);
     }
     this.root.visible = false;
@@ -193,8 +216,16 @@ export class RibbonLook {
   // las chispas y los filamentos, desde tu mano, mientras va encima de su estela
   private stepSparks(S: Strip, dt: number, on: boolean, P: Vector3): void {
     const R = 0.03;
+    // el resplandor: late en la mano mientras va encima
+    const G = S.glowSp, GM = G.material as SpriteMaterial;
+    GM.opacity = on ? S.glow * (0.75 + 0.25 * Math.sin(this.time * 9)) : Math.max(0, GM.opacity - dt * 4);
+    G.visible = GM.opacity > 0.01;
+    if (G.visible) {
+      G.position.copy(P);
+      G.scale.setScalar(0.12 + 0.05 * S.glow + 0.015 * Math.sin(this.time * 13));
+    }
     if (on) {
-      S.spAcc += dt * 85;
+      S.spAcc += dt * 170;
       while (S.spAcc >= 1) {
         S.spAcc -= 1;
         const k = S.spNext++ % SPARKS, o = k * 3;
@@ -202,11 +233,12 @@ export class RibbonLook {
         S.spPos[o] = P.x + (x / n) * R;
         S.spPos[o + 1] = P.y + (y / n) * R;
         S.spPos[o + 2] = P.z + (z / n) * R;
-        // (chispas de tamaños distintos: muchas pequeñas y vivas, alguna gorda y lenta)
-        const big = Math.random() < 0.12, v = big ? 0.15 + Math.random() * 0.25 : 0.35 + Math.random() * 0.9;
-        S.spVel[o] = (x / n) * v;
-        S.spVel[o + 1] = (y / n) * v + 0.2;
-        S.spVel[o + 2] = (z / n) * v;
+        // (como el agua de un chorro contra la palma: gotas que salen en corona, de lado al chorro —que llega desde delante, a lo
+        // largo de −Z—, algo hacia atrás, y caen; de tamaños distintos: muchas pequeñas y vivas, alguna gorda y lenta)
+        const big = Math.random() < 0.12, v = big ? 0.25 + Math.random() * 0.35 : 0.6 + Math.random() * 1.1, a = Math.random() * Math.PI * 2;
+        S.spVel[o] = Math.cos(a) * v;
+        S.spVel[o + 1] = Math.sin(a) * v * 0.8 + 0.35;
+        S.spVel[o + 2] = -(0.15 + Math.random() * 0.35) * v;
         S.spLife[k] = big ? 0.45 + Math.random() * 0.35 : 0.2 + Math.random() * 0.35;
         S.spSize0[k] = big ? 0.02 + Math.random() * 0.015 : 0.004 + Math.pow(Math.random(), 2) * 0.014;
       }
@@ -221,7 +253,7 @@ export class RibbonLook {
       S.spLife[k] -= dt;
       const f = Math.max(0, Math.min(1, S.spLife[k] * 3.5)), drag = 1 - dt * 3;
       S.spVel[o] *= drag;
-      S.spVel[o + 1] = S.spVel[o + 1] * drag - dt * 0.5;
+      S.spVel[o + 1] = S.spVel[o + 1] * drag - dt * 2.2; // (gotas: caen)
       S.spVel[o + 2] *= drag;
       S.spPos[o] += S.spVel[o] * dt;
       S.spPos[o + 1] += S.spVel[o + 1] * dt;
