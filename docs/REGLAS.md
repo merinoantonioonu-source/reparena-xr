@@ -1065,6 +1065,19 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. Su cortinilla, la de los
   abdominales de Toques hasta que el usuario dé la suya. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
   A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
+  **Los rápidos del río** (el usuario, con su vídeo: «sigue siendo muy aburrido y sin sentido»; elegida la propuesta A): los
+  abdominales se juegan **bajando un río del bosque en una balsa**. Las orillas, con su bosque (árboles, arbustos, rocas,
+  hierba y flores del kit de naturaleza), pasan a tu lado; el agua corre bajo ti y la balsa (un tramo de muelle de la isla)
+  cabecea con cada palada. Sin la arena, sus compuertas ni la pista de luz. Los retos, con piezas de los kits:
+  - **la rama baja** (la viga), un tronco atravesado de orilla a orilla y apoyado en dos rocas: túmbate;
+  - **el tronco que rueda** (la ola), flotando hacia ti: incorpórate;
+  - **el paso entre rocas** (el oblicuo), unas peñas con un hueco a un lado: inclínate hacia él;
+  - **la cascada** (el túnel), una losa de roca por encima, cortinas de agua a los lados y troncos abajo: medio tumbado;
+  - **las frutas que saltan del agua** (los toques): sandía, piña y uvas. *Cambio sobre la propuesta*: no hay modelo de pez,
+    así que el elemento se cambió por frutas (regla del usuario);
+  - **el jefe** de cada oleada, plantado en una roca **al pie de una gran cascada** que cae de un risco.
+
+  La racha tiñe el agua.
   **Más dinámicos** (el usuario: «los abdominales son algo aburridos… sugiéreme cosas»; de las siete propuestas, «haz
   todas»; cada una con su ajuste en Ajustes → Modo Arcos, todas de serie):
   - **El ritmo sube con la racha**: cada cinco retos seguidos sin fallar, todo llega algo más seguido y deprisa y la pista

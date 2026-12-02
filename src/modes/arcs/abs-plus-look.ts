@@ -10,8 +10,7 @@
  *   caen derribados; son blancos del rayo (src/input/throw.ts);
  * - **el jefe**: el cíclope (piedras), el yeti (bolas de nieve) o el demonio verde (fuego verde), por oleadas, al fondo de la
  *   pista, grande; se echa atrás y lanza; mareado, se tambalea con estrellas;
- * - **el remo**: un río (el mar de la costa pirata, en una franja) que corre bajo ti a la velocidad de la barca, y la balsa
- *   (un tramo de muelle del kit de la isla) que se mece.
+ * (el río, la balsa y los retos con piezas de los kits: river-look.ts)
  *
  * Todo hecho la primera vez que hace falta (o al cargar sus modelos) y reutilizado: en plena ronda no se crea nada.
  */
@@ -19,11 +18,9 @@ import { AdditiveBlending, AnimationMixer, AssetManager, CircleGeometry, DataTex
 import { SND } from '../../audio/sound.js';
 import { FOE_DEF } from '../../combat/foes.js';
 import { HOOKS } from '../../core/state.js';
-import { kitParts } from '../../env/scenery.js';
 import type { LockTarget } from '../../combat/lockline.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
-import { Sea } from '../trek/sea.js';
 import type { AbsBody } from './abs.js';
 import { ABOSS, ABSX, type AbsBoss, type AbsBugs, type AbsMeteor, type AbsShield, type AbsSnake } from './abs-plus.js';
 import { fieldMaterial } from './wall-looks.js';
@@ -101,10 +98,6 @@ export class AbsPlusLook {
   private starT = 0;
   private readonly bossFrom = new Vector3();
   private readonly bossTo = new Vector3();
-  // el remo
-  private river: Sea | null = null;
-  private raft: Group | null = null;
-  private flowZ = 0;
   private built = false;
   private readonly v = new Vector3();
   private readonly w = new Vector3();
@@ -423,7 +416,7 @@ export class AbsPlusLook {
   }
 
   /** Cada fotograma: el jefe (J), tu cabeza y tu cuerpo. */
-  stepBoss(J: AbsBoss, dt: number, eye: Vector3, body: AbsBody): void {
+  stepBoss(J: AbsBoss, dt: number, eye: Vector3, body: AbsBody, standY = 0): void {
     const B = this.bossOf(this.bossK);
     for (const x of this.bosses) if (x && x !== B) x.g.visible = false;
     this.bossFx.update(dt);
@@ -436,14 +429,14 @@ export class AbsPlusLook {
     }
     B.mixer.update(dt);
     const z = eye.z - ABOSS.dist;
-    let y = 0;
+    let y = standY;
     if (J.st === 'intro') {
       const e = Math.min(1, J.t / ABOSS.intro);
-      y = 8 * (1 - e) * (1 - e);
+      y = standY + 8 * (1 - e) * (1 - e);
       if (J.t < dt * 2) this.bossPlay(B, B.jump);
     } else if (J.st === 'down') {
       if (J.t < dt * 2) this.bossPlay(B, B.die);
-      y = -Math.max(0, J.t - 1.5) * 0.8;
+      y = standY - Math.max(0, J.t - 1.5) * 0.8;
     }
     B.g.position.set(0, y, z);
     B.g.lookAt(this.v.set(eye.x, y, eye.z));
@@ -452,11 +445,11 @@ export class AbsPlusLook {
       this.starT -= dt;
       if (this.starT <= 0) {
         this.starT = 0.4;
-        HOOKS.sparks(this.v.set(0, BOSSES[this.bossK].h + 0.2, z), 6, 0xfff27a);
+        HOOKS.sparks(this.v.set(0, standY + BOSSES[this.bossK].h + 0.2, z), 6, 0xfff27a);
       }
     }
     // lo que lanza: crece en su mano al echarse atrás, vuela hacia ti y sigue de largo
-    const hand = this.bossFrom.set(0.35, BOSSES[this.bossK].h * 0.7, z + 0.4);
+    const hand = this.bossFrom.set(0.35, standY + BOSSES[this.bossK].h * 0.7, z + 0.4);
     if (J.st === 'wind') {
       if (this.bossShotSeen !== J.thrown + J.hits * 10) {
         this.bossShotSeen = J.thrown + J.hits * 10;
@@ -486,46 +479,6 @@ export class AbsPlusLook {
   bossHurt(): void {
     const B = this.bosses[this.bossK];
     if (B) this.bossPlay(B, B.hurt);
-  }
-
-  // ---------------------------------------------------------------- el remo
-
-  /** El río y la balsa: `on`, si se rema; `v`, lo que avanza (m/s); `t`, el reloj; `eye`, tu cabeza. */
-  stepRow(on: boolean, v: number, dt: number, t: number, eye: Vector3, rowing: number): void {
-    if (on && !this.river) {
-      this.river = new Sea(8, 160);
-      this.river.mesh.position.y = 0.015;
-      this.root.add(this.river.mesh);
-    }
-    if (on && !this.raft) {
-      const parts = kitParts('island')?.Dock;
-      if (parts) {
-        const g = new Group();
-        for (const p of parts) {
-          const m = new Mesh(p.geo, p.mat);
-          m.receiveShadow = true;
-          g.add(m);
-        }
-        // (a su tamaño: unos 1,9 m de lado, y su tablero a ras del agua)
-        parts[0].geo.computeBoundingBox();
-        const bb = parts[0].geo.boundingBox!, s = 1.9 / Math.max(0.01, bb.max.x - bb.min.x, bb.max.z - bb.min.z);
-        g.scale.setScalar(s);
-        g.userData.top = bb.max.y * s;
-        this.raft = g;
-        this.root.add(g);
-      }
-    }
-    if (this.river) {
-      this.flowZ += v * dt;
-      this.river.update(on, t, 0, -this.flowZ, 0, 0, 0xcfe4ee, 0.008, 0);
-      this.river.mesh.position.set(0, 0.015, -60); // (quieto: lo que corre es su dibujo)
-    }
-    if (this.raft) {
-      this.raft.visible = on;
-      // (se mece con el agua y cabecea con cada palada)
-      this.raft.position.set(eye.x * 0.3, 0.03 - (this.raft.userData.top as number) + 0.02 * Math.sin(t * 1.3), eye.z - 0.4);
-      this.raft.rotation.set(0.03 * Math.sin(t * 1.1) - 0.04 * rowing, 0, 0.025 * Math.sin(t * 0.9));
-    }
   }
 
   // ---------------------------------------------------------------- soltar
@@ -576,8 +529,6 @@ export class AbsPlusLook {
     for (const B of this.bosses) if (B) B.g.visible = false;
     this.bossFx?.stop();
     if (this.shieldDisc) this.shieldDisc.visible = false;
-    if (this.river) this.river.update(false, 0, 0, 0, 0, 0, 0, 0, 0);
-    if (this.raft) this.raft.visible = false;
   }
 
   /** Cada fotograma: las bolas (lo que sueltan al volar). */

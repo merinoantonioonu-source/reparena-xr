@@ -1390,6 +1390,15 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   a `bugFire`; en el ordenador, sin manos, el abdominal rápido dispara solo. Los siete ajustes, `abs*` (`xr: true`). **Pendiente
   con el usuario**: probarlo en las gafas (si el jefe y los bichos se ven bien tumbado, si el escudo se pone fácil y si el remo
   se nota).
+- **Los rápidos del río** (propuesta A del usuario para los abdominales): en `src/modes/arcs/river-look.ts`.
+  - `RiverScene` monta el agua (un `Sea` en franja, que ahora acepta `tint`) y las orillas: un trozo de bosque repetido, con
+    instancias; corre el grupo entero. También monta la balsa.
+  - Los retos con piezas de los kits (`putMeshes` de un `Put` de `pieces.ts`): `branch`, `log` (rueda), `rocks`, `fall`,
+    `fruit` y `bigFall` (el jefe se planta en su roca: `stepBoss(…, standY)`).
+  - `ArcsSystem.stepRiver` lo enseña jugando a los abdominales (`RIVERVIEW.on`): EnvSystem aparta el entorno, el suelo de la
+    arena y el valle, y el sistema, las compuertas y la plataforma de los pies.
+  - En el río no hay pista. `spawnAbs` usa las piezas del río si están cargadas (si no, las de Arcos).
+  - `freeAbs` no tira lo compartido: solo las cortinas de agua.
 - **Tras el vídeo del usuario (abdominales, Flow, menú, dragón del mapa)**:
   - Abdominales: las sierras de la ola, tumbadas (`spawnAbs` les quita el giro de `createArc` y las escala ×1,6).
     `ABS.speedK` pasa a 1 y el hueco entre retos, a ×1,05 (mínimo 1,9 s).
