@@ -10,17 +10,30 @@
  * - **los toques**, **frutas que saltan del agua** (no hay modelo de pez: se cambió el elemento, regla del usuario);
  * - y, tras el jefe del final de cada oleada, **una gran cascada** cayendo de un risco.
  *
- * Las orillas: un trozo de bosque que se repite (árboles, arbustos, rocas, hierba y flores del kit de naturaleza), todo con
- * instancias y quieto: lo que corre es el grupo entero (y se recoloca un trozo atrás al pasar uno). El agua, la del mar de la
- * costa en una franja (src/modes/trek/sea.ts). Hecho una vez y reutilizado.
+ * Las orillas: irregulares, como las de un río de verdad (pedido del usuario; `bankX`, river-bank.ts), con su ribazo de barro
+ * que baja al agua y un trozo de bosque que se repite siguiéndolas (árboles, arbustos, rocas, hierba y flores del kit de
+ * naturaleza), todo con instancias y quieto: lo que corre es el grupo entero (y se recoloca un trozo atrás al pasar uno). El
+ * agua y las cascadas, con su sombreador (river-water.ts). **La balsa**, de troncos atados, quieta bajo ti (pedido del
+ * usuario: la de antes «se hunde y desaparece»): cada abdominal es una palada que la empuja río abajo (el río corre más un
+ * momento, cabecea y salpica a los lados). Hecho una vez y reutilizado.
  */
-import { BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, Vector3, type Material, type Object3D } from '@iwsdk/core';
+import { BufferGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type DataTexture, type Material, type Object3D, type ShaderMaterial } from '@iwsdk/core';
 import { kitParts } from '../../env/scenery.js';
-import { Sea } from '../trek/sea.js';
+import { HOOKS } from '../../core/state.js';
 import { layPole, put, rockFit, standPole, type Put } from '../trek/plat/pieces.js';
+import { BANK_MAX, bankX, RIVER } from './river-bank.js';
+import { fallMaterial, RiverWater, waterTexture } from './river-water.js';
 
-/** El río: su ancho (m) y a qué altura va el agua, las orillas y la balsa (m: tú, tumbado, en el suelo de la sala). */
-export const RIVER = { w: 9, water: -0.14, bank: -0.06, tile: 40 } as const;
+export { RIVER };
+
+/** La balsa: cuántos troncos, lo gruesos que son (× el poste del muelle), lo que los separa (m: el poste es más fino que su
+ * caja, así quedan juntos), de dónde a dónde va a lo largo (m: tu cabeza tumbada, en 0; tus pies, hacia −z) y su cara de
+ * arriba (m: a ras del suelo de la sala). */
+export const RAFT = { logs: 8, th: 1, gap: 0.2, z0: 0.7, z1: -2.4, top: 0.0 } as const;
+/** El medio ancho de la balsa (m). */
+export const RAFT_HW = (RAFT.logs * RAFT.gap) / 2;
+/** La palada: lo que corre de más el río al remar (m/s) y lo que tarda en apagarse (s). */
+const SURGE = { v: 1.1, tau: 0.55 } as const;
 
 type KitName = 'nature' | 'island' | 'food';
 const rnd = (s: number): (() => number) => () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
@@ -43,37 +56,56 @@ export function putMeshes(P: Put, g: Group): boolean {
   return true;
 }
 
-/** Una cortina de agua que cae (la cascada): rayas que bajan, espuma abajo y bordes suaves. Una textura dibujada una vez; lo
- * que se mueve es su desplazamiento. */
-function fallTexture(): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 256;
-  const g = c.getContext('2d')!, R = rnd(7);
-  g.fillStyle = 'rgba(200,230,245,0.55)';
-  g.fillRect(0, 0, 64, 256);
-  for (let i = 0; i < 70; i++) {
-    const x = R() * 64, w = 1 + R() * 3, y = R() * 256, h = 30 + R() * 90;
-    g.fillStyle = `rgba(255,255,255,${0.25 + R() * 0.5})`;
-    g.fillRect(x, y, w, h);
-    g.fillRect(x, y - 256, w, h);
+/** El ribazo de un lado (`sd`): una cinta a lo largo del trozo que se repite (de `z0` a `z1`), del barro bajo el agua a la
+ * hierba de lo alto; sus colores, en cada vértice (barro junto al agua, hierba más allá). */
+function bankStrip(sd: number, z0: number, z1: number): BufferGeometry {
+  // (de lado: bajo el agua, el borde, el barro y la hierba hasta lejos; cada fila, a lo largo)
+  const cols: ReadonlyArray<readonly [number, number, number]> = [
+    [-0.45, RIVER.water - 0.14, 0],
+    [0.12, RIVER.bank - 0.02, 0],
+    [0.9, RIVER.bank + 0.03, 1],
+    [2.2, RIVER.bank + 0.06, 1],
+    [60, RIVER.bank + 0.06, 1],
+  ];
+  const mud = new Color(0x5e4a33), grass = new Color(0x5f8f3a), c = new Color(), step = 0.8, rows = Math.round((z0 - z1) / step) + 1;
+  const P: number[] = [], C: number[] = [], I: number[] = [];
+  for (let r = 0; r < rows; r++) {
+    const z = z0 - r * step, e = bankX(z, sd);
+    for (const [dx, y, k] of cols) {
+      P.push(sd * (dx >= 60 ? dx : e + dx), y, z);
+      c.copy(mud).lerp(grass, k);
+      C.push(c.r, c.g, c.b);
+    }
   }
-  const t = new CanvasTexture(c);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
+  const W = cols.length;
+  for (let r = 0; r < rows - 1; r++)
+    for (let i = 0; i < W - 1; i++) {
+      const a = r * W + i, b = a + 1, d = a + W, e = d + 1;
+      if (sd > 0) I.push(a, d, b, b, d, e);
+      else I.push(a, b, d, b, e, d);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new Float32BufferAttribute(C, 3));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  return g;
 }
 
 export class RiverScene {
   readonly root = new Group();
   /** Lo que corre: las orillas con su bosque (el agua corre por su dibujo). */
   private readonly banks = new Group();
-  private sea: Sea | null = null;
-  private raft: Group | null = null;
-  private raftTop = 0;
+  private water: RiverWater | null = null;
+  private readonly raft = new Group();
   private built = false;
   private scroll = 0;
-  /** El material de las cascadas (compartido: lo que corre es el desplazamiento de su textura). */
-  readonly fallMat: MeshBasicMaterial;
+  /** La palada: lo que corre de más ahora (m/s) y la de antes (para notar la nueva). */
+  private surge = 0;
+  private lastStroke = 0;
+  private readonly tex: DataTexture;
+  /** El material de las cascadas (compartido: lo que corre es su reloj). */
+  readonly fallMat: ShaderMaterial;
   private readonly m4 = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler(0, 0, 0, 'XYZ');
@@ -84,8 +116,8 @@ export class RiverScene {
     this.root.name = 'rio';
     this.root.visible = false;
     this.root.add(this.banks);
-    const t = fallTexture();
-    this.fallMat = new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false, fog: true });
+    this.tex = waterTexture();
+    this.fallMat = fallMaterial(this.tex);
   }
 
   /** ¿Ya están los kits? (el bosque de las orillas, la balsa y los retos con sus piezas) */
@@ -99,55 +131,61 @@ export class RiverScene {
     const nat = kitParts('nature'), isl = kitParts('island');
     if (!nat || !isl || !kitParts('food')) return false;
     this.built = true;
-    // el agua: una franja del mar de la costa, de orilla a orilla
-    this.sea = new Sea(RIVER.w + 1, 220);
-    this.sea.mesh.position.set(0, RIVER.water, -80);
-    this.root.add(this.sea.mesh);
-    // las orillas: hierba lisa a cada lado (del color del césped del bosque), un poco por encima del agua
-    const grass = new MeshStandardMaterial({ color: 0x5f8f3a, roughness: 1, metalness: 0 });
+    // el agua: de orilla a orilla (lo más ancho que llegan), con su sombreador
+    this.water = new RiverWater((BANK_MAX + 1) * 2, 230, -80, this.tex);
+    this.root.add(this.water.mesh);
+    // las orillas: el ribazo de barro y la hierba de cada lado, irregulares; corren con el bosque (se repiten cada trozo)
+    const bankMat = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide });
     for (const sd of [-1, 1]) {
-      const g = new Mesh(new PlaneGeometry(60, 260).rotateX(-Math.PI / 2), grass);
-      g.position.set(sd * (RIVER.w / 2 + 30), RIVER.bank, -90);
-      g.receiveShadow = true;
-      this.root.add(g);
+      const m = new Mesh(bankStrip(sd, 2 * RIVER.tile, -4 * RIVER.tile), bankMat);
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.userData.noInk = true;
+      this.banks.add(m);
     }
     // el bosque de un trozo de orilla, repetido tres veces a lo largo (lo que corre es el grupo entero)
     const L = RIVER.tile, list: Put[] = [];
     const TREES = ['CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Pine_2', 'Pine_4', 'Pine_5'];
     const LOW = ['Bush_Common', 'Bush_Common_Flowers', 'Fern_1', 'Plant_1_Big', 'Plant_7_Big', 'Grass_Common_Tall', 'Grass_Wispy_Tall', 'Flower_3_Group'];
     const ROCKS = ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'];
-    const half = RIVER.w / 2;
-    // (tres trozos: de 120 m por delante a 40 por detrás; tan ligero como el bosque de Combate, regla del usuario)
+    // (tres trozos: de 120 m por delante a 40 por detrás; tan ligero como el bosque de Combate, regla del usuario; cada cosa,
+    // a su distancia de la orilla de ese sitio)
     for (let k = -2; k <= 0; k++) {
       const R2 = rnd(11); // (cada trozo, igual: así el bosque se repite sin costuras)
       const at = (z: number): number => z + k * L;
       for (let i = 0; i < 12; i++) {
-        const sd = R2() < 0.5 ? -1 : 1, s = 0.75 + R2() * 0.45;
-        list.push(put('nature', TREES[Math.floor(R2() * TREES.length)], -at(-R2() * L), sd * (half + 3 + R2() * 14), RIVER.bank, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
+        const sd = R2() < 0.5 ? -1 : 1, s = 0.75 + R2() * 0.45, z = at(-R2() * L);
+        list.push(put('nature', TREES[Math.floor(R2() * TREES.length)], -z, sd * (bankX(z, sd) + 3 + R2() * 14), RIVER.bank + 0.04, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
       }
       for (let i = 0; i < 16; i++) {
-        const sd = R2() < 0.5 ? -1 : 1, s = 0.5 + R2() * 0.5;
-        list.push(put('nature', LOW[Math.floor(R2() * LOW.length)], -at(-R2() * L), sd * (half + 0.5 + R2() * 6), RIVER.bank, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
+        const sd = R2() < 0.5 ? -1 : 1, s = 0.5 + R2() * 0.5, z = at(-R2() * L);
+        list.push(put('nature', LOW[Math.floor(R2() * LOW.length)], -z, sd * (bankX(z, sd) + 1 + R2() * 6), RIVER.bank + 0.03, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
       }
       // (rocas en la orilla, medio en el agua: los rápidos)
       for (let i = 0; i < 5; i++) {
-        const sd = R2() < 0.5 ? -1 : 1, s = 0.3 + R2() * 0.35;
-        list.push(put('nature', ROCKS[Math.floor(R2() * ROCKS.length)], -at(-R2() * L), sd * (half - 0.2 + R2() * 1.2), RIVER.water - 0.25, { ry: R2() * 6.28, sx: s, sy: s * 0.7, sz: s }));
+        const sd = R2() < 0.5 ? -1 : 1, s = 0.3 + R2() * 0.35, z = at(-R2() * L);
+        list.push(put('nature', ROCKS[Math.floor(R2() * ROCKS.length)], -z, sd * (bankX(z, sd) - 0.3 + R2() * 0.8), RIVER.water - 0.25, { ry: R2() * 6.28, sx: s, sy: s * 0.7, sz: s }));
       }
     }
     this.instance(list);
-    // la balsa: un tramo de muelle de la isla, bajo ti
-    const dock = isl.Dock;
-    if (dock) {
-      const g = new Group();
-      for (const p of dock) g.add(new Mesh(p.geo, p.mat));
-      dock[0].geo.computeBoundingBox();
-      const bb = dock[0].geo.boundingBox!, k = 2.1 / Math.max(0.01, bb.max.x - bb.min.x, bb.max.z - bb.min.z);
-      g.scale.set(k, k * 0.35, k * 1.25);
-      this.raftTop = bb.max.y * k * 0.35;
-      this.raft = g;
-      this.root.add(g);
+    // la balsa: troncos (los postes del muelle) a lo largo, uno junto a otro, con su cara de arriba a ras del suelo de la sala
+    // (medio hundidos en el agua) y dos travesaños debajo; quieta bajo ti
+    const D = 0.366 * RAFT.th, len = RAFT.z0 - RAFT.z1, logs = new Group();
+    logs.rotation.y = Math.PI / 2; // (el poste tumbado va a lo ancho: girado, a lo largo)
+    logs.position.z = (RAFT.z0 + RAFT.z1) / 2;
+    for (let i = 0; i < RAFT.logs; i++) {
+      const u = (i - (RAFT.logs - 1) / 2) * RAFT.gap;
+      putMeshes(layPole(-u, 0, RAFT.top - D, len - 0.15 * Math.abs(Math.sin(i * 2.3)), RAFT.th), logs);
     }
+    this.raft.add(logs);
+    for (const z of [RAFT.z0 - 0.35, RAFT.z1 + 0.35]) {
+      const cross = new Group();
+      putMeshes(layPole(-z, 0, RAFT.top - D - 0.1, RAFT_HW * 2 + 0.25, 0.5), cross);
+      this.raft.add(cross);
+    }
+    this.root.add(this.raft);
+    this.water.raft(0, (RAFT.z0 + RAFT.z1) / 2, RAFT_HW, len / 2);
+    void isl;
     return true;
   }
 
@@ -182,25 +220,32 @@ export class RiverScene {
   update(on: boolean, v: number, dt: number, t: number, eye: Vector3, tint: number, stroke: number): void {
     this.root.visible = on && this.built;
     if (!this.root.visible) return;
-    this.scroll = (this.scroll + v * dt) % RIVER.tile;
-    this.banks.position.z = this.scroll;
-    // (el agua baja contigo: su dibujo corre algo menos que las orillas)
-    this.sea!.update(true, t, 200, -this.scroll * 0.4 - t * 0.6, 0, 0, 0xcfe4ee, 0.006, 0); // (corrido 200 m de lado: en x = 0 su dibujo tenía una costura)
-    this.sea!.tint(tint);
-    this.fallMat.map!.offset.y = (this.fallMat.map!.offset.y + dt * 1.6) % 1;
-    if (this.raft) {
-      this.raft.position.set(eye.x * 0.3, -this.raftTop + 0.01 * Math.sin(t * 1.3), eye.z - 0.5);
-      this.raft.rotation.set(0.02 * Math.sin(t * 1.1) - 0.03 * stroke, 0, 0.02 * Math.sin(t * 0.9));
+    // la palada: al empezar una (`stroke` vuelve a 1), el río corre más un momento y salpica a los lados de la balsa
+    if (stroke >= 1 && this.lastStroke < 1) {
+      this.surge = 1;
+      for (const sd of [-1, 1]) HOOKS.sparks(this.v.set(sd * (RAFT_HW + 0.1), RIVER.water + 0.05, -0.6), 14, 0xd8f2ff);
     }
+    this.lastStroke = stroke;
+    this.surge *= Math.exp(-dt / SURGE.tau);
+    const run = v + SURGE.v * this.surge;
+    this.scroll = (this.scroll + run * dt) % RIVER.tile;
+    this.banks.position.z = this.scroll;
+    this.water!.update(run, dt, this.scroll, this.surge, tint);
+    this.fallMat.uniforms.uT.value = t;
+    // la balsa, quieta bajo ti: se mece y, al remar, cabecea (la proa arriba) y se hunde un poco
+    this.raft.position.set(0, 0.008 * Math.sin(t * 1.3) - 0.025 * this.surge, 0);
+    this.raft.rotation.set(0.012 * Math.sin(t * 1.1) + 0.03 * this.surge, 0, 0.012 * Math.sin(t * 0.9));
+    void eye;
   }
 
   // ---------------------------------------------------------------- los retos, con sus piezas
 
   /** La rama baja: un tronco atravesado de orilla a orilla con su borde de abajo en `barY`, apoyado en dos rocas. */
   branch(barY: number, g: Group): void {
-    const th = 0.95, len = RIVER.w + 1.6;
+    // (de orilla a orilla también donde el río es más ancho)
+    const th = 0.95, len = BANK_MAX * 2 + 1.6;
     putMeshes(layPole(0, 0, barY, len, th), g);
-    for (const sd of [-1, 1]) putMeshes(rockFit('nature', 'Rock_Medium_1', sd * (RIVER.w / 2) - 0.9, sd * (RIVER.w / 2) + 0.9, RIVER.water - 0.2, barY + 0.02, -0.7, 0.7, sd > 0), g);
+    for (const sd of [-1, 1]) putMeshes(rockFit('nature', 'Rock_Medium_1', sd * (BANK_MAX - 0.4) - 0.9, sd * (BANK_MAX - 0.4) + 0.9, RIVER.water - 0.2, barY + 0.02, -0.7, 0.7, sd > 0), g);
   }
 
   /** El tronco que rueda, flotando, con su lomo a `topY`: devuelve lo que gira (rodando hacia ti). */
@@ -220,7 +265,7 @@ export class RiverScene {
   /** El paso entre rocas: peñas que cierran el río salvo un hueco (centrado en `gx`, de ancho `gw`) y, bajo el hueco, una roca
    * hasta `sillY` (tumbado no se pasa). */
   rocks(gx: number, gw: number, sillY: number, g: Group): void {
-    const half = RIVER.w / 2 + 0.5, a = gx - gw / 2, b = gx + gw / 2, y0 = RIVER.water - 0.3;
+    const half = BANK_MAX + 0.5, a = gx - gw / 2, b = gx + gw / 2, y0 = RIVER.water - 0.3;
     if (a > -half + 0.2) putMeshes(rockFit('nature', 'Rock_Medium_1', -half, a, y0, 1.7, -0.5, 0.5), g);
     if (b < half - 0.2) putMeshes(rockFit('nature', 'Rock_Medium_3', b, half, y0, 1.7, -0.5, 0.5, true), g);
     putMeshes(rockFit('nature', 'Rock_Medium_1', a, b, y0, sillY, -0.4, 0.4), g);
@@ -229,7 +274,7 @@ export class RiverScene {
   /** La cascada: una losa de roca por encima (su cara de abajo en `barY`) a lo largo de `len`, sobre dos pilares a las
    * orillas, cortinas de agua a cada lado y dos troncos abajo (su lomo a `lowY`). Devuelve los troncos (ruedan). */
   fall(barY: number, lowY: number, len: number, g: Group): Group[] {
-    const half = RIVER.w / 2 + 0.6;
+    const half = BANK_MAX + 0.6;
     putMeshes(rockFit('nature', 'Rock_Medium_3', -half, half, barY, barY + 0.9, -0.2, len + 0.2), g);
     for (const sd of [-1, 1]) putMeshes(rockFit('nature', 'Rock_Medium_1', sd * half - 1.2 * sd - 0.6, sd * half - 1.2 * sd + 0.6, RIVER.water - 0.3, barY + 0.05, 0, len), g);
     // (el agua cae del borde de la losa, a los lados: por el centro se pasa)

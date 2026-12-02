@@ -24,10 +24,10 @@ import { HEAD_TOP, type ArcsEnv } from './env.js';
 import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './obstacles.js';
 import { BladeCore, bladeMix, type BladeKind } from './blades.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
-import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
+import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
 import { AbsPlusLook, type AbsBugTarget } from './abs-plus-look.js';
 import { RiverScene } from './river-look.js';
-import { throwCharge } from '../../input/throw.js';
+import { winMaterials, WinFrame } from '../trek/fly-look.js';
 import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
 import { ARX_JUMP_GAP, ArcNewKind, arcGap, arcSpawnPlan, arxBeatGap, buildArcsWave, type ArcSpec } from './patterns.js';
@@ -91,6 +91,8 @@ interface AbsEntry {
   river?: boolean;
   rolls?: Group[];
   fruit?: Group;
+  /** El marco verde de por dónde pasar la cabeza (los de esquivar; del montón, no se tira). */
+  win?: WinFrame;
 }
 /** Las frutas que saltan del agua en cada toque (no hay modelo de pez: se cambió el elemento). */
 const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.3], grab: ['Pineapple', 0.3], twist: ['Grapes', 0.26] };
@@ -139,6 +141,16 @@ export class ArcsSystem extends createSystem({}) {
   private tier = 0;
   private flowK = 1;
   private stroke = 0;
+  /** El asistente de lo que subes (una vez por sesión de gafas) y el último «¡Más deprisa!». */
+  private readonly cal = new SitCal();
+  private calOn = false;
+  private calSession = false;
+  private calSayT = 0;
+  private slowSayT = -99;
+  /** Los marcos de por dónde pasar (se reutilizan) y lo suyo. */
+  private readonly winPool: WinFrame[] = [];
+  private readonly winPlane = new PlaneGeometry(1, 1);
+  private winMats: [MeshBasicMaterial, MeshBasicMaterial, MeshBasicMaterial] | null = null;
   /** Los rápidos del río (river-look.ts: elegida por el usuario la propuesta A) y lo que se aparta mientras se ve. */
   private readonly river = new RiverScene();
   private riverHidden: Object3D[] = [];
@@ -165,6 +177,8 @@ export class ArcsSystem extends createSystem({}) {
   calibRef = 1.6;
   private readonly env: ArcsEnv;
   private readonly tmp = new Vector3();
+  private readonly tmpB = new Vector3();
+  private readonly tmpC = new Vector3();
   private readonly lw = { x: 0, y: 0, z: 0 };
   private readonly rw = { x: 0, y: 0, z: 0 };
 
@@ -196,6 +210,10 @@ export class ArcsSystem extends createSystem({}) {
 
   init(): void {
     this.world.createTransformEntity(this.root);
+    // (al salir de las gafas, la sesión se acaba: la próxima vez, el asistente de los abdominales vuelve a medir)
+    this.cleanupFuncs.push(this.world.visibilityState.subscribe((v) => {
+      if (v === VisibilityState.NonImmersive) this.calSession = false;
+    }));
     // el velo rojo de la fiebre: tiñe toda la vista (una esfera alrededor de la cabeza, por debajo de los paneles)
     this.veil = new Mesh(new SphereGeometry(0.42, 20, 10), new MeshBasicMaterial({ color: 0xff1a08, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: BackSide, blending: AdditiveBlending, fog: false, toneMapped: false }));
     this.veil.userData.noInk = true;
@@ -270,7 +288,12 @@ export class ArcsSystem extends createSystem({}) {
 
   /** Calibrado (la partida): de pie, tu altura; con abdominales, tumbado (y lo que subes al sentarte, de la última vez). */
   calibrated(y: number): void {
-    if (this.absOn) this.absBody.reset(y, store<number>(ABS_RISE) ?? 0.55);
+    if (this.absOn) {
+      this.absBody.reset(y, store<number>(ABS_RISE) ?? 0.55);
+      // (en las gafas, una vez por sesión: incorporarte del todo dos veces y se mide lo que subes)
+      this.calOn = !this.calSession && this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+      if (this.calOn) this.cal.begin(y);
+    }
     else if (y > 1.1) this.calibRef = y;
   }
 
@@ -338,6 +361,7 @@ export class ArcsSystem extends createSystem({}) {
     this.bossDone = true;
     this.sit.reset();
     this.row.reset();
+    this.calOn = false;
     this.arcs.length = this.obstacles.length = this.orbs.length = this.blades.length = this.abs.length = 0;
     this.queue.length = this.absQueue.length = 0;
     this.arx.orbT = -1;
@@ -386,6 +410,7 @@ export class ArcsSystem extends createSystem({}) {
     if (this.absOn) {
       this.absBody.step(dt, head.p.x, head.p.y, head.p.z);
       this.readHands();
+      if (this.calOn) this.stepCal(dt);
       this.stepAbsPlus(dt, play);
       for (const e of this.abs) this.stepAbs(e, dt * this.flowK, judging);
       for (let i = this.abs.length - 1; i >= 0; i--) if (!this.abs[i].core.alive) {
@@ -399,7 +424,7 @@ export class ArcsSystem extends createSystem({}) {
       }
       if (!this.xs.some((c) => c.kind === 'shield' && !c.judged)) this.xlook.hideShield();
       this.stepBoss(dt, play);
-      this.xlook.tick(dt);
+      this.xlook.tick(dt, head.p);
     }
     // los arcos y los obstáculos
     for (const e of this.arcs) this.stepArc(e, dt, judging);
@@ -671,10 +696,44 @@ export class ArcsSystem extends createSystem({}) {
         sw.rotation.set(0, 0, 0);
         sw.scale.set(1.6, 1, 1.6);
       }
+    this.frameFor(e);
     grp.position.z = core.z;
     this.root.add(grp);
     this.abs.push(e);
     this.nextAbs(spec);
+  }
+
+  /** El marco verde de los retos de esquivar (pedido del usuario: «no tengo ni idea de por dónde tengo que pasar la cabeza
+   * cuando viene»): el de las ventanas del vuelo, con sus flechas hacia dentro, alrededor de por dónde se pasa. */
+  private frameFor(e: AbsEntry): void {
+    const c = e.core, B = this.absBody, F = ABS.face;
+    let x = 0, w = 0.7, lo = 0, hi = 0, z = 0.6;
+    if (c.kind === 'beam') {
+      lo = B.lie - 0.12;
+      hi = c.barY - F;
+    } else if (c.kind === 'wave') {
+      lo = c.lowY + F;
+      hi = B.sit + 0.1;
+    } else if (c.kind === 'tilt') {
+      x = c.gapAt;
+      w = ABS.gapW - 0.04;
+      lo = c.lowY + F;
+      hi = B.sit + 0.12;
+    } else if (c.kind === 'tunnel') {
+      lo = c.lowY + F;
+      hi = c.barY - F;
+      z = 0.3;
+    } else return;
+    if (hi - lo < 0.12) hi = lo + 0.12;
+    if (!this.winMats) this.winMats = winMaterials();
+    const W = this.winPool.pop() ?? new WinFrame(this.winPlane, ...this.winMats, 0.18);
+    W.g.position.set(x, (lo + hi) / 2, z);
+    W.g.rotation.set(0, 0, 0);
+    W.g.userData.w = w;
+    W.g.userData.h = hi - lo;
+    W.set(w, hi - lo, this.clock);
+    e.grp.add(W.g);
+    e.win = W;
   }
 
   /** Los rápidos del río: se ven jugando a los abdominales (la arena y sus compuertas se apartan, y el entorno de siempre). */
@@ -757,12 +816,26 @@ export class ArcsSystem extends createSystem({}) {
     }
     this.tier = tier;
     this.flowK = (this.rowOn ? this.row.v : 1) * absTempo(tier).speed;
-    // los bichos: cada abdominal rápido carga un rayo en cada mano (en el ordenador, sin manos, va solo al más cercano)
-    if (up && this.sit.fast && this.bugsOn) {
-      const xr = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
-      if (!throwCharge(1, false, 1, true, xr, (text, col, secs) => HOOKS.say(text, col, secs, true))) {
-        const t = this.xlook.targets.find((x) => x.alive);
-        if (t) this.bugFire(t, 1);
+    // los bichos: cada abdominal explosivo lanza un rayo desde cada mano, solo (el usuario: «el abdominal explosivo nunca hace
+    // que salgan rayos»; con la sacudida de Combate, tumbado no salían): uno a cada bicho, los dos al mismo si queda uno
+    if (up && this.bugsOn) {
+      if (this.sit.fast) {
+        const T = this.xlook.targets;
+        let k = 0;
+        for (let hand = 0; hand < 2; hand++) {
+          let t: AbsBugTarget | null = null;
+          for (let i = 0; i < T.length && !t; i++) if (T[(i + k) % T.length].alive) t = T[(i + k) % T.length];
+          if (!t) break;
+          k = (T.indexOf(t) + 1) % T.length;
+          this.zapFrom(hand, this.tmpB);
+          this.xlook.zap(this.tmpB, t.center(this.tmpC));
+          this.bugFire(t, 1);
+        }
+        haptic('left', 0.6, 80);
+        haptic('right', 0.6, 80);
+      } else if (this.clock - this.slowSayT > 6) {
+        this.slowSayT = this.clock;
+        HOOKS.say('¡Más deprisa! El explosivo dispara', '#ff8a3d', 1.4, true);
       }
     }
     // el jefe, al acabar la oleada: cuando ya no queda nada por salir ni por pasar
@@ -805,6 +878,8 @@ export class ArcsSystem extends createSystem({}) {
           break;
         case 'hit':
           this.xlook.bossHurt();
+          this.zapFrom(0, this.tmpB);
+          this.xlook.zap(this.tmpB, this.xlook.bossAt(this.tmpC)); // (el rayo del explosivo, al jefe mareado)
           HOOKS.score(200, true);
           HOOKS.sparks(at, 30, 0xffd166);
           SND.metalHit(at, true);
@@ -840,6 +915,44 @@ export class ArcsSystem extends createSystem({}) {
   }
 
   // las manos para los toques (la punta del índice si se ve; si no, la muñeca; la calculada al perderla, no)
+  /** De dónde sale el rayo de una mano (0, la izquierda): de la mano si se ve; si no, junto a la cara. */
+  private zapFrom(i: number, out: Vector3): Vector3 {
+    const h = i === 0 ? this.absHands.l : this.absHands.r;
+    return h.ok ? out.set(h.x, h.y, h.z) : out.set(head.p.x + (i === 0 ? -0.18 : 0.18), head.p.y - 0.05, head.p.z - 0.25);
+  }
+
+  /** El asistente de antes de empezar: lo que subes al incorporarte (`SitCal`). La partida espera (`holding`). */
+  private stepCal(dt: number): void {
+    const C = this.cal;
+    C.step(dt, head.p.y);
+    this.calSayT -= dt;
+    if (C.changed && C.st !== 'up') {
+      haptic('left', 0.5, 70);
+      haptic('right', 0.5, 70);
+      SND.charge();
+    }
+    if (C.st === 'done') {
+      this.calOn = false;
+      this.calSession = true;
+      if (!Number.isNaN(C.rise)) {
+        this.absBody.reset(this.absBody.lie, C.rise);
+        store(ABS_RISE, Math.round(this.absBody.rise * 100) / 100);
+        HOOKS.say(`¡Listo! Subes ${Math.round(this.absBody.rise * 100)} cm`, '#3cf0c6', 2.2, true);
+      } else HOOKS.say('Sigo con lo de la última vez', '#ffffff', 2, true);
+      return;
+    }
+    if (C.changed || this.calSayT <= 0) {
+      this.calSayT = 5;
+      if (C.st === 'up') HOOKS.say(`Incorpórate del todo y aguanta · ${C.n + 1} de 2`, '#3cf0c6', 5.5, true);
+      else HOOKS.say('¡Bien! Túmbate otra vez', '#3cf0c6', 5.5, true);
+    }
+  }
+
+  /** ¿La partida espera al asistente de los abdominales? */
+  holding(): boolean {
+    return this.calOn && this.on && this.absOn;
+  }
+
   private readHands(): void {
     const S = this.absHands;
     for (const [k, h] of [['l', hands.left], ['r', hands.right]] as const) {
@@ -854,6 +967,11 @@ export class ArcsSystem extends createSystem({}) {
   private stepAbs(e: AbsEntry, dt: number, judging: boolean): void {
     const c = e.core, t = this.clock, out = c.update(dt, this.env, this.absBody, this.absHands, judging);
     e.grp.position.z = c.z;
+    if (e.win) {
+      // (el marco, mientras llega; al pasar por ti, fuera)
+      e.win.g.visible = !c.judged && c.z < head.p.z - 0.5;
+      if (e.win.g.visible) e.win.set(e.win.g.userData.w as number, e.win.g.userData.h as number, t);
+    }
     if (e.river) {
       // (los troncos ruedan hacia ti; la fruta salta del agua, se queda a tu alcance meciéndose y, cogida, se va)
       if (e.rolls) for (const R of e.rolls) R.rotation.x += (dt * c.speed) / Math.max(0.1, R.userData.r as number);
@@ -914,6 +1032,11 @@ export class ArcsSystem extends createSystem({}) {
 
   private freeAbs(e: AbsEntry): void {
     this.root.remove(e.grp);
+    if (e.win) {
+      e.grp.remove(e.win.g);
+      e.win.g.visible = false;
+      this.winPool.push(e.win);
+    }
     if (e.river) {
       // (las piezas del río son de los kits: compartidas, no se tiran; solo las cortinas de agua, hechas para este reto)
       e.grp.traverse((o) => {

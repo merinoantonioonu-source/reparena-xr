@@ -1402,6 +1402,23 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
     arena y el valle, y el sistema, las compuertas y la plataforma de los pies.
   - En el río no hay pista. `spawnAbs` usa las piezas del río si están cargadas (si no, las de Arcos).
   - `freeAbs` no tira lo compartido: solo las cortinas de agua.
+- **Los arreglos del río tras probarlo el usuario** (a–f de su mensaje):
+  - Lo que subes, medido: `SitCal` (`abs-plus.ts`, con pruebas) pide incorporarse del todo y aguantar dos veces; en las gafas,
+    una vez por sesión, tras calibrar tumbado (`ArcsSystem.calibrated`). `ArcsSystem.holding()` hace esperar la cuenta atrás
+    (`GameSystem`, como el asistente del vuelo). `AbsBody.reset` admite desde 20 cm. `ABS.waveF` baja a 0,36.
+  - El explosivo: `ABSX.upF` 0,65 y `fastT` 0,6 (el tramo del medio). Con bichos, dispara solo (`zapFrom` y
+    `AbsPlusLook.zap`, con los `Bolts` de Combate); `throwCharge` ya no se usa aquí. Al jefe mareado, también su rayo
+    (`bossAt`).
+  - Los marcos: `WinFrame` y `winMaterials` se exportan de `fly-look.ts` (con `k`, lo grueso). `ArcsSystem.frameFor` pone
+    uno a cada reto de esquivar, de un montón que se reutiliza.
+  - Las orillas: `bankX` (`river-bank.ts`, pura y con prueba) se repite cada trozo de 40 m. El ribazo (`bankStrip`) y el
+    bosque corren con el grupo y siguen la orilla; el agua hace la misma cuenta en su sombreador.
+  - La balsa: troncos (`layPole`) fijos bajo la cabeza (`RAFT`), sin seguir los ojos. La palada (`SURGE`): al empezar cada
+    una, el río corre más, la balsa cabecea, salpica (`HOOKS.sparks`) y crece la espuma.
+  - El agua: `RiverWater` (`river-water.ts`) sustituye al `Sea` en franja (a `Sea` se le quitó `tint`). Un mapa de Perlin
+    que se repite, con mipmaps (`waterTexture`), y tres capas que corren con la corriente; el desplazamiento se calcula en el
+    procesador, sin perder precisión. Las cascadas, `fallMaterial` (el mismo mapa). **Pendiente con el usuario**: verlo en
+    las gafas.
 - **Tras el vídeo del usuario (abdominales, Flow, menú, dragón del mapa)**:
   - Abdominales: las sierras de la ola, tumbadas (`spawnAbs` les quita el giro de `createArc` y las escala ×1,6).
     `ABS.speedK` pasa a 1 y el hueco entre retos, a ×1,05 (mínimo 1,9 s).
