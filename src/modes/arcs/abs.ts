@@ -4,8 +4,11 @@
  * elegidos los cuatro grupos de retos). Tumbado boca arriba con los pies hacia las compuertas, lo que llega viene por encima
  * de las piernas hacia la cara y se juzga por dónde va la cabeza (las gafas no ven el tronco):
  *
- * - **Vigas y suelo**: la **viga** pasa a media altura (túmbate: por debajo); la **ola** corre a ras de suelo (incorpórate:
- *   por encima); y el **abdominal completo**, una viga y enseguida una ola (o al revés).
+ * - **Vigas y suelo**: la **viga** pasa a media altura (túmbate: por debajo; en el río, un puente de piedra largo, aguantando
+ *   tumbado todo su largo); la **ola** corre a ras de suelo (incorpórate: por encima; en el río, una fruta que se come con la
+ *   cabeza: si no, solo se rompe la racha); y el **abdominal completo**, una viga y enseguida una ola (o al revés).
+ * - **La liana** con hormigas: muy alta (la cabeza por encima, apoyándote en las manos detrás de la cadera y estirando los
+ *   brazos); si no, muerden.
  * - **Oblicuos**: el **arco inclinado**, con su campo de fuerza en el lado bajo y la ola debajo: inclinar o girar el tronco
  *   hacia el lado libre, sin tumbarse.
  * - **Aguante a media altura**: el **túnel de cuchillas**, con cuchillas arriba y la ola abajo todo su largo: medio tumbado,
@@ -24,8 +27,8 @@ import type { ArcsEnv } from './env.js';
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
 /** Los retos. */
-export type AbsKind = 'beam' | 'wave' | 'tilt' | 'tunnel' | 'reach' | 'twist' | 'grab';
-export const ABS_KINDS: AbsKind[] = ['beam', 'wave', 'tilt', 'tunnel', 'reach', 'twist', 'grab'];
+export type AbsKind = 'beam' | 'wave' | 'tilt' | 'tunnel' | 'reach' | 'twist' | 'grab' | 'liana';
+export const ABS_KINDS: AbsKind[] = ['beam', 'wave', 'tilt', 'tunnel', 'reach', 'twist', 'grab', 'liana'];
 
 /** Los números (las alturas, en fracción de lo que subes del todo: 0, tumbado; 1, sentado). */
 export const ABS = {
@@ -34,6 +37,16 @@ export const ABS = {
   waveF: 0.36, // (el tronco que rueda, algo más bajo: pedido del usuario, «está demasiado alto»)
   /** Lo que se perdona por encima y por debajo de los ojos (m: la cara). */
   face: 0.05,
+  /** La viga es un puente de piedra largo (pedido del usuario: «con cierta longitud para que tenga que mantener la postura un
+   * rato»): lo que mide (m). */
+  bridgeLen: 1.9,
+  /** La ola es una fruta que se come con la cabeza (pedido del usuario: «cuando tiene que incorporarse, que sea para llevar su
+   * cabeza a una fruta»): lo que se puede apartar de lado la cabeza (m). */
+  fruitX: 0.3,
+  /** La liana con hormigas (pedido del usuario: «una subida aún mayor… apoyándose sobre los brazos atrasados, a un lado y a
+   * otro de la cadera, y estirarlos»): a esta altura (fracción de lo que subes) y lo que hay que pasar por encima (m). */
+  lianaF: 0.9,
+  lianaOver: 0.03,
   /** El oblicuo: la reja de Arcos con un hueco a un lado (pedido del usuario: el inclinado con la ola «es muy confuso…
    * mejor las rejillas de Arcos, en las que queda un hueco claro por el que pasar la cabeza»): dónde está el hueco (m a un
    * lado), su ancho (m) y, para no pasarlo tumbado, la reja cierra el hueco por abajo hasta esta altura (fracción). */
@@ -156,8 +169,11 @@ export class AbsCore {
     this.side = side;
     this.speed = speed * ABS.speedK;
     this.z = -env.arenaDepth + 0.9;
-    if (kind === 'beam') this.barY = body.y(ABS.beamF);
-    else if (kind === 'wave') this.lowY = body.y(ABS.waveF);
+    if (kind === 'beam') {
+      this.barY = body.y(ABS.beamF);
+      this.len = ABS.bridgeLen;
+    } else if (kind === 'wave') this.lowY = body.y(ABS.waveF);
+    else if (kind === 'liana') this.lowY = body.y(ABS.lianaF);
     else if (kind === 'tilt') this.lowY = body.y(ABS.sillF);
     else if (kind === 'tunnel') {
       this.barY = body.y(ABS.tunnelHi);
@@ -178,6 +194,10 @@ export class AbsCore {
     }
   }
 
+  /** ¿Un premio que, si no se coge, solo rompe la racha (sin quitar vida)? La ola del río, que es una fruta (fuera del río, las
+   * sierras, hacen daño). Lo pone la partida. */
+  prize = false;
+
   /** ¿Un toque (el orbe y las dianas) en vez de algo que esquivar? */
   get touch(): boolean {
     return this.kind === 'reach' || this.kind === 'twist' || this.kind === 'grab';
@@ -191,8 +211,10 @@ export class AbsCore {
   /** ¿Te daría con la cabeza donde está? (los de esquivar) Y, si sí, qué hay que hacer. */
   private wrong(x: number, y: number, body: AbsBody): string {
     const F = ABS.face;
-    if (this.kind === 'beam') return y + F > this.barY ? '¡Túmbate!' : '';
-    if (this.kind === 'wave') return y - F < this.lowY ? '¡Incorpórate!' : '';
+    if (this.kind === 'beam') return y + F > this.barY ? '¡Túmbate y aguanta debajo!' : '';
+    if (this.kind === 'wave' && !this.prize) return y - F < this.lowY ? '¡Incorpórate!' : '';
+    if (this.kind === 'wave') return y - F < this.lowY ? '¡Incorpórate y cómela!' : Math.abs(x) > ABS.fruitX ? '¡La cabeza, a la fruta!' : '';
+    if (this.kind === 'liana') return y - ABS.lianaOver < this.lowY ? '¡Manos atrás, estira los brazos y sube!' : '';
     if (this.kind === 'tilt') {
       if (y - F < this.lowY) return '¡Arriba, sin tumbarte!';
       return Math.abs(x - this.gapAt) > ABS.gapW / 2 - 0.06 ? `¡Por el hueco: inclínate a la ${this.side > 0 ? 'derecha' : 'izquierda'}!` : '';
@@ -214,7 +236,7 @@ export class AbsCore {
     const front = this.z, back = this.z - this.len;
     const near = !this.judged && front > hz - 2.4 && back < hz + 0.15;
     const msg = this.wrong(H.x, H.y, body);
-    this.danger = near && !!msg;
+    this.danger = near && !!msg && !this.prize; // (la fruta no pita: no hace daño)
     if (this.danger) {
       this.warnT -= dt;
       if (this.warnT <= 0) {
@@ -250,12 +272,17 @@ export class AbsCore {
 
   private result(env: ArcsEnv, body: AbsBody): AbsOutcome {
     const o = this.out(env, Number.isNaN(this.barY) ? this.lowY : this.barY);
-    if (this.hit) {
-      Object.assign(o, { kind: 'hurt', hurt: true, sound: 'zap', say: [this.hitMsg, '#ff3b5c', 1.3, true] });
+    if (this.hit && this.prize) {
+      // (la fruta que no se come: solo se rompe la racha)
+      Object.assign(o, { kind: 'lane', miss: true, say: [this.hitMsg, '#ff8a3d', 1.3, true] });
       return o;
     }
-    const perfect = this.minClear >= 0.06;
-    const ok = this.kind === 'tunnel' ? '¡Aguantado!' : this.kind === 'tilt' ? '¡Oblicuo!' : '¡Esquivado!';
+    if (this.hit) {
+      Object.assign(o, { kind: 'hurt', hurt: true, sound: 'zap', say: [this.kind === 'liana' ? `¡Te han mordido! ${this.hitMsg}` : this.hitMsg, '#ff3b5c', 1.3, true] });
+      return o;
+    }
+    const perfect = this.minClear >= 0.06 || this.prize;
+    const ok = this.kind === 'tunnel' || this.kind === 'beam' ? '¡Aguantado!' : this.kind === 'tilt' ? '¡Oblicuo!' : this.kind === 'wave' ? '¡Fruta!' : this.kind === 'liana' ? '¡Por encima!' : '¡Esquivado!';
     Object.assign(o, { kind: 'pass', perfect, rep: true, sound: 'whoosh', perfectSound: perfect, say: [perfect ? '¡PERFECTA!' : ok, perfect ? '#3cf0c6' : '#ffffff', 0.9, false] });
     void body;
     return o;
@@ -329,7 +356,7 @@ export function buildAbsWave(total: number, hard: number, rnd: () => number, ext
   const q: AbsSpec[] = [];
   const side = (): 1 | -1 => (rnd() < 0.5 ? -1 : 1);
   const pick = (): AbsKind => {
-    const w: [AbsKind, number][] = [['beam', 3], ['wave', 3], ['tilt', 2], ['tunnel', 1.2], ['reach', 1.6], ['twist', 1.6]];
+    const w: [AbsKind, number][] = [['beam', 3], ['wave', 3], ['tilt', 2], ['tunnel', 1.2], ['reach', 1.6], ['twist', 1.6], ['liana', 1.2]];
     let r = rnd() * w.reduce((a, b) => a + b[1], 0);
     for (const [k, n] of w) if ((r -= n) <= 0) return k;
     return 'beam';
@@ -358,12 +385,13 @@ export function buildAbsWave(total: number, hard: number, rnd: () => number, ext
     // el abdominal completo: una viga y enseguida una ola (o al revés)
     if (q.length + 1 < total && rnd() < 0.12 + 0.25 * hard) {
       const first: AbsKind = rnd() < 0.5 ? 'beam' : 'wave';
-      q.push({ kind: first, side: 1, gap: 0.45 - 0.1 * hard }, { kind: first === 'beam' ? 'wave' : 'beam', side: 1 });
+      // (tras el puente, lo que tarda en pasar entero; tras la fruta, enseguida)
+      q.push({ kind: first, side: 1, gap: first === 'beam' ? 1.05 - 0.1 * hard : 0.45 - 0.1 * hard }, { kind: first === 'beam' ? 'wave' : 'beam', side: 1 });
       last = q[q.length - 1].kind;
       continue;
     }
     let k = pick();
-    if (k === last && (k === 'tunnel' || k === 'reach')) k = pick(); // (dos aguantes seguidos, mejor no)
+    if (k === last && (k === 'tunnel' || k === 'reach' || k === 'liana' || k === 'beam')) k = pick(); // (dos aguantes seguidos, mejor no)
     if (k === 'grab') k = 'tilt'; // (el orbe a un lado sale con su reja)
     if (k === 'tilt' && q.length + 1 < total) {
       // la reja y, tras ella, del lado del hueco, el orbe al que estirar el brazo
@@ -380,4 +408,4 @@ export function buildAbsWave(total: number, hard: number, rnd: () => number, ext
 
 /** Lo que tarda el siguiente tras uno (× el intervalo de salida): el túnel y los toques dejan más hueco. */
 export const absGap = (s: AbsSpec): number =>
-  s.gap ?? (s.kind === 'tunnel' ? 1.5 : s.kind === 'snake' || s.kind === 'shield' ? 1.7 : s.kind === 'bugs' ? 1.5 : s.kind === 'reach' || s.kind === 'twist' ? 1.2 : 1);
+  s.gap ?? (s.kind === 'tunnel' || s.kind === 'beam' ? 1.5 : s.kind === 'liana' ? 1.3 : s.kind === 'snake' || s.kind === 'shield' ? 1.7 : s.kind === 'bugs' ? 1.5 : s.kind === 'reach' || s.kind === 'twist' ? 1.2 : 1);

@@ -1,7 +1,11 @@
 /**
  * Lo que se ve y se oye de lo nuevo de los abdominales (la lógica, abs-plus.ts):
  *
- * - **la serpiente**: perlas doradas con su halo que llegan en fila (se esfuman al cogerlas);
+ * - **la serpiente**: perlas doradas talladas (con caras que atrapan la luz y giran: pedido del usuario, «los orbes tienen que
+ *   tener relieve») con su halo, que llegan en fila (se esfuman al cogerlas);
+ * - **la onda del abdominal explosivo** contra los bichos (pedido del usuario: «como una explosión de un campo de fuerza
+ *   desde el usuario, una esfera cuyo núcleo es el usuario y que se expande reventando a los voladores»): una esfera de panal
+ *   turquesa que crece desde tu cabeza y se desvanece;
  * - **los meteoritos**: rocas en llamas (las de los jefes, src/style/missile-fx.ts) y su sombra donde van a dar, que crece y se
  *   oscurece mientras caen, como los meteoritos de Combate;
  * - **el escudo**: bolas de plasma y, con los brazos arriba a media altura, un escudo hexagonal de luz delante de la cara (el
@@ -14,7 +18,7 @@
  *
  * Todo hecho la primera vez que hace falta (o al cargar sus modelos) y reutilizado: en plena ronda no se crea nada.
  */
-import { AdditiveBlending, AnimationMixer, AssetManager, CircleGeometry, DataTexture, DoubleSide, Group, LinearFilter, LoopOnce, LoopRepeat, Mesh, MeshBasicMaterial, RGBAFormat, SphereGeometry, Sprite, SpriteMaterial, UnsignedByteType, Vector3, type AnimationAction, type Object3D, type SkinnedMesh } from '@iwsdk/core';
+import { AdditiveBlending, AnimationMixer, AssetManager, CircleGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, LoopOnce, LoopRepeat, Mesh, MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UnsignedByteType, Vector3, type AnimationAction, type Object3D, type SkinnedMesh } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { Bolts } from '../../combat/bolt.js';
 import { boltColor } from '../../combat/fx.js';
@@ -28,6 +32,32 @@ import { ABOSS, ABSX, type AbsBoss, type AbsBugs, type AbsMeteor, type AbsShield
 import { fieldMaterial } from './wall-looks.js';
 
 const ease = (k: number): number => 1 - (1 - k) * (1 - k);
+
+/** La onda: hasta dónde llega (m) y lo que tarda (s). */
+export const BLAST = { r: 3.4, t: 0.55 } as const;
+
+/** La esfera de la onda: panal de hexágonos turquesa, más viva en el borde (de canto) y en su frente, que se desvanece. */
+function blastMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uA: { value: 1 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main(){ vP = position; vec4 w = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }`,
+    fragmentShader: `uniform float uT; uniform float uA; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main(){
+        vec2 p = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 3.0) / 0.32, r = vec2(1.0, 1.732), h = r * 0.5, a = mod(p, r) - h, b = mod(p - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b;
+        float e = max(abs(g.x) * 0.866 + abs(g.y) * 0.5, abs(g.y)), line = smoothstep(0.38, 0.48, e);
+        float rim = pow(1.0 - abs(dot(vN, vV)), 2.2), wave = 0.5 + 0.5 * sin(vP.y * 9.0 - uT * 18.0);
+        float al = (0.1 + 0.55 * rim + line * (0.25 + 0.35 * wave)) * uA;
+        gl_FragColor = vec4(mix(vec3(0.24, 0.94, 0.78), vec3(0.85, 1.0, 1.0), line * 0.7 + rim * 0.3), al);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    toneMapped: false,
+    fog: false,
+  });
+}
 
 /** Un bicho como blanco del rayo (y de la diana). */
 export interface AbsBugTarget extends LockTarget {
@@ -104,7 +134,12 @@ export class AbsPlusLook {
   private readonly v = new Vector3();
   private readonly w = new Vector3();
   private shadeTex!: DataTexture;
-  /** Los rayos del abdominal explosivo (a los bichos y al jefe mareado). */
+  /** La onda: su esfera, cuándo empezó (s; <0, ninguna) y desde dónde. */
+  private blastMesh!: Mesh;
+  private blastMat!: ShaderMaterial;
+  private blastT = -1;
+  readonly blastAt = new Vector3();
+  /** Los rayos del abdominal explosivo (al jefe mareado). */
   private readonly bolts = new Bolts({ sparks: (p, n, hex) => HOOKS.sparks(p, n, hex), zap: (p) => SND.zap(p) }, 4);
 
   /** Lo de siempre (sin modelos): perlas, meteoritos, plasma y el escudo. */
@@ -113,8 +148,9 @@ export class AbsPlusLook {
     this.built = true;
     this.root.name = 'abdominales-mas';
     this.shadeTex = blob();
-    // las perlas: un núcleo dorado y su halo (dos filas a la vez como mucho)
-    const pg = new SphereGeometry(0.06, 14, 10), pm = new MeshBasicMaterial({ color: 0xffe08a, toneMapped: false, fog: false });
+    // las perlas: talladas (caras planas que atrapan la luz al girar, con su brillo propio para verse de lejos) y su halo (dos
+    // filas a la vez como mucho)
+    const pg = new IcosahedronGeometry(0.065, 1), pm = new MeshStandardMaterial({ color: 0xffc94a, emissive: 0x7a4a00, emissiveIntensity: 0.55, metalness: 0.6, roughness: 0.22, flatShading: true });
     const hm = new SpriteMaterial({ map: this.shadeTex, color: 0xffc23a, transparent: true, opacity: 0.85, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: false });
     for (let i = 0; i < ABSX.snakeN * 2; i++) {
       const m = new Mesh(pg, pm), halo = new Sprite(hm);
@@ -149,6 +185,14 @@ export class AbsPlusLook {
     this.bossFx = new Missile({ kind: 'meteor', size: 0.17 });
     this.root.add(this.bossFx.group);
     this.root.add(this.bolts.group);
+    // la onda
+    this.blastMat = blastMaterial();
+    this.blastMesh = new Mesh(new SphereGeometry(1, 32, 20), this.blastMat);
+    this.blastMesh.userData.noInk = true;
+    this.blastMesh.renderOrder = 7;
+    this.blastMesh.frustumCulled = false;
+    this.blastMesh.visible = false;
+    this.root.add(this.blastMesh);
     warmKeep(new Mesh(pg, pm));
   }
 
@@ -168,6 +212,7 @@ export class AbsPlusLook {
       P.m.visible = show && !S.got[i];
       if (!P.m.visible) continue;
       P.m.position.set(S.px[i], S.py[i] + 0.015 * Math.sin(t * 5 + i), z);
+      P.m.rotation.set(0.6 * Math.sin(t * 0.8 + i), t * 2.2 + i, 0); // (gira: sus caras destellan)
       const grow = Math.min(1, S.t / 0.4) * (S.done[i] ? 0.6 : 1);
       P.m.scale.setScalar(grow * (1 + 0.15 * Math.sin(t * 7 + i * 0.8)));
     }
@@ -537,6 +582,32 @@ export class AbsPlusLook {
   }
 
   /** Un rayo de `from` a `to` (el abdominal explosivo; el de Combate, con su fogonazo). */
+  /** La onda del abdominal explosivo: sale de `at` (tu cabeza). */
+  blast(at: Vector3): void {
+    this.blastAt.copy(at);
+    this.blastT = 0;
+    this.blastMesh.position.copy(at);
+    this.blastMesh.visible = true;
+    SND.shock(at);
+  }
+
+  /** Cada fotograma: lo que ha crecido la onda (m; −1, ninguna). */
+  stepBlast(dt: number, t: number): number {
+    if (this.blastT < 0) return -1;
+    this.blastT += dt;
+    const k = this.blastT / BLAST.t;
+    if (k >= 1.35) {
+      this.blastT = -1;
+      this.blastMesh.visible = false;
+      return -1;
+    }
+    const r = BLAST.r * ease(Math.min(1, k));
+    this.blastMesh.scale.setScalar(Math.max(0.05, r));
+    this.blastMat.uniforms.uT.value = t;
+    this.blastMat.uniforms.uA.value = k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.15) / 1.2);
+    return r;
+  }
+
   zap(from: Vector3, to: Vector3): void {
     this.bolts.start(from, to, 1, boltColor(false, 1), 1 + from.distanceTo(to) / 6);
   }

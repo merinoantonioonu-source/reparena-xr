@@ -15,7 +15,7 @@ import { EnemySystem, FoeTarget } from './enemies.js';
 import { num } from '../core/values.js';
 import { loopSound, SND, type SoundLoop } from '../audio/sound.js';
 import { VOICE_PITCH } from '../audio/catalog.js';
-import { GAME, HOOKS } from '../core/state.js';
+import { GAME, HOOKS, VIEW } from '../core/state.js';
 
 interface FlyRt {
   kind: string;
@@ -202,6 +202,9 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     env.play = env.active && !GAME.between;
     env.low = GAME.lowFly;
     env.sup = GAME.sup;
+    // (el marcador grande de un lado: no se meten detrás; el de las compuertas o el del suelo, pequeños, no tapan)
+    const B = VIEW.board;
+    env.board = B.on && B.r >= 1.2 && !GAME.lowFly ? B : null;
     // con ritmo marcado, los bandazos van en el pulso (RepArena: beatP, BEAT.hit)
     const P = num('bpm') > 0 ? 60 / num('bpm') : 0, bk = P ? Math.floor(time / P) : -1;
     env.beat = !P || (bk !== this.beatK && this.beatK >= 0);

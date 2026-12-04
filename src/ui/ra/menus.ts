@@ -425,7 +425,7 @@ export function pauseMenu(): void {
     [
       { t: 'title', text: 'PAUSA' },
       { t: 'text', text: `${GAME.reps} repeticiones · ${GAME.kills} ${bars ? 'reventados' : 'enemigos'} · ${GAME.score} puntos` },
-      { t: 'btns', items: [{ label: 'Continuar', style: 'primary', onPress: () => HOOKS.resume() }], h: 0.08 },
+      { t: 'btns', items: [{ label: 'Continuar', style: 'primary', onPress: () => HOOKS.resume(true) }], h: 0.08 },
       ...(P.perks ? [{ t: 'text' as const, text: P.perks, color: '#ffd166' }] : []),
       ...(P.warns ? [{ t: 'text' as const, text: P.warns, color: '#ff8a3d' }] : []),
       ...(PAUSE.diag ? [{ t: 'text' as const, text: 'Diagnóstico guardado: en la página del juego, «Descargar la caja negra» (o «Copiar el último»)', color: '#3cf0c6' }] : []),
@@ -495,7 +495,7 @@ export function quickMenu(low = false): void {
     if (paraOn()) rows.push({ t: 'btns', items: [{ label: gazeLabel(), accent: '#3cf0c6', onPress: touch(() => (gazeTilt() ? again() : HOOKS.toast(GAZE_WAIT, '#ff8a3d', 4))) }] });
   }
   rows.push({ t: 'btns', h: 0.065, items: [
-    { label: bars ? 'Volver a colgarme' : 'Recalibrar', accent: MC.body, onPress: touch(() => (hideMenu(), HOOKS.recalibrate())) },
+    { label: bars ? 'Volver a colgarme' : 'Recalibrar', accent: MC.body, onPress: touch(() => (HOOKS.resume(), HOOKS.recalibrate())) },
     { label: 'PAUSA', style: 'primary', font: 0.5, onPress: touch(() => (hideMenu(), HOOKS.pause())) },
   ] });
   QUICK.pressT = performance.now() / 1000;

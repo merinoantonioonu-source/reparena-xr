@@ -177,7 +177,7 @@ export interface BatLive extends BatNote {
 /** Lo que pasa en un fotograma (para lo que se ve y se oye): rota (con lo deprisa que iba la punta), agrietada (la fuerte,
  * floja), perdida, el triángulo pasado o fallado. */
 export interface BatEv {
-  k: 'hit' | 'crack' | 'miss' | 'tri' | 'triMiss' | 'wrong' | 'other';
+  k: 'hit' | 'crack' | 'miss' | 'tri' | 'triIn' | 'triMiss' | 'wrong' | 'other';
   n: BatLive;
   v: number;
   pts: number;
@@ -266,7 +266,11 @@ export class BatRun {
         if (n.z < BAT.triFrom && !n.ok) {
           const down = B.ref - hy >= B.depth * BAT.triDown;
           const side = n.tri === 'squat' || (n.tri === 'lungeL' ? hu < -BAT.triSide : hu > BAT.triSide);
-          if (down && side) n.ok = true;
+          if (down && side) {
+            n.ok = true;
+            // (se dice al momento, delante de ti: al juzgarlo ya ha pasado y queda detrás, donde no se ve)
+            this.ev.push({ k: 'triIn', n, v: 0, pts: 0 });
+          }
         }
         if (n.z < BAT.triTo) {
           n.done = true;

@@ -1274,7 +1274,14 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private readonly cHands: [string, string] = ['manos detectadas', '#3cf0c6'];
   private readonly cBody: [string, string] = ['manos y cuerpo detectados', '#3cf0c6'];
   private readonly cNoHands: [string, string] = ['no veo tus manos', '#ff8a3d'];
+  private readonly cResume: CenterInfo = { kind: 'ready', title: 'SEGUIMOS', lines: [], note: null, status: null, count: '3', bar: 0 };
   private centerStep(playing: boolean): void {
+    // (al seguir tras la pausa o la tira rápida: «3, 2, 1» delante, con la ronda parada)
+    if (playing && GAME.paused && GAME.resumeT > 0) {
+      this.cResume.count = String(Math.max(1, Math.ceil(GAME.resumeT)));
+      VIEW.center = this.cResume;
+      return;
+    }
     if (settings.mode === 'bars') {
       VIEW.center = this.bars()?.center() ?? null; // (colocar el aparato o colgarse)
       return;
@@ -1380,6 +1387,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     GAME.cardWait = false;
     spotify().roundEnd(); // (la música se pausa al acabar la ronda y vuelve en la siguiente)
     GAME.paused = false;
+    GAME.resumeT = 0;
     GAME.phase = 'over';
     GAME.between = false;
     this.chargePow = 0;

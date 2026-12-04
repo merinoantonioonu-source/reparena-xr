@@ -435,6 +435,19 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **La pausa con cuenta atrás**: la tira rápida para la ronda (`RaMenuSystem.openQuick` pone `GAME.paused` y `quickPause`);
+  `HOOKS.resume(true)` no la quita al momento: pone `GAME.resumeT` = 3 y la partida (`GameSystem`) enseña «SEGUIMOS · 3, 2,
+  1» en `VIEW.center` hasta quitar la pausa. `HOOKS.resume()` sin cuenta, para acabar o recalibrar. Lo que tenga que
+  parar en pausa, que mire `GAME.paused` (sigue en pausa durante la cuenta).
+- **Los voladores y el marcador**: `Flight.step` recibe `FlyEnv.board` (`VIEW.board` de lado y a la vista) y, tras
+  `gateKeep`, `boardKeep` desliza al volador al borde de dentro del marcador visto desde la cabeza (`flight-board.test.ts`).
+- **Los abdominales del río**: el puente es la viga con `len` (`ABS.bridgeLen`: se juzga en todo su largo), la ola del río
+  es una fruta-premio (`AbsCore.prize`: fallar solo rompe la racha) y la liana (`'liana'`, `ABS.lianaF`) pide la cabeza por
+  encima de `lowY`; sus hormigas (`RiverLook.liana`/`stepAnts`, dos tandas de instancias) y la liana se hicieron aquí (no hay
+  modelos). El panel de la izquierda y las letras I/D salen de `abs-hints.ts` (`ABS_HINT`, `absHand`) y los pinta
+  `AbsHintsLook` (se repinta solo al cambiar lo que dice). La remada se mide al subir (`rowPow`, la fuerza 0-1 a
+  `RiverLook.update`: la proa sube con ella). El explosivo con bichos, la onda (`AbsPlusLook.blast`, `BLAST`): lo que
+  queda dentro de su radio cae. La cascada del jefe (`bigFall`) sale a 48 m en cuanto la cola se vacía y viene con el río.
 - **El menú grande y la tira de la muñeca** (modelos «A + 3» del usuario): en las gafas, `openMenu` decide el sitio por el tipo
   de menú: los de `NEAR_KINDS` (`perks`, `quick`) salen de la muñeca; los que llevan `anchor` o `low`, donde digan (el
   asistente del vuelo y la tira en plancha, en el suelo: `lowAnchor`); todos los demás son el grande (`Menu.far`), en
