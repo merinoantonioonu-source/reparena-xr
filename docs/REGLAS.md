@@ -1075,9 +1075,13 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   sigue con lo de la última vez. Luego se sigue afinando solo al sentarte. **El tronco que rueda, algo más bajo** (al 36 % de
   lo que subes; antes, al 42 %).
   **Por dónde pasar la cabeza** (pedido del usuario: «no tengo ni idea de por dónde tengo que pasar la cabeza cuando viene»):
-  cada reto de esquivar (el puente, la fruta, la liana, el paso entre rocas y la cascada) llega con **el marco verde de las
-  ventanas del vuelo**, con sus flechas hacia dentro, alrededor de por dónde se pasa (bajo el puente, en la fruta, por encima
-  de la liana, en el hueco de las rocas, entre la losa y los troncos de la cascada). Todo llega algo más despacio que los arcos de
+  cada reto de esquivar (el puente, la fruta, la liana, el paso entre rocas y la cascada) llega con **una cabeza fantasma**
+  (pedido del usuario: «en lugar de un recuadro verde… una cabeza de ser humano fantasmal que parpadeara ligeramente»;
+  sustituye al marco verde de las ventanas del vuelo): una cabeza humana de cristal azul pálido, translúcida, con los ojos y
+  la boca en sombra, que te mira y parpadea suave (con algún temblor, como un holograma), puesta **donde tiene que pasar tu
+  cabeza y con su postura**: tumbada bajo el puente, medio tumbada en la cascada, incorporada en la fruta y sobre la liana, e
+  incorporada y ladeada en el hueco de las rocas. Al llegar a tu cabeza se desvanece (de cerca no llena la vista). *Hecha
+  aquí* (no hay cabezas en los kits). Todo llega algo más despacio que los arcos de
   pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. Su cortinilla, la de los
   abdominales de Toques hasta que el usuario dé la suya. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
   A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.

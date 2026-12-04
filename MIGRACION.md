@@ -447,7 +447,9 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   modelos). El panel de la izquierda y las letras I/D salen de `abs-hints.ts` (`ABS_HINT`, `absHand`) y los pinta
   `AbsHintsLook` (se repinta solo al cambiar lo que dice). La remada se mide al subir (`rowPow`, la fuerza 0-1 a
   `RiverLook.update`: la proa sube con ella). El explosivo con bichos, la onda (`AbsPlusLook.blast`, `BLAST`): lo que
-  queda dentro de su radio cae. La cascada del jefe (`bigFall`) sale a 48 m en cuanto la cola se vacía y viene con el río.
+  queda dentro de su radio cae. La cascada del jefe (`bigFall`) sale a 48 m en cuanto la cola se vacía y viene con el río. Por dónde pasar la cabeza,
+  la cabeza fantasma (`ghost-head.ts`: una geometría y un material para todas, `GhostKit.tick` para el parpadeo; se apaga
+  sola cerca de los ojos con `cameraPosition`), colocada y girada en `ArcsSystem.frameFor` (`GhostHead.place`).
 - **El menú grande y la tira de la muñeca** (modelos «A + 3» del usuario): en las gafas, `openMenu` decide el sitio por el tipo
   de menú: los de `NEAR_KINDS` (`perks`, `quick`) salen de la muñeca; los que llevan `anchor` o `low`, donde digan (el
   asistente del vuelo y la tira en plancha, en el suelo: `lowAnchor`); todos los demás son el grande (`Menu.far`), en
