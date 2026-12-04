@@ -711,6 +711,15 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   en Arcos, dos Destructores lanzan las cuchillas. **Pendiente con el usuario**: que los vea en las gafas (si pesan, que los
   robots compartan geometría; si la animación prestada no le convence, buscar otra de la biblioteca).
 
+- **Arcos de pie: cinco retos nuevos** (el usuario: «del 1 al 5, pero modificando el carril de lava» por los biombos):
+  `src/modes/arcs/stand-plus.ts` (lógica pura: `StandXCore` para el techo, `roof`; el orbe alto, `leap`, y el biombo, `screen`,
+  en tercios con `thirdX`; `screenRun`, `slalomRun` y `standMix`, que va tras `bladeMix` y solo cambia arcos `single` rectos,
+  nunca dos seguidos) y `stand-plus-look.ts` (los cuatro biombos lacados pintados en lienzo, `ScreenLooks`, que los hace una
+  vez, los pone en `warmKeep` y reparte copias; el techo, con `fieldMaterial`). El hueco que se mueve es la reja de RepArena
+  con `ArcObsCore.setSlide` (`slide` a 0, como siempre). Ajustes `arcRoof`, `arcLeap`, `arcScreens`, `arcSlide` y `arcSlalom`
+  (`xr: true`, solo de pie). Pruebas en `tests/unit/arcs-stand-plus.test.ts`. **Pendiente con el usuario**: verlos en las
+  gafas (el techo, si el campo de fuerza se lee como techo; las distancias de los biombos en fila).
+
 - **El vuelo, afinado con `docs/PLAN-VUELO.md`** (el usuario: «aplica todas tus sugerencias»; los siete bloques hechos de
   una vez): la caja negra del vuelo (`src/core/flybox.ts`, `reparenaxr-flybox`; su reproducción, `tests/replay/fly-replay.test.ts`:
   las capturas del usuario, en `tests/replay/capturas/vuelo-*.txt`), el centro fijo en el aire (`FlyBody`), el lado por

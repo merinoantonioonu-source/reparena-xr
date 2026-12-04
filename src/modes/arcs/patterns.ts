@@ -27,6 +27,9 @@ export interface ArcSpec {
   with?: string;
   /** Una cuchilla (RepArena XR, kind 'blade': src/modes/arcs/blades.ts): cuál ('spin', 'wheel' o 'sweep'). */
   blade?: string;
+  /** Un biombo (RepArena XR, kind 'screen': src/modes/arcs/stand-plus.ts): el tercio que tapa (−1, 0, 1) y su modelo. */
+  third?: number;
+  look?: number;
 }
 
 /** Los obstáculos nuevos (RepArena: ARX_NEW). */

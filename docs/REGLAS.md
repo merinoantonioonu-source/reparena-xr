@@ -1125,6 +1125,26 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos
   Destructores, uno a cada lado del fondo de la pista, esperan a su aire y, al salir una cuchilla de su lado, la lanzan por
   encima del hombro con un rugido metálico. Solo con «Cuchillas que vuelan» por encima de 0.
+- Arcos de pie, **cinco retos nuevos** (pedido del usuario: «¿se te ocurre algún obstáculo más para arcos de pie?»; elegidos
+  «del 1 al 5, pero modificando el carril de lava»; cada uno con su ajuste en Ajustes → Modo Arcos, de serie; sustituyen a
+  arcos sueltos y rectos de la cola, nunca dos seguidos, así que la oleada pide lo mismo):
+  - **El techo que baja** («Techo que baja», 10 %): un techo largo de campo de fuerza a la altura de la sentadilla, con su
+    marco de entrada y de salida, que llega de la compuerta; hay que **meterse debajo y aguantar abajo todo su largo** (de
+    1,8 a 3,2 s, más con la dificultad). Levantarse antes de salir es chocar («¡Aguanta abajo hasta el final!»).
+  - **Salta y coge** («Salta y coge», 10 %): un orbe turquesa alto, con un haz de luz, por encima de tu alcance de pie; se
+    coge **saltando con el brazo estirado** (o la cabeza). Es un premio: +150 puntos y cuenta como repetición; si se escapa,
+    no quita vida ni racha.
+  - **Los biombos** (en lugar del carril de lava; «Biombos», 15 %): el ancho del carril se divide en tres partes y llegan
+    biombos chinos de tres hojas, de suelo a por encima de la cabeza, que **tapan cada uno un tercio**: hay que apartarse al
+    tercio libre. Vienen **sueltos o en fila** (más en fila con la dificultad; hasta cuatro), cada uno en otro tercio, así
+    que hay que ir de un lado a otro. Los cuatro modelos lacados (elegidos por el usuario de los modelos A: rojo con
+    grullas y el sol, negro con montañas doradas y el sol rojo, celosía dorada con medallón y granate con un dragón dorado)
+    **salen al azar**.
+  - **El hueco que se mueve** («Hueco que se mueve», 10 %): la reja con hueco, pero el hueco **se desliza de lado** mientras
+    llega (más ancho y más deprisa con la dificultad): hay que seguirlo («¡Sigue el hueco!»).
+  - **El eslalon** («Eslalon», 10 %): una ráfaga de cuatro a seis arcos inclinados alternos, muy seguidos: apartarse a un
+    lado y al otro, como entre palos.
+  Los que hacen daño, si te dan, como un arco (vida y racha). *En pruebas* hasta que el usuario los vea en las gafas.
 - Arcos: **los orbes, gemas doradas talladas** (pedido del usuario: «más atractivos, más relieve, más sombreado»): con caras
   de varios tonos que giran y atrapan la luz, un núcleo de luz, un halo con destello y sus dos aros; al cogerlos, muchos más
   destellos (oro, blanco y turquesa) y el sonido más fuerte.
