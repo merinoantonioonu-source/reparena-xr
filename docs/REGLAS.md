@@ -613,6 +613,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   grande** (pedido del usuario): unos 2,6 m de base y la punta apenas por debajo de tu cabeza de pie.
   Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
   (al fallar el triángulo se dice cómo: «¡Agáchate al triángulo!»). Más denso con el rango.
+  **Se nota si pasas el triángulo** (pedido del usuario: «no sé cuándo he pasado bien un triángulo y cuándo no»): en cuanto
+  estás dentro, el triángulo se pone **verde**, suena, vibran los dos mandos y sale «¡Dentro!»; fallado, un golpe seco, una
+  vibración corta y «Triángulo fallado · agáchate» (o la zancada a su lado), **cada vez**. **La palabra de la fuerza** (Flojo,
+  Bien, ¡Fuerte!, ¡Brutal!) se apaga sola, también al salir al menú (se quedaba quieta).
 - **Las dianas, realistas** (pedido del usuario: «como las de FitXR o Supernatural, la que veas mejor, pero que sean
   realistas»): **cristal oscuro y pulido con un núcleo de energía del color de su mano** que se arremolina dentro, el borde
   encendido, el brillo del sol, el reflejo del cielo y un halo. Con su propio sombreado (no el de cómic, que las aplanaba), y
@@ -649,8 +653,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   flojos; más lejos, nada. **Más vivas** (pedido del usuario: «extremadamente lentos…
   ligeramente más rápido y con más ondulaciones»): llegan más deprisa y, entre postura y postura, **ondulan** (una ese suave;
   en los estiramientos, apenas); **cada mano va encima de su estela** (más viva mientras la llevas encima). **Indulgente** (pedido del usuario: «parece que
-  exige una precisión máxima»): «Flow: margen de las cintas», 20 cm de serie, más 6 cm que se perdonan, y cada paso cuenta con
-  llevar las manos encima casi la mitad del paso. Figuras del taichí que se
+  exige una precisión máxima»): «Flow: margen de las cintas», 20 cm de serie, más 12 cm que se perdonan (insistido por el usuario: «para que empiece a
+  pulsar el mando, la mano tiene que estar ya casi fuera del flujo»; antes, 6), medido desde **la palma** (lo que se ve
+  encima de la cinta; antes, la muñeca), y cada paso cuenta con llevar las manos encima casi la mitad del paso. Figuras del taichí que se
   encadenan suaves: las manos como nubes, los círculos grandes, abrazar el árbol (bajando en sentadilla), abrir la crin del
   caballo y el arquero (en zancada a un lado), empujar la montaña, la grulla blanca y tres estiramientos (estirar hacia el
   cielo, el lateral y abrir el pecho); el marcador dice la figura. **Cada paso cuenta** si las dos manos fueron encima casi la mitad; en los bajos, además, **bajando con las piernas**. Una mano que las gafas no ven se da por buena. «Flow:
@@ -1070,9 +1075,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   sigue con lo de la última vez. Luego se sigue afinando solo al sentarte. **El tronco que rueda, algo más bajo** (al 36 % de
   lo que subes; antes, al 42 %).
   **Por dónde pasar la cabeza** (pedido del usuario: «no tengo ni idea de por dónde tengo que pasar la cabeza cuando viene»):
-  cada reto de esquivar (la rama, el tronco, el paso entre rocas y la cascada) llega con **el marco verde de las ventanas del
-  vuelo**, con sus flechas hacia dentro, alrededor de por dónde se pasa (bajo la rama, sobre el tronco, en el hueco de las
-  rocas, entre la losa y los troncos de la cascada). Todo llega algo más despacio que los arcos de
+  cada reto de esquivar (el puente, la fruta, la liana, el paso entre rocas y la cascada) llega con **el marco verde de las
+  ventanas del vuelo**, con sus flechas hacia dentro, alrededor de por dónde se pasa (bajo el puente, en la fruta, por encima
+  de la liana, en el hueco de las rocas, entre la losa y los troncos de la cascada). Todo llega algo más despacio que los arcos de
   pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. Su cortinilla, la de los
   abdominales de Toques hasta que el usuario dé la suya. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
   A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
@@ -1088,15 +1093,32 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   cerca ni de lejos), el reflejo del cielo y, rasante, de los árboles de las orillas, el brillo del sol, lo hondo verde y la
   orilla más clara y terrosa, con espuma donde el agua lame la orilla y alrededor de la balsa y hebras de espuma que bajan
   con la corriente; las cascadas, hebras de agua que caen a dos pasos, con los bordes deshechos y espuma al pie. Sin la arena, sus compuertas ni la pista de luz. Los retos, con piezas de los kits:
-  - **la rama baja** (la viga), un tronco atravesado de orilla a orilla y apoyado en dos rocas: túmbate;
-  - **el tronco que rueda** (la ola), flotando hacia ti: incorpórate;
+  - **el puente de piedra** (la viga; pedido del usuario: «los troncos no tienen mucho sentido»): una losa larga de orilla a
+    orilla (unos 1,9 m), apoyada en sus estribos: **túmbate y aguanta debajo** todo su largo;
+  - **la fruta a la cabeza** (la ola, en lugar del tronco que rueda): una manzana flotando a la altura de la cara
+    incorporada: **incorpórate y llévale la cabeza**. Es un premio: fallarla rompe la racha, sin quitar vida;
+  - **la liana con hormigas** (una subida mayor, pedida por el usuario): una liana de orilla a orilla, más alta, por la que
+    corren afanosas **hormigas caníbales rojo oscuro**: **apoya las manos atrás, a los lados de la cadera, estira los brazos y
+    sube la cabeza por encima**; si no, muerden (una vida y la racha). *Hechas aquí* (excepción a «no crear de cero»,
+    pedida por el usuario: no hay liana ni hormigas en los kits): un tubo verde con unos helechos colgando y hormigas de tres
+    bolitas;
   - **el paso entre rocas** (el oblicuo), unas peñas con un hueco a un lado: inclínate hacia él;
   - **la cascada** (el túnel), una losa de roca por encima, cortinas de agua a los lados y troncos abajo: medio tumbado;
   - **las frutas que saltan del agua** (los toques): sandía, piña y uvas. *Cambio sobre la propuesta*: no hay modelo de pez,
     así que el elemento se cambió por frutas (regla del usuario);
-  - **el jefe** de cada oleada, plantado en una roca **al pie de una gran cascada** que cae de un risco.
+  - **el jefe** de cada oleada, plantado en una roca **al pie de una gran cascada** que cae de un risco. **La cascada se ve
+    desde lejos** (pedido del usuario: «no puede aparecer de repente de la nada»): sale a lo lejos, al fondo del río, y se
+    acerca con la corriente hasta donde espera el jefe; derrotado, se queda atrás.
+  - **I y D junto a las frutas de los oblicuos** (pedido del usuario): una letra en un círculo de color dice con qué mano
+    se coge (**I**, azul, la izquierda; **D**, naranja, la derecha); en el giro ruso, la contraria, cruzando.
 
   La racha tiñe el agua.
+  **Qué hacer, a tu izquierda** (pedido del usuario: «no se sabe qué tiene que hacer para sacar el escudo, a veces le
+  golpean cosas que caen del cielo y no se sabe qué son»; *excepción a «no se avisa de lo que viene»*, pedida por él): un
+  panel pequeño, a la izquierda y algo por delante (se ve tumbado de reojo), dice en dos o tres palabras lo que llega ahora y
+  qué hacer («Puente · túmbate y aguanta», «Meteorito · rueda la cabeza», «Escudo · medio tumbado, brazos arriba»…), con su
+  color; lo del jefe, también («Piedra alta · túmbate», «¡Mareado! · abdominal explosivo»). Solo cuando hay algo; si no, se
+  apaga.
   **Más dinámicos** (el usuario: «los abdominales son algo aburridos… sugiéreme cosas»; de las siete propuestas, «haz
   todas»; cada una con su ajuste en Ajustes → Modo Arcos, todas de serie):
   - **El ritmo sube con la racha**: cada cinco retos seguidos sin fallar, todo llega algo más seguido y deprisa y la pista
@@ -1107,11 +1129,12 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     se marea y **un abdominal explosivo** (subir entero en menos de 1,7 s, más o menos) le da, con un rayo desde tu mano. Dos golpes, o tres en la última
     oleada, y está derrotado. Si no le das mareado, se recupera; tras dos veces, vale cualquier abdominal. Si te da, una vida
     y la racha.
-  - **Los bichos**: dos o tres abejas o murciélagos se plantan sobre tus piernas; **cada abdominal explosivo lanza solo un
-    rayo desde cada mano** (uno a cada bicho; el de Combate, con su fogonazo), sin sacudida (el usuario: «el abdominal
-    explosivo nunca hace que salgan rayos»; tumbado, la sacudida no salía); uno lento avisa «¡Más deprisa! El explosivo
-    dispara». Si no los derribas a tiempo, muerden: el primero quita una vida y la racha.
-  - **La serpiente de orbes**: una fila de ocho perlas doradas que sube, baja y va de lado a lado; se cogen con la cabeza al
+  - **Los bichos**: dos o tres abejas o murciélagos se plantan sobre tus piernas; **cada abdominal explosivo suelta una
+    onda**: una esfera de campo de fuerza (turquesa, con panal de hexágonos) que nace de ti y se expande unos 3,4 m,
+    reventando a los bichos que alcanza (pedido del usuario; antes, un rayo desde cada mano); uno lento avisa «¡Más deprisa!
+    El explosivo dispara». Si no los derribas a tiempo, muerden: el primero quita una vida y la racha.
+  - **La serpiente de orbes**: una fila de ocho perlas doradas **talladas** (con caras que atrapan la luz y giran: pedido del
+    usuario, «no tienen relieve») que sube, baja y va de lado a lado; se cogen con la cabeza al
     pasar. Todas, perfecta; seis o más, vale; menos, se rompe la racha (sin quitar vida).
   - **Los meteoritos**: caen desde delante y arriba hacia donde tienes la cara, con su **sombra en el suelo** donde van a dar
     y un silbido; se esquivan **rodando la cabeza a un lado** (o incorporándote). Llegan cuando llegaría lo que sale con
@@ -1120,7 +1143,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     delante de la cara**, y entonces sale un escudo hexagonal de luz entre las manos. Si las gafas no ven las manos, solo
     cuenta la altura.
   - **El remo en barca**: vas en una balsa de troncos por un río que corre bajo ti. Cada
-    abdominal es una palada, con chapoteo y vibración, que te lleva más deprisa, así que todo llega antes (hasta un 25 % más,
+    abdominal es una palada, **al subir** (pedido del usuario: se notaba poco y al bajar), con chapoteo, salpicadura y
+    vibración, más fuertes cuanto más deprisa subes, y **la proa se levanta** con la fuerza de la subida; te lleva más deprisa, así que todo llega antes (hasta un 25 % más,
     y la rápida empuja más). Sin remar, la corriente te lleva despacio (un 15 % menos).
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos
   Destructores, uno a cada lado del fondo de la pista, esperan a su aire y, al salir una cuchilla de su lado, la lanzan por
@@ -1238,6 +1262,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   hombro, sigue el brazo hasta pasada la mano y se tiende hacia atrás, **casi paralelo al suelo** como un ave que planea
   (colgando en vertical parecía que frenaban), ondeando; aparece y se apaga suave.
 - Los voladores baten las alas siempre rápido, a su ritmo, sin depender de lo deprisa que avancen.
+- **Los voladores no se esconden tras el marcador** (pedido del usuario: «a veces vuelan detrás del panel izquierdo y se
+  pierden de vista»): si su vuelo los llevaría detrás del marcador (visto desde ti), se quedan en su borde de dentro, a la
+  misma distancia y altura; al lanzarse a morder, no.
 - **El vuelo de los voladores, suave** (pedido del usuario: se paraban y, de golpe, hacían una diagonal rapidísima hacia un
   lado y se perdían de vista): se mueven siempre, en curvas amplias y continuas, sin parones ni bandazos; vistos desde tu
   cabeza nunca giran más de 40° por segundo mientras van a su aire (solo al lanzarse a morder, al huir y al recibir un
@@ -1310,7 +1337,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   su sonido. Sí se dice **cómo hacer bien el ejercicio** (bajar más, estirar los brazos…), **lo que hiciste mal ante un reto**
   («¡Te ha mordido! Písala»: sin avisos previos, es como se aprende) y las órdenes de **la pelea con el jefe**. Tampoco el
   aviso grande del arco de plancha, del burpee y del semipuente de Arcos (queda su bocina y la huella de la mano) ni el del
-  lanzador de Combate (avisa con su gesto y su voz); lo que hay dentro de los cofres, en el marcador.
+  lanzador de Combate (avisa con su gesto y su voz); lo que hay dentro de los cofres, en el marcador. **Excepción, los
+  abdominales del río** (pedido del usuario): el panel de la izquierda dice lo que llega y qué hacer (ver Arcos con
+  abdominales).
 - **El panel de indicaciones** (pedido del usuario: los avisos de lo que hay que hacer salían y se iban sin dar tiempo a
   leerlos): de pie, lo que pide hacer algo ya sale en un panel grande y fijo, al menos 4 s: con compuertas, encima de la del
   centro (con el marcador en «Compuertas», en su hueco de mensajes); en la Travesía, un letrero sobre el sendero, alto y lejos (**siempre por delante del muro de nubes de un portal**: pedido del usuario, al llegar al cofre quedaba detrás de las nubes y no se leía; con el muro cerca, el letrero se acerca, más bajo y más pequeño, y se ve igual de grande).
@@ -1349,9 +1378,12 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     la izquierda, el modo y **los ejercicios en fichas con su cortinilla**; a la derecha, **EMPEZAR**, siempre a la vista,
     con cómo será la ronda y la dificultad; abajo, Spotify; y, a la izquierda del menú, la columna HOY.
   - **La tira de la muñeca** (modelo 3): en plena ronda, el botón MENÚ de la muñeca izquierda (o X/Y del mando) abre una tira
-    pequeña, quieta delante del pecho, **sin parar la partida**: la música y «Esta partida» (lo que se puede cambiar sobre la
+    pequeña, quieta delante del pecho, **y la partida se para** (pedido del usuario: «debería parar para que el usuario pueda
+    reajustar los parámetros»; antes seguía): la música y «Esta partida» (lo que se puede cambiar sobre la
     marcha en lo que juegas: la nitidez del mapa, ladearse al virar, los instrumentos, el sendero con curvas, el ambiente…),
-    Recalibrar y **PAUSA** (que abre el menú grande). Otra vez MENÚ, la palma hacia abajo o el puño la recogen. **En
+    Recalibrar y **PAUSA** (que abre el menú grande). Otra vez MENÚ, la palma hacia abajo o el puño la recogen. **Al seguir**
+    (desde la tira o con «Continuar» de la pausa), **una cuenta atrás de 3** («SEGUIMOS · 3, 2, 1» delante) con la ronda
+    todavía parada, para volver a la postura. **En
     plancha**, sale con la palma izquierda hacia la cara medio segundo, en el suelo delante de las manos, y se pulsa con una
     mano (se va sola a los 12 s sin tocarla o al ponerte de pie). **En Barras no** (con el vídeo del usuario: colgado de las
     paralelas, la mano que agarra la barra mira hacia la cara y la tira salía una y otra vez): allí, solo con el botón MENÚ. La «Nitidez en las gafas» nunca va aquí (se elige al entrar).

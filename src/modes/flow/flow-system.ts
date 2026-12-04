@@ -107,6 +107,7 @@ export class FlowSystem extends createSystem({}) {
   private offT = [0, 0];
   private readonly f = { u: 0, y: 0, z: 0 };
   private readonly handP = [new Vector3(), new Vector3()];
+  private readonly palm = new Vector3();
   private readonly handAt: (Vector3 | null)[] = [null, null];
   private readonly toRoomFn = (u: number, y: number, z: number, out: Vector3): Vector3 => this.toRoom(u, y, z, out);
 
@@ -272,7 +273,9 @@ export class FlowSystem extends createSystem({}) {
       const h = hands[SIDES[s]], H = s ? this.HR : this.HL;
       H.ok = h.ok && !h.est;
       if (H.ok) {
-        this.toFlow(h.wrist, f);
+        // (la palma, no la muñeca: es lo que se ve encima de la cinta; con mando, su agarre)
+        const J = h.J, palm = h.isHand && J[0]?.ok && J[11]?.ok ? this.palm.addVectors(J[0].p, J[11].p).multiplyScalar(0.5) : h.wrist;
+        this.toFlow(palm, f);
         H.u = f.u;
         H.y = f.y;
       }
@@ -325,6 +328,7 @@ export class FlowSystem extends createSystem({}) {
       T.id = 0;
     }
     this.shards.clear();
+    for (const T of this.forceTags) T.s.visible = false;
     this.ribbons?.hide();
   }
 
@@ -368,6 +372,8 @@ export class FlowSystem extends createSystem({}) {
     WEAPON_GRIP.left = WEAPON_GRIP.right = bat;
     if (!playing || GAME.paused) {
       this.shards.step(dt);
+      // (la palabra de la fuerza se apaga también fuera de la ronda: se quedaba quieta en el menú)
+      this.stepForceTags(dt);
       return;
     }
     this.clk += dt;
@@ -443,7 +449,7 @@ export class FlowSystem extends createSystem({}) {
     // las que vuelan: cada una, su dibujo (de su mano y su clase), donde va
     for (const n of this.bat.live) {
       if (n.k === 'tri') {
-        this.drawTri(n.id, n.done, n.tri, n.u, n.z);
+        this.drawTri(n.id, n.ok, n.tri, n.u, n.z);
         continue;
       }
       let L = this.busy.get(n.id);
@@ -479,7 +485,7 @@ export class FlowSystem extends createSystem({}) {
 
   // el triángulo (de su forma: la base, siempre en el centro y paralela al suelo; la punta, en el centro en el de la
   // sentadilla y apartada a su lado en el de zancada; pedido del usuario)
-  private drawTri(id: number, done: boolean, shape: string, u: number, z: number): void {
+  private drawTri(id: number, inside: boolean, shape: string, u: number, z: number): void {
     let T = this.tris.find((x) => x.id === id);
     if (!T) {
       T = this.tris.find((x) => !x.id && x.shape === shape);
@@ -492,7 +498,7 @@ export class FlowSystem extends createSystem({}) {
     const s = (B.ref - B.depth * 0.2) / TRI_H; // (la punta, apenas por debajo de tu cabeza de pie: un marco grande por el que pasar)
     this.toRoom(u, 0.02, z, T.g.position);
     T.g.scale.setScalar(s);
-    T.light.color.setHex(done ? 0x5cff9d : 0x8ff7ff);
+    T.light.color.setHex(inside ? 0x5cff9d : 0x8ff7ff); // (verde en cuanto estás dentro)
     T.sheet.opacity = 0.06 + 0.06 * Math.max(0, 1 - Math.abs(z) / 3);
   }
 
@@ -602,15 +608,23 @@ export class FlowSystem extends createSystem({}) {
         HOOKS.say('¡Hacia la punta!', '#ffd166', 1.2, true);
       }
       if (this.missLog++ < 60) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} golpeada hacia otro lado`);
+    } else if (e.k === 'triIn') {
+      // dentro del triángulo (pedido del usuario: no se sabía cuándo se pasaba bien): se pone verde, suena y vibra ya
+      SND.orb(head.p);
+      haptic('left', 0.5, 90);
+      haptic('right', 0.5, 90);
+      HOOKS.say('¡Dentro!', '#5cff9d', 0.9, false);
     } else if (e.k === 'tri') {
       SND.whoosh(head.p);
-      haptic('left', 0.3, 60);
-      haptic('right', 0.3, 60);
       HOOKS.arcRep(true);
       HOOKS.score(e.pts, false);
     } else if (e.k === 'triMiss') {
       GAME.combo = 0;
-      if (this.told.tri++ < 4) HOOKS.say(n.tri === 'squat' ? '¡Agáchate al triángulo!' : `¡Zancada a la ${n.tri === 'lungeL' ? 'izquierda' : 'derecha'}!`, '#ff8a3d', 1.6, true);
+      // fallado: se dice cada vez (antes, solo las primeras), con un golpe seco
+      SND.metalHit(head.p, false);
+      haptic('left', 0.25, 40);
+      haptic('right', 0.25, 40);
+      HOOKS.say(n.tri === 'squat' ? 'Triángulo fallado · agáchate' : `Triángulo fallado · zancada a la ${n.tri === 'lungeL' ? 'izquierda' : 'derecha'}`, '#ff8a3d', 1.6, true);
     }
     for (let s = 0; s < 2; s++) this.toRoom(this.P[s].tx, this.P[s].ty, this.P[s].tz, this.prevTip[s]);
   }
@@ -628,7 +642,8 @@ export class FlowSystem extends createSystem({}) {
     // (la mano virtual es el punto de contacto: la estela se estira hacia ella y echa chispas desde ella)
     for (let s = 0; s < 2; s++) {
       const h = hands[SIDES[s]];
-      this.handAt[s] = h.ok && !h.est ? this.handP[s].copy(h.wrist) : null;
+      const J = h.J;
+      this.handAt[s] = h.ok && !h.est ? (h.isHand && J[0]?.ok && J[11]?.ok ? this.handP[s].addVectors(J[0].p, J[11].p).multiplyScalar(0.5) : this.handP[s].copy(h.wrist)) : null;
     }
     // (laten con la música, pero despacio: un latido cada 2, 4 u 8 pulsos, de al menos segundo y medio, para que relaje)
     const P = this.beat(), now = performance.now() / 1000;

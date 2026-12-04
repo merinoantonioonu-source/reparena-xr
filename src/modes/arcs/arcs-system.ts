@@ -7,7 +7,7 @@
  * patterns.ts), comparada con RepArena. Cada arco pasado cuenta una repetición (sin disparo): la partida (GameSystem) suma
  * los puntos y pasa las oleadas con lo que este sistema le dice (`waveLeft`).
  */
-import { AdditiveBlending, BackSide, Color, BufferGeometry, createSystem, VisibilityState, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, BackSide, Color, BufferGeometry, createSystem, VisibilityState, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, Vector3, type Sprite } from '@iwsdk/core';
 import type { Material, Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { haptic } from '../../input/hand-system.js';
@@ -26,9 +26,11 @@ import { BladeCore, bladeMix, type BladeKind } from './blades.js';
 import { standMix, StandXCore, type StandOutcome, type StandXKind } from './stand-plus.js';
 import { createBeam, createRoof, ScreenLooks, type RoofParts } from './stand-plus-look.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
-import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
+import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
 import { AbsPlusLook, type AbsBugTarget } from './abs-plus-look.js';
-import { RiverScene } from './river-look.js';
+import { RiverScene, type AntRun } from './river-look.js';
+import { AbsHintsLook } from './abs-hints-look.js';
+import { absHand, type HintKey } from './abs-hints.js';
 import { winMaterials, WinFrame } from '../trek/fly-look.js';
 import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
@@ -102,11 +104,16 @@ interface AbsEntry {
   river?: boolean;
   rolls?: Group[];
   fruit?: Group;
+  /** La fruta de la ola (se come con la cabeza), las hormigas de la liana y la letra de la mano de una fruta a un lado. */
+  headFruit?: Group;
+  ants?: AntRun | null;
+  tag?: Sprite;
   /** El marco verde de por dónde pasar la cabeza (los de esquivar; del montón, no se tira). */
   win?: WinFrame;
 }
 /** Las frutas que saltan del agua en cada toque (no hay modelo de pez: se cambió el elemento). */
-const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.3], grab: ['Pineapple', 0.3], twist: ['Grapes', 0.26] };
+const BOSS_HINT: Record<string, HintKey> = { high: 'boss-high', low: 'boss-low', side: 'boss-side' };
+const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.3], grab: ['Pineapple', 0.3], twist: ['Grapes', 0.26], wave: ['Apple', 0.22] };
 /** Lo que se ve del entorno de siempre y se aparta en el río (la arena y sus compuertas). */
 const RIVER_HIDE = ['player-pad', 'gate-left', 'gate-center', 'gate-right'];
 /** Lo que subes al sentarte (m), medido en la última partida de abdominales (para empezar ya con lo tuyo). */
@@ -171,6 +178,16 @@ export class ArcsSystem extends createSystem({}) {
   private readonly river = new RiverScene();
   private riverHidden: Object3D[] = [];
   private bigFall: Group | null = null;
+  /** La gran cascada del jefe se ve venir de lejos (pedido del usuario: «no puede aparecer de repente de la nada»): dónde va
+   * (z) y lo que corre el río (m/s). */
+  private bigFallZ = 0;
+  private riverV = 0;
+  /** Los indicadores de lo que hay que hacer, a tu izquierda (pedido del usuario). */
+  private readonly hints = new AbsHintsLook();
+  /** La palada al subir: lo incorporado que ibas, si ya empezaste a subir desde abajo y su fuerza. */
+  private prevF = 0;
+  private rowArmed = true;
+  private rowPow = 0;
   /** Lo que lleva esperando el orbe que toca a que haya hueco (s) y lo que mira dónde va cada cosa (reutilizado). */
   private orbWait = 0;
   private readonly hz: { z: number; speed: number }[] = [];
@@ -244,6 +261,8 @@ export class ArcsSystem extends createSystem({}) {
     this.xlook.build();
     this.world.createTransformEntity(this.xlook.root);
     this.world.createTransformEntity(this.river.root);
+    this.world.createTransformEntity(this.hints.root);
+    this.hints.warm();
     // (el orbe, compilado en el menú: su primer brillo no da un tirón en plena ronda)
     warmKeep(createOrb().grp);
     // (los cuatro biombos: sus hojas se pintan una vez, ahora)
@@ -448,6 +467,7 @@ export class ArcsSystem extends createSystem({}) {
       this.stepBoss(dt, play);
       this.xlook.tick(dt, head.p);
     }
+    this.stepHints(dt, this.absOn && judging);
     // los arcos y los obstáculos
     for (const e of this.arcs) this.stepArc(e, dt, judging);
     for (const e of this.obstacles) this.stepObs(e, dt, judging);
@@ -767,8 +787,15 @@ export class ArcsSystem extends createSystem({}) {
       // en el río, con sus piezas: la rama baja, el tronco que rueda, el paso entre rocas, la cascada y las frutas que saltan
       const Rv = this.river;
       e.river = true;
-      if (spec.kind === 'beam') Rv.branch(core.barY, grp);
-      else if (spec.kind === 'wave') e.rolls = [Rv.log(core.lowY, grp)];
+      if (spec.kind === 'beam') Rv.bridge(core.barY, core.len, grp);
+      else if (spec.kind === 'wave') {
+        // (la fruta, a la altura de la cabeza incorporada: se come con ella; si no, solo se rompe la racha)
+        core.prize = true;
+        const f = new Group();
+        Rv.fruit(RIVER_FRUIT.wave[0], RIVER_FRUIT.wave[1], f);
+        grp.add(f);
+        e.headFruit = f;
+      } else if (spec.kind === 'liana') e.ants = Rv.liana(core.lowY, grp);
       else if (spec.kind === 'tilt') Rv.rocks(core.gapAt, ABS.gapW, core.lowY, grp);
       else if (spec.kind === 'tunnel') e.rolls = Rv.fall(core.barY, core.lowY, core.len, grp);
       else {
@@ -777,8 +804,8 @@ export class ArcsSystem extends createSystem({}) {
         grp.add(f);
         e.fruit = f;
       }
-    } else if (spec.kind === 'beam') arc(core.barY, false);
-    else if (spec.kind === 'wave') arc(core.lowY, true);
+    } else if (spec.kind === 'beam') for (let i = 0; i < 3; i++) arc(core.barY, false, 0, 1, (-i * core.len) / 2);
+    else if (spec.kind === 'wave' || spec.kind === 'liana') arc(core.lowY, true);
     else if (spec.kind === 'tilt') {
       // el oblicuo: la reja de Arcos con su hueco a un lado (con su canto verde) y, abajo, una base de reja hasta media altura
       // (por el hueco se pasa sentado e inclinado, no tumbado)
@@ -826,6 +853,13 @@ export class ArcsSystem extends createSystem({}) {
       } else this.paintOrb(e.orb);
       grp.add(e.orb.grp);
     }
+    // la letra de la mano junto a cada fruta de un lado (pedido del usuario: «al lado de cada fruta, indicar con I y D qué mano
+    // tiene que agarrarla»): la piña, la de su lado; las uvas del giro, la contraria
+    const hand = absHand(spec.kind, spec.side);
+    if (hand) {
+      e.tag = this.hints.tag(hand);
+      grp.add(e.tag);
+    }
     // las sierras de la ola, tumbadas (pedido del usuario: «giran en perpendicular con el suelo y llegan frente a la cara;
     // deberían girar en paralelo al suelo, un poco por debajo de mi cabeza»): discos planos que giran como una sierra de mesa
     for (const P of e.arcs)
@@ -848,6 +882,10 @@ export class ArcsSystem extends createSystem({}) {
     if (c.kind === 'beam') {
       lo = B.lie - 0.12;
       hi = c.barY - F;
+      z = 0.3;
+    } else if (c.kind === 'liana') {
+      lo = c.lowY + ABS.lianaOver;
+      hi = B.sit + 0.16;
     } else if (c.kind === 'wave') {
       lo = c.lowY + F;
       hi = B.sit + 0.1;
@@ -887,6 +925,7 @@ export class ArcsSystem extends createSystem({}) {
       }
     }
     const v = GAME.paused ? 0 : arxSpeed(this.env, this.arx) * this.flowK * (GAME.between ? 0.4 : 1);
+    this.riverV = v;
     this.river.update(want, v, dt, this.clock, head.p, ABS_TINT[this.tier], this.stroke);
   }
 
@@ -936,15 +975,28 @@ export class ArcsSystem extends createSystem({}) {
   /** Cada fotograma: los abdominales contados (el remo, la carga del rayo contra los bichos), el tramo de la racha y lo deprisa
    * que va todo. */
   private stepAbsPlus(dt: number, play: boolean): void {
-    this.sit.step(dt, this.absBody.f(head.p.y));
+    const f = this.absBody.f(head.p.y);
+    this.sit.step(dt, f);
     const up = this.sit.up && play;
     if (this.rowOn) this.row.step(dt, up, this.sit.fast);
-    this.stroke = up ? 1 : Math.max(0, this.stroke - dt * 2);
-    if (up && this.rowOn) {
-      SND.splash(this.tmp.set(head.p.x + 0.6, 0.1, head.p.z - 0.4));
-      haptic('left', 0.25, 40);
-      haptic('right', 0.25, 40);
-    }
+    // la palada, al subir (pedido del usuario: «la remada debe notarse más y no al bajar, sino al subir»): desde tumbado, al
+    // empezar a subir, el chapoteo y la vibración; mientras subes, la proa se levanta y el río corre más, tanto como la fuerza
+    // (lo deprisa que subes)
+    const vf = dt > 0 ? (f - this.prevF) / dt : 0;
+    this.prevF = f;
+    if (f < ABSX.downF) this.rowArmed = true;
+    const rising = play && this.rowOn && f > ABSX.downF && f < ABSX.upF + 0.15 && vf > 0.25;
+    if (rising) {
+      const k = Math.min(1, Math.max(0.2, vf / 1.8));
+      if (this.rowArmed) {
+        this.rowArmed = false;
+        SND.splash(this.tmp.set(head.p.x + 0.6, 0.1, head.p.z - 0.4));
+        haptic('left', 0.3 + 0.5 * k, 70);
+        haptic('right', 0.3 + 0.5 * k, 70);
+      }
+      this.rowPow = Math.max(this.rowPow, k);
+    } else this.rowPow = Math.max(0, this.rowPow - dt * 1.6);
+    this.stroke = this.rowPow;
     // el ritmo con la racha: cada tramo, su color y un aviso
     const tier = on('absBeat') ? absTier(this.arx.streak) : 0;
     if (tier > this.tier && play) {
@@ -953,33 +1005,61 @@ export class ArcsSystem extends createSystem({}) {
     }
     this.tier = tier;
     this.flowK = (this.rowOn ? this.row.v : 1) * absTempo(tier).speed;
-    // los bichos: cada abdominal explosivo lanza un rayo desde cada mano, solo (el usuario: «el abdominal explosivo nunca hace
-    // que salgan rayos»; con la sacudida de Combate, tumbado no salían): uno a cada bicho, los dos al mismo si queda uno
+    // los bichos: cada abdominal explosivo suelta una onda, una esfera de campo de fuerza que crece desde ti y revienta a los
+    // que alcanza (pedido del usuario: «como una explosión de un campo de fuerza desde el usuario… reventando a los voladores»)
     if (up && this.bugsOn) {
       if (this.sit.fast) {
-        const T = this.xlook.targets;
-        let k = 0;
-        for (let hand = 0; hand < 2; hand++) {
-          let t: AbsBugTarget | null = null;
-          for (let i = 0; i < T.length && !t; i++) if (T[(i + k) % T.length].alive) t = T[(i + k) % T.length];
-          if (!t) break;
-          k = (T.indexOf(t) + 1) % T.length;
-          this.zapFrom(hand, this.tmpB);
-          this.xlook.zap(this.tmpB, t.center(this.tmpC));
-          this.bugFire(t, 1);
-        }
-        haptic('left', 0.6, 80);
-        haptic('right', 0.6, 80);
+        this.xlook.blast(head.p);
+        haptic('left', 0.8, 160);
+        haptic('right', 0.8, 160);
       } else if (this.clock - this.slowSayT > 6) {
         this.slowSayT = this.clock;
-        HOOKS.say('¡Más deprisa! El explosivo dispara', '#ff8a3d', 1.4, true);
+        HOOKS.say('¡Más deprisa! El explosivo lanza la onda', '#ff8a3d', 1.4, true);
       }
     }
+    const br = this.xlook.stepBlast(dt, this.clock);
+    if (br > 0) for (const T of this.xlook.targets) if (T.alive && T.center(this.tmpC).distanceTo(this.xlook.blastAt) <= br) this.bugFire(T, 9);
     // el jefe, al acabar la oleada: cuando ya no queda nada por salir ni por pasar
     if (play && !this.bossDone && !this.absQueue.length && !this.abs.some((e) => !e.core.judged) && !this.xs.some((c) => !c.judged)) {
       this.bossDone = true;
       this.boss.start(GAME.wave >= nWaves() ? 3 : 2);
     }
+  }
+
+  /** Los indicadores de la izquierda: lo que llega antes (como mucho dos), o el jefe. Sin crear nada. */
+  private readonly hk: [HintKey | null, HintKey | null] = [null, null];
+  private readonly hs = [1, 1];
+  private readonly hd = [99, 99];
+  private hintPut(k: HintKey, sd: number, d: number): void {
+    const K = this.hk, S = this.hs, D = this.hd;
+    if (d < D[0]) {
+      K[1] = K[0];
+      S[1] = S[0];
+      D[1] = D[0];
+      K[0] = k;
+      S[0] = sd;
+      D[0] = d;
+    } else if (d < D[1] && k !== K[0]) {
+      K[1] = k;
+      S[1] = sd;
+      D[1] = d;
+    }
+  }
+  private stepHints(dt: number, on: boolean): void {
+    this.hk[0] = this.hk[1] = null;
+    this.hd[0] = this.hd[1] = 99;
+    if (on) {
+      const J = this.boss, hz = head.p.z;
+      if (J.on) this.hintPut(J.st === 'dizzy' ? 'boss-dizzy' : J.st === 'wind' || J.st === 'fly' ? BOSS_HINT[J.shot] : 'boss', 1, -1);
+      for (const e of this.abs) {
+        const c = e.core;
+        if (c.judged) continue;
+        const d = c.touch ? c.at.z - c.z : hz - c.z;
+        if (d < 9) this.hintPut(c.kind, c.side, d);
+      }
+      for (const c of this.xs) if (!c.judged) this.hintPut(c.kind, (c as { side?: number }).side ?? 1, c.kind === 'meteor' && !(c as AbsMeteor).falling ? 4 : 0.5);
+    }
+    this.hints.update(on && GAME.phase === 'playing', dt, this.hk[0], this.hs[0], this.hk[1], this.hs[1]);
   }
 
   /** El jefe: lo que hace y lo que pasa. */
@@ -1032,14 +1112,25 @@ export class ArcsSystem extends createSystem({}) {
           break;
       }
     }
-    // en el río, el jefe se planta en una roca al pie de una gran cascada
-    const riverBoss = this.river.ready && RIVERVIEW.on && J.st !== 'off' && !(J.st === 'down' && J.t > 3);
-    if (riverBoss && !this.bigFall) {
+    // en el río, el jefe se planta en una roca al pie de una gran cascada, que se ve venir de lejos: sale al fondo en cuanto ya
+    // no queda nada por salir y viene con el río (algo más deprisa si queda lejos) hasta su sitio; derrotado el jefe, sigue río
+    // abajo y se va por detrás
+    const target = head.p.z - ABOSS.dist, river = this.river.ready && RIVERVIEW.on;
+    if (river && play && !this.bigFall && !this.absQueue.length && (!this.bossDone || J.on)) {
       this.bigFall = new Group();
-      this.river.bigFall(head.p.z - ABOSS.dist, 0.35, this.bigFall);
+      this.river.bigFall(0, 0.35, this.bigFall);
+      this.bigFallZ = J.on ? target - 12 : head.p.z - 48;
       this.root.add(this.bigFall);
-    } else if (!riverBoss && this.bigFall) this.dropBigFall();
-    this.xlook.stepBoss(J, dt, head.p, this.absBody, this.bigFall ? 0.35 : 0);
+    }
+    if (this.bigFall) {
+      const gone = !J.on && this.bossDone && J.st !== 'intro';
+      const v = Math.max(this.riverV, 0.6), d = target - this.bigFallZ;
+      if (gone || J.st === 'down') this.bigFallZ += (J.st === 'down' && J.t < 3 ? 0 : v) * dt;
+      else if (d > 0) this.bigFallZ = Math.min(target, this.bigFallZ + Math.max(v, d * (J.on ? 2 : 0.18)) * dt);
+      this.bigFall.position.z = this.bigFallZ;
+      if (!river || this.bigFallZ > head.p.z + 14) this.dropBigFall();
+    }
+    this.xlook.stepBoss(J, dt, head.p, this.absBody, this.bigFall && Math.abs(this.bigFallZ - target) < 0.3 ? 0.35 : 0);
   }
   private dropBigFall(): void {
     if (!this.bigFall) return;
@@ -1112,6 +1203,17 @@ export class ArcsSystem extends createSystem({}) {
     if (e.river) {
       // (los troncos ruedan hacia ti; la fruta salta del agua, se queda a tu alcance meciéndose y, cogida, se va)
       if (e.rolls) for (const R of e.rolls) R.rotation.x += (dt * c.speed) / Math.max(0.1, R.userData.r as number);
+      if (e.ants) this.river.stepAnts(e.ants, dt, t);
+      if (e.headFruit) {
+        // (la fruta, a la altura de la cabeza incorporada, meciéndose; comida, se esfuma; cerca de los ojos se encoge —y a
+        // menos de 12 cm desaparece—, como lo que se coge con la cabeza en la Travesía)
+        const y = c.lowY + ABS.face + 0.05 + 0.025 * Math.sin(t * 3), dz = head.p.z - c.z, dy = head.p.y - y;
+        const near = Math.hypot(dz, dy, head.p.x), k = c.judged && !c.hit ? 0 : Math.min(1, Math.max(0, (near - 0.12) / 0.33));
+        e.headFruit.position.set(0, y, 0);
+        e.headFruit.rotation.y = t * 1.4;
+        e.headFruit.scale.setScalar(Math.max(0.001, k));
+        e.headFruit.visible = k > 0.01;
+      }
       if (e.fruit) {
         const up = Math.min(1, c.t / 0.6), f = c.judged ? Math.max(0, 1 - c.waitT / 0.5) : 1;
         const y = -0.15 + (c.at.y + 0.15) * (1 - (1 - up) * (1 - up)) + Math.sin(c.t * Math.PI / 0.6) * 0.25 * (1 - up) + 0.03 * Math.sin(t * 3);
@@ -1133,7 +1235,7 @@ export class ArcsSystem extends createSystem({}) {
     } else {
       // (aparece abriéndose y sale de la compuerta: no asoma por detrás de ella)
       const out = Math.min(c.len, Math.max(0.05, c.z + this.env.arenaDepth - 0.9));
-      e.grp.scale.set(Math.min(1, c.t / 0.4), 1, out / c.len);
+      e.grp.scale.set(Math.min(1, c.t / 0.4), 1, c.len > 0 ? out / c.len : 1);
       e.zapT -= dt;
       const flick = 0.75 + rnd() * 0.25;
       for (const P of e.arcs) {
@@ -1147,8 +1249,14 @@ export class ArcsSystem extends createSystem({}) {
       if (e.walls) for (const m of e.walls.mats) m.opacity = c.danger ? 0.8 + 0.2 * Math.sin(t * 30) : 0.9;
       if (e.blades) for (const L of e.blades) L.spin.rotation.y += dt * 13 * (L.grp.position.x >= 0 ? 1 : -1);
     }
+    if (e.tag) {
+      // (la letra, junto a la fruta, hacia fuera y algo arriba; con ella se va)
+      const host = e.fruit ?? e.orb?.grp;
+      e.tag.position.set(c.at.x + c.side * 0.24, (host ? host.position.y : c.at.y) + 0.12, 0);
+      e.tag.visible = !c.judged;
+    }
     if (c.beep) SND.beep(c.beep);
-    if (out) this.absOutcome(out, !!e.orb || !!e.fruit);
+    if (out) this.absOutcome(out, !!e.orb || !!e.fruit || !!e.headFruit);
   }
 
   private absOutcome(o: AbsOutcome, touch: boolean): void {
@@ -1171,6 +1279,8 @@ export class ArcsSystem extends createSystem({}) {
 
   private freeAbs(e: AbsEntry): void {
     this.root.remove(e.grp);
+    if (e.tag) e.grp.remove(e.tag); // (su letra es compartida)
+    if (e.ants) this.river.freeAnts(e.ants);
     if (e.win) {
       e.grp.remove(e.win.g);
       e.win.g.visible = false;

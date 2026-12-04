@@ -13,8 +13,9 @@ const body = (): AbsBody => {
 };
 
 /** Lleva un reto hasta que se juzga, con la cabeza (y las manos) que diga `at` en cada momento. */
-function run(kind: AbsKind, at: (t: number, E: ArcsEnv, H: AbsHands) => void, side: 1 | -1 = 1, B = body()): AbsOutcome | null {
+function run(kind: AbsKind, at: (t: number, E: ArcsEnv, H: AbsHands) => void, side: 1 | -1 = 1, B = body(), prize = false): AbsOutcome | null {
   const E = env(), Hn = noHands(), a = new AbsCore(kind, side, B, E, 4);
+  a.prize = prize;
   for (let t = 0; t < 30; t += DT) {
     at(t, E, Hn);
     const o = a.update(DT, E, B, Hn);
@@ -31,11 +32,37 @@ const head = (x: number, y: number, z = 0) => (_t: number, E: ArcsEnv): void => 
 describe('arcos con abdominales', () => {
   it('la viga: tumbado pasa por debajo; a medias, te da («¡Túmbate!»)', () => {
     expect(run('beam', head(0, 0.15))).toMatchObject({ kind: 'pass', rep: true });
-    expect(run('beam', head(0, 0.45))).toMatchObject({ kind: 'hurt', hurt: true, say: ['¡Túmbate!', '#ff3b5c', 1.3, true] });
+    expect(run('beam', head(0, 0.45))).toMatchObject({ kind: 'hurt', hurt: true, say: ['¡Túmbate y aguanta debajo!', '#ff3b5c', 1.3, true] });
   });
   it('la ola a ras de suelo: incorporado pasa por debajo de ti; tumbado, te da («¡Incorpórate!»)', () => {
     expect(run('wave', head(0, 0.6))).toMatchObject({ kind: 'pass', rep: true });
     expect(run('wave', head(0, 0.15))?.say?.[0]).toBe('¡Incorpórate!');
+  });
+  it('el puente del río es largo: hay que aguantar tumbado todo su largo (subir a medio puente, te da)', () => {
+    expect(run('beam', head(0, 0.15))).toMatchObject({ kind: 'pass', rep: true });
+    // (subir cuando el puente ya va por la mitad sobre ti)
+    const E = env(), B = body(), a = new AbsCore('beam', 1, B, E, 4);
+    let o: AbsOutcome | null = null;
+    for (let t = 0; t < 30 && !o; t += DT) {
+      E.head.y = a.z > E.head.z - 0.15 + ABS.bridgeLen / 2 ? 0.5 : 0.15;
+      o = a.update(DT, E, B, noHands());
+    }
+    expect(o).toMatchObject({ kind: 'hurt' });
+  });
+  it('la fruta del río: incorporado, se come con la cabeza; si no, solo se rompe la racha (sin quitar vida)', () => {
+    expect(run('wave', head(0, 0.6), 1, body(), true)).toMatchObject({ kind: 'pass', rep: true, hurt: false });
+    const missed = run('wave', head(0, 0.15), 1, body(), true);
+    expect(missed).toMatchObject({ kind: 'lane', miss: true, hurt: false });
+    expect(missed?.say?.[0]).toBe('¡Incorpórate y cómela!');
+    expect(run('wave', head(0.45, 0.6), 1, body(), true)?.say?.[0]).toBe('¡La cabeza, a la fruta!');
+  });
+  it('la liana con hormigas: hay que subir más que sentado sin apoyarse (casi todo lo que subes); si no, muerden', () => {
+    const B = body();
+    expect(run('liana', head(0, B.y(ABS.lianaF) + ABS.lianaOver + 0.02))).toMatchObject({ kind: 'pass', rep: true });
+    const bit = run('liana', head(0, B.y(0.7)));
+    expect(bit).toMatchObject({ kind: 'hurt', hurt: true });
+    expect(bit?.say?.[0]).toContain('mordido');
+    expect(B.y(ABS.lianaF)).toBeGreaterThan(B.y(ABS.waveF) + 0.2);
   });
   it('el oblicuo (la reja con su hueco a un lado): inclinado por el hueco pasa; en el centro o tumbado, no', () => {
     expect(run('tilt', head(0.2, 0.62), 1)).toMatchObject({ kind: 'pass' });
@@ -112,6 +139,8 @@ describe('arcos con abdominales', () => {
     for (const k of ['beam', 'wave', 'tilt', 'tunnel', 'reach', 'twist'] as AbsKind[]) expect(easy.some((s) => s.kind === k)).toBe(true);
     const pairs = (q: typeof easy): number => q.filter((s, i) => s.gap !== undefined && s.gap < 0.5 && q[i + 1] && (s.kind === 'beam' || s.kind === 'wave')).length;
     expect(pairs(hard)).toBeGreaterThan(pairs(easy));
-    expect(absGap({ kind: 'tunnel', side: 1 })).toBeGreaterThan(absGap({ kind: 'beam', side: 1 }));
+    expect(absGap({ kind: 'tunnel', side: 1 })).toBeGreaterThan(absGap({ kind: 'wave', side: 1 }));
+    expect(absGap({ kind: 'beam', side: 1 })).toBeGreaterThan(absGap({ kind: 'wave', side: 1 })); // (el puente es largo)
+    expect(easy.some((s) => s.kind === 'liana')).toBe(true);
   });
 });

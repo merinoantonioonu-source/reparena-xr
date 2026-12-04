@@ -33,7 +33,8 @@ export const TAI = {
   stepS: 2.6, need: 0.45,
   /** Lo que se perdona además del margen (m; pedido del usuario: «tiene que ser más indulgente… parece que exige una precisión
    * máxima»). */
-  slack: 0.06,
+  slack: 0.12, // (insistido por el usuario: «sigue siendo demasiado exigente… la mano tiene que estar ya casi fuera del flujo»;
+  // con la cinta doblándose hacia la mano, se veía dentro y no contaba: ahora cuenta todo lo que se ve encima, desde la palma)
   /** El latido de las estelas con la música: como poco, este tiempo (s; con la canción rápida, cada 2, 4 u 8 pulsos). */
   pulseMin: 1.5,
   /** La ondulación de las cintas entre postura y postura (m; pedido del usuario: «con más ondulaciones»): una ese suave que
@@ -278,7 +279,7 @@ export function breathOf(a: Pose, b: Pose): Breath {
  * como encima), lo fuerte (0-1), lo que dura cada toque (s) y cada cuánto (s); null, nada. Dentro del margen, seguida y
  * fuerte; en los `HAPTIC.fade` m de fuera, latidos cada vez más espaciados y flojos; más lejos, nada.
  */
-export const HAPTIC = { strong: 0.9, cont: 0.06, fade: 0.05, pulse: 0.7, weak: 0.3, fast: 0.12, slow: 0.4 };
+export const HAPTIC = { strong: 0.9, cont: 0.06, fade: 0.07, pulse: 0.7, weak: 0.3, fast: 0.12, slow: 0.4 };
 export function taiBuzz(d: number, tol: number): { k: number; dur: number; every: number } | null {
   if (!Number.isFinite(d)) return null;
   if (d <= tol) return { k: HAPTIC.strong, dur: HAPTIC.cont * 1.4, every: HAPTIC.cont };

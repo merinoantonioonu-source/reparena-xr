@@ -529,7 +529,7 @@ export class AbsBugs implements AbsChallenge {
     this.judged = true;
     if (!playing) return null;
     const o = outcome(H.x, H.y, H.z - 0.3);
-    return this.bitten ? hurt(o, '¡Abdominal rápido y sacude la mano!') : pass(o, true, '¡Bichos fuera!');
+    return this.bitten ? hurt(o, '¡Abdominal explosivo: la onda los revienta!') : pass(o, true, '¡Bichos fuera!');
   }
 }
 

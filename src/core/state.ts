@@ -12,6 +12,9 @@ export const GAME = {
   menu: 'lobby' as 'lobby' | 'options' | 'summary' | 'pause' | 'none',
   /** En pausa (la ronda se para: nadie se mueve ni sale). */
   paused: false,
+  /** La cuenta atrás al seguir tras la pausa o la tira rápida (s; pedido del usuario: «al darle a Continuar, que haya un
+   * contador desde 3»): mientras dura, la ronda sigue parada. */
+  resumeT: 0,
   /** Esperando a que se acepte la chuleta de los mandos (vuelos y parapente): en Barras, colgarse espera. */
   cardWait: false,
   /** Oleada en curso (1, 2, 3…) y si está en la pausa de entre oleadas (no sale nadie). */
@@ -156,7 +159,8 @@ export const HOOKS = {
   pause: (): void => {},
   /** Guarda el registro de diagnóstico de los últimos 30 s (src/ui/diag-system.ts). */
   diagSave: (_reason: string): void => {},
-  resume: (): void => {},
+  /** Seguir: con `count`, tras la cuenta atrás de 3 (lo que pulsa el jugador); sin ella, ya (para acabar o recalibrar). */
+  resume: (_count?: boolean): void => {},
   recalibrate: (): void => {},
   endRound: (): void => {},
   toLobby: (): void => {},

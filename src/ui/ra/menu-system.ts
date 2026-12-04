@@ -60,6 +60,8 @@ export class RaMenuSystem extends createSystem({}, {}) {
   private quality = 1;
   private vrOk = false;
   private closeT = 0;
+  /** La tira rápida ha parado la ronda (al recogerla, sigue tras la cuenta atrás). */
+  private quickPause = false;
   /** Lo que lleva la pausa sin menú a la vista (s): pasado un momento, vuelve el de la pausa. */
   private pauseLostT = 0;
   private hold = { left: new Vector3(), right: new Vector3() };
@@ -146,14 +148,23 @@ export class RaMenuSystem extends createSystem({}, {}) {
     HOOKS.hideMenu = () => hideMenu();
     HOOKS.showSummary = (s) => this.open(() => endMenu(s as Summary));
     HOOKS.pause = () => {
-      if (GAME.phase !== 'playing' || GAME.paused) return;
+      if (GAME.phase !== 'playing' || (GAME.paused && !this.quickPause) || GAME.resumeT > 0) return;
+      this.quickPause = false; // (desde la tira: pasa a la pausa grande)
       GAME.paused = true;
       SND.click();
       this.open(pauseMenu);
     };
-    HOOKS.resume = () => {
-      GAME.paused = false;
+    HOOKS.resume = (count = false) => {
+      this.quickPause = false;
       hideMenu();
+      // (con la cuenta atrás, la ronda sigue parada 3 s con «3, 2, 1» delante: da tiempo a volver a la postura)
+      if (count && GAME.phase === 'playing' && GAME.paused) {
+        GAME.resumeT = 3;
+        SND.tick();
+      } else {
+        GAME.paused = false;
+        GAME.resumeT = 0;
+      }
     };
     HOOKS.openScreen = (rows, opts) => {
       // (`low`: en plancha, en el suelo delante de tus manos, hacia donde apunta el cuerpo, sin «✕ Cerrar»: se pulsa con una mano;
@@ -296,10 +307,11 @@ export class RaMenuSystem extends createSystem({}, {}) {
       SND.tick();
       return;
     }
-    // en plena ronda: la tira rápida, sin parar (otra vez, se recoge)
-    if (GAME.phase === 'playing' && !GAME.paused) {
-      if (m?.kind === 'quick' && !m.closed && (!m.wrist || WM.on)) hideMenu();
-      else this.open(() => quickMenu(false));
+    // en plena ronda: la tira rápida, que para la partida (pedido del usuario: «debería parar para que el usuario pueda
+    // reajustar los parámetros»); otra vez, se recoge y sigue tras la cuenta atrás
+    if (GAME.phase === 'playing' && (!GAME.paused || this.quickPause) && GAME.resumeT <= 0) {
+      if (m?.kind === 'quick' && !m.closed && (!m.wrist || WM.on)) HOOKS.resume(true);
+      else this.openQuick(false);
       SND.tick();
       return;
     }
@@ -319,20 +331,32 @@ export class RaMenuSystem extends createSystem({}, {}) {
    * delante de ti. */
   private onOptions(): void {
     if (GAME.phase === 'playing' && !HOOKS.placing()) {
-      if (GAME.paused) HOOKS.resume();
-      else {
-        if (UI.menu?.kind === 'quick') hideMenu();
+      if (GAME.resumeT > 0) return; // (en plena cuenta atrás, nada)
+      if (this.quickPause) {
+        // (con la tira abierta: a la pausa grande)
+        this.quickPause = false;
+        GAME.paused = false;
+        hideMenu();
         HOOKS.pause();
-      }
+      } else if (GAME.paused) HOOKS.resume(true);
+      else HOOKS.pause();
       SND.tick();
       return;
     }
     this.onWatch();
   }
+  /** La tira rápida, que para la ronda mientras se ve (`quickPause`). */
+  private openQuick(low: boolean): void {
+    if (GAME.phase === 'playing' && !GAME.paused) {
+      GAME.paused = true;
+      this.quickPause = true;
+    }
+    this.open(() => quickMenu(low));
+  }
   private watchLabel(): string {
     const m = UI.menu;
     if (HOOKS.placing()) return 'CANCELAR';
-    if (GAME.phase === 'playing' && !GAME.paused) return m?.kind === 'quick' && !m.closed && (!m.wrist || WM.on) ? 'CERRAR' : 'MENÚ';
+    if (GAME.phase === 'playing' && (!GAME.paused || this.quickPause)) return m?.kind === 'quick' && !m.closed && (!m.wrist || WM.on) ? 'CERRAR' : 'MENÚ';
     if (m?.wrist) return WM.on ? 'TRAER MENÚ' : 'MENÚ';
     return m && !m.closed ? 'TRAER MENÚ' : 'MENÚ';
   }
@@ -379,7 +403,7 @@ export class RaMenuSystem extends createSystem({}, {}) {
     const h = hands.left;
     // (en la pausa de una ronda, nunca: recogido el menú, la partida se quedaba parada sin nada a la vista —parecía colgada—,
     // también al abrir la música desde la pausa, que es una pantalla de las que se recogen)
-    const inPause = GAME.phase === 'playing' && GAME.paused;
+    const inPause = GAME.phase === 'playing' && GAME.paused && !this.quickPause && GAME.resumeT <= 0;
     // (el grande no: está lejos y se cierra con «✕ Cerrar»; la tira en el suelo tampoco: al pulsarla, la palma va hacia abajo)
     const closing = inXR && !inPause && !!m && !m.far && !m.low && (m.kind === 'lobby' || m.kind === 'options' || m.kind === 'screen' || m.kind === 'quick') && !m.closed && (!m.wrist || WM.on) && h.ok && !h.est && !h.virt && (isFist(h) || this.tmp.set(0, 1, 0).applyQuaternion(h.wristQ).y > 0.85);
     this.closeT = closing ? this.closeT + dt : 0;
@@ -403,7 +427,25 @@ export class RaMenuSystem extends createSystem({}, {}) {
     if (GAME.phase === 'playing' && !GAME.paused && m && m.kind !== 'pause' && m.kind !== 'perks' && m.kind !== 'coach' && m.kind !== 'quick') hideMenu();
     // la tira rápida: fuera de la ronda no está; en el suelo, se va si no la tocas en 12 s o si te levantas
     const q = UI.menu;
-    if (q?.kind === 'quick' && (GAME.phase !== 'playing' || GAME.paused || (q.low && (now - QUICK.pressT > 12 || head.p.y > 1.15)))) hideMenu();
+    if (q?.kind === 'quick' && (GAME.phase !== 'playing' || (GAME.paused && !this.quickPause) || (q.low && (now - QUICK.pressT > 12 || head.p.y > 1.15)))) hideMenu();
+    // la tira recogida (por lo que sea: la palma, el puño, el tiempo): sigue la ronda tras la cuenta atrás; si se ha ido a la
+    // pausa grande (su tecla PAUSA), se queda en pausa
+    const qn = UI.menu;
+    if (this.quickPause && !(qn?.kind === 'quick' && !qn.closed && (!qn.wrist || WM.on))) {
+      this.quickPause = false;
+      if (qn?.kind !== 'pause' && GAME.phase === 'playing' && GAME.paused) HOOKS.resume(true);
+    }
+    // la cuenta atrás al seguir
+    if (GAME.resumeT > 0) {
+      const was = Math.ceil(GAME.resumeT);
+      GAME.resumeT -= dt;
+      if (GAME.phase !== 'playing') GAME.resumeT = 0;
+      if (GAME.resumeT <= 0) {
+        GAME.resumeT = 0;
+        GAME.paused = false;
+        SND.beep(1.4);
+      } else if (Math.ceil(GAME.resumeT) !== was) SND.tick();
+    }
     // en plancha, la palma izquierda hacia la cara medio segundo (la mano de verdad, a menos de 60 cm): la tira, en el suelo
     // (en Barras no: colgado de las paralelas, la mano que agarra la barra mira hacia la cara y la tira salía una y otra vez
     // —lo vio el usuario en el parapente—; allí, el botón MENÚ)
@@ -418,7 +460,7 @@ export class RaMenuSystem extends createSystem({}, {}) {
     if (this.palmT > 0.5) {
       this.palmT = 0;
       diagEvent('la palma hacia la cara en plancha: la tira rápida, en el suelo');
-      this.open(() => quickMenu(true));
+      this.openQuick(true);
     }
     // con un menú abierto (y a la vista) en las gafas, la escena se aligera (sin el bosque ni los enemigos: src/core/state.ts);
     // con la pregunta del asistente, no (se ve dónde vuelas)

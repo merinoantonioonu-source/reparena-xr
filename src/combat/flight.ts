@@ -59,6 +59,9 @@ export interface FlyEnv {
    * siguiente (lo comparten todos: nunca dos seguidos); con el «aguante que protege» (`rest`), lo que llevas tumbado sin
    * subir y el descanso que se te da. null: no es el superman. */
   sup: { hold: number; up: boolean; time: number; next: { t: number }; rest?: number; restMax?: number } | null;
+  /** El marcador grande de un lado (su centro y su medio ancho, m), si está: no se meten detrás de él (pedido del usuario: se
+   * perdían de vista tras el de la izquierda). null o sin él: nada. */
+  board?: { x: number; y: number; z: number; r: number } | null;
 }
 
 const TAU = Math.PI * 2;
@@ -266,6 +269,7 @@ export class Flight {
     // (el vuelo suave: visto desde ti, nunca gira más deprisa que TURN_MAX mientras va a su aire)
     if (!this.classic && !this.windT && this.retreat <= 0 && this.pushV.lengthSq() < 0.01 && this.t > dt * 1.5) this.turnCap(HL, dt);
     if (!push) this.gateKeep();
+    if (!push && !low && env.board) this.boardKeep(HL, env.board);
     const lim = HL.z - FRONT_MIN - (push ? 0.05 : 0.15); // (tampoco se van detrás de ti)
     if (this.pos.z > lim) this.pos.z = lim;
     const lat = ((this.pos.x - this.last.x) * right.x + (this.pos.z - this.last.z) * right.z) / Math.max(dt, 1e-3);
@@ -358,6 +362,28 @@ export class Flight {
     // (de la dirección de antes hacia la de ahora, solo lo que se deja; la distancia, la de ahora)
     a.divideScalar(la).lerp(b.divideScalar(lb), max / ang).normalize();
     this.pos.copy(HL).addScaledVector(a, lb);
+  }
+
+  // Detrás del marcador de un lado (visto desde tus ojos) no se ve: si se mete en su sombra, se desliza por el borde de
+  // dentro (hacia el centro de la arena), a la misma distancia y altura; su rumbo (base) se corre lo mismo, así que sigue
+  // volando por fuera del marcador y no se queda pegado a él. Por delante del marcador, nada
+  private boardKeep(HL: Vector3, B: { x: number; y: number; z: number; r: number }): void {
+    const bx = B.x - HL.x, bz = B.z - HL.z, db = Math.hypot(bx, bz), p = this.pos, fx = p.x - HL.x, fz = p.z - HL.z, df = Math.hypot(fx, fz);
+    if (db < 0.5 || df < db - 0.6 - this.radius) return;
+    // (ángulos de lado desde tus ojos: 0, de frente; positivo, a la derecha)
+    const ab = Math.atan2(bx, -bz), af = Math.atan2(fx, -fz), hw = Math.atan((B.r + 0.15) / db) + Math.atan(this.radius / df) + 0.04;
+    let dA = af - ab;
+    if (dA > Math.PI) dA -= TAU;
+    else if (dA < -Math.PI) dA += TAU;
+    if (Math.abs(dA) >= hw) return;
+    // (de alto, el marcador mide 0,445 de su ancho; su sombra se abre con la distancia)
+    const hh = (B.r * 0.445 + 0.2) * (df / db) + this.radius, cy = HL.y + (B.y - HL.y) * (df / db);
+    if (Math.abs(p.y - cy) >= hh) return;
+    const a = ab + (ab < 0 ? hw : -hw), ox = p.x, oz = p.z;
+    p.x = HL.x + Math.sin(a) * df;
+    p.z = HL.z - Math.cos(a) * df;
+    this.base.x += p.x - ox;
+    this.base.z += p.z - oz;
   }
 
   // Sale por el hueco de su compuerta: dentro del túnel y bajo el dintel no sube por encima del techo ni se mete en las
