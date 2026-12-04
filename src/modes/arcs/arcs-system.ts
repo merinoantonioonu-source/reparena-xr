@@ -31,7 +31,7 @@ import { AbsPlusLook, type AbsBugTarget } from './abs-plus-look.js';
 import { RiverScene, type AntRun } from './river-look.js';
 import { AbsHintsLook } from './abs-hints-look.js';
 import { absHand, type HintKey } from './abs-hints.js';
-import { winMaterials, WinFrame } from '../trek/fly-look.js';
+import { GhostKit, type GhostHead } from './ghost-head.js';
 import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
 import { ARX_JUMP_GAP, ArcNewKind, arcGap, arcSpawnPlan, arxBeatGap, buildArcsWave, type ArcSpec } from './patterns.js';
@@ -109,7 +109,7 @@ interface AbsEntry {
   ants?: AntRun | null;
   tag?: Sprite;
   /** El marco verde de por dónde pasar la cabeza (los de esquivar; del montón, no se tira). */
-  win?: WinFrame;
+  ghost?: GhostHead;
 }
 /** Las frutas que saltan del agua en cada toque (no hay modelo de pez: se cambió el elemento). */
 const BOSS_HINT: Record<string, HintKey> = { high: 'boss-high', low: 'boss-low', side: 'boss-side' };
@@ -171,9 +171,9 @@ export class ArcsSystem extends createSystem({}) {
   private calSayT = 0;
   private slowSayT = -99;
   /** Los marcos de por dónde pasar (se reutilizan) y lo suyo. */
-  private readonly winPool: WinFrame[] = [];
-  private readonly winPlane = new PlaneGeometry(1, 1);
-  private winMats: [MeshBasicMaterial, MeshBasicMaterial, MeshBasicMaterial] | null = null;
+  /** Las cabezas fantasma de los retos (se reutilizan). */
+  private readonly ghostKit = new GhostKit();
+  private readonly ghostPool: GhostHead[] = [];
   /** Los rápidos del río (river-look.ts: elegida por el usuario la propuesta A) y lo que se aparta mientras se ve. */
   private readonly river = new RiverScene();
   private riverHidden: Object3D[] = [];
@@ -263,6 +263,8 @@ export class ArcsSystem extends createSystem({}) {
     this.world.createTransformEntity(this.river.root);
     this.world.createTransformEntity(this.hints.root);
     this.hints.warm();
+    // (la cabeza fantasma, compilada en el menú)
+    warmKeep(this.ghostKit.make().g);
     // (el orbe, compilado en el menú: su primer brillo no da un tirón en plena ronda)
     warmKeep(createOrb().grp);
     // (los cuatro biombos: sus hojas se pintan una vez, ahora)
@@ -874,41 +876,31 @@ export class ArcsSystem extends createSystem({}) {
     this.nextAbs(spec);
   }
 
-  /** El marco verde de los retos de esquivar (pedido del usuario: «no tengo ni idea de por dónde tengo que pasar la cabeza
-   * cuando viene»): el de las ventanas del vuelo, con sus flechas hacia dentro, alrededor de por dónde se pasa. */
+  /** La cabeza fantasma de los retos de esquivar (pedido del usuario: «no tengo ni idea de por dónde tengo que pasar la
+   * cabeza cuando viene»; y luego, «en lugar de un recuadro verde… una cabeza de ser humano fantasmal que parpadeara
+   * ligeramente»): donde tiene que pasar tu cabeza y con la postura que pide. */
   private frameFor(e: AbsEntry): void {
     const c = e.core, B = this.absBody, F = ABS.face;
-    let x = 0, w = 0.7, lo = 0, hi = 0, z = 0.6;
+    let x = 0, y = 0, z = 0.6, lean = 0;
     if (c.kind === 'beam') {
-      lo = B.lie - 0.12;
-      hi = c.barY - F;
+      // (tumbada bajo el puente)
+      y = Math.min(B.lie, c.barY - F - 0.1);
       z = 0.3;
-    } else if (c.kind === 'liana') {
-      lo = c.lowY + ABS.lianaOver;
-      hi = B.sit + 0.16;
-    } else if (c.kind === 'wave') {
-      lo = c.lowY + F;
-      hi = B.sit + 0.1;
-    } else if (c.kind === 'tilt') {
+    } else if (c.kind === 'liana') y = Math.min(B.sit, c.lowY + ABS.lianaOver + 0.08);
+    else if (c.kind === 'wave') y = Math.min(B.sit, c.lowY + F + 0.03);
+    else if (c.kind === 'tilt') {
       x = c.gapAt;
-      w = ABS.gapW - 0.04;
-      lo = c.lowY + F;
-      hi = B.sit + 0.12;
+      y = Math.min(B.sit, c.lowY + F + 0.08);
+      lean = Math.sign(c.gapAt) * 0.35;
     } else if (c.kind === 'tunnel') {
-      lo = c.lowY + F;
-      hi = c.barY - F;
+      y = (c.lowY + F + c.barY - F) / 2;
       z = 0.3;
     } else return;
-    if (hi - lo < 0.12) hi = lo + 0.12;
-    if (!this.winMats) this.winMats = winMaterials();
-    const W = this.winPool.pop() ?? new WinFrame(this.winPlane, ...this.winMats, 0.18);
-    W.g.position.set(x, (lo + hi) / 2, z);
-    W.g.rotation.set(0, 0, 0);
-    W.g.userData.w = w;
-    W.g.userData.h = hi - lo;
-    W.set(w, hi - lo, this.clock);
-    e.grp.add(W.g);
-    e.win = W;
+    const G = this.ghostPool.pop() ?? this.ghostKit.make();
+    G.place(x, y, z, B.f(y), lean);
+    G.g.userData.z = z;
+    e.grp.add(G.g);
+    e.ghost = G;
   }
 
   /** Los rápidos del río: se ven jugando a los abdominales (la arena y sus compuertas se apartan, y el entorno de siempre). */
@@ -1195,10 +1187,10 @@ export class ArcsSystem extends createSystem({}) {
   private stepAbs(e: AbsEntry, dt: number, judging: boolean): void {
     const c = e.core, t = this.clock, out = c.update(dt, this.env, this.absBody, this.absHands, judging);
     e.grp.position.z = c.z;
-    if (e.win) {
-      // (el marco, mientras llega; al pasar por ti, fuera)
-      e.win.g.visible = !c.judged && c.z < head.p.z - 0.5;
-      if (e.win.g.visible) e.win.set(e.win.g.userData.w as number, e.win.g.userData.h as number, t);
+    if (e.ghost) {
+      // (la cabeza fantasma, mientras llega; al llegar a la tuya, fuera: de cerca ya se apaga sola)
+      e.ghost.g.visible = !c.judged && c.z + (e.ghost.g.userData.z as number) < head.p.z + 0.1;
+      this.ghostKit.tick(t);
     }
     if (e.river) {
       // (los troncos ruedan hacia ti; la fruta salta del agua, se queda a tu alcance meciéndose y, cogida, se va)
@@ -1281,10 +1273,10 @@ export class ArcsSystem extends createSystem({}) {
     this.root.remove(e.grp);
     if (e.tag) e.grp.remove(e.tag); // (su letra es compartida)
     if (e.ants) this.river.freeAnts(e.ants);
-    if (e.win) {
-      e.grp.remove(e.win.g);
-      e.win.g.visible = false;
-      this.winPool.push(e.win);
+    if (e.ghost) {
+      e.grp.remove(e.ghost.g);
+      e.ghost.g.visible = false;
+      this.ghostPool.push(e.ghost);
     }
     if (e.river) {
       // (las piezas del río son de los kits: compartidas, no se tiran; solo las cortinas de agua, hechas para este reto)
