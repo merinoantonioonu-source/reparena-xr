@@ -8,6 +8,7 @@
  */
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from '@iwsdk/core';
 import { SEA_Y } from './plat/pieces.js';
+import { sharedWaterTexture, WATER_GLSL } from '../arcs/river-water.js';
 
 /** Lo grande que es (m); a qué altura queda bajo las tablas, `SEA_Y` (pieces.ts: lo usan también el muelle y los islotes). */
 export const SEA_SIZE = 420;
@@ -34,36 +35,28 @@ uniform float uDens;
 uniform vec3 uSun;
 varying vec2 vP;
 varying vec3 vW;
-// (sin seno de números grandes: en las Quest pierde precisión; el dibujo se repite cada 64 m)
-float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-// la altura del agua en p: tres trenes de olas que corren en distintas direcciones y, encima, rizos finos que van y vienen a rachas
-float waves(vec2 p) {
-  float h = 0.0;
-  h += 0.10 * sin(dot(p, vec2(0.36, 0.22)) + uT * 1.10);
-  h += 0.07 * sin(dot(p, vec2(-0.21, 0.41)) + uT * 1.35);
-  h += 0.05 * sin(dot(p, vec2(0.55, -0.31)) + uT * 1.70);
-  float gust = 0.5 + 0.5 * sin(uT * 0.35 + p.x * 0.02);
-  h += (0.025 + 0.03 * gust) * (vnoise(p * 1.6 + vec2(uT * 0.6, uT * 0.4)) + 0.6 * vnoise(p * 3.7 - vec2(uT * 0.9, -uT * 0.5)));
-  return h;
-}
+${WATER_GLSL}
 void main() {
-  vec2 p = mod(vP, 64.0 * 6.2831853);
-  float e = 0.08, h0 = waves(p);
-  vec3 n = normalize(vec3(-(waves(p + vec2(e, 0.0)) - h0) / e, 1.0, -(waves(p + vec2(0.0, e)) - h0) / e));
-  vec3 V = normalize(cameraPosition - vW);
+  // (el dibujo se repite cada 96 m: los tamaños de las capas caben justos)
+  vec2 p = mod(vP, 96.0);
   float d = length(cameraPosition - vW);
-  // (lo lejano, más liso: si no, las olas pequeñas parpadean)
-  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(30.0, 140.0, d)));
-  float fres = 0.03 + 0.97 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  vec2 s = wslopes(p, d, 1.0);
+  vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
+  vec3 V = normalize(cameraPosition - vW);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   vec3 R = reflect(-V, n);
-  vec3 sky = mix(uHorizon, uSky, smoothstep(0.0, 0.5, R.y));
-  // lo hondo, azul verdoso, más claro en la cresta de las olas
-  vec3 water = uDeep * (0.8 + 2.2 * max(h0, 0.0));
-  vec3 col = mix(water, sky, fres);
-  // los destellos del sol (y algo de espuma en las crestas más altas)
-  col += vec3(1.0, 0.95, 0.85) * pow(max(dot(R, uSun), 0.0), 220.0) * 2.2;
-  col += vec3(0.85) * smoothstep(0.17, 0.24, h0) * 0.35;
+  vec3 sky = mix(uHorizon, uSky, smoothstep(0.02, 0.55, R.y));
+  // lo hondo, azul verdoso, más claro donde la ola se levanta
+  vec3 body = uDeep * (0.85 + 2.5 * clamp(dot(s, vec2(0.3, 0.6)), -0.1, 0.25));
+  vec3 col = mix(body, sky, fres);
+  // el sol: el destello fino y uno ancho y suave
+  vec3 H = normalize(uSun + V);
+  float nh = max(dot(n, H), 0.0);
+  col += vec3(1.0, 0.94, 0.82) * (pow(nh, 700.0) * 3.5 + pow(nh, 70.0) * 0.12);
+  // la espuma: hebras en las crestas que se deshacen
+  float fl = texture2D(uN, p / 5.0 + vec2(0.2, 0.1) * uT / 5.0).b;
+  float crest = smoothstep(0.1, 0.22, dot(s, vec2(0.3, 0.6)));
+  col = mix(col, vec3(0.9, 0.94, 0.95), clamp(crest * smoothstep(0.5, 0.9, fl) * 0.7 + smoothstep(0.84, 0.94, fl) * 0.12 * (1.0 - smoothstep(25.0, 70.0, d)), 0.0, 0.8));
   // la niebla del tramo
   float f = 1.0 - exp(-pow(d * uDens, 2.0));
   gl_FragColor = vec4(mix(col, uFog, f), 1.0);
@@ -77,6 +70,7 @@ export class Sea {
     this.mat = new ShaderMaterial({
       uniforms: {
         uT: { value: 0 },
+        uN: { value: sharedWaterTexture() },
         uOff: { value: [0, 0] },
         uSky: { value: new Color(0x7fb2e0) },
         uHorizon: { value: new Color(0xd8e8f0) },

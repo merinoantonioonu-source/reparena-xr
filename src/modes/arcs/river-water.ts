@@ -22,7 +22,7 @@ import { BANK, RIVER } from './river-bank.js';
 
 const N = 256;
 /** Lo que se exagera la pendiente al guardarla en el mapa (para no perder detalle en 8 bits). */
-const SLOPE_K = 30;
+export const SLOPE_K = 30;
 
 /** Ruido de Perlin que se repite cada `P` celdas (con su gradiente en cada esquina, de una semilla). */
 function perlinTile(P: number, seed: number): (x: number, y: number) => number {
@@ -85,6 +85,26 @@ export function waterTexture(): DataTexture {
   t.needsUpdate = true;
   return t;
 }
+
+let shared: DataTexture | null = null;
+/** El mismo mapa del agua para todas las aguas de la app (el mar, el lago y el río de la cuerda…): se hace una sola vez. */
+export function sharedWaterTexture(): DataTexture {
+  return (shared ??= waterTexture());
+}
+
+/** El trozo de sombreador que comparten las demás aguas (el del río de los abdominales, sin su cauce ni su balsa): la
+ * pendiente de una capa del mapa del agua y el rizado de tres capas. `uN`, el mapa; `uT`, el reloj. */
+export const WATER_GLSL = /* glsl */ `
+uniform sampler2D uN;
+vec2 wslope(vec2 p, float sc, vec2 dir, float amp) {
+  vec2 t = texture2D(uN, p / sc + dir * uT / sc).rg * 2.0 - 1.0;
+  return t * ${SLOPE_K.toFixed(1)} * amp / sc;
+}
+// tres capas que se cruzan (la larga, la media y los rizos), más lisas a lo lejos
+vec2 wslopes(vec2 p, float d, float k) {
+  vec2 s = wslope(p, 8.0 * k, vec2(0.45, 0.2), 0.16 * k) + wslope(p, 3.2 * k, vec2(-0.3, 0.55), 0.05 * k) + wslope(p.yx, 1.2 * k, vec2(0.6, -0.35), 0.012 * k).yx;
+  return s * mix(1.0, 0.45, smoothstep(8.0, 60.0, d));
+}`;
 
 const BANK_GLSL = /* glsl */ `
 float bankX(float z, float sd) {

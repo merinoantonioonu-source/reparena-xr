@@ -248,7 +248,7 @@ export class RiverScene {
         // (más en el centro, por donde pasas)
         A.u[i] = (R3() * 2 - 1) * (0.25 + 0.75 * R3());
         A.dir[i] = R3() < 0.5 ? -1 : 1;
-        A.sp[i] = 0.12 + R3() * 0.16;
+        A.sp[i] = 0.04 + R3() * 0.04;
         A.ph[i] = R3() * 6.28;
       }
       this.ants.push(A);
