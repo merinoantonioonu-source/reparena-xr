@@ -116,6 +116,11 @@ export class ArcObsCore {
   /** El canto de cada pared (x en la arena): la de la izquierda y la de la derecha. */
   wallL = 0;
   wallR = 0;
+  /** El hueco que se mueve (RepArena XR: stand-plus.ts): lo que se desliza a cada lado (m; 0, quieto, como RepArena), su
+   * ritmo (rad/s) y su fase. Se mueve hasta pasar por ti: hay que seguirlo. */
+  slide = 0;
+  private slideW = 0;
+  private slidePh = 0;
   readonly frame: ObsFrame = { danger: false, beep: 0, whoosh: false, outcome: null };
 
   /** Sale al fondo de la pista a la velocidad de ahora (`speed`: RepArena, arxSpeed()). */
@@ -162,6 +167,18 @@ export class ArcObsCore {
       this.leanX = this.gapX(env.calibRef);
       this.tilt = Math.sign(this.leanX) * 0.01;
     }
+  }
+
+  /** Hace del hueco de las paredes uno que se desliza de lado mientras llega (`hard`, de 0 a 1: más lejos y más deprisa). */
+  setSlide(env: ArcsEnv, hard: number): void {
+    this.slide = 0.4 + 0.15 * hard;
+    this.slideW = TAU / (3.2 - 0.8 * hard);
+    this.slidePh = env.rnd() * TAU;
+    this.ang = 0;
+    this.gap = 0.7;
+    this.gx = this.slide * Math.sin(this.slidePh);
+    this.leanX = this.gx;
+    this.tilt = Math.sign(this.leanX || 1) * 0.01;
   }
 
   /** Lo que queda para que llegue: se mueve mucho al principio y se asienta en su sitio al pasar por ti. */
@@ -212,6 +229,10 @@ export class ArcObsCore {
       this.beamX = this.x();
     }
     else if (this.kind === 'walls') {
+      if (this.slide) {
+        this.gx = this.slide * Math.sin(this.slidePh + this.t * this.slideW);
+        this.leanX = this.gx;
+      }
       const half = this.gap / 2 + Math.min(0.9, s * 0.35);
       this.wallL = this.gx - half;
       this.wallR = this.gx + half;
@@ -272,7 +293,7 @@ export class ArcObsCore {
     const at = { x: HL.x, y: HL.y, z: HL.z - 0.1 };
     if (!this.checked) return { kind: 'lane', hurt: false, rep: false, perfect: false, say: ['Quédate en el carril', '#ff8a3d', 1.2, true], sounds: [], electric: false, at };
     if (this.hit) {
-      const text = this.kind === 'laser' ? `¡Apártate del láser, a la ${this.leanX > this.xf ? 'derecha' : 'izquierda'}!` : this.kind === 'mace' ? '¡Esquiva la maza: apártate o agáchate!' : this.ang ? '¡Ladéate para entrar en el hueco!' : '¡Métete en el hueco!';
+      const text = this.kind === 'laser' ? `¡Apártate del láser, a la ${this.leanX > this.xf ? 'derecha' : 'izquierda'}!` : this.kind === 'mace' ? '¡Esquiva la maza: apártate o agáchate!' : this.slide ? '¡Sigue el hueco!' : this.ang ? '¡Ladéate para entrar en el hueco!' : '¡Métete en el hueco!';
       return { kind: 'hit', hurt: true, rep: false, perfect: false, say: [text, '#ff3b5c', 1.3, true], sounds: [this.kind === 'mace' ? 'metalHit' : 'zap'], electric: true, at };
     }
     const text = this.kind === 'laser' ? '¡Esquivado!' : this.kind === 'mace' ? '¡Maza esquivada!' : '¡Por el hueco!';
