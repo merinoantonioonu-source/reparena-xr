@@ -8,6 +8,7 @@
  * que baja contigo al subir; el dibujo del agua va pegado a ella (no patina al moverse el mundo). Sin contorno de tinta.
  */
 import { BufferAttribute, BufferGeometry, CircleGeometry, Color, DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from '@iwsdk/core';
+import { sharedWaterTexture, WATER_GLSL } from '../arcs/river-water.js';
 import type { Fall, RopeCourse, WaterPt } from './rope.js';
 
 const VERT = /* glsl */ `
@@ -42,32 +43,30 @@ varying float vFoam;
 varying vec3 vW;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-// la superficie: en el lago, ondas que van y vienen y rizos a rachas; en el río, la corriente (bajando por su cauce) con remolinos
-float surf(vec2 p, vec2 q) {
-  float gust = 0.5 + 0.5 * sin(uT * 0.4 + p.x * 0.05);
-  float lake = 0.05 * sin(dot(p, vec2(0.7, 0.4)) + uT * 1.2) + 0.035 * sin(dot(p, vec2(-0.45, 0.8)) + uT * 1.5)
-    + (0.02 + 0.03 * gust) * (vnoise(p * 2.2 + uT * 0.5) + 0.6 * vnoise(p * 5.1 - uT * 0.7));
-  vec2 r = vec2(q.x * 2.2, q.y * 0.9 - uT * vFlow * 1.4);
-  float river = 0.09 * vnoise(r) + 0.06 * vnoise(r * 2.3 + 3.1) + 0.04 * vnoise(r * 5.0 - 1.7);
-  return mix(lake, river, clamp(vFlow, 0.0, 1.0));
-}
+${WATER_GLSL}
 void main() {
   vec2 q = vec2(vUv.x * 1.6, vUv.y);
-  float e = 0.06, h0 = surf(vP, q);
-  vec3 n = normalize(vec3(-(surf(vP + vec2(e, 0.0), q + vec2(e, 0.0)) - h0) / e, 1.0, -(surf(vP + vec2(0.0, e), q + vec2(0.0, e)) - h0) / e));
-  vec3 V = normalize(cameraPosition - vW);
   float d = length(cameraPosition - vW);
-  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(25.0, 120.0, d)));
-  float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  // el lago, con las ondas del agua; el río, estiradas a lo largo de su corriente (bajando por su cauce)
+  vec2 sl = wslopes(mod(vP, 96.0), d, 0.6);
+  vec2 r = vec2(q.x * 0.9, q.y * 0.35 - uT * vFlow * 0.5);
+  vec2 sr = wslope(r, 1.0, vec2(0.0), 0.06) + wslope(r * 2.3 + 3.1, 1.0, vec2(0.0), 0.02);
+  vec2 s = mix(sl, sr * mix(1.0, 0.45, smoothstep(8.0, 60.0, d)), clamp(vFlow, 0.0, 1.0));
+  float h0 = clamp(dot(s, vec2(0.3, 0.6)), -0.1, 0.3);
+  vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
+  vec3 V = normalize(cameraPosition - vW);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   vec3 R = reflect(-V, n);
-  vec3 sky = mix(uHorizon, uSky, smoothstep(0.0, 0.5, R.y));
+  vec3 sky = mix(uHorizon, uSky, smoothstep(0.02, 0.55, R.y));
   // (hondo en medio; junto a la orilla, poco hondo y más claro: se ve el fondo)
   vec3 body = mix(uDeep, uShallow, smoothstep(0.55, 1.0, abs(vUv.x)));
-  vec3 col = mix(body * (0.9 + 2.0 * max(h0, 0.0)), sky, fres);
-  col += vec3(1.0, 0.96, 0.86) * pow(max(dot(R, uSun), 0.0), 200.0) * 2.0;
+  vec3 col = mix(body * (0.85 + 2.5 * max(h0, -0.1)), sky, fres);
+  vec3 H = normalize(uSun + V);
+  float nh = max(dot(n, H), 0.0);
+  col += vec3(1.0, 0.94, 0.82) * (pow(nh, 700.0) * 3.5 + pow(nh, 70.0) * 0.12);
   // la espuma: en las orillas del río, en las crestas de la corriente y donde cae una cascada (que se deshace aguas abajo)
   float edge = smoothstep(0.62, 0.98, abs(vUv.x)) * clamp(vFlow, 0.0, 1.0);
-  float crest = smoothstep(0.13, 0.19, h0) * vFlow;
+  float crest = smoothstep(0.1, 0.2, h0) * vFlow;
   float foam = max(max(edge * (0.45 + 0.55 * vnoise(q * vec2(3.0, 1.2) - vec2(0.0, uT * vFlow * 2.0))), crest * 0.7), vFoam * (0.55 + 0.45 * vnoise(q * 3.0 + uT * 1.3)));
   col = mix(col, vec3(0.95, 0.98, 1.0), clamp(foam, 0.0, 0.9));
   float f = 1.0 - exp(-pow(d * uDens, 2.0));
@@ -96,6 +95,7 @@ export class RopeWater {
     this.mat = new ShaderMaterial({
       uniforms: {
         uT: { value: 0 },
+        uN: { value: sharedWaterTexture() },
         uSky: { value: new Color(0x7fb2e0) },
         uHorizon: { value: new Color(0xd8e8f0) },
         uDeep: { value: new Color(0x245f66) },

@@ -630,6 +630,7 @@ export class AbsBoss {
   }
 
   step(dt: number, E: AbossEnv, body: AbsBody): void {
+    if (this.st === 'down') this.t += dt; // (derrotado: el reloj sigue, que el jefe se vaya y la cascada se aleje)
     if (this.st === 'off' || this.st === 'down' || !E.playing) return;
     this.t += dt;
     switch (this.st) {

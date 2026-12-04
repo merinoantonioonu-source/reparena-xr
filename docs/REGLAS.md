@@ -522,6 +522,7 @@ No las cambies sin preguntarle.
   derecha, sobre el vacío; en los demás mundos, en el lado elegido, con el borde de abajo a 2 m (por encima de arbustos y
   rocas), y de ese lado el paisaje no pone nada alto (árboles, islotes, palmeras) que pase por él.
 - El paisaje se dibuja todo junto, una pieza por modelo: que no pida más a la gráfica que el bosque de Combate.
+- **Una sola agua para toda la app** (pedido del usuario: «aplica el diseño del agua de abdominales a todas las aguas, está muy bien lograda»): el mar de la costa pirata y el lago y los ríos de la cuerda usan el mismo mapa de ondas (tres capas que se cruzan y se alisan a lo lejos), reflejo del cielo, destello del sol y espuma en hebras (`WATER_GLSL`, `src/modes/arcs/river-water.ts`).
 - El agua, realista (no una mancha azul): ondas que el viento eriza a rachas, reflejo del cielo y destellos; en el río,
   corriente con espuma y estelas en las piedras.
 - **Entornos de Combate** (elegidos por el usuario de las propuestas: «1 y 2»): además de la fortaleza, el bosque y la isla
@@ -1100,9 +1101,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **el puente de piedra** (la viga; pedido del usuario: «los troncos no tienen mucho sentido»): una losa larga de orilla a
     orilla (unos 1,9 m), apoyada en sus estribos: **túmbate y aguanta debajo** todo su largo;
   - **la fruta a la cabeza** (la ola, en lugar del tronco que rueda): una manzana flotando a la altura de la cara
-    incorporada: **incorpórate y llévale la cabeza**. Es un premio: fallarla rompe la racha, sin quitar vida;
+    incorporada: **incorpórate y llévale la cabeza**. Es un premio: fallarla rompe la racha, sin quitar vida; **cogida, desaparece enseguida** (en una décima de segundo, pedido del usuario; también los orbes y las perlas);
   - **la liana con hormigas** (una subida mayor, pedida por el usuario): una liana de orilla a orilla, más alta, por la que
-    corren afanosas **hormigas caníbales rojo oscuro**: **apoya las manos atrás, a los lados de la cadera, estira los brazos y
+    corren afanosas **hormigas caníbales rojo oscuro** (que corren despacio, pedido del usuario: «van muy rápido»): **apoya las manos atrás, a los lados de la cadera, estira los brazos y
     sube la cabeza por encima**; si no, muerden (una vida y la racha). *Hechas aquí* (excepción a «no crear de cero»,
     pedida por el usuario: no hay liana ni hormigas en los kits): un tubo verde con unos helechos colgando y hormigas de tres
     bolitas;
@@ -1112,15 +1113,15 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     así que el elemento se cambió por frutas (regla del usuario);
   - **el jefe** de cada oleada, plantado en una roca **al pie de una gran cascada** que cae de un risco. **La cascada se ve
     desde lejos** (pedido del usuario: «no puede aparecer de repente de la nada»): sale a lo lejos, al fondo del río, y se
-    acerca con la corriente hasta donde espera el jefe; derrotado, se queda atrás.
+    acerca con la corriente hasta donde espera el jefe; derrotado, se queda atrás. **Derrotado, el jefe se va y la cascada se aleja** (pedido del usuario: tras vencerlo en el primer tramo se quedaban delante: el reloj del jefe caído no corría).
   - **I y D junto a las frutas de los oblicuos** (pedido del usuario): una letra en un círculo de color dice con qué mano
     se coge (**I**, azul, la izquierda; **D**, naranja, la derecha); en el giro ruso, la contraria, cruzando.
 
   La racha tiñe el agua.
-  **Qué hacer, a tu izquierda** (pedido del usuario: «no se sabe qué tiene que hacer para sacar el escudo, a veces le
+  **Qué hacer, a tu izquierda, más cerca** (pedido del usuario: «las indicaciones quedan muy lejos de la vista, ponerlas más delante, manteniéndolas a la izquierda»; el panel, a unos 50 cm a la izquierda y 40 por delante del origen, no a 80; pedido inicial: «no se sabe qué tiene que hacer para sacar el escudo, a veces le
   golpean cosas que caen del cielo y no se sabe qué son»; *excepción a «no se avisa de lo que viene»*, pedida por él): un
   panel pequeño, a la izquierda y algo por delante (se ve tumbado de reojo), dice en dos o tres palabras lo que llega ahora y
-  qué hacer («Puente · túmbate y aguanta», «Meteorito · rueda la cabeza», «Escudo · medio tumbado, brazos arriba»…), con su
+  qué hacer («Puente · túmbate y aguanta», «Escudo · medio tumbado, brazos arriba»…), con su
   color; lo del jefe, también («Piedra alta · túmbate», «¡Mareado! · abdominal explosivo»). Solo cuando hay algo; si no, se
   apaga.
   **Más dinámicos** (el usuario: «los abdominales son algo aburridos… sugiéreme cosas»; de las siete propuestas, «haz

@@ -10,7 +10,7 @@ import { FB, FD, fitFont, mkCanvas, rr } from '../../ui/canvas-kit.js';
 import { absHintText, type HintKey } from './abs-hints.js';
 
 /** Dónde va el cartel (en la arena: tú, tumbado, con la cabeza en 0 y los pies hacia −z) y hacia dónde mira. */
-const AT = new Vector3(-0.82, 0.95, -0.55), LOOK = new Vector3(0, 0.45, -0.15);
+const AT = new Vector3(-0.5, 0.9, -0.42), LOOK = new Vector3(0, 0.45, -0.15);
 const W = 0.6, H = 0.3;
 
 export class AbsHintsLook {

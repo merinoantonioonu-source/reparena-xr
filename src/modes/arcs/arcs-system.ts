@@ -352,9 +352,10 @@ export class ArcsSystem extends createSystem({}) {
   startWave(total: number): void {
     if (this.absOn) {
       // (los abdominales: su cola, más espaciada —tumbado se reacciona más despacio—)
-      this.absQueue = buildAbsWave(total, arxHard(this.env), rnd, { snake: num('absSnake') / 100, meteor: num('absMeteor') / 100, shield: num('absShield') / 100, bugs: num('absBugs') / 100 });
+      this.absQueue = buildAbsWave(total, arxHard(this.env), rnd, { snake: num('absSnake') / 100, meteor: 0, shield: num('absShield') / 100, bugs: num('absBugs') / 100 });
       // (el jefe, al acabar la oleada; cada oleada, el suyo)
       this.boss.stop();
+      this.dropBigFall();
       this.bossDone = !on('absBoss');
       this.xlook.bossFor(GAME.wave);
       this.spawnInterval = Math.max(1.9, (60 / dv('arcRate', GAME.ramp)) * 1.05); // (más ágil: pedido del usuario, «todo un poco más deprisa»)
@@ -1200,14 +1201,14 @@ export class ArcsSystem extends createSystem({}) {
         // (la fruta, a la altura de la cabeza incorporada, meciéndose; comida, se esfuma; cerca de los ojos se encoge —y a
         // menos de 12 cm desaparece—, como lo que se coge con la cabeza en la Travesía)
         const y = c.lowY + ABS.face + 0.05 + 0.025 * Math.sin(t * 3), dz = head.p.z - c.z, dy = head.p.y - y;
-        const near = Math.hypot(dz, dy, head.p.x), k = c.judged && !c.hit ? 0 : Math.min(1, Math.max(0, (near - 0.12) / 0.33));
+        const near = Math.hypot(dz, dy, head.p.x), k = c.judged ? Math.max(0, 1 - c.waitT / 0.1) * (c.hit ? Math.min(1, Math.max(0, (near - 0.12) / 0.33)) : 0) : Math.min(1, Math.max(0, (near - 0.12) / 0.33));
         e.headFruit.position.set(0, y, 0);
         e.headFruit.rotation.y = t * 1.4;
         e.headFruit.scale.setScalar(Math.max(0.001, k));
         e.headFruit.visible = k > 0.01;
       }
       if (e.fruit) {
-        const up = Math.min(1, c.t / 0.6), f = c.judged ? Math.max(0, 1 - c.waitT / 0.5) : 1;
+        const up = Math.min(1, c.t / 0.6), f = c.judged ? Math.max(0, 1 - c.waitT / 0.12) : 1;
         const y = -0.15 + (c.at.y + 0.15) * (1 - (1 - up) * (1 - up)) + Math.sin(c.t * Math.PI / 0.6) * 0.25 * (1 - up) + 0.03 * Math.sin(t * 3);
         e.fruit.position.set(c.at.x, y, 0);
         e.fruit.rotation.y = t * 1.2;
@@ -1218,7 +1219,7 @@ export class ArcsSystem extends createSystem({}) {
         }
       }
     } else if (e.orb) {
-      const P = e.orb, f = c.judged ? Math.max(0, 1 - c.waitT / 0.5) : Math.min(1, c.t / 0.4);
+      const P = e.orb, f = c.judged ? Math.max(0, 1 - c.waitT / 0.12) : Math.min(1, c.t / 0.4);
       P.grp.position.set(c.at.x, c.at.y, 0);
       P.grp.scale.setScalar(0.7 * f * (1 + 0.12 * Math.sin(t * 6))); // (a un brazo de la cara: más pequeño que el de Arcos)
       P.gem.rotation.set(0.35 * Math.sin(t * 0.9), t * 1.8, 0);
