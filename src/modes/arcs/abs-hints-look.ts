@@ -10,8 +10,9 @@ import { FB, FD, fitFont, mkCanvas, rr } from '../../ui/canvas-kit.js';
 import { absHintText, type HintKey } from './abs-hints.js';
 
 /** Dónde va el cartel (en la arena: tú, tumbado, con la cabeza en 0 y los pies hacia −z) y hacia dónde mira. */
-const AT = new Vector3(-0.5, 0.9, -0.42), LOOK = new Vector3(0, 0.45, -0.15);
-const W = 0.6, H = 0.3;
+/** (más adelante, hacia las compuertas, y a la izquierda; derecho, sin cabecear ni ladearse, solo girado hacia ti) */
+const AT = new Vector3(-0.5, 0.85, -1.25), LOOK = new Vector3(0, 0.85, 0.2);
+const W = 0.78, H = 0.39;
 
 export class AbsHintsLook {
   readonly root = new Group();
@@ -63,7 +64,7 @@ export class AbsHintsLook {
     if (!this.P) {
       this.P = makeCanvasPanel(W, H, 640);
       this.P.mesh.position.copy(AT);
-      this.P.mesh.lookAt(LOOK);
+      this.P.mesh.rotation.set(0, Math.atan2(LOOK.x - AT.x, LOOK.z - AT.z), 0); // (solo gira sobre el eje vertical: nunca doblado)
       this.P.mesh.renderOrder = 7;
       this.root.add(this.P.mesh);
     }
