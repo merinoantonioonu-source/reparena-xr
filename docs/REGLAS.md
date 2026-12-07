@@ -1118,7 +1118,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     se coge (**I**, azul, la izquierda; **D**, naranja, la derecha); en el giro ruso, la contraria, cruzando.
 
   La racha tiñe el agua.
-  **Qué hacer, a tu izquierda, más cerca** (pedido del usuario: «las indicaciones quedan muy lejos de la vista, ponerlas más delante, manteniéndolas a la izquierda»; el panel, a unos 50 cm a la izquierda y 40 por delante del origen, no a 80; pedido inicial: «no se sabe qué tiene que hacer para sacar el escudo, a veces le
+  **Qué hacer, a tu izquierda, más cerca** (pedido del usuario: «las indicaciones quedan muy lejos de la vista, ponerlas más delante, manteniéndolas a la izquierda»; el panel, a unos 50 cm a la izquierda y 1,25 m por delante hacia las compuertas, derecho y sin doblarse (solo girado hacia ti); pedido inicial: «no se sabe qué tiene que hacer para sacar el escudo, a veces le
   golpean cosas que caen del cielo y no se sabe qué son»; *excepción a «no se avisa de lo que viene»*, pedida por él): un
   panel pequeño, a la izquierda y algo por delante (se ve tumbado de reojo), dice en dos o tres palabras lo que llega ahora y
   qué hacer («Puente · túmbate y aguanta», «Escudo · medio tumbado, brazos arriba»…), con su
