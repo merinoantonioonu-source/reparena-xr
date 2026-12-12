@@ -305,6 +305,27 @@ export class ArcObsCore {
 export interface ArcHands {
   left?: P3 | null;
   right?: P3 | null;
+  /** RepArena XR: más puntos de las manos —la muñeca, las puntas de los dedos y los nudillos; y, un instante, lo último que
+   * se vio de una mano perdida— (los `n` primeros): basta con tocar el orbe con los dedos (`reachTouch`). */
+  pts?: readonly P3[];
+  n?: number;
+}
+
+/** Coger un orbe con los dedos (RepArena XR; pedido del usuario: «solo computa un orbe cogido cuando la mano ha llegado de
+ * plano, y no solo los dedos… a veces la cámara tarda en detectar la mano»): su radio (m) y lo que se perdona de retraso de
+ * las gafas (s: el orbe ya ha pasado la mano, que se vio tarde). */
+export const ORB_REACH = 0.17, ORB_LAG = 0.2;
+/** ¿Algún punto de las manos (`pts`) toca lo que está en `a` (radio `r`) y viene a `speed` m/s hacia ti? Perdona `ORB_LAG`
+ * s: si la mano se ve donde el orbe estaba hace un instante, vale. */
+export function reachTouch(H: ArcHands, a: P3, r: number, speed: number): boolean {
+  const P = H.pts;
+  if (!P) return false;
+  const n = Math.min(P.length, H.n ?? P.length), tail = r + Math.max(0, speed) * ORB_LAG;
+  for (let i = 0; i < n; i++) {
+    const q = P[i], dz = a.z - q.z, dx = a.x - q.x, dy = a.y - q.y;
+    if (dz > -r && dz < tail && dx * dx + dy * dy < r * r) return true;
+  }
+  return false;
 }
 
 /** Lo que da coger un orbe (RepArena: lo que hacía ArcOrb.update al cogerlo). Los puntos los suma la partida. */
@@ -396,6 +417,7 @@ export class ArcOrbCore {
     const a = this.at;
     let got = dist3(a.x, a.y, a.z, HL.x, HL.y - 0.05, HL.z) < 0.24;
     for (const h of [hands.left, hands.right]) if (!got && h && dist3(h.x, h.y, h.z, a.x, a.y, a.z) < 0.17) got = true;
+    if (!got) got = reachTouch(hands, a, ORB_REACH, this.speed); // (RepArena XR: también con los dedos y con el retraso de las gafas)
     if (got && play) {
       // (con música, cogido justo en un pulso: el doble)
       const onBeat = !!env.beatP && Math.abs(((beatNow % 1) + 1.5) % 1 - 0.5) < 0.18, pts = 100 * arxPtsK(st) * (onBeat ? 2 : 1);

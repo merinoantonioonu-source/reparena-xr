@@ -30,6 +30,8 @@ export interface ArcSpec {
   /** Un biombo (RepArena XR, kind 'screen': src/modes/arcs/stand-plus.ts): el tercio que tapa (−1, 0, 1) y su modelo. */
   third?: number;
   look?: number;
+  /** El biombo va a por tu tercio (se desliza hacia donde estás hasta poco antes de llegarte). */
+  aim?: boolean;
 }
 
 /** Los obstáculos nuevos (RepArena: ARX_NEW). */

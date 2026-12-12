@@ -21,7 +21,7 @@ const NV = 10; // (valores del detector por fotograma)
 // las marcas de cada mano (en hexadecimal en el texto)
 export const HB = { ok: 1, hand: 2, fresh: 4, emu: 8, known: 16, hf: 32, pred: 64, body: 128, src: 256, knuckle: 512, back: 1024 } as const;
 // los sucesos del detector, en números (tipo | nivel << 3 | perfecta << 6 | rápida << 7 | lado << 8)
-const EV_T = ['', 'charge', 'power', 'rep', 'partial', 'top', 'say'] as const;
+const EV_T = ['', 'charge', 'power', 'rep', 'partial', 'top', 'say', 'swap'] as const;
 const evCode = (e: StandEvent): number => {
   const ty = EV_T.indexOf(e.type);
   if (e.type === 'power') return ty | (e.level << 3);
@@ -30,7 +30,7 @@ const evCode = (e: StandEvent): number => {
   return ty;
 };
 /** El suceso en el texto: c carga, p2 carga ×2, r repetición (R perfecta; f rápida; ×n la carga; I/D el brazo), m a medias,
- * t arriba, s aviso. */
+ * t arriba, s aviso, w cambio de brazo. */
 export function evToken(code: number): string {
   const ty = EV_T[code & 7], lv = (code >> 3) & 7, sd = (code >> 8) & 3, side = sd === 1 ? 'I' : sd === 2 ? 'D' : '';
   if (ty === 'charge') return 'c';
@@ -38,6 +38,7 @@ export function evToken(code: number): string {
   if (ty === 'rep') return (code & 64 ? 'R' : 'r') + (code & 128 ? 'f' : '') + (lv > 1 ? '×' + lv : '') + side;
   if (ty === 'partial') return 'm';
   if (ty === 'top') return 't' + side;
+  if (ty === 'swap') return 'w';
   return 's';
 }
 /** Lo mismo desde un suceso del detector (para comparar lo grabado con lo reproducido). */
@@ -293,7 +294,7 @@ export const BB_LEGEND = [
   '    marcas: 1 se ve · 2 mano (si no, mando) · 4 postura nueva (si no, repetida) · 8 calculada por el navegador (emulatedPosition)',
   '    · 10 las gafas dieron postura · 20 vale para la pesa (HF) · 40/80 inventada por el juego (gesto/cuerpo) · 100 hay fuente · 200 nudillo · 400 reaparece',
   '  | detector: su estado (d abajo, r subiendo, h arriba aguantando, t arriba; u/d de la cabeza) y sus valores (m en décimas de mm, s en ms, v en mm/s)',
-  '  | sucesos: c carga, p2 carga ×2, r repetición (R perfecta, f rápida, ×n carga, I/D brazo), m a medias, t arriba, s aviso',
+  '  | sucesos: c carga, p2 carga ×2, r repetición (R perfecta, f rápida, ×n carga, I/D brazo), m a medias, t arriba, s aviso, w cambio de brazo',
   '  | reset y: el detector empezó de cero con la cabeza a esa altura · sigue: se quitó la pausa (con el filtro nuevo, los curls empiezan de cero)',
 ];
 

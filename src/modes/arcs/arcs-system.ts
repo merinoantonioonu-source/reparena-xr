@@ -23,7 +23,7 @@ import { ArcCore, arxHard, arxSpeed, type ArcOutcome } from './arc.js';
 import { HEAD_TOP, type ArcsEnv } from './env.js';
 import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './obstacles.js';
 import { BladeCore, bladeMix, type BladeKind } from './blades.js';
-import { standMix, StandXCore, type StandOutcome, type StandXKind } from './stand-plus.js';
+import { SCREEN, standMix, StandXCore, type StandOutcome, type StandXKind } from './stand-plus.js';
 import { createBeam, createRoof, ScreenLooks, type RoofParts } from './stand-plus-look.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
 import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
@@ -44,6 +44,9 @@ import { ARX_GHOST, ArxState, arxBeatTick, arxClean, arxEnd, arxGhostDiff, arxHi
 const TAU = Math.PI * 2;
 const rnd = Math.random;
 const H = 2.55; // (lo alto de los marcos)
+/** Para coger los orbes con los dedos: las puntas de los cinco dedos y el nudillo del corazón (src/input/hand-model.ts, HJ),
+ * y cuánto se recuerda lo último que se vio de una mano perdida (s). */
+const REACH_J = [4, 9, 14, 19, 24, 11], REACH_KEEP = 0.3;
 
 interface ArcEntry {
   arc: ArcCore;
@@ -517,7 +520,8 @@ export class ArcsSystem extends createSystem({}) {
       else this.addStand(spec.kind, spec);
       const gap = Math.min(this.spawnInterval * (spec.gap ?? arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap'));
       // (tras el techo, hasta que acabe de pasar y un respiro para levantarte)
-      const last = this.stands[this.stands.length - 1], wait = spec.kind === 'roof' && last ? last.core.len / last.core.speed + 0.8 : 0;
+      // (y entre dos biombos de una fila, tiempo para apartarte del primero antes de que el segundo se quede quieto)
+      const last = this.stands[this.stands.length - 1], wait = spec.kind === 'roof' && last ? last.core.len / last.core.speed + 0.8 : spec.kind === 'screen' && this.queue[0]?.kind === 'screen' ? SCREEN.next : 0;
       this.spawnT = arxBeatGap(Math.max(gap, wait), this.env, '');
       return;
     }
@@ -611,6 +615,10 @@ export class ArcsSystem extends createSystem({}) {
       e.roof = createRoof(core.len, core.ceilY);
       e.grp = e.roof.grp;
     } else if (kind === 'screen') {
+      // (va a por tu tercio; en fila, sin pegarse detrás del de delante que aún no ha pasado)
+      let prev: StandXCore | null = null;
+      for (const o of this.stands) if (o.core.kind === 'screen' && o.core.alive && !o.core.judged) prev = o.core;
+      core.follow(prev, this.env.head.x);
       e.screen = this.screens.take(core.look);
       e.grp.add(e.screen);
       e.grp.position.x = core.x;
@@ -647,7 +655,10 @@ export class ArcsSystem extends createSystem({}) {
       // (aparece abriéndose y sale de la compuerta: no asoma por detrás de ella)
       const out = Math.min(c.len, Math.max(0.05, c.z + this.env.arenaDepth - 0.9));
       e.grp.scale.set(Math.min(1, c.t / 0.4), 1, out / c.len);
-    } else if (e.screen) e.screen.scale.y = Math.min(1, 0.05 + c.t / 0.4); // (sale del suelo)
+    } else if (e.screen) {
+      e.screen.scale.y = Math.min(1, 0.05 + c.t / 0.4); // (sale del suelo)
+      e.grp.position.x = c.x; // (se desliza hacia tu tercio hasta poco antes de llegarte)
+    }
     else if (e.orb) {
       const P = e.orb;
       P.gem.rotation.set(0.35 * Math.sin(t * 0.9), t * 1.8, 0);
@@ -690,14 +701,34 @@ export class ArcsSystem extends createSystem({}) {
     }
   }
 
-  /** Las manos que se ven, en la arena (reutilizadas). */
-  private readonly hsNow: { left: { x: number; y: number; z: number } | null; right: { x: number; y: number; z: number } | null } = { left: null, right: null };
+  /** Las manos que se ven, en la arena (reutilizadas), con los puntos para coger los orbes con los dedos (`reachTouch`). */
+  private readonly hsNow: { left: { x: number; y: number; z: number } | null; right: { x: number; y: number; z: number } | null; pts: { x: number; y: number; z: number }[]; n: number } = { left: null, right: null, pts: [], n: 0 };
+  /** Por cada mano, sus puntos (la muñeca, las puntas de los cinco dedos y los nudillos del corazón), cuántos y cuándo se vio. */
+  private readonly reachP = [0, 1].map(() => Array.from({ length: REACH_J.length + 1 }, () => ({ x: 0, y: 0, z: 0 })));
+  private readonly reachN = [0, 0];
+  private readonly reachSeen = [-9, -9];
   private handsNow(): typeof this.hsNow {
     const hs = this.hsNow;
     hs.left = hands.left.ok ? this.lw : null;
     hs.right = hands.right.ok ? this.rw : null;
     if (hands.left.ok) this.lw.x = hands.left.wrist.x, this.lw.y = hands.left.wrist.y, this.lw.z = hands.left.wrist.z;
     if (hands.right.ok) this.rw.x = hands.right.wrist.x, this.rw.y = hands.right.wrist.y, this.rw.z = hands.right.wrist.z;
+    // (los puntos de cada mano; perdida, los últimos que se vieron durante `REACH_KEEP` s: las gafas tardan en verla)
+    hs.pts.length = 0;
+    for (let i = 0; i < 2; i++) {
+      const h = i ? hands.right : hands.left, P = this.reachP[i];
+      if (h.ok) {
+        let n = 0;
+        P[n].x = h.wrist.x, P[n].y = h.wrist.y, P[n++].z = h.wrist.z;
+        if (h.isHand) {
+          for (const j of REACH_J) if (h.J[j].ok) P[n].x = h.J[j].p.x, P[n].y = h.J[j].p.y, P[n++].z = h.J[j].p.z;
+        } else if (h.tipOk) P[n].x = h.tip.x, P[n].y = h.tip.y, P[n++].z = h.tip.z;
+        this.reachN[i] = n;
+        this.reachSeen[i] = this.clock;
+      } else if (this.clock - this.reachSeen[i] > REACH_KEEP) this.reachN[i] = 0;
+      for (let k = 0; k < this.reachN[i]; k++) hs.pts.push(P[k]);
+    }
+    hs.n = hs.pts.length;
     return hs;
   }
 
@@ -1460,9 +1491,7 @@ export class ArcsSystem extends createSystem({}) {
   }
 
   private stepOrbs(dt: number, play: boolean): void {
-    const hs = { left: null as typeof this.lw | null, right: null as typeof this.rw | null };
-    if (hands.left.ok) hs.left = this.lw, this.lw.x = hands.left.wrist.x, this.lw.y = hands.left.wrist.y, this.lw.z = hands.left.wrist.z;
-    if (hands.right.ok) hs.right = this.rw, this.rw.x = hands.right.wrist.x, this.rw.y = hands.right.wrist.y, this.rw.z = hands.right.wrist.z;
+    const hs = this.handsNow(); // (también con los dedos: reachTouch)
     const t = this.clock;
     for (const e of this.orbs) {
       const out = e.orb.update(dt, t, this.env, this.arx, hs, play);

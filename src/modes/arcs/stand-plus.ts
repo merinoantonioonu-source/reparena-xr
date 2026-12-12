@@ -7,8 +7,11 @@
  *  - **Salta y coge** (`leap`): un orbe turquesa muy alto, por encima de la cabeza: se coge saltando con el brazo estirado.
  *    Es un premio: si se escapa no quita vida ni rompe la racha.
  *  - **Los biombos** (`screen`): el ancho de la pista, en tres partes; cada biombo tapa una (de arriba abajo: ni por
- *    debajo ni por encima) y hay que apartarse a otra. Llegan sueltos o en fila, cada uno en otra parte: de lado a lado.
- *    Cuatro modelos lacados, al azar (elegido por el usuario: «que se vayan alternando aleatoriamente los 4»).
+ *    debajo ni por encima) y hay que apartarse a otra. Llegan sueltos o en fila y **van a por tu tercio** (pedido del
+ *    usuario: al azar, quieto en el centro podían pasar uno a la izquierda y otro a la derecha sin moverse): mientras
+ *    llegan, se deslizan al tercio donde estás y, a `SCREEN.lock` s de llegarte, se quedan quietos; en fila, el siguiente no
+ *    se fija hasta que te has apartado del anterior: de lado a lado. Cuatro modelos lacados, al azar (elegido por el
+ *    usuario: «que se vayan alternando aleatoriamente los 4»).
  *  - **El hueco que se mueve** (`slide`): las paredes de siempre (obstacles.ts), pero su hueco se desliza de lado mientras
  *    llega: hay que seguirlo hasta que pasa.
  *  - **El eslalon** (`slalom`): una ráfaga de arcos inclinados alternos, a un lado y al otro, muy seguidos: esquivar en U,
@@ -17,7 +20,7 @@
  */
 import { randIn } from './arc.js';
 import { HEAD_TOP, type ArcsEnv } from './env.js';
-import type { ArcHands, ObsFrame, ObsOutcome } from './obstacles.js';
+import { reachTouch, type ArcHands, type ObsFrame, type ObsOutcome } from './obstacles.js';
 import type { ArcSpec } from './patterns.js';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -25,10 +28,14 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
 export type StandXKind = 'roof' | 'leap' | 'screen';
 
 /** Los biombos: el ancho de la pista que se reparte en tres (m), el ancho de cada biombo, su fondo (las hojas en zigzag),
- * el radio de la cabeza y su alto (por encima de cualquier salto). */
-export const SCREEN = { lane: 2.2, w: 0.72, depth: 0.26, head: 0.1, h: 2.3 } as const;
+ * el radio de la cabeza y su alto (por encima de cualquier salto). Los que van a por ti: a cuántos segundos de llegarte se
+ * quedan quietos (con la dificultad, `lockHard` menos), a cuántos se quedan quietos aunque no te hayas apartado del
+ * anterior, lo deprisa que se deslizan (m/s) y lo mínimo entre uno y el siguiente de una fila (s: para apartarte). */
+export const SCREEN = { lane: 2.2, w: 0.72, depth: 0.26, head: 0.1, h: 2.3, lock: 1.3, lockHard: 0.2, lockLast: 0.6, slide: 2.2, next: 1.2 } as const;
 /** El centro (x) de cada tercio: −1 izquierda, 0 centro, 1 derecha. */
 export const thirdX = (k: number): number => k * SCREEN.lane / 3;
+/** El tercio donde está la cabeza (x). */
+export const thirdOf = (x: number): number => clamp(Math.round(x / (SCREEN.lane / 3)), -1, 1);
 /** Cuántos modelos de biombo hay (A1-A4: rojo y grullas, negro y montañas, celosía y dragón dorado). */
 export const SCREEN_LOOKS = 4;
 
@@ -66,6 +73,13 @@ export class StandXCore {
   y = 0;
   third = 0;
   look = 0;
+  /** El biombo va a por tu tercio (los de la cola: `screenRun`) hasta quedarse quieto (`locked`); `prev`, el de delante en la
+   * fila que aún no ha pasado (lo pone la partida al sacarlo, `follow`): mientras sigas en su tercio, este no se fija. */
+  aim = false;
+  locked = true;
+  prev: StandXCore | null = null;
+  private lockT: number = SCREEN.lock;
+  private coin = 1;
   private warnT = 0;
   readonly frame: StandFrame = { danger: false, beep: 0, whoosh: false, outcome: null };
 
@@ -85,9 +99,14 @@ export class StandXCore {
       this.x = spec?.tilt ? clamp(spec.tilt, -0.5, 0.5) : randIn(env, -0.45, 0.45);
       this.y = Math.min(2.6, env.calibRef + LEAP.up[0] + (LEAP.up[1] - LEAP.up[0]) * hard);
     } else {
-      this.third = clamp(Math.round(spec?.third ?? 0), -1, 1);
-      this.x = thirdX(this.third);
       this.look = Math.floor(clamp(spec?.look ?? 0, 0, SCREEN_LOOKS - 1));
+      this.aim = !!spec?.aim;
+      this.locked = !this.aim;
+      this.lockT = SCREEN.lock - SCREEN.lockHard * hard;
+      this.coin = env.rnd() < 0.5 ? -1 : 1;
+      // (el que va a por ti sale ya en tu tercio; el fijo, en el suyo)
+      this.third = this.aim ? this.target(env.head.x) : clamp(Math.round(spec?.third ?? 0), -1, 1);
+      this.x = thirdX(this.third);
     }
   }
 
@@ -99,6 +118,36 @@ export class StandXCore {
   /** ¿La cabeza está dentro del biombo? */
   screenHits(hx: number): boolean {
     return Math.abs(hx - this.x) < SCREEN.w / 2 + SCREEN.head;
+  }
+
+  /** En fila: el de delante que aún no ha pasado (sale ya fuera de su tercio). */
+  follow(prev: StandXCore | null, hx: number): void {
+    this.prev = prev;
+    if (!this.aim) return;
+    this.third = this.target(hx);
+    this.x = thirdX(this.third);
+  }
+
+  /** El tercio al que va: el tuyo; si es el del biombo de delante (aún te tiene que pasar), uno de los otros dos: hacia donde
+   * estás de él y, justo en medio, a un lado al azar. */
+  private target(hx: number): number {
+    const k = thirdOf(hx), P = this.prev;
+    if (!P || P.judged || !P.alive || k !== P.third) return k;
+    const d = hx - thirdX(P.third), side = Math.abs(d) > 0.05 ? Math.sign(d) : this.coin;
+    const o = k + side;
+    return o >= -1 && o <= 1 ? o : k - side;
+  }
+
+  /** El que va a por ti: se desliza hacia tu tercio y, a `lockT` s de llegarte (y apartado ya del de delante), se queda. */
+  private aimStep(dt: number, env: ArcsEnv): void {
+    const H = env.head, tArr = (H.z - this.z) / Math.max(0.1, this.speed), P = this.prev;
+    if (!this.locked) {
+      this.third = this.target(H.x);
+      const clear = !P || P.judged || !P.alive || !P.screenHits(H.x);
+      if ((tArr <= this.lockT && clear) || tArr <= SCREEN.lockLast) this.locked = true;
+    }
+    const gx = thirdX(this.third), step = SCREEN.slide * dt;
+    this.x += clamp(gx - this.x, -step, step);
   }
 
   /** Un fotograma. `live`: en partida o en el descanso; `hands`: las manos que se ven (para el orbe alto). */
@@ -115,6 +164,7 @@ export class StandXCore {
         const dz = this.z - hz;
         let got = Math.hypot(H.x - this.x, H.y - 0.05 - this.y, dz) < LEAP.head;
         for (const h of [hands.left, hands.right]) if (!got && h && Math.hypot(h.x - this.x, h.y - this.y, h.z - this.z) < LEAP.hand) got = true;
+        if (!got) got = reachTouch(hands, this, LEAP.hand, this.speed); // (también con los dedos y con el retraso de las gafas)
         if (got) {
           this.judged = true;
           this.alive = false;
@@ -130,6 +180,7 @@ export class StandXCore {
       if (this.z > hz + 3) this.alive = false;
       return f;
     }
+    if (this.kind === 'screen' && this.aim && !this.judged) this.aimStep(dt, env);
     const bad = this.kind === 'roof' ? H.y + HEAD_TOP > this.ceilY - 0.02 : this.screenHits(H.x);
     const coming = front < hz && front > hz - 2.4, inside = front >= hz - 0.12 && back <= hz + 0.12;
     f.danger = !this.judged && (coming || inside) && bad;
@@ -175,8 +226,8 @@ export class StandXCore {
   }
 }
 
-/** Cuántos biombos seguidos, y el hueco entre uno y otro (en veces el intervalo medio): más lejos el siguiente tercio,
- * más hueco. */
+/** Cuántos biombos seguidos y el hueco entre uno y otro (en veces el intervalo medio; la partida le da al menos
+ * `SCREEN.next` s). Cada uno va a por tu tercio (`aim`): el `third` de aquí es solo el de partida. */
 export function screenRun(env: ArcsEnv, hard: number): ArcSpec[] {
   const series = env.rnd() < 0.45 + 0.3 * hard;
   const n = series ? 2 + Math.floor(env.rnd() * (2 + (hard > 0.5 ? 1 : 0))) : 1; // (de 2 a 3; con la dificultad, hasta 4)
@@ -184,13 +235,12 @@ export function screenRun(env: ArcsEnv, hard: number): ArcSpec[] {
   let k = Math.floor(env.rnd() * 3) - 1;
   for (let i = 0; i < n; i++) {
     if (i) {
-      // (cada uno en otro tercio)
+      // (cada uno en otro tercio, si no lo hubiera a por ti)
       const others = [-1, 0, 1].filter((v) => v !== k);
-      const nk = others[Math.floor(env.rnd() * 2)];
-      out[i - 1].gap = Math.max(0.32, 0.38 + 0.16 * Math.abs(nk - k) - 0.08 * hard);
-      k = nk;
+      k = others[Math.floor(env.rnd() * 2)];
+      out[i - 1].gap = Math.max(0.42, 0.55 - 0.08 * hard);
     }
-    out.push({ kind: 'screen', drop: 0, tilt: 0, hp: 1, third: k, look: Math.floor(env.rnd() * SCREEN_LOOKS), gap: 1.1 });
+    out.push({ kind: 'screen', drop: 0, tilt: 0, hp: 1, third: k, aim: true, look: Math.floor(env.rnd() * SCREEN_LOOKS), gap: 1.1 });
   }
   return out;
 }
