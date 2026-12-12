@@ -186,6 +186,23 @@ describe('cada ejercicio de pie', () => {
     const { reps } = play('curl', [{ s: 0.6 }, { l: [-0.15, -0.45, -0.25], s: 0.9 }, { l: REST, s: 0.9 }, PAUSE, { r: [0.15, -0.45, -0.25], s: 0.9 }, { r: REST_R, s: 0.9 }]);
     expect(reps.map((r) => r.side)).toEqual(['left', 'right']);
   });
+  // el curl con un brazo cada vez (RepArena XR: «Curl: un brazo cada vez», para quien tiene una sola mancuerna)
+  const curlL: Seg[] = [{ l: [-0.15, -0.45, -0.25], s: 0.9 }, { l: REST, s: 0.9 }, PAUSE];
+  const curlR: Seg[] = [{ r: [0.15, -0.45, -0.25], s: 0.9 }, { r: REST_R, s: 0.9 }, PAUSE];
+  for (const robust of [false, true]) {
+    it(`curl con un brazo cada vez${robust ? ' (filtro nuevo)' : ''}: el izquierdo, avisa del cambio y luego el derecho`, () => {
+      const { reps, all } = play('curl', [{ s: 0.6 }, ...times(3, curlL), ...times(3, curlR)], { over: { alt: 3, robust } });
+      expect(reps.map((r) => r.side)).toEqual(['left', 'left', 'left', 'right', 'right', 'right']);
+      const sw = all.filter((e) => e.type === 'swap') as (Ev & { type: 'swap' })[];
+      expect(sw.map((e) => e.side)).toEqual(['right', 'left']);
+      // (el aviso, justo con la tercera del izquierdo)
+      expect(sw[0].t).toBe(reps[2].t);
+    });
+    it(`curl con un brazo cada vez${robust ? ' (filtro nuevo)' : ''}: el brazo que no toca no cuenta`, () => {
+      const { reps } = play('curl', [{ s: 0.6 }, ...times(2, curlR), ...times(2, curlL)], { over: { alt: 3, robust } });
+      expect(reps.map((r) => r.side)).toEqual(['left', 'left']);
+    });
+  }
 });
 
 // ---------------------------------------------------------------- en el suelo y sentado

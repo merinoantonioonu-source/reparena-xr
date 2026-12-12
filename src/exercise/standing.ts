@@ -52,6 +52,9 @@ export interface StandCfg {
   robust?: boolean;
   /** La zancada: avisar del cambio de pierna tras cada una (de serie, como en RepArena); la Travesía lo avisa ella, cada tantas. */
   legSay?: boolean;
+  /** El curl con un brazo cada vez («Curl: un brazo cada vez», solo RepArena XR: para quien tiene una sola mancuerna): cuántas
+   * repeticiones con cada brazo antes de cambiar (0 o nada: los dos brazos a la vez, como en RepArena). */
+  alt?: number;
   /** Glúteos (solo RepArena XR; pedidos por el usuario): la zancada lateral, lo que baja la cabeza y lo que se aparta a un
    * lado (cm); el patinador, lo que va la cabeza de un lado a otro en cada salto y lo que baja al caer (cm). */
   slungeDepth?: number;
@@ -80,7 +83,9 @@ export type StandEvent =
   | { type: 'rep'; perfect: boolean; fast: boolean; pow: number; side: Side | null }
   | { type: 'partial'; msg: string }
   | { type: 'top'; side: Side | null }
-  | { type: 'say'; msg: string; color: string };
+  | { type: 'say'; msg: string; color: string }
+  /** El curl con un brazo cada vez: toca cambiar la pesa al brazo `side`. */
+  | { type: 'swap'; side: Side };
 
 /** Avisos de lo que se hace mal (naranja): salen también en grande en el suelo (RepArena: WARN_COLS). */
 export const WARN_COL = '#ff8a3d';
@@ -176,6 +181,8 @@ export class StandingDetector {
   readonly jump = { vy: 0, lastY: 0, fastT: 9 };
   // los brazos (DET.curl, DET.bar, DET.fr) y los antebrazos (DET.tw)
   readonly curl = { left: mkArm(), right: mkArm() };
+  /** El curl con un brazo cada vez (`StandCfg.alt`): el brazo que toca y cuántas lleva con él (empieza el izquierdo). */
+  readonly alt = { side: 'left' as Side, n: 0 };
   /** y, clasp: la altura de la pesa usada en el último fotograma y si iba con las manos juntas (solo para la caja negra:
    * src/core/blackbox.ts; no deciden nada). */
   readonly bar = { ...mkArm(), hv: { left: 0, right: 0 }, hy: { left: NaN, right: NaN }, y: NaN, clasp: false };
@@ -256,15 +263,16 @@ export class StandingDetector {
         break;
       }
     } else if (ex === 'curl') {
-      // cada brazo por su cuenta: carga al llegar al hombro y dispara al empezar a bajar
-      if (c.robust) {
-        this.rbHands(dt);
-        this.armRobust('left', dt);
-        this.armRobust('right', dt);
-      } else {
-        this.armStep('left', dt);
-        this.armStep('right', dt);
+      // cada brazo por su cuenta: carga al llegar al hombro y dispara al empezar a bajar; con un brazo cada vez, solo el que
+      // toca (el otro no cuenta: suelto, o pasando la pesa, no es un curl)
+      const alt = c.alt && c.alt > 0 ? Math.round(c.alt) : 0, n = out.length;
+      if (c.robust) this.rbHands(dt);
+      for (const side of ['left', 'right'] as const) {
+        if (alt && side !== this.alt.side) this.armIdle(side);
+        else if (c.robust) this.armRobust(side, dt);
+        else this.armStep(side, dt);
       }
+      if (alt) this.altCount(alt, n);
     } else if (ex === 'curl2') {
       if (c.robust) this.barRobust(dt);
       else this.barStep(dt);
@@ -881,6 +889,31 @@ export class StandingDetector {
     const R = this.rb;
     for (const s of ['left', 'right'] as const) Object.assign(R.q[s], { has: false, stable: 0, conf: false });
     Object.assign(R, { lastY: NaN, lastT: -9, vy: 0, air: false, low: NaN, cfN: 0, cfT: 0, hid: false });
+  }
+
+  /** Empieza otra vez por el brazo izquierdo (el curl con un brazo cada vez, al empezar la ronda). */
+  altReset(): void {
+    this.alt.side = 'left';
+    this.alt.n = 0;
+  }
+
+  // El curl con un brazo cada vez: el brazo que no toca, como arriba (para empezar, tiene que bajar la pesa) y sin carga
+  private armIdle(side: Side): void {
+    Object.assign(this.curl[side], { state: 'top', lost: 0, ev: null, holdT: 0, pow: 1, air: false, low: NaN, cfN: 0, cfT: 0, hid: false });
+  }
+
+  // Cuenta las del brazo que toca (desde `from` en lo que ha pasado) y, a las `alt`, toca el otro: el aviso (`swap`)
+  private altCount(alt: number, from: number): void {
+    const out = this.out;
+    for (let i = from; i < out.length; i++) {
+      const e = out[i];
+      if (e.type !== 'rep' || e.side !== this.alt.side) continue;
+      if (++this.alt.n < alt) continue;
+      this.alt.side = this.alt.side === 'left' ? 'right' : 'left';
+      this.alt.n = 0;
+      out.push({ type: 'swap', side: this.alt.side });
+      break;
+    }
   }
 
   /** Al quitar la pausa (con «Manos: filtro nuevo»): el curl con barra y el de un brazo empiezan de cero, como arriba (hay

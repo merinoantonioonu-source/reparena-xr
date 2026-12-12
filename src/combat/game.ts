@@ -152,6 +152,8 @@ const FLOOR_WARN_MIN_Y = 0.9;
 /** Los de Barras que se hacen colgado (sin aviso en el suelo). */
 const HANG_EX = ['pullup', 'hang'];
 const WARN_SECS = 4;
+/** El aviso de cambiar de brazo (el curl con un brazo cada vez): turquesa, que no se confunda con un fallo. */
+const ALT_COL = '#3cf0c6';
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const hex = (c: number): string => '#' + c.toString(16).padStart(6, '0');
 
@@ -598,7 +600,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (settings.mode === 'trek' && this.trek()?.runner.standMap) return ex === 'lunge' ? 'Sube y baja con el cuerpo · tronco a un lado, viras' : 'De esquiador: recto · de pie, subes · agachado, bajas';
     if (settings.mode === 'trek' && ex === 'pushup' && num('trekFly')) return num('flyBoard') ? 'Vuela: inclina la tabla; media flexión, recto' : 'Vuela: escórate; media flexión, recto';
     if (settings.mode === 'trek') return ex === 'pushup' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en plancha' : 'Cada flexión te empuja') : ex === 'lunge' ? (num('trekAuto') ? 'Esquiva con el cuerpo, en zancada' : 'Cada bajada te empuja') : 'Cada repetición te empuja';
-    if (settings.mode === 'combat') return IDLE[ex] ?? '';
+    if (settings.mode === 'combat') return this.idleText(ex);
     return '';
   }
 
@@ -628,9 +630,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   // Lo que estás haciendo mal se escribe en grande en el suelo, delante, durante 4 s (RepArena: warnFloor): más lejos
   // cuanto más alta la cabeza, tumbado y legible desde donde estás. Cada aviso nuevo sale delante; luego se queda quieto
-  private floorWarn(text: string, color = WARN_COL): void {
+  private floorWarn(text: string, color = WARN_COL, log = true): void {
     text = shortMsg(text);
-    if (this.warnLog[this.warnLog.length - 1] !== text) this.warnLog.push(text); // (los últimos, para la pausa)
+    if (log && this.warnLog[this.warnLog.length - 1] !== text) this.warnLog.push(text); // (los últimos fallos, para la pausa)
     if (this.warnLog.length > 8) this.warnLog.shift();
     // (tumbado o en plancha, el suelo está a un palmo de la cara: el aviso del suelo lo tapaba todo —el menú, los enemigos, el
     // marcador—; ahí basta el aviso breve de la vista, que se aparta de todo eso. Pedido del usuario)
@@ -818,7 +820,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       } else {
         const g = this.rw.ghostText();
         if (g) lines[1] = minus(g[0]);
-        lines[2] = IDLE[this.stCfg.ex] ?? '';
+        lines[2] = this.idleText(this.stCfg.ex);
       }
     }
     const v: BoardView = {
@@ -1070,6 +1072,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.roundId++;
     this.dayRefresh();
     this.stReset(head.p.y); // (de pie: la referencia de la sentadilla; al calibrar, la de tu postura)
+    this.st.altReset(); // (el curl con un brazo cada vez: empieza el izquierdo)
     this.chargePow = 0;
     throwReset();
     gazeLockReset();
@@ -1371,6 +1374,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       power: true, // (sin pistolas ni espadas todavía: PR 9)
       robust: on('handsNew'), // («Manos: filtro nuevo», en pruebas: solo el curl con barra)
       legSay: settings.mode !== 'trek', // (en la Travesía, el cambio de pierna lo avisa ella, cada «bajadas con cada pierna»)
+      alt: on('curlAlt') ? num('curlAltReps') : 0, // (el curl con un brazo cada vez: con una sola mancuerna)
       slungeDepth: num('slungeDepth'),
       slungeSide: num('slungeSide'),
       skaterWidth: num('skaterWidth'),
@@ -1762,12 +1766,31 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         this.onPartial(e.msg);
       }
       else if (e.type === 'top') this.topCue(e.side);
+      else if (e.type === 'swap') this.armSwap(e.side);
       else {
         diagEvent(`aviso: ${e.msg}`);
         this.message(e.msg, 1.4, e.color, true);
         if (e.color === WARN_COL) this.floorWarn(e.msg, e.color);
       }
     }
+  }
+
+  // El curl con un brazo cada vez («Curl: un brazo cada vez»): toca el otro brazo. Que no haya duda (pedido del usuario: «que
+  // el propio juego dijera al usuario cuándo cambiar claramente»): delante, en grande en el suelo, la bocina y la vibración
+  private armSwap(side: Side): void {
+    const txt = `¡Cambia al brazo ${side === 'left' ? 'IZQUIERDO' : 'DERECHO'}!`;
+    diagEvent(`cambio de brazo: ${side === 'left' ? 'izquierdo' : 'derecho'}`);
+    this.message(txt, 3, ALT_COL, true);
+    this.floorWarn(txt, ALT_COL, false);
+    SND.horn();
+    haptic(side, 0.8, 220);
+  }
+
+  /** Lo que hay que hacer en el ejercicio (en el marcador y en el panel de indicaciones): con un brazo cada vez, cuál y cuántas
+   * llevas con él. */
+  private idleText(ex: string): string {
+    if (ex === 'curl' && (this.stCfg.alt ?? 0) > 0) return `Brazo ${this.st.alt.side === 'left' ? 'izquierdo' : 'derecho'} · ${this.st.alt.n} de ${this.stCfg.alt}`;
+    return IDLE[ex] ?? '';
   }
 
   /** La chuleta de los mandos antes de la primera oleada (vuelos y parapente): en un panel a mano con «Aceptar» (en plancha,

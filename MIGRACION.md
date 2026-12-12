@@ -435,6 +435,14 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **Biombos, orbes y curl con un brazo cada vez** (pedido del usuario tras probarlo en las gafas): los biombos de la cola
+  (`screenRun`) llevan `aim`: `StandXCore` se desliza a tu tercio (`thirdOf`) y se fija a `SCREEN.lock` s de llegarte; en fila,
+  `follow` con el de delante y no se fija mientras sigas en su tercio (`SCREEN.next`: lo mínimo entre dos de la fila, en
+  `ArcsSystem.spawn`). Los orbes (y el orbe alto) se cogen también con los puntos de `ArcHands.pts` —muñeca, puntas y nudillo;
+  perdida, lo último visto 0,3 s— con `reachTouch` (radio `ORB_REACH`, retraso `ORB_LAG`); la muñeca de RepArena sigue igual
+  (lo comparan las pruebas). El curl: `curlAlt`/`curlAltReps` → `StandCfg.alt`; el brazo que no toca, `armIdle`; el suceso
+  `swap` (en la caja negra, `w`). *Falta que el usuario lo pruebe en las gafas.*
+
 - **La pausa con cuenta atrás**: la tira rápida para la ronda (`RaMenuSystem.openQuick` pone `GAME.paused` y `quickPause`);
   `HOOKS.resume(true)` no la quita al momento: pone `GAME.resumeT` = 3 y la partida (`GameSystem`) enseña «SEGUIMOS · 3, 2,
   1» en `VIEW.center` hasta quitar la pausa. `HOOKS.resume()` sin cuenta, para acabar o recalibrar. Lo que tenga que

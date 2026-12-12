@@ -890,6 +890,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   nuevo», en los dos curls): aguantando arriba, si las gafas pierden la mano, la carga se guarda y el rayo sale al volver a
   verla bajando o ya abajo (sustituye a «arriba, junto a la cara, también sale con la carga que llevaba»); perdida subiendo
   más de 1,5 s, cuenta —sale la bola— y el rayo, igual, al verla bajar. Así cada curl da un solo rayo y siempre al bajar.
+- **Curl con un brazo cada vez** («Curl: un brazo cada vez», en Ejercicio; pedido del usuario: «a veces el usuario no tiene
+  más que una sola mancuerna»): solo cuenta el brazo que toca (empieza el izquierdo; el otro no cuenta, ni al pasar la pesa) y,
+  tras las repeticiones de «Curl: repeticiones con cada brazo» (5 de serie), el juego avisa **claramente** del cambio: «¡Cambia
+  al brazo DERECHO!» delante y en grande en el suelo, con la bocina y la vibración; el brazo nuevo empieza bajando la pesa. El
+  marcador y el panel de indicaciones dicen siempre el brazo y cuántas llevas («Brazo izquierdo · 3 de 5»).
 - **Press de pecho en el suelo** (elegido por el usuario de las propuestas: «solo press de pecho en el suelo»; solo RepArena
   XR, en Combate): boca arriba con una mancuerna en cada mano. Se siguen **las manos** (boca arriba las cámaras las ven muy
   bien), como la cabeza en la sentadilla: con los brazos estirados arriba (la postura de partida, donde se calibra), bajar las
@@ -1165,8 +1170,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     no quita vida ni racha.
   - **Los biombos** (en lugar del carril de lava; «Biombos», 15 %): el ancho del carril se divide en tres partes y llegan
     biombos chinos de tres hojas, de suelo a por encima de la cabeza, que **tapan cada uno un tercio**: hay que apartarse al
-    tercio libre. Vienen **sueltos o en fila** (más en fila con la dificultad; hasta cuatro), cada uno en otro tercio, así
-    que hay que ir de un lado a otro. Los cuatro modelos lacados (elegidos por el usuario de los modelos A: rojo con
+    tercio libre. Vienen **sueltos o en fila** (más en fila con la dificultad; hasta cuatro) y **van a por tu tercio**
+    (pedido del usuario: al azar, quieto en el centro podían pasar uno a cada lado sin moverse): mientras llegan se deslizan
+    hasta donde estás y, a poco más de un segundo de llegarte, se quedan quietos; en fila, el siguiente no se fija hasta que
+    te has apartado del anterior (y llega al menos 1,2 s detrás), así que cada biombo obliga a moverse, de un lado a otro. Los cuatro modelos lacados (elegidos por el usuario de los modelos A: rojo con
     grullas y el sol, negro con montañas doradas y el sol rojo, celosía dorada con medallón y granate con un dragón dorado)
     **salen al azar**.
   - **El hueco que se mueve** («Hueco que se mueve», 10 %): la reja con hueco, pero el hueco **se desliza de lado** mientras
@@ -1177,6 +1184,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Arcos: **los orbes, gemas doradas talladas** (pedido del usuario: «más atractivos, más relieve, más sombreado»): con caras
   de varios tonos que giran y atrapan la luz, un núcleo de luz, un halo con destello y sus dos aros; al cogerlos, muchos más
   destellos (oro, blanco y turquesa) y el sonido más fuerte.
+- Arcos: **los orbes, también con los dedos** (pedido del usuario: «solo computa un orbe cogido cuando la mano ha llegado de
+  plano, y no solo los dedos… a veces la cámara tarda en detectar la mano»): vale tocarlos con la muñeca, la punta de cualquier
+  dedo o los nudillos (también el orbe alto de «Salta y coge»); si las gafas tardan en ver la mano, la que aparece donde el orbe
+  estaba hace un instante (0,2 s) también lo coge, y lo último que se vio de una mano perdida vale 0,3 s.
 - Arcos: **los orbes, solo donde se pueden coger** (pedido del usuario: «a veces aparecen sobre una de las rejas o de los
   láseres, cuando el usuario tiene que estar agachado… y cuando ha terminado la ronda»): un orbe solo sale si te llega en un
   hueco de verdad, con al menos tres cuartos de segundo libres antes y después (ni a la vez que un arco, un láser, una reja o
