@@ -57,7 +57,7 @@ tabla de `README.md` dice qué hace cada archivo.
   `J.sq`, `tipS`); una mano calculada al perderla (`h.est`) no se pinta ni pulsa; `h.back`, el fotograma en que reaparece. La vibración, con `haptic(lado, fuerza, ms)`. Los mandos que se ven son los de IWSDK; las manos desnudas, los guantes de
   RepArena (`GloveSystem`) o la mano de IWSDK opaca (`SkinHand`), según «Manos que se ven»; la que agarra el mando, la de IWSDK
   opaca. La mano que se ve se apoya en los paneles (`HOLD`, `src/ui/ra/poke.ts`): lo que pinte manos nuevas, que lo sume.
-- **Travesía de plataformas** (`src/modes/trek/plat/`, plan en `docs/PLAN-TRAVESIA-PLATAFORMAS.md`): el recorrido viene hacia
+- **Travesía de plataformas** (`src/modes/trek/plat/`, plan en `docs/PLAN-TRAVESIA-PLATAFORMAS.md`): el paisaje de los lados sale de la semilla de la partida (`setScape`, `daily.ts`: con «Entorno distinto», otra cada vez; la ruta del día, la de la fecha, y `PlatEnv.reseed` da a cada tramo su azar; lo nuevo de paisaje que use azar, con `scaped`); el recorrido viene hacia
   ti a fuerza de repeticiones (el impulso es el `Trek` de `path.ts`, sin tocarlo: lo comparan `tests/compare/trek-*`). La
   lógica pura decide (`Runner`, `buildCourse`, `BodyMoves`) y devuelve sucesos (`PlatEv`) que `TrekSystem` aplica en orden;
   cada pieza es un `Piece` y lo que se ve de ella sale de `pieces.ts` (modelos de los kits ya cargados: `kitParts`). Fluidas

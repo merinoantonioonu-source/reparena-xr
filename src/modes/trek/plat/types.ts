@@ -391,6 +391,10 @@ export interface PlatEnv {
   rnd(): number;
   /** Leer el almacén del navegador (lo que se escribe va en un suceso). */
   store(key: string): unknown;
+  /** La ruta del día (daily.ts): antes de montar el tramo `tramo`, su azar empieza en su semilla (el mismo recorrido). */
+  reseed?(tramo: number): void;
+  /** La semilla del paisaje de la partida (daily.ts, `scapeFor`): también reparte las cuestas. 0 o nada, las de siempre. */
+  scape?: number;
 }
 
 /** Un punto del recorrido: a lo largo del sendero (s), a su derecha (u) y a qué altura (y). */

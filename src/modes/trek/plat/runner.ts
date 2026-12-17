@@ -682,6 +682,7 @@ export class Runner {
     const fv = this.flyV;
     len *= fv;
     // (en zancada no hay túnel ni burpee: no se pasa echado)
+    this.env.reseed?.(i); // (la ruta del día: el mismo recorrido, tramo a tramo)
     const c = buildCourse({ vmax: platVmax(this.env) * fv, len, rnd: () => this.env.rnd(), tune: platTune((k) => this.env.s(k)), worldLen: this.worldLen, skip: this.lunge ? LUNGE_SKIP : undefined, extra: this.prone ? proneExtra(i) : undefined, fly: this.fly }, i, this.env.rank, start, this.id);
     // en plancha, lo que pasa por encima de la cabeza (la viga, el picado, el tajo, la bala alta), a la altura de la flexión: se
     // ve justo por encima de la cabeza abajo (el juicio, `BodyMoves.under`, pide estar abajo)
@@ -693,7 +694,7 @@ export class Runner {
     if (this.mapMode) c.pieces = c.pieces.filter((p) => p.k === 'chest');
     this.addCourse(c);
     // las cuestas del tramo (grade.ts; «Sendero con cuestas»: sin él, llano)
-    if (this.env.s('trekHills') > 0) this.grades.push(buildGrade(c.pieces, start, c.end, WORLDS[worldNo(i, this.worldLen) % WORLDS.length].key, Math.max(0, Math.min(1, this.env.rank / 6)), i));
+    if (this.env.s('trekHills') > 0) this.grades.push(buildGrade(c.pieces, start, c.end, WORLDS[worldNo(i, this.worldLen) % WORLDS.length].key, Math.max(0, Math.min(1, this.env.rank / 6)), i + ((this.env.scape ?? 0) % 9973) * 64)); // (con el paisaje de la partida)
   }
 
   /** Las cuestas: la altura del sendero en s (m; 0, lo llano) y su pendiente (subida por metro). */

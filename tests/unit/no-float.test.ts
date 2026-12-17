@@ -3,7 +3,7 @@
 // islas del cielo; y en Combate, los árboles de las islas lejanas) se apoya en ella: su pie, en la roca o un poco hundido,
 // nunca en el aire. La cara de arriba de cada roca sale de sus modelos (src/env/rock-tops.ts, hecho por tests/rock-tops.mjs).
 import { describe, expect, it } from 'vitest';
-import { cliffDecoPuts, coastDecoPuts, putTop, skyDecoPuts, type Put } from '../../src/modes/trek/plat/pieces';
+import { cliffDecoPuts, coastDecoPuts, putTop, setScape, skyDecoPuts, type Put } from '../../src/modes/trek/plat/pieces';
 import { skyLayout, type Models } from '../../src/env/placement';
 import { modelTop, placedTop } from '../../src/env/rock-top';
 
@@ -28,8 +28,11 @@ describe('nada flota en la Travesía', () => {
     ['la costa (las palmeras y los huesos de los islotes)', (c: number) => coastDecoPuts(c, [])],
     ['las islas en el cielo (los árboles de las islas)', (c: number) => skyDecoPuts(c, [])],
   ] as const)
+    // (con el paisaje de siempre y con otros: el paisaje distinto en cada partida, daily.ts)
     it(name, () => {
       let n = 0;
+      for (const seed of [0, 7, 424242]) {
+      setScape(seed);
       for (let c = -10; c < 200; c++) {
         // (las rocas de los trozos vecinos también: se solapan)
         const L = fn(c), rocks = [...fn(c - 1), ...L, ...fn(c + 1)];
@@ -37,12 +40,14 @@ describe('nada flota en la Travesía', () => {
           if (!ON_ROCK.test(P.n)) continue;
           n++;
           const t = under(rocks, P.ds, P.u);
-          expect(t, `${P.n} del trozo ${c}: sin roca debajo`).not.toBeNull();
+          expect(t, `${P.n} del trozo ${c} (semilla ${seed}): sin roca debajo`).not.toBeNull();
           expect(P.y, `${P.n} del trozo ${c}: flota`).toBeLessThanOrEqual(t! + 1e-6);
           expect(P.y, `${P.n} del trozo ${c}: enterrado`).toBeGreaterThan(t! - 0.35);
         }
       }
-      expect(n).toBeGreaterThan(10); // (sigue habiendo árboles)
+      }
+      setScape(0);
+      expect(n).toBeGreaterThan(30); // (sigue habiendo árboles)
     });
 });
 
