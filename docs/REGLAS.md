@@ -849,7 +849,14 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   muchas una **cascada** que cae de su borde y se deshace en bruma hasta perderse en el mar de nubes (las grandes de lo
   lejos, siempre); los árboles no se clarean de lejos; y **el mar de nubes llega hasta el horizonte**, cada vez más suave y
   del color de la tarde (dorado hacia el sol), sin franja. (En las gafas, al colgarte volvía la niebla rosa de la arena y las
-  islas se veían como siluetas rosas lisas: ya no.)
+  islas se veían como siluetas rosas lisas: ya no.) **Más real** (pedido del usuario: «mejorar la estética y el realismo… de
+  barra - parapente»): **las nubes sueltas son cúmulos** (cuatro formas, también del revés: bultos que se apilan sobre una base
+  casi plana), **blancos arriba y gris lila por debajo** (el color de las hondonadas del mar de nubes), con **un ribete dorado
+  del lado del sol** que brilla más a contraluz, y **lejos se funden con el horizonte** (antes, bolas de algodón blancas y
+  borrosas); **cada isla deja su sombra en el mar de nubes**, suave, alargada hacia el lado contrario al sol y más clara cuanto
+  más alta va; y **la vela tiene perfil y relieve**: abombada hacia delante, cada celda inflada (clara en el centro, más oscura
+  en las costuras), las bocas de aire oscuras en el borde de ataque y **las líneas, en cascada** (de cada mano, cuatro que a
+  media altura se abren en dos: al borde de ataque y hacia atrás). Igual de ligero: todo en los mismos dibujos.
   - **Disparar**: **cada remo es un disparo hacia donde miras** (el rayo de Combate, al volador más cercano a tu mirada, sin
     apuntar exacto; **el que vas a darle lleva la diana de Combate**, más grande cuanto más lejos, y **el rayo sale de delante
     de tu cara y va hasta él**: pedido del usuario, que derribaba sin ver ningún disparo); **el remo explosivo, el disparo fuerte** (quita el doble; y sigue acelerando); **aguantar arriba carga**
