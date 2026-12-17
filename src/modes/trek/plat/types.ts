@@ -349,6 +349,8 @@ export interface CourseEnv {
   extra?: PieceKind[];
   /** El vuelo: solo lo del aire (`FLY_KINDS`), sin premios del suelo ni jefe. */
   fly?: boolean;
+  /** A tu medida (core/adapt.ts, `trekFavor`): los retos de lo que llevas rato sin hacer, que salen antes y más a menudo. */
+  favor?: PieceKind[];
   /** La velocidad más alta que se puede llevar (m/s: la de «Velocidad de avance» con el turbo): las separaciones en
    * segundos se pasan a metros con ella. */
   vmax: number;
@@ -395,6 +397,8 @@ export interface PlatEnv {
   reseed?(tramo: number): void;
   /** La semilla del paisaje de la partida (daily.ts, `scapeFor`): también reparte las cuestas. 0 o nada, las de siempre. */
   scape?: number;
+  /** A tu medida (core/adapt.ts): los retos que el tramo siguiente ha de traer de más (lo que llevas rato sin hacer). */
+  favor?(): PieceKind[] | undefined;
 }
 
 /** Un punto del recorrido: a lo largo del sendero (s), a su derecha (u) y a qué altura (y). */
