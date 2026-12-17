@@ -435,6 +435,14 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **La Travesía, más real** (`src/modes/trek/haze.ts`, puro, y `ground-look.ts`): `groundLook` añade al material del césped
+  (antes del cómic, que lo envuelve) manchas grandes con ruido sobre `vMapUv` (corren con el mundo), el verde menos saturado
+  (`GRASS_SAT`) y, tras `colorspace_fragment`, el fundido con el horizonte de la foto (`PANO_HAZE`, medido en
+  `public/fondos/*.jpg`; el césped va sin la neblina de la escena). `setBiome` pone la neblina con `hazeFog` (70 % hacia ese
+  horizonte). Sombras de contacto: `TrekSystem.blobs` (una `InstancedMesh`, `blobR` por modelo) bajo el paisaje del suelo de
+  tablas. Las texturas de hojas y flores (`public/models/tex/nature/`) se rehicieron con el color de la hoja en los huecos
+  transparentes (si se cambian, que sigan así: lo prueba `trek-haze.test.ts`). *Falta verlo en las gafas.*
+
 - **Cada subida, otra montaña** (Barras con la cuerda, `rope.ts`): `RopeCourse` saca la forma de la montaña de un segundo azar
   de la semilla (`V`, para no cambiar los sorteos de antes): las ondas del relieve (`bump`), el río (`rB`, `rA`, `rK`), el lago
   (sitio, tamaño y lo apartado) y de cero a dos arroyos del bosque al río, cada uno con su manantial (`w` 1,3). `BarsSystem`

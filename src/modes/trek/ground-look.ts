@@ -1,0 +1,87 @@
+/**
+ * Lo que hace más real el suelo de la Travesía (pedido del usuario: «mejorar la estética y el realismo de las travesías»):
+ *
+ * - **El horizonte de cada foto** (`PANO_HAZE`): el color medio de la foto de fondo justo bajo su horizonte (medido en
+ *   `public/fondos/*.jpg`). El césped se funde con él a lo lejos (antes acababa en una raya clara contra la foto) y la neblina
+ *   del tramo tira hacia él (antes, azul claro: los árboles lejanos se veían blanquecinos contra un bosque oscuro).
+ * - **El césped, sin repetirse** (`groundLook`): encima del dibujo de siempre (que se repite cada 4 m), manchas grandes de
+ *   hierba más verde y más seca que corren y giran con el mundo, y lo lejano, más apagado (la perspectiva del aire).
+ * - **Las sombras de contacto** (`blobTexture`): una sombra suave bajo cada árbol, arbusto y roca del paisaje, que no tienen
+ *   sombra propia (las sombras de verdad, para todo el paisaje, pedían demasiado a las gafas).
+ */
+import { CanvasTexture, SRGBColorSpace, Vector3, type MeshStandardMaterial } from '@iwsdk/core';
+import { GRASS_SAT, GROUND_FADE, PANO_HAZE } from './haze.js';
+
+export { blobR, hazeFog } from './haze.js';
+
+const GLSL_NOISE = /* glsl */ `
+uniform vec3 uHaze;
+uniform float uMacro;
+varying vec2 vGq;
+float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float gNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
+/**
+ * Prepara el material del césped: manchas grandes que corren con su dibujo (las coordenadas de su textura, que ya llevan el
+ * desplazamiento del mundo) y, a lo lejos, fundido con el horizonte de la foto (`haze`, en sRGB 0-1: se mezcla ya en el color
+ * de pantalla, como la foto). Sin la neblina de la escena (la sustituye esto: si no, acababa en su color). Devuelve el color del
+ * horizonte para cambiarlo al cambiar de tramo.
+ */
+export function groundLook(mat: MeshStandardMaterial): Vector3 {
+  const haze = new Vector3(0.45, 0.49, 0.25), U = { uHaze: { value: haze }, uMacro: { value: 1 } };
+  mat.fog = false;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec2 vGq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGq = position.xz;');
+    sh.fragmentShader = GLSL_NOISE + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+  {
+    // (manchas de 20 a 30 m y otras más pequeñas: hierba más verde y fresca, o más seca y dorada)
+    vec2 gp = vMapUv * 0.15;
+    float n = gNoise(gp) * 0.62 + gNoise(gp * 2.9 + 5.1) * 0.38;
+    float dry = smoothstep(0.52, 0.86, n) * uMacro, lush = (1.0 - smoothstep(0.12, 0.46, n)) * uMacro;
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.05, 0.7), dry * 0.75);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.7, 0.84, 0.66), lush * 0.7);
+  }
+#endif`)
+      .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+  {
+    // (el verde, menos chillón y algo más cálido: como la hierba de las fotos de fondo, no un verde puro)
+    float gl = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+    gl_FragColor.rgb = mix(vec3(gl), gl_FragColor.rgb, ${GRASS_SAT.toFixed(2)}) * vec3(1.06, 1.0, 0.9);
+    // (a lo lejos, más apagado y, al final, del color del horizonte de la foto: sin raya entre el césped y el fondo)
+    float gk = smoothstep(${GROUND_FADE[0].toFixed(1)}, ${GROUND_FADE[1].toFixed(1)}, length(vGq));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, gk * (0.55 + 0.45 * gk));
+  }`);
+  };
+  mat.customProgramCacheKey = () => 'trek-ground';
+  return haze;
+}
+
+/** Pone el horizonte de la foto `pano` en `out` (sRGB 0-1); sin foto conocida, el de `fog`. */
+export function hazeRGB(pano: string, fog: number, out: Vector3): Vector3 {
+  const h = PANO_HAZE[pano] ?? fog;
+  return out.set(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
+}
+
+/** La sombra de contacto: un disco oscuro que se difumina hacia el borde (blanco: el color lo pone el material). */
+export function blobTexture(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d') as CanvasRenderingContext2D, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.7, 'rgba(255,255,255,0.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}

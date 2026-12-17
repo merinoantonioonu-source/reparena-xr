@@ -18,6 +18,7 @@ import { FB } from '../../core/flybox.js';
 import { calRows } from '../../core/move-cal.js';
 import { echo } from '../../core/ctrl-echo.js';
 import { FlyLook } from './fly-look.js';
+import { blobR, blobTexture, groundLook, hazeFog, hazeRGB } from './ground-look.js';
 import { mapWanted } from './map/map-key.js';
 import { playSound } from '../../audio/sound.js';
 import type { AnimationAction, DirectionalLight, FogExp2, HemisphereLight, Object3D, SkinnedMesh } from '@iwsdk/core';
@@ -59,6 +60,8 @@ const FLY_PAD = 8;
 /** Las islas: lo que tarda el islote en quedarse quieto a ras al saltar hacia él (s) y lo que hay que dejar atrás un trozo del
  * que se hunde para que caiga (m). */
 const SETTLE_T = 0.35, SINK_BACK = 1.5;
+/** Las sombras de contacto que caben (una por árbol, arbusto o roca a la vista). */
+const BLOB_CAP = 420;
 const CAP_DOCK = 120, CAP_PIECE = 160, CAP_CLIFF = 240, CAP_DECO = 96, CAP_FOOD = 24;
 /** El césped de debajo: lo que mide y cada cuánto se repite su dibujo (m). */
 const GROUND_SIZE = 260, GROUND_CELL = 4;
@@ -231,6 +234,12 @@ export class TrekSystem extends createSystem({}) {
   private readonly batches = new Map<string, Batch>();
   private ground!: Mesh;
   private groundTex!: CanvasTexture;
+  /** El horizonte de la foto del tramo (el césped se funde con él a lo lejos) y la neblina que se puso (ground-look.ts). */
+  private groundHaze = new Vector3();
+  private fogHex = 0xc4dcea;
+  /** Las sombras de contacto bajo los árboles, arbustos y rocas del paisaje (una sola malla). */
+  private blobs!: InstancedMesh;
+  private blobN = 0;
   private ready = false;
   private active = false;
   private clock = 0;
@@ -452,11 +461,22 @@ export class TrekSystem extends createSystem({}) {
     // (en una rejilla de 4 m: con las cuestas, el césped ondula con el sendero; ver groundHills)
     const g = new PlaneGeometry(GROUND_SIZE, GROUND_SIZE, GROUND_SIZE / GROUND_CELL, GROUND_SIZE / GROUND_CELL);
     g.rotateX(-Math.PI / 2);
-    this.ground = new Mesh(g, new MeshStandardMaterial({ map: this.groundTex, roughness: 1, metalness: 0 }));
+    const gm = new MeshStandardMaterial({ map: this.groundTex, roughness: 1, metalness: 0 });
+    this.groundHaze = groundLook(gm); // (manchas grandes que no se repiten y, a lo lejos, el horizonte de la foto)
+    this.ground = new Mesh(g, gm);
     this.ground.position.y = GROUND_Y;
     this.ground.receiveShadow = true;
     this.ground.userData.noInk = true;
     this.root.add(this.ground);
+    // las sombras de contacto: un disco suave bajo cada árbol, arbusto y roca (no tienen sombra propia: pediría demasiado)
+    const bg = new PlaneGeometry(1, 1);
+    bg.rotateX(-Math.PI / 2);
+    this.blobs = new InstancedMesh(bg, new MeshBasicMaterial({ color: 0x0a1004, map: blobTexture(), transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), BLOB_CAP);
+    this.blobs.count = 0;
+    this.blobs.frustumCulled = false;
+    this.blobs.renderOrder = -1;
+    this.blobs.userData.noInk = true;
+    this.root.add(this.blobs);
     // las estelas del turbo: varillas finas de luz (líneas no: en las gafas, de un píxel, ni se veían), fuera del mundo que
     // baja y sube (van contigo)
     this.wind = new InstancedMesh(new BoxGeometry(0.018, 0.018, 1), new MeshBasicMaterial({ color: 0xe4ffa8, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), WIND_N);
@@ -748,9 +768,12 @@ export class TrekSystem extends createSystem({}) {
     this.ground.position.y = cliff ? CLIFF_FLOOR_Y : GROUND_Y;
     this.ground.visible = !cliff;
     this.pano = B.pano;
+    // (la neblina, hacia el horizonte de la foto; y el césped, fundido con él a lo lejos: ground-look.ts)
+    this.fogHex = hazeFog(B.pano, B.fog);
+    hazeRGB(B.pano, B.fog, this.groundHaze);
     const fog = (this.world.scene as { fog: FogExp2 | null }).fog;
     if (fog && this.savedFog) {
-      fog.color.setHex(B.fog);
+      fog.color.setHex(this.fogHex);
       fog.density = B.dens;
     }
     // la luz: la de la escena, con el color y la fuerza del bioma respecto al bosque (al atardecer, más naranja y más baja)
@@ -1477,6 +1500,7 @@ export class TrekSystem extends createSystem({}) {
     } else if (this.root.quaternion.w !== 1) this.root.quaternion.identity();
     this.hNow = R.grades.length ? R.heightAt(d) : 0; // (las cuestas: lo alto del sendero bajo tus pies)
     for (const b of this.batches.values()) b.n = 0;
+    this.blobN = 0;
     // el muelle (recalculado al avanzar un tramo de tablas o al montar otro tramo del recorrido)
     const s0 = Math.floor((d - BACK) / DOCK_LEN) * DOCK_LEN;
     if (s0 !== this.floorS0 || R.pieces.length !== this.floorN) {
@@ -1536,7 +1560,11 @@ export class TrekSystem extends createSystem({}) {
           L = fl === 'cliff' ? cliffDecoPuts(c, [], R.fly) : fl === 'sky' ? skyDecoPuts(c, [], cl) : fl === 'coast' ? coastDecoPuts(c, [], cl) : decoPuts(c, [], this.biomeAt(c * TREK_CH), cl);
           this.deco.set(c, L);
         }
-        for (const u of L) this.put(u, u.ds, 0, 1);
+        const grass = this.floorAt((c + 0.5) * TREK_CH) === 'dock';
+        for (const u of L) {
+          this.put(u, u.ds, 0, 1);
+          if (grass) this.blob(u);
+        }
       }
     // las piezas del recorrido (tus ojos, en el sitio del recorrido: lo que se coge con la cabeza no se pega a ellos)
     this.root.updateMatrixWorld();
@@ -1571,13 +1599,15 @@ export class TrekSystem extends createSystem({}) {
         im.count = b.n;
         im.instanceMatrix.needsUpdate = true;
       }
+    this.blobs.count = this.blobN;
+    this.blobs.instanceMatrix.needsUpdate = true;
     // el césped: centrado en ti, con su dibujo donde le toca en el sendero (gira y corre con el mundo)
     const F = tk.tf;
     this.ground.rotation.y = F.th;
     this.ground.position.x = -R.uShift; // (en una bifurcación, el césped también se desplaza: no patina bajo lo apoyado)
     this.groundTex.offset.set(F.x / GROUND_CELL, -F.z / GROUND_CELL);
     const B = tramoBiome(this.biome, R.worldLen);
-    this.ocean.update(!LITE.on && !R.mapMode && this.floorAt(d) === 'coast', this.clock, F.x, F.z, F.th, -R.uShift, B.fog, B.dens, B.dusk);
+    this.ocean.update(!LITE.on && !R.mapMode && this.floorAt(d) === 'coast', this.clock, F.x, F.z, F.th, -R.uShift, this.fogHex, B.dens, B.dusk);
     // (las cuestas: el mar, a su altura de siempre: subiendo, se ve más abajo; y el césped, ondulando con el sendero)
     this.ocean.mesh.position.y = SEA_Y - this.hNow;
     this.groundHills(d);
@@ -1594,6 +1624,17 @@ export class TrekSystem extends createSystem({}) {
     rot[1] = yaw;
     lv.setValue(DomeTexture, '_needsUpdate', true);
     this.panoYaw = yaw;
+  }
+
+  /** La sombra de contacto de un árbol, arbusto o roca del paisaje (sobre el césped, bajo su pie; gira con el sendero). */
+  private blob(u: Put): void {
+    const r = blobR(u.n);
+    if (!r || this.blobN >= BLOB_CAP) return;
+    this.runner.tk.bend(u.ds, u.u - this.runner.uShift, this.bp);
+    const w = 2 * r * Math.max(u.sx, u.sz);
+    this.v.set(this.bp.x, GROUND_Y + 0.03 + this.gy(u.ds), this.bp.z);
+    this.m4.compose(this.v, this.q.identity(), this.sc.set(w, 1, w));
+    this.blobs.setMatrixAt(this.blobN++, this.m4);
   }
 
   /** Una instancia: el modelo `u` en (s, u.u + du) del sendero, a su escala por `k`; `roll`, lo que vuelca (el barril). */
