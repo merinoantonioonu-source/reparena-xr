@@ -583,6 +583,12 @@ No las cambies sin preguntarle.
   vertical y, arriba, se esfuma en chispas: recibido. **Sin el aviso grande de «¡Cofre abierto!»** (pedido del usuario: que se
   abre ya se ve y su letra pequeña no se leía). Medallones dibujados, no modelos: no hay llave ni gema en los kits.
 - El césped del suelo gira y corre con el mundo (en las curvas, lo apoyado no patina sobre la hierba).
+- **Más real** (pedido del usuario: «mejorar la estética y el realismo de las travesías»; `haze.ts` y `ground-look.ts`): el
+  césped, de un verde natural como el de las fotos (no un verde puro), con manchas grandes de hierba más fresca y más seca que
+  no se repiten, y a lo lejos fundido con el horizonte de la foto del tramo (sin raya entre el césped y el fondo); la neblina
+  tira hacia ese horizonte (no azul claro); cada árbol, arbusto y roca del paisaje, con su sombra suave en el césped; y las
+  hojas y flores, sin bordes ni copas blanquecinas de lejos (sus texturas, con el color de la hoja en los huecos
+  transparentes: vale para todos los modos).
 
 
 **Flow** (RepArena XR; pedido del usuario: «el ejercicio flow de apps como FitXR, Supernatural o FunFitLand»; elegido un modo
