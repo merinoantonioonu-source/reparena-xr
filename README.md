@@ -206,6 +206,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/page/page.ts`, `src/page/pick.ts` | Arranque de la página (entrar en VR, «Probar en el ordenador», que se ponga al día al volver) y lo elegido con su explicación, lo que suma la ronda y la caricatura |
 | `src/page/idle.ts` | Con la página a la vista (fuera de las gafas y sin «Probar en el ordenador»), el juego descansa: un paso cada medio segundo y sin sonido (antes, en el navegador de las gafas, la imagen de las Quest se congelaba fuera del juego) |
 | `src/page/form.ts`, `src/page/nav.ts`, `src/page/today.ts`, `src/page/today-html.ts`, `src/page/app.ts` | El formulario de ajustes (sale del esquema), el índice de la página, «Hoy» con el progreso y el historial, y la app del móvil |
+| `src/core/adapt.ts` | Retos que se adaptan a ti (Arcos y Travesía): lo que llevas rato sin hacer —apartarte, bajar hondo, saltar— y el ritmo de la oleada siguiente según los golpes y el pulso. Sin IWSDK, con pruebas |
 | `src/core/campaign.ts` | Jugar un nivel de la campaña: los ajustes del nivel (rango y oleadas) por encima de los tuyos, y devolverlos al acabar |
 | `src/ui/goals-intro.ts` | La carátula «METAS DE HOY» al entrar en las gafas (8 s, con todo lo demás oscurecido) |
 | `src/combat/career-hub.ts` | Tu carrera en el juego: dónde se guarda, tu meta y tu peso, qué modos y ejercicios se pueden jugar ya y los trofeos |

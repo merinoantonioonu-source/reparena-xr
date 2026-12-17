@@ -683,7 +683,7 @@ export class Runner {
     len *= fv;
     // (en zancada no hay túnel ni burpee: no se pasa echado)
     this.env.reseed?.(i); // (la ruta del día: el mismo recorrido, tramo a tramo)
-    const c = buildCourse({ vmax: platVmax(this.env) * fv, len, rnd: () => this.env.rnd(), tune: platTune((k) => this.env.s(k)), worldLen: this.worldLen, skip: this.lunge ? LUNGE_SKIP : undefined, extra: this.prone ? proneExtra(i) : undefined, fly: this.fly }, i, this.env.rank, start, this.id);
+    const c = buildCourse({ vmax: platVmax(this.env) * fv, len, rnd: () => this.env.rnd(), tune: platTune((k) => this.env.s(k)), worldLen: this.worldLen, skip: this.lunge ? LUNGE_SKIP : undefined, extra: this.prone ? proneExtra(i) : undefined, fly: this.fly, favor: this.fly || this.prone || this.lunge ? undefined : this.env.favor?.() }, i, this.env.rank, start, this.id);
     // en plancha, lo que pasa por encima de la cabeza (la viga, el picado, el tajo, la bala alta), a la altura de la flexión: se
     // ve justo por encima de la cabeza abajo (el juicio, `BodyMoves.under`, pide estar abajo)
     if (this.prone) {

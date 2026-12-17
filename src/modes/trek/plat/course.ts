@@ -36,6 +36,28 @@ export function courseKinds(tramo: number, w: World = WORLDS[0]): PieceKind[] {
   return k.filter((x) => !w.without.includes(x));
 }
 
+/** A tu medida (core/adapt.ts): los retos que piden cada movimiento (de lado, hondo, saltar). */
+export const FAVOR_OF: Record<'side' | 'deep' | 'jump', PieceKind[]> = {
+  side: ['side', 'fruit', 'fire', 'rockfall'],
+  deep: ['low', 'dive', 'step'],
+  jump: ['log', 'gap', 'skull', 'foe', 'quake'],
+};
+
+/** Los retos que ha de traer de más el tramo siguiente: los de lo que llevas rato sin hacer (`needs`, de lo más atrasado a
+ * lo menos), cada grupo barajado con `rnd`. */
+export function trekFavor(needs: readonly ('side' | 'deep' | 'jump')[], rnd: () => number): PieceKind[] {
+  const out: PieceKind[] = [];
+  for (const n of needs) {
+    const g = FAVOR_OF[n].slice();
+    for (let i = g.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [g[i], g[j]] = [g[j]!, g[i]!];
+    }
+    out.push(...g);
+  }
+  return out;
+}
+
 /** La antelación con la que hay que echarse al suelo ante un túnel (s a velocidad máxima); y con la que abrir los brazos
  * ante un barranco. */
 const CRAWL_WARN_S = 3.5, GLIDE_WARN_S = 2.5;
@@ -137,6 +159,10 @@ export function buildCourse(env: CourseEnv, tramo: number, rank: number, start: 
     if (bi >= 0) queue.splice(bi, 1);
   }
   if (!env.fly) queue.unshift(...(bonus as PieceKind[])); // (en el vuelo, ni barriles ni trampolines ni doradas)
+  // a tu medida (core/adapt.ts): lo que llevas rato sin hacer sale antes (uno de más, el primero) y, agotada la cola, la
+  // mitad de las veces (sin favoritos, el azar de siempre: la misma ruta con la misma semilla)
+  const fav = (env.favor ?? []).filter((k) => kinds.includes(k));
+  if (fav.length) queue.push(fav[0]!);
   const pieces: Piece[] = [];
   let special = false; // (ya salió la fruta especial de este tramo)
   const tp = Math.max(0, tramo - 1); // (tramos de plataforma)
@@ -148,7 +174,7 @@ export function buildCourse(env: CourseEnv, tramo: number, rank: number, start: 
   for (;;) {
     // (las de la cola, las que aún no han salido en el tramo, van más juntas: así caben todas aunque el tramo sea corto)
     const intro = queue.length > 0;
-    const k = (queue.pop() ?? kinds[Math.floor(env.rnd() * kinds.length)]!) as PieceKind | 'gold';
+    const k = (queue.pop() ?? (fav.length && env.rnd() < 0.5 ? fav[Math.floor(env.rnd() * fav.length)]! : kinds[Math.floor(env.rnd() * kinds.length)]!)) as PieceKind | 'gold';
     // (la de antes en la pasarela: tras una bifurcación, la bifurcación, no lo de sus ramas)
     let prev: Piece | undefined;
     for (let i = pieces.length - 1; i >= 0 && !prev; i--) if (pieces[i]!.lane === 0) prev = pieces[i];

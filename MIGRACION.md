@@ -435,6 +435,13 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **Retos que se adaptan a ti** (`src/core/adapt.ts`, ajuste `adaptMoves`): `MoveLog` apunta cuándo te apartaste, bajaste hondo
+  y saltaste (con un reloj que solo corre jugando) y `need()` da lo más atrasado. En Arcos, `ArcsSystem.fit` cambia un
+  `single` corriente de la cola al salir (inclinado, `drop` alto o `jump`) y `paceK` multiplica `spawnInterval` en
+  `startWave` (cuenta retos y golpes de la oleada en `feel`; el pulso, `pulse().bpm()`). En la Travesía, `PlatEnv.favor()` →
+  `CourseEnv.favor` (`trekFavor`, `FAVOR_OF` en `course.ts`): uno de más al principio de la cola y la mitad de los sorteos
+  cuando se agota; sin favoritos no se gasta azar (la misma ruta con la misma semilla). *Falta que el usuario lo pruebe.*
+
 - **El paisaje de la Travesía, otro cada vez, y la ruta del día** (`plat/daily.ts`): `TrekSystem.begin` elige la semilla del
   paisaje (`scapeFor`: la del día, una al azar con «Entorno distinto en cada partida» o 0) y la pone con `setScape`
   (`pieces.ts`: todos los `*DecoPuts` la mezclan con `scaped`; las cuestas, con `PlatEnv.scape`). Con «Ruta del día»

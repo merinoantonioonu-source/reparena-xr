@@ -43,6 +43,8 @@ import { looks, looksTick } from '../../style/missile-look.js';
 import { PAL, vfx } from '../../style/vfx.js';
 import { TREK_BIOMES, TREK_CH } from './path.js';
 import { DAY_GHOST, daySeed, dayGhost, scapeFor, tramoSeed } from './plat/daily.js';
+import { trekFavor } from './plat/course.js';
+import { MoveLog } from '../../core/adapt.js';
 import { scapeSeed, setScape, SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
 import { PORTAL_AT, tramoBiome, tramoDeco, worldEnd, worldStart, WORLDS, type FloorStyle } from './plat/worlds.js';
 import { Runner, TREASURE_KEYS, tramoLen, type PlatEnd } from './plat/runner.js';
@@ -420,6 +422,8 @@ export class TrekSystem extends createSystem({}) {
       get scape() {
         return scapeSeed();
       },
+      // (a tu medida: lo que llevas rato sin hacer, de más en el tramo siguiente; con la ruta del día, no: la misma para todos)
+      favor: () => (on('adaptMoves') && !self.day ? trekFavor(self.moves.needs(), Math.random) : undefined),
     };
     this.runner = new Runner(this.env);
   }
@@ -430,6 +434,9 @@ export class TrekSystem extends createSystem({}) {
   /** La ruta del día (daily.ts): su semilla (0, no) y si el azar de la marcha es el suyo. */
   private day = 0;
   private dayRnd = false;
+  /** A tu medida (core/adapt.ts): cuándo te apartaste de lado, bajaste hondo y saltaste (con el reloj de la marcha). */
+  private readonly moves = new MoveLog();
+  private moveT = 0;
   seedRnd(seed: number | null): void {
     let a = (seed ?? 0) >>> 0;
     this.rnd = seed === null ? Math.random : () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -695,6 +702,7 @@ export class TrekSystem extends createSystem({}) {
     this.dayRnd = !!this.day;
     setScape(scapeFor(this.day, num('envVary') > 0, Math.random));
     this.deco.clear();
+    this.moves.reset(this.moveT, head.p.x);
     this.runner.reset();
     FB.clear(this.clock);
     this.runner.addTramo(0, tramoLen(waveReps(0)));
@@ -885,6 +893,8 @@ export class TrekSystem extends createSystem({}) {
     if (GAME.paused) return;
     if (GAME.phase === 'playing') {
       this.runner.step(dt);
+      // (a tu medida: lo que haces de pie mientras avanzas; el reloj solo corre en el tramo, no en el descanso)
+      if (!GAME.between && !this.runner.fly && !this.runner.prone && !this.runner.mapMode) this.moves.update((this.moveT += dt), head.p.x, head.p.y, this.calibRef);
       // la caja negra del vuelo (src/core/flybox.ts): para afinar los controles con tu vuelo de verdad
       if (this.runner.fly) FB.rec(this.clock, dt, this.runner, this.env.head, this.env.hands, num('flyBoard') > 0);
     }

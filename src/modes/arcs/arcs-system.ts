@@ -36,6 +36,8 @@ import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
 import { ARX_JUMP_GAP, ArcNewKind, arcGap, arcSpawnPlan, arxBeatGap, buildArcsWave, type ArcSpec } from './patterns.js';
 import { BEAT } from '../../core/beat-hub.js';
+import { MoveLog, paceK, type MoveNeed } from '../../core/adapt.js';
+import { pulse } from '../../services/hub.js';
 import { AnimationMixer, AssetManager, LoopOnce, type AnimationAction } from '@iwsdk/core';
 import { robotGltf } from '../../combat/robots.js';
 import { arxBeatP } from '../../core/beat.js';
@@ -197,6 +199,12 @@ export class ArcsSystem extends createSystem({}) {
   private queue: ArcSpec[] = [];
   private spawnT = 0;
   private spawnInterval = 5;
+  /** Retos que se adaptan a ti (core/adapt.ts): lo que llevas rato sin hacer, el ritmo de esta oleada y cómo va. */
+  private readonly moves = new MoveLog();
+  private pace = 1;
+  private readonly feel = { n: 0, hits: 0, hr: 0, hrMax: 190 };
+  private lastKind = '';
+  private playT = 0;
   private clock = 0;
   private jumpFast = 9;
   private lastY = 0;
@@ -349,6 +357,10 @@ export class ArcsSystem extends createSystem({}) {
     if (head.p.y > 1.1) this.calibRef = head.p.y;
     this.jumpFast = 9;
     this.lastY = head.p.y;
+    this.moves.reset(this.playT, head.p.x);
+    this.pace = 1;
+    this.feel.n = this.feel.hits = 0;
+    this.lastKind = '';
   }
 
   /** Empieza la oleada i (RepArena: buildWave y startWave en Arcos): la cola de obstáculos y el ritmo de salida. */
@@ -369,7 +381,14 @@ export class ArcsSystem extends createSystem({}) {
     this.queue = bladeMix(buildArcsWave(total, this.env, this.newKind), this.env, arxHard(this.env));
     // (y los retos nuevos de pie: el techo, el orbe alto, los biombos, el hueco que se mueve y el eslalon)
     this.queue = standMix(this.queue, this.env, arxHard(this.env), { roof: num('arcRoof') / 100, leap: num('arcLeap') / 100, screens: num('arcScreens') / 100, slide: num('arcSlide') / 100, slalom: num('arcSlalom') / 100 });
-    this.spawnInterval = 60 / dv('arcRate', GAME.ramp);
+    // (a tu medida: el ritmo de esta oleada sale de cómo fue la anterior —golpes y pulso—; dentro de la oleada no cambia)
+    if (on('adaptMoves')) {
+      this.feel.hr = pulse().bpm();
+      this.feel.hrMax = num('hrMax') || 190;
+      this.pace = paceK(this.pace, this.feel);
+    } else this.pace = 1;
+    this.feel.n = this.feel.hits = 0;
+    this.spawnInterval = 60 / dv('arcRate', GAME.ramp) * this.pace;
     this.spawnT = 0.6;
   }
 
@@ -451,6 +470,7 @@ export class ArcsSystem extends createSystem({}) {
       // con ritmo, el siguiente sale cuando pasa el pulso en que ha de llegarte; sin ritmo, siempre (RepArena: arxBeatTick)
       const onBeat = arxBeatTick(this.arx, this.env, arxSpeed(this.env, this.arx), BEAT.now());
       if (this.spawnT <= 0 && this.queue.length && onBeat) this.spawn();
+      if (!this.absOn) this.moves.update((this.playT += dt), head.p.x, head.p.y, this.calibRef); // (lo que haces: de lado, hondo, saltos)
       if (this.spawnT <= 0 && this.absQueue.length && onBeat) this.spawnAbs();
     }
     // los abdominales: tu cuerpo en el suelo (lo de sentado se afina solo) y sus retos
@@ -511,8 +531,10 @@ export class ArcsSystem extends createSystem({}) {
   // ---------------------------------------------------------------- salir
 
   private spawn(): void {
-    const spec = this.queue.shift() as ArcSpec, cur = spec, wasJump = cur.kind === 'jump', arx = this.arx;
+    const spec = this.fit(this.queue.shift() as ArcSpec), cur = spec, wasJump = cur.kind === 'jump', arx = this.arx;
     arx.minNext = 0;
+    this.feel.n++;
+    this.lastKind = spec.kind;
     // una cuchilla (RepArena XR): si sus hojas aún no han cargado, en su lugar, la maza
     // los retos nuevos de pie (RepArena XR: stand-plus.ts); el hueco que se mueve, con las paredes de siempre
     if (spec.kind === 'roof' || spec.kind === 'leap' || spec.kind === 'screen' || spec.kind === 'slide') {
@@ -547,6 +569,25 @@ export class ArcsSystem extends createSystem({}) {
     const gap = Math.max(arx.minNext || 0, Math.min(this.spawnInterval * (arx.nextGap || arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap')));
     this.spawnT = arxBeatGap(gap, this.env, '');
     if (wasJump && this.queue[0] && this.queue[0].kind === 'jump') this.spawnT = Math.max(this.spawnT, ARX_JUMP_GAP); // (dos vallas seguidas: caer y volver a saltar)
+  }
+
+  /**
+   * A tu medida (core/adapt.ts): un arco corriente se cambia por lo que llevas rato sin hacer —inclinado hacia el lado
+   * contrario a donde estás (apartarte), lo más bajo de tu rango (bajar hondo) o una valla (saltar)—. Sin avisar: el
+   * marcador no anuncia lo que viene. Lo demás (vallas en ráfaga, planchas, burpees, coreografías con aviso) no se toca.
+   */
+  private fit(spec: ArcSpec): ArcSpec {
+    if (!on('adaptMoves') || spec.kind !== 'single' || spec.tilt || spec.low || spec.burpee || spec.note) return spec;
+    const nx = this.queue[0]?.kind ?? '', tiltMax = num('arcTiltMax');
+    const ok = (k: MoveNeed): boolean => k === 'side' ? tiltMax > 0 && num('arcTilt') > 0 : k === 'jump' ? (num('arcJump') > 0 || num('arcHurdles') > 0) && this.lastKind !== 'jump' && this.lastKind !== 'plank' && nx !== 'jump' && nx !== 'plank' : true;
+    const k = this.moves.need(ok);
+    if (!k) return spec;
+    this.moves.served(k);
+    if (k === 'jump') return { kind: 'jump', drop: 0, tilt: 0, hp: 1, gap: spec.gap };
+    if (k === 'deep') return { ...spec, drop: Math.max(dv('arcMin'), dv('arcMax')) / 100 };
+    // (de lado: el lado alto, el contrario a donde estás; en el centro, al azar)
+    const x = head.p.x, sg = x > 0.12 ? -1 : x < -0.12 ? 1 : rnd() < 0.5 ? -1 : 1;
+    return { ...spec, tilt: sg * (0.7 + 0.3 * rnd()) * tiltMax * Math.PI / 180 };
   }
 
   private addArc(arc: ArcCore): void {
@@ -1367,6 +1408,7 @@ export class ArcsSystem extends createSystem({}) {
       HOOKS.sparks(at, 24, 0xffd0c8);
       SND.zap(at);
       HOOKS.playerHit(1, true);
+      this.feel.hits++;
       this.apply(arxHit(this.arx));
       if (o.say) HOOKS.say(o.say[0], o.say[1], o.say[2], o.say[3]);
       return;
@@ -1422,6 +1464,7 @@ export class ArcsSystem extends createSystem({}) {
       if (o.sounds[0] === 'metalHit') SND.metalHit(at, true);
       else SND.zap(at);
       HOOKS.playerHit(1, true);
+      this.feel.hits++;
       this.apply(arxHit(this.arx));
       HOOKS.say(o.say[0], o.say[1], o.say[2], o.say[3]);
       return;

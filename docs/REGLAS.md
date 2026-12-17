@@ -59,6 +59,14 @@ No las cambies sin preguntarle.
   gafas no llegan y va a saltos. Lo nuevo se prueba y se mira en Cómic; Realista queda como opción.
 
 **Travesía** (`src/75_trek.js`)
+- **Retos que se adaptan a ti** (Arcos y Travesía, de serie; `src/core/adapt.ts`; propuesta aceptada por el usuario): el juego
+  mira tu cabeza y, si llevas rato sin apartarte a un lado (12 s), sin bajar hondo (15 s) o sin saltar (25 s), lo siguiente te
+  lo pide: en Arcos, un arco corriente se cambia por uno inclinado hacia el otro lado, uno a lo más bajo de tu rango o una
+  valla (sin avisar: el marcador no anuncia lo que viene; nunca dos vallas o plancha y valla seguidas; tras pedir algo, 6 s sin
+  pedir nada); en la Travesía, el tramo siguiente trae de más esos retos (no con la ruta del día, que es la misma para todos;
+  ni volando, en plancha o con zancadas). En Arcos, además, **el ritmo de salida se ajusta de una oleada a otra** (nunca
+  dentro): con más de un 30 % de golpes o el pulso por encima del 90 % del máximo, un 5 % más despacio; sobrado (menos de un
+  10 % y el pulso por debajo del 80 %), un 3 % más deprisa; como mucho un 10 % arriba o abajo.
 - **Travesía: ningún paisaje igual** (pedido del usuario: «que ningún escenario sea siempre el mismo»; `plat/daily.ts`): con
   «Entorno distinto en cada partida» (de serie), cada Travesía reparte de otra forma lo de los lados del sendero (árboles,
   casas, rocas, flores; las islas, el risco y la costa) y las cuestas, con los mismos modelos y las mismas reglas (nada flota,
