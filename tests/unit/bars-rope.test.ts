@@ -18,8 +18,11 @@ const allPuts = (C: RopeCourse) => {
   return out;
 };
 
-describe('el cable: uno solo, del valle a la cima', () => {
-  const C = new RopeCourse(lens, 7);
+/** Las montañas que se prueban: cada subida, otra (la semilla de la ronda); todas cumplen lo mismo. */
+const SEEDS = [7, 1, 2, 3, 42, 977, 4321, 9973];
+
+for (const seed of SEEDS) describe(`el cable: uno solo, del valle a la cima (montaña ${seed})`, () => {
+  const C = new RopeCourse(lens, seed);
 
   it('sube siempre y sin pliegues: su cuesta crece poco a poco, de unos 25° a unos 48°', () => {
     let lastH = -1e9, lastY = -1e9, lastP = 0;
@@ -71,8 +74,8 @@ describe('el cable: uno solo, del valle a la cima', () => {
   });
 });
 
-describe('la montaña, de abajo arriba', () => {
-  const C = new RopeCourse(lens, 7);
+for (const seed of SEEDS) describe(`la montaña, de abajo arriba (montaña ${seed})`, () => {
+  const C = new RopeCourse(lens, seed);
 
   it('valle, bosque, garganta y cima, un cuarto de la subida cada una; en el paso, se mezclan', () => {
     expect([0.1, 0.3, 0.6, 0.9].map((f) => ROPE_WORLDS[zoneNo(f)].key)).toEqual(['valley', 'forest', 'gorge', 'summit']);
@@ -166,6 +169,31 @@ describe('la montaña, de abajo arriba', () => {
 
   it('el mismo paisaje cada vez que se pinta un trozo', () => {
     expect(ropeDecoPuts(C, 3, [])).toEqual(ropeDecoPuts(C, 3, []));
+  });
+
+  it('cada arroyo nace de algo (un manantial o el pie de una cascada) y acaba en algo (el río, el lago o una cascada), siempre cuesta abajo', () => {
+    const near = (h: number, u: number, m: number) => C.falls.some((F) => Math.hypot(F.h - h, F.u - u) < m);
+    for (const S of C.streams) {
+      const a = S.pts[0], z = S.pts[S.pts.length - 1];
+      expect(C.springs.some((sp) => Math.hypot(sp.h - a.h, sp.u - a.u) < 0.1) || near(a.h, a.u, 3), `arroyo de h ${a.h.toFixed(1)}`).toBe(true);
+      const r = C.riverAt(z.h), inRiver = !!r && Math.abs(r.u - z.u) < 4, inLake = Math.hypot(z.h - C.lake.h, z.u - C.lake.u) < C.lake.r + 1;
+      expect(inRiver || inLake || near(z.h, z.u, GORGE.u1 - GORGE.u0 + 1), `arroyo hasta h ${z.h.toFixed(1)}`).toBe(true);
+      for (const p of S.pts) expect(C.ground(p.h, p.u)).toBeLessThan(p.y); // (su agua, por encima de su cauce)
+    }
+  });
+});
+
+describe('cada subida, otra montaña', () => {
+  const sig = (C: RopeCourse) => [C.lake.h, C.lake.u, C.lake.r, C.ground(C.h(30), 25), C.ground(C.h(60), -30), C.streams.length].map((x) => x.toFixed(2)).join('|');
+  it('con otra semilla, otro lago, otro relieve y otros arroyos; con la misma, la misma', () => {
+    const all = new Set(SEEDS.map((s) => sig(new RopeCourse(lens, s))));
+    expect(all.size).toBe(SEEDS.length);
+    expect(sig(new RopeCourse(lens, 42))).toBe(sig(new RopeCourse(lens, 42)));
+  });
+  it('en unas subidas, arroyos que bajan del bosque al río; en otras, no', () => {
+    const extra = SEEDS.map((s) => new RopeCourse(lens, s)).map((C) => C.streams.filter((S) => S.w === 1.3).length);
+    expect(extra.some((n) => n > 0)).toBe(true);
+    expect(extra.some((n) => n === 0)).toBe(true);
   });
 });
 

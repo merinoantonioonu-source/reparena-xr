@@ -721,7 +721,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   (idea 1 del usuario: las cascadas «parecían emerger de ninguna parte»): un manantial en la cima da un arroyo que cae en cascada
   por la pared de la cabecera de la garganta; cada cascada de sus paredes viene de un arroyo que corre por lo alto desde su
   manantial y, al pie, su agua corre hasta el río; el río baja siempre cuesta abajo por la garganta y el bosque hasta el lago del
-  valle (sin garganta en la ronda, un arroyo del bosque llena el lago). El agua, realista (corriente, espuma en las orillas y al
+  valle (sin garganta en la ronda, un arroyo del bosque llena el lago). **Cada subida, otra montaña** (propuesta aceptada por el
+  usuario; con «Entorno distinto en cada partida», de serie; apagado, siempre la misma): otro relieve, el lago en otro sitio y de
+  otro tamaño, el río por otro lado y serpenteando de otra forma, otras cascadas y, en el bosque, de cero a dos arroyos más que
+  bajan al río desde su manantial; siempre con las mismas reglas (todo nace de algo, nada flota). El agua, realista (corriente, espuma en las orillas y al
   pie de las cascadas, reflejo y destellos; el lago, más claro en la orilla) y con bruma al pie de cada cascada. **Nada flota**:
   el suelo es la ladera de la montaña con el cauce del río y la cubeta del lago, y cada árbol y cada roca se apoyan en él (nunca
   en el agua, en una pared ni bajo la cuerda). **Fondo realista según la altura** (elegido por el usuario: «sigue tus

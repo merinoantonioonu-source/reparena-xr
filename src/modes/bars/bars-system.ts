@@ -328,7 +328,8 @@ export class BarsSystem extends createSystem({}) {
     if (this.ropeOn()) {
       const lens: number[] = [];
       for (let i = 0, n = Math.min(60, Math.max(1, nWaves())); i < n; i++) lens.push(waveReps(i) * ROPE.perRep);
-      this.rope = new RopeRun(new RopeCourse(lens, 1 + Math.floor(Math.random() * 9973)));
+      // (otra montaña en cada subida con «Entorno distinto en cada partida»; apagado, siempre la misma)
+      this.rope = new RopeRun(new RopeCourse(lens, num('envVary') > 0 ? 1 + Math.floor(Math.random() * 9973) : 1));
       this.trials = new RopeTrials(buildTrials(this.rope.course), this.rope.course);
       // (los jefes: uno en cada zona y el dragón del último tramo; los retos, lejos de donde cortan el paso)
       this.bosses = ropeBosses(this.rope.course);
