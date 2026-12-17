@@ -435,6 +435,14 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **El parapente, más real** (combate en el cielo, `sky-scene.ts`, con lo puro en `sky-shade.ts`): las sombras de las islas
+  van en el sombreador del mar de nubes (`SEA_FN`, que comparten el disco y el cielo por debajo del horizonte), con un
+  `uniform vec4 uIsl[ISLE_SHADE.n]` (x, −z, radio y altura sobre el mar) que rellena `placeIsles` con `isleShades`; si hay
+  más islas, sube `ISLE_SHADE.n` (lo comprueba `sky-shade.test.ts`). Las nubes sueltas: una lámina de 2 × 2 dibujos en gris
+  (la luz) que colorea `PUFF_FRAG`; qué dibujo lleva cada una va en la escala vertical de su instancia (`puffCode`), que el
+  sombreador no usa para el tamaño. La vela (`para-look.ts`): perfil en `PROFILE`, costuras y centro (`SEAM`, `BULGE`) y
+  líneas en cascada (`CASCADE`). *Falta verlo en las gafas.*
+
 - **La Travesía, más real** (`src/modes/trek/haze.ts`, puro, y `ground-look.ts`): `groundLook` añade al material del césped
   (antes del cómic, que lo envuelve) manchas grandes con ruido sobre `vMapUv` (corren con el mundo), el verde menos saturado
   (`GRASS_SAT`) y, tras `colorspace_fragment`, el fundido con el horizonte de la foto (`PANO_HAZE`, medido en

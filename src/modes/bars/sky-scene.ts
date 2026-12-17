@@ -10,7 +10,7 @@
  * pies, e inclinado hacia tu vista lo que diga «Parapente: inclinación del mapa» (`MAPPILOT.pitch`). Las bolas y los rayos,
  * en la sala (ahí viven sus partículas). Hecho al empezar y reutilizado: en plena pelea no se crea nada.
  */
-import { AdditiveBlending, AnimationMixer, AssetManager, BackSide, BufferAttribute, CanvasTexture, CircleGeometry, Color, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector3, type AnimationAction, type BufferGeometry, type Material, type PerspectiveCamera, type Scene, type SkinnedMesh } from '@iwsdk/core';
+import { AdditiveBlending, AnimationMixer, AssetManager, BackSide, BufferAttribute, CanvasTexture, CircleGeometry, Color, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector3, Vector4, type AnimationAction, type BufferGeometry, type Material, type PerspectiveCamera, type Scene, type SkinnedMesh } from '@iwsdk/core';
 import { comicPatch } from '../../style/comic.js';
 import { SND } from '../../audio/sound.js';
 import { Bolts, type Lightning } from '../../combat/bolt.js';
@@ -23,6 +23,7 @@ import { kitParts } from '../../env/scenery.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
 import { SERPENT_BOSS, SERPENT_SMALL, SerpentLook, type SerpentOpt } from './serpent-look.js';
+import { ISLE_SHADE, isleShades, PUFF_KINDS, puffCode } from './sky-shade.js';
 import { ISLE_BELLY, ISLE_BUSHES, ISLE_GROUND, ISLE_SLAB, ISLE_SLAB_Y, ISLE_TREES, PUFFS, SKY, SKY_KIND, SkyFight, SkyIsles, SkyPuffs, type SkyEv, type SkyIn, type SkyKind } from './sky-fight.js';
 
 /** El cielo: su radio (m; dentro del alcance de la cámara, por eso se alarga mientras se pelea), los colores de la tarde (arriba,
@@ -57,8 +58,10 @@ const BALL: Partial<Record<SkyKind, { kind: MissileKind; size: number }>> = { ct
 // el mar de nubes en un punto (p: sus x y -z en el cielo; d, a qué distancia de tus ojos): sus nubes, quietas en el cielo
 // (corren bajo ti al volar), blancas arriba y gris lila en las hondonadas, doradas hacia el sol; lejos, sin detalle (no
 // centellean) y del color del horizonte. Es el mismo en el disco de debajo y en el cielo por debajo del horizonte: así no hay
-// costura ni franja entre los dos (antes, lo de más allá del disco era una franja gris lisa)
+// costura ni franja entre los dos (antes, lo de más allá del disco era una franja gris lisa). Bajo cada isla, su sombra (con el
+// sol bajo de la tarde: alargada hacia el lado contrario al sol, más difusa y más clara cuanto más alta va la isla; `sky-shade.ts`)
 const SEA_FN = /* glsl */ `
+uniform vec4 uIsl[${ISLE_SHADE.n}];
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float fbm(vec2 p){ float v = 0.0, a = 0.55; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p *= 2.07; a *= 0.48; } return v / 0.9927; }
@@ -71,6 +74,18 @@ vec3 seaCol(vec2 p, float d, vec2 dir) {
   // (hacia el sol, la luz de la tarde en lo alto de las nubes)
   float sw = max(dot(normalize(dir), normalize(vec2(uSun.x, -uSun.z))), 0.0);
   col = mix(col, col * vec3(1.08, 0.9, 0.74), sw * sw * (0.25 + 0.5 * top));
+  // (las sombras de las islas: lila azulado, más hondas en las hondonadas)
+  vec2 sh = normalize(vec2(uSun.x, -uSun.z)), pe = vec2(-sh.y, sh.x);
+  float dk = 0.0;
+  for (int i = 0; i < ${ISLE_SHADE.n}; i++) {
+    vec4 I = uIsl[i];
+    if (I.z <= 0.0) continue;
+    vec2 q = p - (I.xy - sh * I.w * ${ISLE_SHADE.off.toFixed(2)});
+    float el = 1.0 + I.w / ${ISLE_SHADE.long.toFixed(1)}, soft = 0.35 + I.w / 120.0;
+    float e = length(vec2(dot(q, sh) / el, dot(q, pe))) / I.z;
+    dk = max(dk, (1.0 - smoothstep(1.0 - soft, 1.0 + soft, e)) * ${ISLE_SHADE.dark.toFixed(2)} * max(0.0, 1.0 - I.w / ${ISLE_SHADE.fade.toFixed(1)}));
+  }
+  col = mix(col, col * vec3(0.6, 0.62, 0.8), dk * (1.15 - 0.3 * top));
   // (lejos, la calima: hasta el color del horizonte)
   return mix(col, uHor, 1.0 - exp(-d / 3400.0));
 }`;
@@ -163,43 +178,88 @@ void main() {
   a *= 1.0 - mist * 0.6;
   gl_FragColor = vec4(mix(c, uHaze, vFog), a);
 }`;
-// las nubes sueltas: cuadros de cara a ti (en cada ojo) con su bocanada; se desvanecen al acercarte (las atraviesas)
+// las nubes sueltas: cuadros de cara a ti (en cada ojo) con su bocanada (uno de los cuatro dibujos, quizá del revés: lo lleva
+// la escala vertical de la instancia, `puffCode`); se desvanecen al acercarte (las atraviesas). Como las de verdad: blancas
+// arriba, gris lila por debajo (el color de las hondonadas del mar de nubes), con un ribete dorado del lado del sol que brilla
+// más a contraluz, y lejos, la calima (se funden con el horizonte en vez de recortarse blancas)
 const PUFF_VERT = /* glsl */ `
-varying vec2 vUv;
-varying float vA;
+uniform vec3 uSun;
+varying vec2 vUv, vLoc;
+varying float vA, vD;
+varying vec3 vSun;
 void main() {
-  vUv = uv;
+  float code = floor(length(instanceMatrix[1].xyz) + 0.5) - 1.0, k = mod(code, 4.0), fl = step(4.0, code);
+  vLoc = position.xy;
+  vUv = (vec2(mix(uv.x, 1.0 - uv.x, fl), uv.y) + vec2(mod(k, 2.0), floor(k / 2.0))) * 0.5;
   vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   float s = length(instanceMatrix[0].xyz), d = -c.z;
   vA = smoothstep(s * 0.6, s * 1.6, d) * (1.0 - smoothstep(600.0, 760.0, d));
+  vD = d;
+  vSun = normalize((modelViewMatrix * vec4(uSun, 0.0)).xyz);
   c.xy += position.xy * s;
   gl_Position = projectionMatrix * c;
 }`;
 const PUFF_FRAG = /* glsl */ `
 uniform sampler2D map;
-varying vec2 vUv;
-varying float vA;
+uniform vec3 uHor;
+varying vec2 vUv, vLoc;
+varying float vA, vD;
+varying vec3 vSun;
 void main() {
   vec4 t = texture2D(map, vUv);
-  gl_FragColor = vec4(t.rgb, t.a * vA * 0.85);
+  float a = t.a * vA;
+  if (a < 0.004) discard;
+  vec3 col = mix(vec3(0.6, 0.6, 0.76), vec3(1.0, 0.97, 0.94), t.r);
+  float edge = 1.0 - smoothstep(0.1, 0.7, t.a);
+  float toward = max(dot(normalize(vLoc + 1e-4), normalize(vSun.xy + 1e-4)), 0.0);
+  float back = clamp(-vSun.z, 0.0, 1.0);
+  col = mix(col, col * vec3(1.08, 0.92, 0.8), 0.35 * toward);
+  col += vec3(1.0, 0.82, 0.55) * edge * toward * (0.25 + 0.55 * back);
+  col = mix(col, uHor, 1.0 - exp(-vD / 1300.0));
+  gl_FragColor = vec4(col, a * 0.9);
 }`;
-// la bocanada de una nube (un dibujo, hecho una vez): bultos blancos con sombra por debajo, deshilachados por el borde
+// las bocanadas de las nubes (cuatro dibujos en una lámina de 2 × 2, hechos una vez): bultos redondos que se apilan hacia arriba
+// sobre una base casi plana (como los cúmulos), deshilachados por el borde; en gris, la luz: blanco en lo alto de cada bulto y
+// oscuro por debajo (el sombreador lo colorea)
 function puffTexture(): CanvasTexture {
-  const N = 128, cv = document.createElement('canvas');
+  const H = 128, N = H * 2, cv = document.createElement('canvas');
   cv.width = cv.height = N;
   const c = cv.getContext('2d')!;
   let seed = 7;
   const r = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 26; i++) {
-    const x = N * (0.22 + 0.56 * r()), y = N * (0.32 + 0.4 * r()), rad = N * (0.1 + 0.14 * r());
-    const g = c.createRadialGradient(x, y - rad * 0.25, rad * 0.1, x, y, rad);
-    g.addColorStop(0, 'rgba(255,253,250,0.9)');
-    g.addColorStop(0.6, 'rgba(236,236,244,0.55)');
-    g.addColorStop(1, 'rgba(210,214,230,0)');
-    c.fillStyle = g;
+  for (let k = 0; k < PUFF_KINDS; k++) {
+    const ox = (k % 2) * H, oy = Math.floor(k / 2) * H, base = oy + H * (0.64 + 0.04 * r()), wide = 0.26 + 0.1 * r();
+    // (los de abajo primero: los de arriba, con su cara iluminada, quedan delante)
+    const lobes: [number, number, number][] = [];
+    for (let i = 0; i < 22; i++) {
+      const u = r() * 2 - 1, x = ox + H * (0.5 + u * wide), up = (1 - Math.abs(u)) * (0.5 + 0.5 * r());
+      const rad = H * (0.07 + 0.09 * (1 - Math.abs(u)) * (0.6 + 0.4 * r()));
+      lobes.push([x, base - rad * 0.5 - up * H * 0.24, rad]);
+    }
+    lobes.sort((a, b) => b[1] - a[1]);
+    c.save();
     c.beginPath();
-    c.arc(x, y, rad, 0, Math.PI * 2);
-    c.fill();
+    c.rect(ox + 2, oy + 2, H - 4, base - oy + H * 0.04 - 2);
+    c.clip();
+    for (const [x, y, rad] of lobes) {
+      const g = c.createRadialGradient(x - rad * 0.15, y - rad * 0.45, rad * 0.05, x, y, rad);
+      const lo = Math.round(Math.max(0, Math.min(1, (base - y) / (H * 0.32))) * 70);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.55, `rgba(${185 + lo},${185 + lo},${185 + lo},0.8)`);
+      g.addColorStop(1, `rgba(${110 + lo},${110 + lo},${110 + lo},0)`);
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(x, y, rad, 0, Math.PI * 2);
+      c.fill();
+    }
+    // (la base, más oscura y algo deshilachada)
+    const b = c.createLinearGradient(0, base - H * 0.12, 0, base + H * 0.04);
+    b.addColorStop(0, 'rgba(0,0,0,0)');
+    b.addColorStop(1, 'rgba(0,0,0,0.5)');
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = b;
+    c.fillRect(ox, base - H * 0.12, H, H * 0.16);
+    c.restore();
   }
   return new CanvasTexture(cv);
 }
@@ -343,6 +403,9 @@ export class SkyScene {
   private fogWas: { color: number; density: number } | null = null;
   private farWas = 0;
   private readonly m4 = new Matrix4();
+  /** Las sombras de las islas (4 números por isla) y lo mismo en vectores, para el sombreador (los comparten el cielo y el mar). */
+  private readonly islShadeA = new Float32Array(ISLE_SHADE.n * 4);
+  private readonly islShade = Array.from({ length: ISLE_SHADE.n }, (_, i) => new Vector4().fromArray(this.islShadeA, i * 4));
   private readonly q = new Quaternion();
   private readonly q2 = new Quaternion();
   private readonly qInv = new Quaternion();
@@ -374,7 +437,7 @@ export class SkyScene {
     if (!isl || !nat) return false;
     for (const k of Object.keys(POOL) as SkyKind[]) if (!SERPENT[k] && !AssetManager.getGLTF(FOE_DEF[k].asset, { shared: true })) return false;
     // el cielo
-    this.skyMat = new ShaderMaterial({ uniforms: { uT: { value: 0 }, uZen: { value: ZENITH }, uHor: { value: HORIZON }, uSun: { value: SUN }, uEye: { value: this.eyeSky }, uSeaY: { value: SEA_Y } }, vertexShader: VERT, fragmentShader: FRAG, side: BackSide, depthWrite: false, fog: false, toneMapped: false });
+    this.skyMat = new ShaderMaterial({ uniforms: { uT: { value: 0 }, uZen: { value: ZENITH }, uHor: { value: HORIZON }, uSun: { value: SUN }, uEye: { value: this.eyeSky }, uSeaY: { value: SEA_Y }, uIsl: { value: this.islShade } }, vertexShader: VERT, fragmentShader: FRAG, side: BackSide, depthWrite: false, fog: false, toneMapped: false });
     this.sky = new Mesh(new SphereGeometry(SKY_R, 48, 24), this.skyMat);
     this.sky.frustumCulled = false;
     this.sky.renderOrder = -10;
@@ -421,7 +484,7 @@ export class SkyScene {
     this.frame.add(this.falls);
     warmKeep(new InstancedMesh(this.falls.geometry, this.fallMat, 1));
     // el mar de nubes (un disco bajo tus pies) y las nubes sueltas
-    this.seaMat = new ShaderMaterial({ uniforms: { uT: { value: 0 }, uOff: { value: [0, 0] }, uHor: { value: HORIZON }, uSun: { value: SUN }, uEye: { value: this.eyeSky }, uSeaY: { value: SEA_Y } }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, fog: false, toneMapped: false });
+    this.seaMat = new ShaderMaterial({ uniforms: { uT: { value: 0 }, uOff: { value: [0, 0] }, uHor: { value: HORIZON }, uSun: { value: SUN }, uEye: { value: this.eyeSky }, uSeaY: { value: SEA_Y }, uIsl: { value: this.islShade } }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, fog: false, toneMapped: false });
     this.sea = new Mesh(new CircleGeometry(SEA_R, 72), this.seaMat);
     this.sea.rotation.x = -Math.PI / 2;
     this.sea.frustumCulled = false;
@@ -429,7 +492,7 @@ export class SkyScene {
     this.sea.userData.noInk = true;
     this.frame.add(this.sea);
     warmKeep(new Mesh(new CircleGeometry(1, 8), this.seaMat));
-    const pm = new ShaderMaterial({ uniforms: { map: { value: puffTexture() } }, vertexShader: PUFF_VERT, fragmentShader: PUFF_FRAG, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide });
+    const pm = new ShaderMaterial({ uniforms: { map: { value: puffTexture() }, uSun: { value: SUN }, uHor: { value: HORIZON } }, vertexShader: PUFF_VERT, fragmentShader: PUFF_FRAG, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide });
     this.puffMesh = new InstancedMesh(new PlaneGeometry(1, 1), pm, PUFFS.n);
     this.puffMesh.frustumCulled = false;
     this.puffMesh.renderOrder = 4;
@@ -462,7 +525,7 @@ export class SkyScene {
     const M = this.puffMesh;
     if (!M) return;
     this.q.identity();
-    this.puffs.list.forEach((P, i) => M.setMatrixAt(i, this.m4.compose(this.v.set(P.x, P.y, P.z), this.q, this.sc.set(P.s, P.s * 0.6, P.s))));
+    this.puffs.list.forEach((P, i) => M.setMatrixAt(i, this.m4.compose(this.v.set(P.x, P.y, P.z), this.q, this.sc.set(P.s, puffCode(P.x, P.z), P.s))));
     M.instanceMatrix.needsUpdate = true;
   }
 
@@ -581,6 +644,9 @@ export class SkyScene {
       this.q2.copy(this.q).multiply(this.qx(Math.PI));
       put(ISLE_BELLY, i, this.m4.compose(this.v.set(I.x, I.y + 0.1 * I.s, I.z), this.q2, this.sc.set(I.s * 0.75, I.s * 0.8, I.s * 0.75)));
     }
+    // (sus sombras en el mar de nubes)
+    isleShades(L, SEA_Y, this.islShadeA);
+    this.islShade.forEach((v, i) => v.fromArray(this.islShadeA, i * 4));
     for (const n of [ISLE_SLAB, ISLE_BELLY]) for (const im of this.batches.get(n) ?? []) {
       im.count = L.length;
       im.instanceMatrix.needsUpdate = true;
