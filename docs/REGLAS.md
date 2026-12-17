@@ -59,6 +59,12 @@ No las cambies sin preguntarle.
   gafas no llegan y va a saltos. Lo nuevo se prueba y se mira en Cómic; Realista queda como opción.
 
 **Travesía** (`src/75_trek.js`)
+- **Travesía: ningún paisaje igual** (pedido del usuario: «que ningún escenario sea siempre el mismo»; `plat/daily.ts`): con
+  «Entorno distinto en cada partida» (de serie), cada Travesía reparte de otra forma lo de los lados del sendero (árboles,
+  casas, rocas, flores; las islas, el risco y la costa) y las cuestas, con los mismos modelos y las mismas reglas (nada flota,
+  nada tapa el marcador). **«Ruta del día»** (Travesía, apagado de serie): todo el día, el mismo recorrido y el mismo paisaje
+  (mañana, otros), para repetirlo y batir tu marca; su fantasma va aparte y solo vale ese día. En la campaña y sobre el mapa,
+  sin ruta del día.
 - **Travesía de plataformas** (RepArena XR, `src/modes/trek/plat/`; fijado por el usuario al probar el PR A): el avance
   **nunca se para ante un obstáculo** (se entrenan los reflejos): el hueco se salta en marcha al llegar a su borde y, si no,
   se tropieza al cruzarlo; chocar o tropezar frena a la mitad y rompe la racha, y sigues. **Cada salto se nota**: el mundo

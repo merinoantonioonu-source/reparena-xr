@@ -42,7 +42,8 @@ import { LOOK_BOSS, LOOK_CANNON, LOOK_FIRE, LOOK_SPIT, Missile, type MissileLook
 import { looks, looksTick } from '../../style/missile-look.js';
 import { PAL, vfx } from '../../style/vfx.js';
 import { TREK_BIOMES, TREK_CH } from './path.js';
-import { SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
+import { DAY_GHOST, daySeed, dayGhost, scapeFor, tramoSeed } from './plat/daily.js';
+import { scapeSeed, setScape, SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
 import { PORTAL_AT, tramoBiome, tramoDeco, worldEnd, worldStart, WORLDS, type FloorStyle } from './plat/worlds.js';
 import { Runner, TREASURE_KEYS, tramoLen, type PlatEnd } from './plat/runner.js';
 import { PAW_U, RING_R, UPDRAFT_W, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, FOE_WALK, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos } from './plat/types.js';
@@ -411,7 +412,14 @@ export class TrekSystem extends createSystem({}) {
         return self.clock;
       },
       rnd: () => self.rnd(),
-      store: (k) => store(k),
+      // (con la ruta del día, tu fantasma es el de hoy en esa ruta)
+      store: (k) => (k === PLAT_GHOST && self.day ? dayGhost(store(DAY_GHOST), self.day) : store(k)),
+      reseed: (i) => {
+        if (self.day) self.seedRnd(tramoSeed(self.day, i));
+      },
+      get scape() {
+        return scapeSeed();
+      },
     };
     this.runner = new Runner(this.env);
   }
@@ -419,6 +427,9 @@ export class TrekSystem extends createSystem({}) {
   /** El azar de la marcha (el recorrido): el de siempre o, para la partida simulada, uno con semilla (`seedRnd`: la prueba
    * no puede depender de que salga un reto que sepa pasar con el teclado). */
   private rnd: () => number = Math.random;
+  /** La ruta del día (daily.ts): su semilla (0, no) y si el azar de la marcha es el suyo. */
+  private day = 0;
+  private dayRnd = false;
   seedRnd(seed: number | null): void {
     let a = (seed ?? 0) >>> 0;
     this.rnd = seed === null ? Math.random : () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -677,12 +688,20 @@ export class TrekSystem extends createSystem({}) {
     if (head.p.y > 1.1) this.calibRef = head.p.y;
     // (volando sobre el mapa de una ciudad: el recorrido, sin retos; lo pinta MapSystem, src/modes/trek/map/)
     this.runner.mapMode = mapWanted();
+    // el paisaje, otro en cada partida («Entorno distinto en cada partida»); con «Ruta del día», el de hoy y el recorrido de hoy
+    // (en la campaña, el nivel manda: sin ruta del día)
+    this.day = on('trekDaily') && !CAMP.run && !this.runner.mapMode ? daySeed(Date.now()) : 0;
+    if (!this.day && this.dayRnd) this.seedRnd(null);
+    this.dayRnd = !!this.day;
+    setScape(scapeFor(this.day, num('envVary') > 0, Math.random));
+    this.deco.clear();
     this.runner.reset();
     FB.clear(this.clock);
     this.runner.addTramo(0, tramoLen(waveReps(0)));
     this.pendingBiome = -1;
     this.setBiome(0);
     this.applyEvents();
+    if (this.day) HOOKS.say('RUTA DEL DÍA · la misma todo el día', '#ffd166', 3, false);
   }
 
   /** El asistente del vuelo en marcha: la partida no cuenta el descanso ni la cuenta atrás hasta que acabe. */
@@ -799,7 +818,10 @@ export class TrekSystem extends createSystem({}) {
    * la campaña, con sus ajustes), tu fantasma nuevo, guardado. */
   end(score: number): PlatEnd {
     const e = this.runner.end(score);
-    if (e.ghost && !CAMP.run) store(PLAT_GHOST, e.ghost);
+    if (e.ghost && !CAMP.run) {
+      if (this.day) store(DAY_GHOST, { ...e.ghost, day: this.day }); // (la ruta del día: su fantasma, solo de hoy)
+      else store(PLAT_GHOST, e.ghost);
+    }
     this.last = e;
     return e;
   }

@@ -435,6 +435,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **El paisaje de la Travesía, otro cada vez, y la ruta del día** (`plat/daily.ts`): `TrekSystem.begin` elige la semilla del
+  paisaje (`scapeFor`: la del día, una al azar con «Entorno distinto en cada partida» o 0) y la pone con `setScape`
+  (`pieces.ts`: todos los `*DecoPuts` la mezclan con `scaped`; las cuestas, con `PlatEnv.scape`). Con «Ruta del día»
+  (`trekDaily`), `PlatEnv.reseed(i)` pone el azar de la marcha en `tramoSeed(día, i)` antes de montar cada tramo, y el
+  fantasma va en `DAY_GHOST` con su día. *Falta que el usuario lo pruebe en las gafas.*
+
 - **Biombos, orbes y curl con un brazo cada vez** (pedido del usuario tras probarlo en las gafas): los biombos de la cola
   (`screenRun`) llevan `aim`: `StandXCore` se desliza a tu tercio (`thirdOf`) y se fija a `SCREEN.lock` s de llegarte; en fila,
   `follow` con el de delante y no se fija mientras sigas en su tercio (`SCREEN.next`: lo mínimo entre dos de la fila, en

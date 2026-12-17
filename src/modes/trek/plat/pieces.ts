@@ -27,6 +27,17 @@ import { HEAD_TOP } from '../env.js';
 import { BOARD_CLEAR_U } from '../board-spot.js';
 import { CRACK_W, PILLAR_W, PAW_U, SHIP_U, LEDGE_W, BOX_CLEAR, FORK_RAMP, FORK_U, FRUIT_U, GLIDE_LIFT, GOLD_Y, glideArc, glideU, LAND_PAST, SPRING_LIFT, type Piece } from './types.js';
 
+/** El paisaje distinto en cada partida (pedido del usuario: «que ningún escenario sea siempre el mismo»): la semilla del
+ * paisaje (`setScape`: la pone la Travesía al empezar; 0, el de siempre). Cada trozo sigue saliendo igual mientras dure la
+ * partida (se puede volver a calcular), pero con otra semilla, otro reparto. */
+let SCAPE = 0;
+export function setScape(seed: number): void {
+  SCAPE = seed >>> 0;
+}
+export const scapeSeed = (): number => SCAPE;
+/** La semilla del paisaje de un trozo (con `SCAPE` 0, la de siempre). */
+const scaped = (chunk: number, a: number, b: number): number => (Math.imul(chunk | 0, a) ^ b ^ Math.imul(SCAPE, 0x632be5ab)) >>> 0;
+
 export type Kit = 'island' | 'nature' | 'food';
 
 /** Un modelo colocado. ds: a lo largo del sendero (en piecePuts, desde piece.at; en floorPuts y decoPuts, absoluto). */
@@ -239,7 +250,7 @@ export function skyDecoPuts(chunk: number, out: Put[], clear: -1 | 0 | 1 = 0): P
   const me = skyIslands(chunk, clear), near = [...skyIslands(chunk - 1, clear).rocks, ...me.rocks, ...skyIslands(chunk + 1, clear).rocks];
   out.push(...me.rocks);
   // (los árboles, apoyados en la isla: sobre la roca más alta en ese punto —las islas vecinas se solapan—, o ninguno)
-  const P = trekRng((Math.imul(chunk | 0, 0x7feb352d) ^ 0x846ca68b) >>> 0);
+  const P = trekRng(scaped(chunk, 0x7feb352d, 0x846ca68b));
   for (const T of me.wish) {
     const at = restOn(near, P, T.ds, T.u, 1);
     if (at) out.push(put('nature', T.n, at[1], at[2], at[0] - SINK, { ry: T.ry, sx: T.sc, sy: T.sc, sz: T.sc }));
@@ -257,7 +268,7 @@ interface Wish {
 }
 /** Las islas del cielo del trozo `chunk` (la losa y la panza colgando) y los árboles que querrían ir encima. */
 function skyIslands(chunk: number, clear: -1 | 0 | 1): { rocks: Put[]; wish: Wish[] } {
-  const R = trekRng((Math.imul(chunk | 0, 0x9e3779b1) ^ 0x7f4a7c15) >>> 0), s0 = chunk * TREK_CH, rocks: Put[] = [], wish: Wish[] = [];
+  const R = trekRng(scaped(chunk, 0x9e3779b1, 0x7f4a7c15)), s0 = chunk * TREK_CH, rocks: Put[] = [], wish: Wish[] = [];
   const between = (a: number, b: number): number => a + R() * (b - a);
   const n = 1 + Math.floor(R() * 3);
   for (let i = 0; i < n; i++) {
@@ -280,7 +291,7 @@ function skyIslands(chunk: number, clear: -1 | 0 | 1): { rocks: Put[]; wish: Wis
  * más; elegido por el usuario: «la pared de roca de la izquierda llega a ser un poco molesta» → «más lejos»). */
 export const CLIFF_FLY_OFF = 5;
 function cliffWall(chunk: number, off = 0): Put[] {
-  const R = trekRng((Math.imul(chunk | 0, 0x9e3779b1) ^ 0x632be5ab) >>> 0), s0 = chunk * TREK_CH, out: Put[] = [];
+  const R = trekRng(scaped(chunk, 0x9e3779b1, 0x632be5ab)), s0 = chunk * TREK_CH, out: Put[] = [];
   const between = (a: number, b: number): number => a + R() * (b - a);
   for (let s = s0; s < s0 + TREK_CH; ) {
     const L = between(3, 5), e = Math.min(s0 + TREK_CH, s + L), m = (s + e) / 2, h = between(5, 8);
@@ -293,14 +304,14 @@ function cliffWall(chunk: number, off = 0): Put[] {
 /** El paisaje del risco en el trozo `chunk`: la pared de roca a la izquierda, que sube muy por encima de ti, con algún pino
  * agarrado a ella; y a la derecha, en el vacío, riscos lejanos que salen de muy abajo (la sensación de altura). */
 export function cliffDecoPuts(chunk: number, out: Put[], fly = false): Put[] {
-  const R = trekRng((Math.imul(chunk | 0, 0x85ebca6b) ^ 0xc2b2ae35) >>> 0), s0 = chunk * TREK_CH;
+  const R = trekRng(scaped(chunk, 0x85ebca6b, 0xc2b2ae35)), s0 = chunk * TREK_CH;
   const between = (a: number, b: number): number => a + R() * (b - a);
   // la pared (de este trozo y, para apoyar los pinos, la de los vecinos, que se solapa con ella)
   // (volando, la pared, más lejos del camino: `CLIFF_FLY_OFF`)
   const off = fly ? CLIFF_FLY_OFF : 0, walls = cliffWall(chunk, off), near = [...cliffWall(chunk - 1, off), ...walls, ...cliffWall(chunk + 1, off)];
   out.push(...walls);
   // algún pino en un rellano de la pared: apoyado en la roca, nunca en el aire (con su propio azar: la pared es la misma)
-  const P = trekRng((Math.imul(chunk | 0, 0x27d4eb2f) ^ 0x165667b1) >>> 0), pb = (a: number, b: number): number => a + P() * (b - a);
+  const P = trekRng(scaped(chunk, 0x27d4eb2f, 0x165667b1)), pb = (a: number, b: number): number => a + P() * (b - a);
   for (const W of walls) {
     if (P() >= 0.3) continue;
     const sc = pb(0.6, 0.9), n = P() < 0.5 ? 'Pine_4' : 'Pine_2', ry = P() * 6.28, at = restOn(near, P, W.ds, -pb(5, 7) - off, 1.5);
@@ -318,7 +329,7 @@ export function cliffDecoPuts(chunk: number, out: Put[], fly = false): Put[] {
 
 /** Los islotes de la costa del trozo `chunk` y lo que querría ir encima (palmeras, a veces huesos o calaveras); R: su azar (el
  * del trozo, que sigue luego con lo que flota). */
-function coastIslets(chunk: number, clear: -1 | 0 | 1, R = trekRng((Math.imul(chunk | 0, 0x2545f491) ^ 0x6a09e667) >>> 0)): { rocks: Put[]; wish: (Wish & { r?: number })[] } {
+function coastIslets(chunk: number, clear: -1 | 0 | 1, R = trekRng(scaped(chunk, 0x2545f491, 0x6a09e667))): { rocks: Put[]; wish: (Wish & { r?: number })[] } {
   const s0 = chunk * TREK_CH, rocks: Put[] = [], wish: (Wish & { r?: number })[] = [];
   const between = (a: number, b: number): number => a + R() * (b - a);
   const side = (): -1 | 1 => (R() < 0.5 ? -1 : 1);
@@ -354,14 +365,14 @@ export function coastFloorPuts(s0: number, s1: number, holes: ReadonlyArray<read
 /** El paisaje de la costa en el trozo `chunk`: islotes de roca con palmeras (alguno con huesos de ballena o calaveras),
  * barriles y botellas flotando junto al muelle, postes de un muelle viejo y, de vez en cuando, un barco pirata a lo lejos. */
 export function coastDecoPuts(chunk: number, out: Put[], clear: -1 | 0 | 1 = 0): Put[] {
-  const R = trekRng((Math.imul(chunk | 0, 0x2545f491) ^ 0x6a09e667) >>> 0), s0 = chunk * TREK_CH;
+  const R = trekRng(scaped(chunk, 0x2545f491, 0x6a09e667)), s0 = chunk * TREK_CH;
   const between = (a: number, b: number): number => a + R() * (b - a);
   const side = (): -1 | 1 => (R() < 0.5 ? -1 : 1);
   // los islotes, y lo que va encima (palmeras, huesos): apoyado en el islote —en su borde redondeado se quedaban en el aire—,
   // sobre la roca más alta en ese punto (contando los islotes de los trozos vecinos), o nada
   const me = coastIslets(chunk, clear, R), near = [...coastIslets(chunk - 1, clear).rocks, ...me.rocks, ...coastIslets(chunk + 1, clear).rocks];
   out.push(...me.rocks);
-  const P = trekRng((Math.imul(chunk | 0, 0x58f38ded) ^ 0x0d35a2d9) >>> 0);
+  const P = trekRng(scaped(chunk, 0x58f38ded, 0x0d35a2d9));
   for (const T of me.wish) {
     const at = restOn(near, P, T.ds, T.u, T.r ?? 0.6);
     if (!at) continue;
@@ -793,7 +804,7 @@ const PLANTS: ReadonlyArray<readonly [string, number, number, number]> = [
  * `DECO_BIOMES`; 0, el bosque): siempre el mismo para el mismo trozo y bioma. */
 export function decoPuts(chunk: number, out: Put[], biome = 0, clear: -1 | 0 | 1 = 0): Put[] {
   const B = DECO_BIOMES[((biome % DECO_N) + DECO_N) % DECO_N], cnt = (base: number, k: number): number => Math.max(k < 1 ? 1 : 0, Math.round(base * k));
-  const R = trekRng((Math.imul(chunk | 0, 0x9e3779b1) ^ 0x5bd1e995) >>> 0), s0 = chunk * TREK_CH;
+  const R = trekRng(scaped(chunk, 0x9e3779b1, 0x5bd1e995)), s0 = chunk * TREK_CH;
   const between = (a: number, b: number): number => a + R() * (b - a);
   const pick = <T>(l: readonly T[]): T => l[Math.min(l.length - 1, Math.floor(R() * l.length))];
   /** `n` cosas repartidas a lo largo del trozo (cada una en su franja, para que no se amontonen), a un lado u otro. */
