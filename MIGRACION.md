@@ -435,6 +435,12 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **Cada subida, otra montaña** (Barras con la cuerda, `rope.ts`): `RopeCourse` saca la forma de la montaña de un segundo azar
+  de la semilla (`V`, para no cambiar los sorteos de antes): las ondas del relieve (`bump`), el río (`rB`, `rA`, `rK`), el lago
+  (sitio, tamaño y lo apartado) y de cero a dos arroyos del bosque al río, cada uno con su manantial (`w` 1,3). `BarsSystem`
+  pasa una semilla al azar con «Entorno distinto en cada partida» y 1 sin él. `tests/unit/bars-rope.test.ts` prueba el cable y
+  la montaña con 8 semillas (y que cada arroyo nace y acaba en algo). *Falta que el usuario lo vea en las gafas.*
+
 - **Retos que se adaptan a ti** (`src/core/adapt.ts`, ajuste `adaptMoves`): `MoveLog` apunta cuándo te apartaste, bajaste hondo
   y saltaste (con un reloj que solo corre jugando) y `need()` da lo más atrasado. En Arcos, `ArcsSystem.fit` cambia un
   `single` corriente de la cola al salir (inclinado, `drop` alto o `jump`) y `paceK` multiplica `spawnInterval` en

@@ -148,10 +148,22 @@ export class RopeCourse {
   private readonly rHead: number;
   private readonly rEnd: number;
   private readonly rY: Float32Array;
+  /** La forma de esta montaña (otra en cada subida, con `seed`): el relieve (lo hondo de sus ondas, sus frecuencias y fases) y
+   * el río (lo apartado de la cuerda, lo que serpentea y cada cuánto). */
+  private readonly bump: number[];
+  private readonly rB: number;
+  private readonly rA: number;
+  private readonly rK: number;
 
   /** lens: el largo de cada tramo (m); seed: el azar de la ronda (la cuesta, el río y el paisaje). */
   constructor(lens: number[], readonly seed = 1) {
     const R = trekRng((seed * 2654435761) >>> 0), between = (a: number, b: number): number => a + R() * (b - a);
+    // la forma de la montaña, otra en cada subida (con su propio azar: lo demás sale con el de siempre)
+    const V = trekRng((Math.imul(seed | 0, 0x5bd1e995) ^ 0x1b873593) >>> 0), vb = (a: number, b: number): number => a + V() * (b - a);
+    this.bump = [vb(0.45, 0.85), vb(0.17, 0.26), vb(0.1, 0.16), vb(0.055, 0.085), vb(0.04, 0.06), vb(0, TAU), vb(0, TAU)];
+    this.rB = vb(15, 19);
+    this.rA = vb(4, 6);
+    this.rK = vb(0.04, 0.065);
     let acc = 0;
     for (const L of lens) this.ends.push((acc += Math.max(8, L)));
     this.top = acc;
@@ -203,7 +215,8 @@ export class RopeCourse {
     // el valle, serpenteando por un lado) hasta el lago del valle
     this.side = R() < 0.5 ? -1 : 1;
     this.ph = between(0, TAU);
-    const hL = this.h(M * 0.1), uL = this.side * 34, RL = 16;
+    // (el lago: más arriba o más abajo del valle, más o menos grande y apartado; nunca bajo la cuerda)
+    const hL = this.h(M * vb(0.08, 0.13)), RL = vb(13, 18), uL = this.side * (RL + vb(16, 21));
     // (sin garganta en la ronda —una ronda corta—, el lago lo alimenta un arroyo que nace en el bosque)
     const gorge = this.hHead + 10 < hT;
     this.rHead = gorge ? this.hHead - 3.4 : hL;
@@ -253,6 +266,16 @@ export class RopeCourse {
       this.addStream({ pts: this.creek(sp.h, sp.u, h, sd * (GORGE.u1 - 0.5), 1.6), w: 1.6 });
       // (y al pie, el agua corre por el fondo hasta el río)
       this.addStream({ pts: this.creek(h, sd * (GORGE.u0 - 0.8), h - 1.5, at.u + sd * 2, 1.4), w: 1.4 });
+    }
+    // en el bosque, de cero a dos arroyos que bajan al río por su lado de fuera, cada uno de su manantial (todo nace de algo)
+    for (let k = 0, n = Math.floor(V() * 3); k < n; k++) {
+      // (entre la salida del lago y el principio de la garganta: ahí el río corre por el bosque)
+      const hj = vb(hL + RL + 6, Math.max(hL + RL + 6, this.h(M * 0.36))), sj = this.sAt(hj), at = this.riverAt(hj);
+      if (!at || Math.hypot(hj - hL, at.u - uL) < RL + 2) continue;
+      const sd = Math.sign(at.u) || this.side, sp = { h: this.h(Math.min(M * 0.42, sj + M * vb(0.07, 0.12))), u: at.u + sd * vb(14, 22) };
+      if (this.springs.some((q) => Math.hypot(q.h - sp.h, q.u - sp.u) < 12)) continue;
+      this.springs.push(sp);
+      this.addStream({ pts: this.creekDown(sp.h, sp.u, hj, at.u + sd * 1.5, 1.3), w: 1.3 });
     }
   }
 
@@ -327,13 +350,14 @@ export class RopeCourse {
       const wall = this.y(this.sAt(h)) + GORGE.over - b;
       side += wg * (wall * smooth(GORGE.u0, GORGE.u1, au) - Math.max(0, au - 45) * 0.2);
     }
-    return b + side - 0.6 * (1 + Math.sin(h * 0.21 + u * 0.13) * Math.sin(u * 0.07 - h * 0.05));
+    const B = this.bump;
+    return b + side - B[0] * (1 + Math.sin(h * B[1] + u * B[2] + B[5]) * Math.sin(u * B[3] - h * B[4] + B[6]));
   }
   // por dónde va el río en h: por la garganta, por el centro (serpenteando un poco); por el bosque y el valle, por un lado, y
   // al final, hacia el lago
   private riverU(h: number, hL: number, uL: number, RL: number): number {
     const f = this.fracAt(h), wg = smooth(0.42, 0.54, f);
-    const side = this.side * (16 + 6 * Math.sin(h * 0.05 + this.ph)), mid = 2.5 * Math.sin(h * 0.11 + this.ph);
+    const side = this.side * (this.rB + this.rA * Math.sin(h * this.rK + this.ph)), mid = 2.5 * Math.sin(h * 0.11 + this.ph);
     const u = side + (mid - side) * wg;
     return u + (uL - u) * smooth(hL + RL + 30, hL + RL * 0.4, h);
   }
