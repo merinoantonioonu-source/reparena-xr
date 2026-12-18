@@ -560,6 +560,14 @@ No las cambies sin preguntarle.
   pierde a unos 5 m (antes parecían pegadas encima). **La hierba**, como la de la Travesía: menos chillona y con manchas
   grandes más verdes y más secas que no se repiten; y **sombras de contacto** bajo cada árbol, arbusto, palmera y roca de
   alrededor (las de verdad solo llegan a lo de cerca: lo demás parecía flotar). La forma de las compuertas no cambia.
+- **Cada escenario, sus compuertas** (pedido del usuario: «prepara modelos de compuertas para cada escenario» y luego
+  «implementa sin presentarme modelos previos»): la misma forma y el mismo funcionamiento (las hojas se deslizan, la boca es
+  oscura, la baliza gira y avisa, sólidas igual), vestidas con lo del sitio: **la fortaleza**, las industriales de siempre;
+  **el bosque, la aldea y las islas del cielo**, de madera (pilares y hojas de tablas, dintel de viga, herrajes de hierro) con
+  bloques de piedra con musgo, y la baliza, un farol de luz cálida; **la isla pirata**, de madera blanqueada por el sol, con
+  hierro oxidado, bloques de arenisca y barriles y un cubo; **el risco**, de piedra labrada con hojas de hierro; **el
+  cementerio**, de piedra vieja con verjas de hierro negro, velas sobre los bloques, una calabaza y luz verdosa. Los adornos,
+  de los kits del sitio (helechos, hierba y setas en la hierba), sobre los bloques y a su pie, nunca en la boca.
 - **El cementerio** (elegido por el usuario: «Sí, KayKit», la propuesta de los paquetes gratuitos; en Combate y Toques, en
   «Entorno (en VR)» y en el viaje por portales): de noche siempre (estrellas, niebla azulada y el cómic algo más oscuro), con
   una verja de hierro en corro abierta hacia las compuertas y su arco detrás, tumbas y lápidas a los lados y detrás, la cripta,

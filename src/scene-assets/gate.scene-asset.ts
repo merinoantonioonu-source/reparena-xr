@@ -28,14 +28,19 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   UnsignedByteType,
+  Vector4,
 } from '@iwsdk/core';
 import { BufferAttribute, BufferGeometry } from '@iwsdk/core';
 import type { Material, Object3D } from '@iwsdk/core';
 import { bevelBox } from './lib/hardsurface.js';
-import { GATE_GROUND, groundAt } from '../env/gate-look.js';
+import { GATE_GROUND, GATE_PARTS, groundAt, type GateLook } from '../env/gate-look.js';
 
-/** Lo que cambia con el sitio (src/env/gate-look.ts; lo pone EnvSystem): el barro de la base (color lineal) y su desgaste. */
+/** Lo que cambia con el sitio (src/env/gate-look.ts; lo pone `setGateLook`): el barro de la base (color lineal), su desgaste,
+ * el material de cada parte (color lineal y cómo se dibuja; 0: tal cual) y la luz de la baliza. Solo uniformes: cambiar de
+ * sitio (también al cruzar un portal) no recompila nada. */
 export const GATE_WEAR = { dirt: { value: new Color(0x8a6a48) }, wear: { value: 0.8 } };
+export const GATE_SKIN = GATE_PARTS.map(() => new Vector4(1, 1, 1, 0));
+export const GATE_LIGHT = new Color(0xff3a18);
 
 // el desgaste (pedido del usuario: más realismo; antes, todas limpias y de un solo color): manchas grandes que rompen los
 // planos lisos, churretes de óxido y suciedad que bajan desde arriba y, desde el suelo, el barro del sitio salpicado e
@@ -43,20 +48,48 @@ export const GATE_WEAR = { dirt: { value: new Color(0x8a6a48) }, wear: { value: 
 const WEAR_GLSL = /* glsl */ `
 uniform vec3 uGateDirt;
 uniform float uGateWear, uGateK;
-varying vec3 vGw;
+uniform vec4 uGateSkin;
+varying vec3 vGw, vGl, vGn;
 float gwHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gwNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gwHash(i), gwHash(i + vec2(1.0, 0.0)), f.x), mix(gwHash(i + vec2(0.0, 1.0)), gwHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+// el material del sitio, dibujado sobre la pieza (en su marco: las tablas se van con la hoja al abrirse), en el plano de la
+// cara que se mira: tablas de pie o tumbadas, con su veta y sus juntas; sillares de piedra; hierro; hierro con barrotes
+vec3 gateSkin(vec4 S, vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  vec2 uv = a.z >= a.x && a.z >= a.y ? p.xy : a.x >= a.y ? p.zy : p.xz;
+  float pat = S.a, k = 1.0;
+  if (pat < 2.5) {
+    vec2 q = pat < 1.5 ? uv : uv.yx;
+    float i = floor(q.x / 0.22), e = fract(q.x / 0.22);
+    float seam = smoothstep(0.0, 0.07, e) * smoothstep(1.0, 0.93, e);
+    float grain = 0.93 + 0.07 * sin(q.y * 9.0 + sin(q.y * 1.3 + i * 4.0) * 3.0 + i * 11.0) + 0.12 * (gwNoise(vec2(i * 3.1, q.y * 2.0)) - 0.5);
+    k = (0.8 + 0.32 * gwHash(vec2(i, 7.0))) * grain * mix(0.42, 1.0, seam);
+  } else if (pat < 3.5) {
+    float row = floor(uv.y / 0.36), off = mod(row, 2.0) * 0.3, col = floor((uv.x + off) / 0.6);
+    vec2 f = vec2(fract((uv.x + off) / 0.6), fract(uv.y / 0.36));
+    float joint = smoothstep(0.0, 0.05, f.x) * smoothstep(1.0, 0.95, f.x) * smoothstep(0.0, 0.09, f.y) * smoothstep(1.0, 0.91, f.y);
+    k = (0.78 + 0.34 * gwHash(vec2(col, row))) * (0.9 + 0.18 * gwNoise(uv * 6.0)) * mix(0.5, 1.0, joint);
+  } else if (pat < 4.5) {
+    k = 0.86 + 0.24 * gwNoise(uv * 3.0);
+  } else {
+    float bar = 1.0 - smoothstep(0.2, 0.3, abs(fract(uv.x / 0.17) - 0.5)), cross = 1.0 - smoothstep(0.04, 0.07, abs(fract(uv.y / 1.1 + 0.5) - 0.5));
+    k = (0.85 + 0.2 * gwNoise(uv * 3.0)) * mix(0.3, 1.25, max(bar, cross));
+  }
+  return S.rgb * k;
+}
 `;
-function wear(m: MeshStandardMaterial, k: number): MeshStandardMaterial {
-  const U = { uGateDirt: GATE_WEAR.dirt, uGateWear: GATE_WEAR.wear, uGateK: { value: k } };
+function wear(m: MeshStandardMaterial, k: number, part: number): MeshStandardMaterial {
+  const U = { uGateDirt: GATE_WEAR.dirt, uGateWear: GATE_WEAR.wear, uGateK: { value: k }, uGateSkin: { value: GATE_SKIN[part] } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec3 vGw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.vertexShader = 'varying vec3 vGw, vGl, vGn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vGl = position;\n  vGn = objectNormal;');
     sh.fragmentShader = WEAR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  // (el material del sitio: en la fortaleza, ninguno —las de siempre—)
+  if (uGateSkin.a > 0.5) diffuseColor.rgb = gateSkin(uGateSkin, vGl, vGn);
   {
     float gk = uGateWear * uGateK, h = vGw.x * 0.83 + vGw.z * 0.57, y = vGw.y;
     // (manchas grandes: el color, nunca del todo liso)
@@ -140,16 +173,17 @@ function spotTexture(): DataTexture {
 
 // colores de cómic: claros y vivos, sin texturas de relieve (el sombreado de cómic usa el color)
 // (todos con su desgaste)
-const std = (color: number, k = 1): MeshStandardMaterial => wear(new MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 }), k);
+// (cada material, la parte que es —GATE_PARTS: 0 pilar, 1 hoja, 2 bloque, 3 herraje, 4 tubo, 5 dintel— para vestirla con lo del sitio)
+const std = (color: number, part: number, k = 1): MeshStandardMaterial => wear(new MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 }), k, part);
 const MAT = {
-  steel: std(0x5f6f8f),
-  gun: std(0x4a556b),
-  chrome: std(0xdfe7f0, 0.5),
-  concrete: std(0xcdc5b6, 1.2),
-  door: std(0x8d9bb5),
-  doorBand: std(0x3b4458),
-  hazardH: wear(new MeshStandardMaterial({ map: hazardTexture(8, 1), roughness: 0.7, metalness: 0 }), 0.7),
-  hazardV: wear(new MeshStandardMaterial({ map: hazardTexture(1, 5), roughness: 0.7, metalness: 0 }), 0.6),
+  steel: std(0x5f6f8f, 0),
+  gun: std(0x4a556b, 3),
+  chrome: std(0xdfe7f0, 4, 0.5),
+  concrete: std(0xcdc5b6, 2, 1.2),
+  door: std(0x8d9bb5, 1),
+  doorBand: std(0x3b4458, 3),
+  hazardH: wear(new MeshStandardMaterial({ map: hazardTexture(8, 1), roughness: 0.7, metalness: 0 }), 0.7, 5),
+  hazardV: wear(new MeshStandardMaterial({ map: hazardTexture(1, 5), roughness: 0.7, metalness: 0 }), 0.6, 3),
   // la tierra pisada delante de la boca y la sombra de la base (su color, el del sitio: lo pone EnvSystem)
   ground: new MeshStandardMaterial({ color: 0x6e4f33, alphaMap: groundTexture(), transparent: true, opacity: 0.55, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
   glow: new MeshBasicMaterial({ color: 0xff3a24, toneMapped: false }),
@@ -261,8 +295,21 @@ function gateGround(): Mesh {
   return m;
 }
 
-/** El material de la tierra pisada (su color y lo que se nota, los del sitio). */
-export const GATE_GROUND_MAT = MAT.ground;
+/** Viste las compuertas con lo del sitio (src/env/gate-look.ts): el barro, el desgaste, el material de cada parte, la tierra
+ * pisada y la luz (las tiras de los pilares, aquí; la baliza y sus manchas, GateSystem con `GATE_LIGHT`). */
+export function setGateLook(L: GateLook): void {
+  GATE_WEAR.dirt.value.setHex(L.dirt);
+  GATE_WEAR.wear.value = L.wear;
+  const c = new Color();
+  L.skin.forEach(([hex, pat], i) => {
+    c.setHex(hex);
+    GATE_SKIN[i]?.set(c.r, c.g, c.b, pat);
+  });
+  MAT.ground.color.setHex(L.ground);
+  MAT.ground.opacity = L.groundA;
+  GATE_LIGHT.setHex(L.light);
+  MAT.glow.color.setHex(L.light);
+}
 
 /** Lo lejos de la compuerta que barre el suelo la luz de la baliza (m). */
 export const SPOT_D = 3.2;

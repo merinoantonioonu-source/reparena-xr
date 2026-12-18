@@ -1,6 +1,6 @@
 /** Las compuertas de cada sitio: su barro, su desgaste y la tierra pisada delante de la boca. */
 import { describe, expect, it } from 'vitest';
-import { GATE_GROUND, GATE_LOOKS, gateLook, groundAt } from '../../src/env/gate-look.js';
+import { GATE_DECO, GATE_GROUND, GATE_LOOKS, GATE_PARTS, GATE_PAT, gateDecoPuts, gateLook, groundAt } from '../../src/env/gate-look.js';
 
 describe('las compuertas de cada sitio', () => {
   it('cada entorno de Combate tiene las suyas; uno desconocido, las de la fortaleza', () => {
@@ -45,5 +45,47 @@ describe('la tierra pisada', () => {
         expect(v).toBeLessThanOrEqual(1);
         expect(groundAt(x, z)).toBe(v);
       }
+  });
+});
+
+describe('cada sitio, sus compuertas', () => {
+  it('cada sitio viste todas las partes y tiene su luz; la fortaleza, las industriales de siempre (tal cual)', () => {
+    for (const L of Object.values(GATE_LOOKS)) {
+      expect(L.skin.length).toBe(GATE_PARTS.length);
+      expect(L.light).toBeGreaterThan(0);
+    }
+    expect(GATE_LOOKS.arena.skin.every(([, p]) => p === GATE_PAT.tal)).toBe(true);
+    for (const k of ['nature', 'village', 'sky', 'island', 'cliff', 'cemetery'] as const) expect(GATE_LOOKS[k].skin.every(([, p]) => p !== GATE_PAT.tal)).toBe(true);
+    // (de madera en la hierba; de piedra y hierro en el risco; barrotes en el cementerio; la luz del cementerio, verdosa)
+    expect(GATE_LOOKS.nature.skin[1][1]).toBe(GATE_PAT.tablas);
+    expect(GATE_LOOKS.cliff.skin[0][1]).toBe(GATE_PAT.piedra);
+    expect(GATE_LOOKS.cemetery.skin[1][1]).toBe(GATE_PAT.barrotes);
+    const g = GATE_LOOKS.cemetery.light;
+    expect((g >> 8) & 255).toBeGreaterThan((g >> 16) & 255);
+  });
+  it('los adornos, junto a los bloques y nunca en la boca ni en el camino de los que salen', () => {
+    for (const list of Object.values(GATE_DECO))
+      for (const d of list) {
+        expect(Math.abs(d.x)).toBeGreaterThanOrEqual(1.8);
+        expect(Math.abs(d.x)).toBeLessThanOrEqual(2.8);
+        expect(d.z).toBeLessThanOrEqual(1.2);
+      }
+    expect(GATE_DECO.arena).toEqual([]);
+  });
+  it('en el mundo: delante de cada compuerta, de cara a ti; sin los modelos que el kit no trae', () => {
+    const gates = [{ x: 0, z: -11 }, { x: -6, z: -9 }, { x: 6, z: -9 }];
+    const puts = gateDecoPuts('island', gates);
+    expect(puts.length).toBe(GATE_DECO.island.length * 3);
+    // (la compuerta del centro mira a +z: lo de x < 0 queda a tu izquierda y lo de z > 0, más cerca de ti)
+    const p = puts[0], d = GATE_DECO.island[0];
+    expect(p.x).toBeCloseTo(d.x);
+    expect(p.z).toBeCloseTo(-11 + d.z);
+    // (y cada adorno queda a la misma distancia de su compuerta, gire como gire)
+    for (let i = 0; i < puts.length; i++) {
+      const g = gates[Math.floor(i / GATE_DECO.island.length)], dd = GATE_DECO.island[i % GATE_DECO.island.length];
+      expect(Math.hypot(puts[i].x - g.x, puts[i].z - g.z)).toBeCloseTo(Math.hypot(dd.x, dd.z));
+    }
+    expect(gateDecoPuts('island', gates, (n) => n !== 'Barrel').every((q) => q.n !== 'Barrel')).toBe(true);
+    expect(gateDecoPuts('arena', gates)).toEqual([]);
   });
 });

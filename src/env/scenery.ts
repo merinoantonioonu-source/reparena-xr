@@ -12,6 +12,7 @@ import type { Material, Texture } from '@iwsdk/core';
 import { cemeteryLayout, CLIFF_EDGE, cliffLayout, hillH, ISL_SHORE, islandLayout, natureLayout, rng, SKY_EDGE, skyLayout, villageLayout, type Gate, type Models, type Put } from './placement.js';
 import { CloudSea } from '../modes/trek/cloud-sea.js';
 import { blobR, blobTexture, groundLook } from '../modes/trek/ground-look.js';
+import { gateDecoPuts } from './gate-look.js';
 
 // (lo que mide la sombra de contacto de cada modelo: los de la Travesía y, además, las palmeras de la isla)
 const shadeR = (n: string): number => blobR(n) || (n.startsWith('PalmTree') ? 1.5 : 0);
@@ -340,7 +341,8 @@ export class Scenery {
     // (con la semilla de la partida, otro reparto cada vez; 0, el de siempre)
     const M = this.models(kind, P), L = kind === 'nature' ? natureLayout(D, op, gates, M, seed) : kind === 'island' ? islandLayout(D, gates, M, seed) : kind === 'cliff' ? cliffLayout(D, gates, M, seed) : kind === 'sky' ? skyLayout(D, gates, M, seed) : kind === 'cemetery' ? cemeteryLayout(D, gates, M, seed) : villageLayout(D, gates, M, seed);
     const plants = new Group();
-    this.place(P, L.puts, plants, kind);
+    // (junto a cada compuerta, adornos del kit del sitio: src/env/gate-look.ts)
+    this.place(P, [...L.puts, ...gateDecoPuts(kind, gates, M.has)], plants, kind);
     const [ground, sea] = this.makeGround(kind, seed);
     plants.visible = ground.visible = false;
     if (sea) sea.visible = false;
