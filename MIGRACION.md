@@ -435,6 +435,14 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **Combate, más real** (`src/env/gate-look.ts`, puro): el desgaste de las compuertas va en el sombreador de sus materiales
+  (`wear` en `gate.scene-asset.ts`, puesto al crearlos, antes del cómic, que lo envuelve; en el mundo: `vGw`) con dos
+  uniformes compartidos, `GATE_WEAR.dirt` y `.wear`, que `EnvSystem.gateLook` cambia con el sitio que toca (también al cruzar
+  un portal). La tierra pisada es una malla más por compuerta (`gate-ground`, `alphaMap` hecho con `groundAt`: el límite de
+  mallas de `scene-assets.test.ts` sube a 19). La hierba de `Scenery` usa `groundLook(mat, false)` (sin el fundido de la
+  Travesía, con la neblina de la escena) y `Scenery.place` añade las sombras de contacto (`blobR`, más las palmeras). *Falta
+  verlo en las gafas.*
+
 - **El parapente, más real** (combate en el cielo, `sky-scene.ts`, con lo puro en `sky-shade.ts`): las sombras de las islas
   van en el sombreador del mar de nubes (`SEA_FN`, que comparten el disco y el cielo por debajo del horizonte), con un
   `uniform vec4 uIsl[ISLE_SHADE.n]` (x, −z, radio y altura sobre el mar) que rellena `placeIsles` con `isleShades`; si hay

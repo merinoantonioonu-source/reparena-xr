@@ -5,12 +5,16 @@
  * `placement.ts` (de RepArena); aquí se carga, se pinta y se quita. La fortaleza de siempre es la escena de IWSDK.
  */
 import {
-  AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping,
+  AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Object3D, Quaternion, RepeatWrapping,
   RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3,
 } from '@iwsdk/core';
 import type { Material, Texture } from '@iwsdk/core';
 import { cemeteryLayout, CLIFF_EDGE, cliffLayout, hillH, ISL_SHORE, islandLayout, natureLayout, rng, SKY_EDGE, skyLayout, villageLayout, type Gate, type Models, type Put } from './placement.js';
 import { CloudSea } from '../modes/trek/cloud-sea.js';
+import { blobR, blobTexture, groundLook } from '../modes/trek/ground-look.js';
+
+// (lo que mide la sombra de contacto de cada modelo: los de la Travesía y, además, las palmeras de la isla)
+const shadeR = (n: string): number => blobR(n) || (n.startsWith('PalmTree') ? 1.5 : 0);
 import type { SkyLook } from './sky-plan.js';
 
 /** Los entornos de día: el bosque y la isla pirata (los de RepArena) y los mundos de la Travesía (RepArena XR). */
@@ -231,6 +235,7 @@ export class Scenery {
   private readonly clouds = new CloudSea();
   private readonly sky = daySky();
   private readonly sea = seaMaterial();
+  private readonly blobTex = blobTexture();
   private skyMesh: Mesh;
   /** Los montados (por su clave: sitio, compuertas, foto y semilla) y el que se ve. */
   private readonly built = new Map<string, Built>();
@@ -335,7 +340,7 @@ export class Scenery {
     // (con la semilla de la partida, otro reparto cada vez; 0, el de siempre)
     const M = this.models(kind, P), L = kind === 'nature' ? natureLayout(D, op, gates, M, seed) : kind === 'island' ? islandLayout(D, gates, M, seed) : kind === 'cliff' ? cliffLayout(D, gates, M, seed) : kind === 'sky' ? skyLayout(D, gates, M, seed) : kind === 'cemetery' ? cemeteryLayout(D, gates, M, seed) : villageLayout(D, gates, M, seed);
     const plants = new Group();
-    this.place(P, L.puts, plants);
+    this.place(P, L.puts, plants, kind);
     const [ground, sea] = this.makeGround(kind, seed);
     plants.visible = ground.visible = false;
     if (sea) sea.visible = false;
@@ -423,7 +428,7 @@ export class Scenery {
     }
   }
 
-  private place(P: Record<string, Part[]>, puts: Put[], plants: Group): void {
+  private place(P: Record<string, Part[]>, puts: Put[], plants: Group, kind: SceneKind): void {
     const by = new Map<string, Matrix4[]>(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
     for (const u of puts) {
       const m = new Matrix4().compose(p.set(u.x, u.y, u.z), q.setFromAxisAngle(UP, u.ry), s.setScalar(u.s));
@@ -441,6 +446,23 @@ export class Scenery {
         im.receiveShadow = true;
         plants.add(im);
       }
+    // las sombras de contacto (como en la Travesía): una suave bajo cada árbol, arbusto y roca, que las sombras de verdad solo
+    // llegan a lo de cerca y, sin ellas, lo de alrededor parecía flotar sobre la hierba
+    const sh = puts.filter((u) => shadeR(u.n) > 0);
+    if (sh.length) {
+      const bg = new PlaneGeometry(1, 1);
+      bg.rotateX(-Math.PI / 2);
+      const im = new InstancedMesh(bg, new MeshBasicMaterial({ color: kind === 'island' ? 0x2e2008 : kind === 'cemetery' ? 0x050604 : 0x0a1004, map: this.blobTex, transparent: true, opacity: kind === 'cemetery' ? 0.6 : 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), sh.length);
+      sh.forEach((u, i) => {
+        const w = 2 * shadeR(u.n) * u.s;
+        im.setMatrixAt(i, new Matrix4().compose(p.set(u.x, u.y + 0.03, u.z), q.identity(), s.set(w, 1, w)));
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
+      im.renderOrder = -1;
+      im.userData.noInk = true;
+      plants.add(im);
+    }
   }
 
   /** El suelo de cada sitio (hierba, arena o roca; en el risco y la isla del cielo, hasta el borde, y más allá el vacío) y, en
@@ -456,7 +478,10 @@ export class Scenery {
       for (let i = 0; i < a.count; i++) a.setZ(i, hillH(a.getX(i), -a.getY(i), seed));
       geo.computeVertexNormals();
     }
-    const ground = new Mesh(geo, new MeshStandardMaterial({ map: groundTexture(tex), roughness: 1, metalness: 0 }));
+    const gm = new MeshStandardMaterial({ map: groundTexture(tex), roughness: 1, metalness: 0 });
+    // (la hierba, como la de la Travesía: menos chillona y con manchas grandes más verdes y más secas, que no se repiten)
+    if (tex === 'nature') groundLook(gm, false);
+    const ground = new Mesh(geo, gm);
     if (kind === 'cliff' || kind === 'sky') (ground.material as MeshStandardMaterial).map!.repeat.set((2 * rad) / 3.5, (2 * rad) / 3.5); // (cada baldosa, unos 3,5 m)
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.005;

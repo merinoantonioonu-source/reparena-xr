@@ -8,6 +8,8 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, createSystem,
 import type { DirectionalLight, Entity, HemisphereLight, Object3D } from '@iwsdk/core';
 import { SND } from '../audio/sound.js';
 import { GateSystem } from '../combat/gates.js';
+import { GATE_GROUND_MAT, GATE_WEAR } from '../scene-assets/gate.scene-asset.js';
+import { gateLook } from './gate-look.js';
 import { ROPE_FOG, ROPE_HAZE } from '../modes/bars/rope.js';
 import { BarsSystem } from '../modes/bars/bars-system.js';
 import { num, str, on } from '../core/values.js';
@@ -254,6 +256,17 @@ export class EnvSystem extends createSystem({}) {
       }
     }
   }
+  // las compuertas, con el barro, el desgaste y la tierra pisada del sitio (src/env/gate-look.ts)
+  private lookOf = '';
+  private gateLook(place: string): void {
+    if (place === this.lookOf) return;
+    this.lookOf = place;
+    const L = gateLook(place);
+    GATE_WEAR.dirt.value.setHex(L.dirt);
+    GATE_WEAR.wear.value = L.wear;
+    GATE_GROUND_MAT.color.setHex(L.ground);
+    GATE_GROUND_MAT.opacity = L.groundA;
+  }
   private routeKey = '';
   private readonly preped = new Set<string>();
 
@@ -279,6 +292,7 @@ export class EnvSystem extends createSystem({}) {
     this.wasPlaying = playing;
     // (de noche en el bosque de Barras, en el cañón de la cuerda del remo invertido o volando sobre el mapa, el entorno de serie se aparta)
     const bs = this.world.getSystem(BarsSystem), night = bs?.nightForest ?? false, rope = bs?.ropeShown ?? false, want = night || rope || MAPVIEW.on || RIVERVIEW.on ? 'arena' : this.sceneryWanted(), D = num('depth') > 0 ? num('depth') : 11;
+    this.gateLook(want);
     if (want === 'arena') this.scenery.hide();
     else if (!this.scenery.show(want, D, !!this.panoWanted(), this.gateList(), this.seed)) this.scenery.hide();
     this.stepTravel(D);

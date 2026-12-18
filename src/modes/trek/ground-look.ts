@@ -4,7 +4,7 @@
  * - **El horizonte de cada foto** (`PANO_HAZE`): el color medio de la foto de fondo justo bajo su horizonte (medido en
  *   `public/fondos/*.jpg`). El césped se funde con él a lo lejos (antes acababa en una raya clara contra la foto) y la neblina
  *   del tramo tira hacia él (antes, azul claro: los árboles lejanos se veían blanquecinos contra un bosque oscuro).
- * - **El césped, sin repetirse** (`groundLook`): encima del dibujo de siempre (que se repite cada 4 m), manchas grandes de
+ * - **El césped, sin repetirse** (`groundLook`; también la hierba de los entornos de Combate, sin el fundido): encima del dibujo de siempre (que se repite cada 4 m), manchas grandes de
  *   hierba más verde y más seca que corren y giran con el mundo, y lo lejano, más apagado (la perspectiva del aire).
  * - **Las sombras de contacto** (`blobTexture`): una sombra suave bajo cada árbol, arbusto y roca del paisaje, que no tienen
  *   sombra propia (las sombras de verdad, para todo el paisaje, pedían demasiado a las gafas).
@@ -32,9 +32,10 @@ float gNoise(vec2 p) {
  * de pantalla, como la foto). Sin la neblina de la escena (la sustituye esto: si no, acababa en su color). Devuelve el color del
  * horizonte para cambiarlo al cambiar de tramo.
  */
-export function groundLook(mat: MeshStandardMaterial): Vector3 {
+export function groundLook(mat: MeshStandardMaterial, fade = true): Vector3 {
   const haze = new Vector3(0.45, 0.49, 0.25), U = { uHaze: { value: haze }, uMacro: { value: 1 } };
-  mat.fog = false;
+  // (sin fundido —la hierba de los entornos de Combate—: lo lejano, con la neblina de la escena, como lo demás)
+  if (fade) mat.fog = false;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec2 vGq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGq = position.xz;');
@@ -56,11 +57,11 @@ export function groundLook(mat: MeshStandardMaterial): Vector3 {
     float gl = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
     gl_FragColor.rgb = mix(vec3(gl), gl_FragColor.rgb, ${GRASS_SAT.toFixed(2)}) * vec3(1.06, 1.0, 0.9);
     // (a lo lejos, más apagado y, al final, del color del horizonte de la foto: sin raya entre el césped y el fondo)
-    float gk = smoothstep(${GROUND_FADE[0].toFixed(1)}, ${GROUND_FADE[1].toFixed(1)}, length(vGq));
+    float gk = ${fade ? '1.0' : '0.0'} * smoothstep(${GROUND_FADE[0].toFixed(1)}, ${GROUND_FADE[1].toFixed(1)}, length(vGq));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, gk * (0.55 + 0.45 * gk));
   }`);
   };
-  mat.customProgramCacheKey = () => 'trek-ground';
+  mat.customProgramCacheKey = () => (fade ? 'trek-ground' : 'scene-grass');
   return haze;
 }
 

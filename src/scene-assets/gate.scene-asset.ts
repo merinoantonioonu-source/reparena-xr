@@ -1,6 +1,7 @@
 /**
  * La compuerta de la arena (la de RepArena, src/30_env.js: makeGate), hecha en código para el estilo Cómic: colores
- * claros y lisos (sin texturas de relieve), que el sombreado de cómic corta en luz y sombra y entinta.
+ * claros (sin texturas de relieve), que el sombreado de cómic corta en luz y sombra y entinta, con su desgaste y el barro
+ * del sitio (`wear`), y la tierra pisada delante de la boca (`gate-ground`).
  * Origen a ras de suelo en el centro de la boca; +Z hacia el jugador. Mide unos 5,6 m de ancho (con los bloques de
  * hormigón), 4,3 de alto (con la baliza) y 2,5 de hondo (con el túnel).
  * Partes con nombre que mueve el juego (GateSystem): door-left y door-right (se deslizan 1,25 m hacia los lados),
@@ -31,6 +32,47 @@ import {
 import { BufferAttribute, BufferGeometry } from '@iwsdk/core';
 import type { Material, Object3D } from '@iwsdk/core';
 import { bevelBox } from './lib/hardsurface.js';
+import { GATE_GROUND, groundAt } from '../env/gate-look.js';
+
+/** Lo que cambia con el sitio (src/env/gate-look.ts; lo pone EnvSystem): el barro de la base (color lineal) y su desgaste. */
+export const GATE_WEAR = { dirt: { value: new Color(0x8a6a48) }, wear: { value: 0.8 } };
+
+// el desgaste (pedido del usuario: más realismo; antes, todas limpias y de un solo color): manchas grandes que rompen los
+// planos lisos, churretes de óxido y suciedad que bajan desde arriba y, desde el suelo, el barro del sitio salpicado e
+// irregular; en el mundo (cada compuerta, distinta). `k`: lo que se nota en este material (en la franja de peligro, menos)
+const WEAR_GLSL = /* glsl */ `
+uniform vec3 uGateDirt;
+uniform float uGateWear, uGateK;
+varying vec3 vGw;
+float gwHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float gwNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gwHash(i), gwHash(i + vec2(1.0, 0.0)), f.x), mix(gwHash(i + vec2(0.0, 1.0)), gwHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+function wear(m: MeshStandardMaterial, k: number): MeshStandardMaterial {
+  const U = { uGateDirt: GATE_WEAR.dirt, uGateWear: GATE_WEAR.wear, uGateK: { value: k } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vGw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = WEAR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    float gk = uGateWear * uGateK, h = vGw.x * 0.83 + vGw.z * 0.57, y = vGw.y;
+    // (manchas grandes: el color, nunca del todo liso)
+    diffuseColor.rgb *= 1.0 + gk * (0.2 * gwNoise(vec2(h, y) * 1.4) - 0.1);
+    // (churretes: finos de lado y largos hacia abajo, desde lo alto; más oscuros y algo rojizos, como el óxido)
+    float st = smoothstep(0.58, 0.95, gwNoise(vec2(h * 9.0, y * 0.55 + 3.0))) * smoothstep(0.5, 2.6, y);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.7, 0.62), st * gk);
+    // (el barro del sitio, salpicado desde el suelo: sube irregular hasta media pierna)
+    float top = 0.25 + 0.55 * gwNoise(vec2(h * 2.6, 7.0)) + 0.12 * gwNoise(vec2(h * 11.0, y * 6.0));
+    float dirt = 1.0 - smoothstep(top * 0.45, top, y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uGateDirt * (0.85 + 0.3 * gwNoise(vec2(h * 6.0, y * 6.0))), dirt * 0.8 * gk);
+  }`);
+  };
+  m.customProgramCacheKey = () => 'gate-wear';
+  return m;
+}
 
 // la franja de peligro: amarilla con rayas oscuras en diagonal (como la de RepArena)
 function hazardTexture(rx: number, ry: number): DataTexture {
@@ -97,16 +139,19 @@ function spotTexture(): DataTexture {
 }
 
 // colores de cómic: claros y vivos, sin texturas de relieve (el sombreado de cómic usa el color)
-const std = (color: number): MeshStandardMaterial => new MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 });
+// (todos con su desgaste)
+const std = (color: number, k = 1): MeshStandardMaterial => wear(new MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 }), k);
 const MAT = {
   steel: std(0x5f6f8f),
   gun: std(0x4a556b),
-  chrome: std(0xdfe7f0),
-  concrete: std(0xcdc5b6),
+  chrome: std(0xdfe7f0, 0.5),
+  concrete: std(0xcdc5b6, 1.2),
   door: std(0x8d9bb5),
   doorBand: std(0x3b4458),
-  hazardH: new MeshStandardMaterial({ map: hazardTexture(8, 1), roughness: 0.7, metalness: 0 }),
-  hazardV: new MeshStandardMaterial({ map: hazardTexture(1, 5), roughness: 0.7, metalness: 0 }),
+  hazardH: wear(new MeshStandardMaterial({ map: hazardTexture(8, 1), roughness: 0.7, metalness: 0 }), 0.7),
+  hazardV: wear(new MeshStandardMaterial({ map: hazardTexture(1, 5), roughness: 0.7, metalness: 0 }), 0.6),
+  // la tierra pisada delante de la boca y la sombra de la base (su color, el del sitio: lo pone EnvSystem)
+  ground: new MeshStandardMaterial({ color: 0x6e4f33, alphaMap: groundTexture(), transparent: true, opacity: 0.55, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
   glow: new MeshBasicMaterial({ color: 0xff3a24, toneMapped: false }),
   // por dentro, negra de verdad (sin luz ni niebla que la aclare) y dos velos de oscuridad: abierta, no se ve el fondo
   void: new MeshBasicMaterial({ color: 0x000000, fog: false }),
@@ -189,6 +234,36 @@ function beacon(): Group {
   return g;
 }
 
+// la tierra pisada (src/env/gate-look.ts: groundAt), en gris: la opacidad de cada punto (alphaMap lee el verde)
+function groundTexture(): DataTexture {
+  const W = 128, H = 104, data = new Uint8Array(W * H * 4), G = GATE_GROUND;
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const x = -G.x + ((i + 0.5) / W) * 2 * G.x, z = G.z1 - ((j + 0.5) / H) * (G.z1 - G.z0), v = Math.round(255 * groundAt(x, z)), o = (j * W + i) * 4;
+      data[o] = data[o + 1] = data[o + 2] = v;
+      data[o + 3] = 255;
+    }
+  const t = new DataTexture(data, W, H, RGBAFormat, UnsignedByteType);
+  t.magFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+function gateGround(): Mesh {
+  const G = GATE_GROUND, plane = new PlaneGeometry(2 * G.x, G.z1 - G.z0);
+  plane.rotateX(-Math.PI / 2);
+  const m = new Mesh(plane, MAT.ground);
+  m.name = 'gate-ground';
+  m.position.set(0, 0.004, (G.z0 + G.z1) / 2);
+  m.receiveShadow = true;
+  m.renderOrder = -1;
+  m.userData.noInk = true;
+  m.userData.iwsdkPreviewBounds = 'exclude';
+  return m;
+}
+
+/** El material de la tierra pisada (su color y lo que se nota, los del sitio). */
+export const GATE_GROUND_MAT = MAT.ground;
+
 /** Lo lejos de la compuerta que barre el suelo la luz de la baliza (m). */
 export const SPOT_D = 3.2;
 // las dos manchas de luz del suelo (una por haz), que giran con ellos (GateSystem las enciende cuando el haz mira hacia ti)
@@ -227,7 +302,7 @@ export function createGate(): Group {
   ramp.rotation.x = -Math.PI / 2;
   const fixed = new Group();
   fixed.add(frame, sides, tunnel(), ramp);
-  root.add(mergeByMaterial(fixed), door(-1), door(1), beacon(), beaconFloor());
+  root.add(mergeByMaterial(fixed), door(-1), door(1), beacon(), beaconFloor(), gateGround());
   return root;
 }
 

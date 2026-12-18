@@ -551,6 +551,15 @@ No las cambies sin preguntarle.
   árboles, rocas, casas e islas, otros desniveles a lo lejos (colinas y hondonadas pasadas las compuertas; donde se juega,
   siempre llano), el sol por otro lado y otra hora para empezar. Se prepara al acabar la partida anterior (en el menú), no al
   empezar.
+- **Combate, más real** (pedido del usuario: «mejora el realismo de los distintos escenarios de Combate, sobre todo en
+  aquellos ejercicios en los que hay compuertas»): **las compuertas, gastadas y con el barro de cada sitio** (antes, limpias
+  y de un solo color, iguales en todos): manchas que rompen los planos lisos, churretes de óxido que bajan desde arriba y,
+  desde el suelo, salpicaduras que suben irregulares hasta media pierna (polvo de arena en la fortaleza, tierra con musgo en
+  la hierba, arena mojada en la isla, polvo de roca en el risco, tierra oscura en el cementerio); **apoyadas en el suelo**:
+  una sombra oscura a lo largo de su base y, desde cada boca, **la tierra pisada** por los que salen, que se ensancha y se
+  pierde a unos 5 m (antes parecían pegadas encima). **La hierba**, como la de la Travesía: menos chillona y con manchas
+  grandes más verdes y más secas que no se repiten; y **sombras de contacto** bajo cada árbol, arbusto, palmera y roca de
+  alrededor (las de verdad solo llegan a lo de cerca: lo demás parecía flotar). La forma de las compuertas no cambia.
 - **El cementerio** (elegido por el usuario: «Sí, KayKit», la propuesta de los paquetes gratuitos; en Combate y Toques, en
   «Entorno (en VR)» y en el viaje por portales): de noche siempre (estrellas, niebla azulada y el cómic algo más oscuro), con
   una verja de hierro en corro abierta hacia las compuertas y su arco detrás, tumbas y lápidas a los lados y detrás, la cripta,
