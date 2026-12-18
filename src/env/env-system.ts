@@ -8,7 +8,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, createSystem,
 import type { DirectionalLight, Entity, HemisphereLight, Object3D } from '@iwsdk/core';
 import { SND } from '../audio/sound.js';
 import { GateSystem } from '../combat/gates.js';
-import { GATE_GROUND_MAT, GATE_WEAR } from '../scene-assets/gate.scene-asset.js';
+import { setGateLook } from '../scene-assets/gate.scene-asset.js';
 import { gateLook } from './gate-look.js';
 import { ROPE_FOG, ROPE_HAZE } from '../modes/bars/rope.js';
 import { BarsSystem } from '../modes/bars/bars-system.js';
@@ -256,16 +256,12 @@ export class EnvSystem extends createSystem({}) {
       }
     }
   }
-  // las compuertas, con el barro, el desgaste y la tierra pisada del sitio (src/env/gate-look.ts)
+  // las compuertas de cada sitio: su material, su barro, su desgaste, la tierra pisada y su luz (src/env/gate-look.ts)
   private lookOf = '';
   private gateLook(place: string): void {
     if (place === this.lookOf) return;
     this.lookOf = place;
-    const L = gateLook(place);
-    GATE_WEAR.dirt.value.setHex(L.dirt);
-    GATE_WEAR.wear.value = L.wear;
-    GATE_GROUND_MAT.color.setHex(L.ground);
-    GATE_GROUND_MAT.opacity = L.groundA;
+    setGateLook(gateLook(place));
   }
   private routeKey = '';
   private readonly preped = new Set<string>();

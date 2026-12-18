@@ -7,10 +7,13 @@
  *    cuerpos que se mueven con ellas. Y los zombis la rodean (Obstacle), como la bola de energía.
  *  - Al abrirse, suena y echa vapor a los lados.
  */
-import { createSystem, Entity, Group, Mesh, MeshBasicMaterial, Object3D, ShaderMaterial, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState, PhysicsSystem, Quaternion, Vector3 } from '@iwsdk/core';
+import { Color, createSystem, Entity, Group, Mesh, MeshBasicMaterial, Object3D, ShaderMaterial, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState, PhysicsSystem, Quaternion, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState, Gate, Obstacle } from './components.js';
 import { SND } from '../audio/sound.js';
 import { Puffs } from '../style/comic-fx.js';
+import { GATE_LIGHT } from '../scene-assets/gate.scene-asset.js';
+
+const WHITE = new Color(0xffffff);
 
 /** Lo que se lleva de cada compuerta: sus piezas que se mueven y sus cuerpos de física. */
 interface GateRt {
@@ -222,15 +225,23 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
       for (const m of r.beams) {
         m.uniforms.uA.value = on ? 0.7 : 0;
         m.uniforms.uT.value = time;
+        (m.uniforms.uColor.value as Color).copy(GATE_LIGHT);
       }
       // (cada haz, hacia delante —hacia ti— cuanto más mira a +z de la compuerta: su mancha, encendida en proporción)
       let glare = 0;
       for (let i = 0; i < r.spots.length; i++) {
         const a = th + i * Math.PI, fwd = Math.max(0, -Math.sin(a));
         r.spots[i].opacity = on ? fwd : 0;
+        r.spots[i].color.copy(GATE_LIGHT);
         glare = Math.max(glare, Math.pow(fwd, 24));
       }
-      r.body?.color.setHex(on ? (glare > 0.4 ? 0xffe0c8 : Math.sin(time * 12) > 0 ? 0xff2a08 : 0xc81e06) : 0x3a0c04);
+      // (la lámpara, del color de la luz del sitio —roja en la fortaleza, de farol en la madera, verdosa en el cementerio—:
+      // deslumbra casi blanca, parpadea encendida y, apagada, queda oscura)
+      if (r.body) {
+        if (!on) r.body.color.copy(GATE_LIGHT).multiplyScalar(0.12);
+        else if (glare > 0.4) r.body.color.copy(GATE_LIGHT).lerp(WHITE, 0.75);
+        else r.body.color.copy(GATE_LIGHT).multiplyScalar(Math.sin(time * 12) > 0 ? 1 : 0.75);
+      }
     }
     this.puffs.update(dt);
   }

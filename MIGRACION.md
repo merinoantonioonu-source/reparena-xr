@@ -57,7 +57,7 @@ ella (una cada vez, nunca a la vez) y cada PR lo deja al día.
   dejar las notas para el siguiente y los fallos conocidos).
 - El PR, en español: qué cambia (lo que se ve en las gafas), cómo se ha probado, **qué mirar en las gafas** (lista corta
   para el usuario) y fallos conocidos.
-- Lo fusiona quien lo hizo si el usuario se lo ha permitido, con la comprobación en verde; si no, el usuario.
+- Lo fusiona quien lo hizo, con la comprobación en verde: el usuario lo ha pedido para siempre («Fusiona siempre tú mismo»).
 
 ## Cómo probar
 
@@ -434,6 +434,14 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 ## Notas para el siguiente PR
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
+
+- **Las compuertas de cada sitio** (`src/env/gate-look.ts`, puro): `GATE_LOOKS[sitio].skin` da el material de cada parte
+  (`GATE_PARTS`, en ese orden) y `light`, la luz. `setGateLook` (`gate.scene-asset.ts`) solo cambia uniformes: `GATE_SKIN`
+  (un `Vector4` por parte: color lineal y dibujo, 0 = tal cual), `GATE_WEAR` y `GATE_LIGHT`, que GateSystem copia cada
+  fotograma en los haces, sus manchas y la lámpara. El dibujo (tablas, vigas, sillares, hierro, barrotes) se hace en el
+  sombreador del desgaste con las coordenadas de la pieza (`vGl`, `vGn`): cambiar de sitio o cruzar un portal no recompila.
+  Los adornos (`GATE_DECO`, en el marco de cada compuerta, sobre los bloques y a su pie, nunca en la boca) los pone `Scenery`
+  con el resto del entorno (`gateDecoPuts`). La fortaleza no lleva ni lo uno ni lo otro. *Falta verlo en las gafas.*
 
 - **Combate, más real** (`src/env/gate-look.ts`, puro): el desgaste de las compuertas va en el sombreador de sus materiales
   (`wear` en `gate.scene-asset.ts`, puesto al crearlos, antes del cómic, que lo envuelve; en el mundo: `vGw`) con dos
