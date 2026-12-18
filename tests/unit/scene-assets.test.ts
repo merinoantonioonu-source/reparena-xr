@@ -28,7 +28,7 @@ describe('la compuerta', () => {
   });
   it('lo fijo va junto: pocas mallas que pintar', () => {
     const n = meshes(createGate()).length;
-    expect(n).toBeLessThanOrEqual(18); // (16, más las dos manchas de luz de la baliza en el suelo)
+    expect(n).toBeLessThanOrEqual(19); // (16, más las dos manchas de luz de la baliza en el suelo y la tierra pisada de delante)
   });
   it('es igual cada vez (determinista)', () => {
     const a = meshes(createGate()).map((m) => m.geometry.attributes.position.count);
