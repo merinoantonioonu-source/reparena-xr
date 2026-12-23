@@ -6,14 +6,16 @@
  *    con un dragón dorado. Se hacen una vez (los dibujos, en lienzos) y cada biombo es una copia que comparte sus mallas y
  *    materiales (nada nuevo en plena partida), de un montón que se reutiliza.
  *  - **El techo que baja**: un techo de energía (el campo de fuerza de los inclinados) sobre dos largueros de luz, con postes
- *    hasta el suelo (nada flota) y una barra encendida a la entrada.
+ *    hasta el suelo (nada flota; de lo del sitio, como los arcos) y una barra encendida a la entrada. Se reutiliza.
  *  - **El orbe alto**: el orbe de los Arcos en turquesa, con una columna de luz hasta el suelo que dice dónde está.
  * Con material estándar de colores claros y lisos: el estilo Cómic les pone su sombreado y su contorno.
  */
 import { AdditiveBlending, BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from '@iwsdk/core';
-import type { Material, Object3D } from '@iwsdk/core';
+import type { BufferAttribute, BufferGeometry, Material, Object3D, ShaderMaterial } from '@iwsdk/core';
+import { floorDecal, ownMaterial, quadGeo, setQuad } from '../../scene-assets/arc.scene-asset.js';
+import { Pieces } from '../../scene-assets/lib/pieces.js';
 import { warmKeep } from '../../style/warm.js';
-import { fieldMaterial } from './wall-looks.js';
+import { fieldMaterial, fieldMesh } from './wall-looks.js';
 import { SCREEN, SCREEN_LOOKS } from './stand-plus.js';
 
 // ---------------------------------------------------------------- los dibujos de las hojas
@@ -353,7 +355,11 @@ export class ScreenLooks {
     if (this.protos.length) return;
     const shared = { box: new BoxGeometry(1, 1, 1), back: new MeshStandardMaterial({ color: 0x3a1510, roughness: 0.6 }), gold: new MeshStandardMaterial({ color: 0xe8b84a, emissive: 0x3a2400, roughness: 0.3, metalness: 0.6 }) };
     for (let k = 0; k < SCREEN_LOOKS; k++) {
-      const p = buildScreen(k, shared);
+      const p = buildScreen(k, shared), sh = floorDecal(), u = (sh.material as ShaderMaterial).uniforms;
+      // (su sombra en el suelo: sin ella parecía flotar)
+      u.uW.value = SCREEN.w / 2 - 0.06;
+      u.uG.value = 0;
+      p.add(sh);
       this.protos.push(p);
       this.pool.push([]);
       warmKeep(p.clone());
@@ -379,69 +385,68 @@ export interface RoofParts {
   grp: Group;
   /** Lo que es campo de fuerza (el techo y las cortinas de la entrada y la salida): parpadean cuando te va a dar. */
   fields: Mesh[];
-  /** La barra de la entrada (se enciende cuando te va a dar). */
+  /** La barra de la entrada (se enciende cuando te va a dar) y los largueros. */
   lip: Mesh;
+  rails: Mesh;
+  frame: Mesh;
   own: Material[];
-  geos: PlaneGeometry[];
+  /** Cuántas parejas de postes. */
+  n: number;
 }
 
-const ROOF_W = 2.3, ROOF_TOP = 2.55;
-let railGeo: BoxGeometry | null = null, postGeo: CylinderGeometry | null = null, railMat: MeshBasicMaterial | null = null, postMat: MeshStandardMaterial | null = null;
+const ROOF_W = 2.3, ROOF_TOP = 2.55, ROOF_Y = 1.2;
+let railGeo: BufferGeometry | null = null, lipGeo: BoxGeometry | null = null, railMat: MeshBasicMaterial | null = null;
+/** Las parejas de postes de un techo de `len` m (cada metro y medio, como mucho). */
+export const roofPosts = (len: number): number => Math.max(2, Math.ceil(len / 1.5) + 1);
 
-/** Un techo de `len` m hacia atrás desde su borde de delante (z = 0), con su cara de abajo a `y`: un túnel de arcos, con la
- * entrada y la salida enmarcadas como un arco (la cortina de energía por encima del techo: por ahí no se pasa). */
-export function createRoof(len: number, y: number): RoofParts {
-  railGeo ??= new BoxGeometry(1, 1, 1);
-  postGeo ??= new CylinderGeometry(0.035, 0.045, 1, 8);
-  railMat ??= new MeshBasicMaterial({ color: 0xff5a7a, toneMapped: false });
-  postMat ??= new MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.5, metalness: 0.4 });
-  const grp = new Group(), fields: Mesh[] = [], geos: PlaneGeometry[] = [];
+/** Un techo con `n` parejas de postes: el armazón (los postes con sus pies, por fuera de la pista, y las vigas de la entrada y
+ * de la salida; de lo del sitio, como los arcos), sus largueros de luz y sus láminas de campo de fuerza. `shapeRoof` le da su
+ * largo y su altura: se reutiliza. */
+export function createRoof(n: number): RoofParts {
+  const grp = new Group(), b = new Pieces(), at: number[] = [], up: number[] = [];
   grp.name = 'roof';
-  // el techo: el campo de fuerza (el dibujo va en metros: su geometría, a su tamaño)
-  const slabGeo = new PlaneGeometry(ROOF_W, len), curtGeo = new PlaneGeometry(ROOF_W, ROOF_TOP - y);
-  geos.push(slabGeo, curtGeo);
-  const slab = new Mesh(slabGeo, fieldMaterial());
-  slab.rotation.x = -Math.PI / 2;
-  slab.position.set(0, y + 0.01, -len / 2);
-  fields.push(slab);
-  // la entrada y la salida: la cortina, del techo arriba, con su viga
-  for (const z of [0, -len]) {
-    const c = new Mesh(curtGeo, fieldMaterial());
-    c.position.set(0, (y + ROOF_TOP) / 2, z);
-    fields.push(c);
-    const top = new Mesh(railGeo, postMat);
-    top.scale.set(ROOF_W + 0.12, 0.1, 0.1);
-    top.position.set(0, ROOF_TOP, z);
-    grp.add(top);
+  for (let i = 0; i < n; i++) {
+    const end = i === 0 || i === n - 1, hp = end ? ROOF_TOP : ROOF_Y + 0.03, from = b.count;
+    for (const s of [-1, 1]) {
+      b.box(end ? 0.09 : 0.065, hp - 0.03, end ? 0.09 : 0.065, [s * ROOF_W / 2, 0.03 + (hp - 0.03) / 2, 0], { part: 0, bevel: 0.008 });
+      b.box(0.15, 0.03, 0.2, [s * ROOF_W / 2, 0.025, 0], { part: 2, along: 'z' });
+    }
+    if (end) b.box(ROOF_W + 0.13, 0.11, 0.13, [0, ROOF_TOP, 0], { part: 1, bevel: 0.012 });
+    for (let k = from; k < b.count; k++) at.push(i), up.push(end ? 0 : 1);
   }
-  for (const f of fields) {
-    f.userData.noInk = true;
-    grp.add(f);
-  }
+  const g = b.build();
+  g.userData.roof = { base: new Float32Array(g.attributes.position.array as Float32Array), at, up };
+  const frame = new Mesh(g, ownMaterial());
+  frame.name = 'roof-frame';
+  // el techo y las cortinas de la entrada y la salida (el dibujo va en metros: sus esquinas, en `shapeRoof`)
+  const fields = [0, 1, 2].map(() => fieldMesh(new Mesh(quadGeo(), fieldMaterial())));
+  fields[0].rotation.x = -Math.PI / 2;
+  for (const f of fields) f.frustumCulled = false;
   // los largueros de luz, a los lados, y la barra de la entrada
-  for (const s of [-1, 1]) {
-    const r = new Mesh(railGeo, railMat);
-    r.scale.set(0.06, 0.06, len);
-    r.position.set(s * ROOF_W / 2, y + 0.03, -len / 2);
-    r.userData.noInk = true;
-    grp.add(r);
+  railGeo ??= new Pieces().box(0.06, 0.06, 1, [-ROOF_W / 2, 0, -0.5]).box(0.06, 0.06, 1, [ROOF_W / 2, 0, -0.5]).build();
+  lipGeo ??= new BoxGeometry(ROOF_W, 0.08, 0.08);
+  railMat ??= new MeshBasicMaterial({ color: 0xff5a7a, toneMapped: false });
+  const rails = new Mesh(railGeo, railMat), lipMat = new MeshBasicMaterial({ color: 0xffb0a0, toneMapped: false }), lip = new Mesh(lipGeo, lipMat);
+  rails.userData.noInk = lip.userData.noInk = true;
+  grp.add(frame, ...fields, rails, lip);
+  return { grp, fields, lip, rails, frame, own: [lipMat], n };
+}
+
+/** Le da su largo (`len` m hacia atrás desde su borde de delante, z = 0) y su altura (`y`, la de su cara de abajo). */
+export function shapeRoof(P: RoofParts, len: number, y: number): void {
+  const g = P.frame.geometry, p = g.attributes.position as BufferAttribute, R = g.userData.roof as { base: Float32Array; at: number[]; up: number[] }, dy = y - ROOF_Y, dz = -len / (P.n - 1);
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, R.base[i * 3], R.base[i * 3 + 1] + (R.up[i] && R.base[i * 3 + 1] > 0.5 ? dy : 0), R.base[i * 3 + 2] + R.at[i] * dz);
+  p.needsUpdate = true;
+  g.computeBoundingSphere();
+  const w = ROOF_W / 2;
+  setQuad(P.fields[0].geometry, [-w, len, w, len, -w, 0, w, 0]);
+  P.fields[0].position.set(0, y + 0.01, 0);
+  for (let i = 1; i < 3; i++) {
+    setQuad(P.fields[i].geometry, [-w, ROOF_TOP - 0.05, w, ROOF_TOP - 0.05, -w, y, w, y]);
+    P.fields[i].position.z = i === 1 ? 0 : -len;
   }
-  const lipMat = new MeshBasicMaterial({ color: 0xffb0a0, toneMapped: false });
-  const lip = new Mesh(railGeo, lipMat);
-  lip.scale.set(ROOF_W, 0.08, 0.08);
-  lip.position.set(0, y + 0.03, 0);
-  lip.userData.noInk = true;
-  grp.add(lip);
-  // los postes hasta el suelo (nada flota), cada metro y medio, por fuera de la pista; los de la entrada y la salida, hasta
-  // la viga de arriba
-  const n = Math.max(2, Math.ceil(len / 1.5) + 1);
-  for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-    const hp = i === 0 || i === n - 1 ? ROOF_TOP : y + 0.03, p = new Mesh(postGeo, postMat);
-    p.scale.set(1, hp, 1);
-    p.position.set(s * ROOF_W / 2, hp / 2, -i * len / (n - 1));
-    grp.add(p);
-  }
-  return { grp, fields, lip, own: [lipMat], geos };
+  P.rails.scale.z = len;
+  P.rails.position.y = P.lip.position.y = y + 0.03;
 }
 
 // ---------------------------------------------------------------- el orbe alto: su columna de luz

@@ -1067,6 +1067,15 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Arcos: la fiebre se ve muy roja (columnas de luz, pista y arena) y con tormenta roja en el cielo de todos los entornos
   (nubarrones, niebla roja y cerrada, relámpagos); empieza de golpe con un relámpago enorme y un trueno, también con música,
   y un velo rojo tiñe toda la vista (por debajo de los paneles). Con música, el compás se ve (♪ y destellos en cada pulso).
+- Arcos: **la pasarela y los marcos, de verdad** (pedido del usuario: «Mejora el realismo de los escenarios de Arcos»): los
+  arcos y los obstáculos llegan sobre una **pasarela que corre hacia ti** (arranca y se para como una cinta), hecha con lo
+  de cada sitio —chapa de acero y franjas de peligro en la fortaleza, planchas remachadas en el risco y tablones de madera en
+  los demás—, con sus rayas de luz, su plataforma bajo tus pies y farolas a los lados que pasan contigo. **Salen de dentro de la
+  compuerta del centro**, que se abre para cada tanda y se cierra detrás (entre dos seguidos sigue abierta, con la baliza floja para no confundir; en la
+  fiebre, a tope): asoman por la boca, se encienden y crecen a su
+  tamaño en un metro. Cada uno es un marco con pies, ruedas y cruceta, del material del sitio, con su sombra y su luz en el
+  suelo (el láser corre por sus raíles; la maza cuelga de una cadena con eslabones). Nada flota: ni un biombo sin su sombra.
+  **Las farolas del lado del marcador van bajas**, como balizas, para que nunca lo tapen. La hierba no atraviesa la pasarela.
 - Arcos va **«Al fallo» de serie** (reto de aguante).
 - Arcos: el marcador **no anuncia lo que viene** (derecha, izquierda, salta, plancha, maza, baja…): despistaba, y se
   entrenan los reflejos.
@@ -1205,7 +1214,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     y la rápida empuja más). Sin remar, la corriente te lleva despacio (un 15 % menos).
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos
   Destructores, uno a cada lado del fondo de la pista, esperan a su aire y, al salir una cuchilla de su lado, la lanzan por
-  encima del hombro con un rugido metálico. Solo con «Cuchillas que vuelan» por encima de 0.
+  encima del hombro con un rugido metálico: **con la garra** (en el otro brazo llevan el cañón), con la hoja a la vista en la mano
+  mientras cogen impulso y suelta en lo alto del gesto. Solo con «Cuchillas que vuelan» por encima de 0.
 - Arcos de pie, **cinco retos nuevos** (pedido del usuario: «¿se te ocurre algún obstáculo más para arcos de pie?»; elegidos
   «del 1 al 5, pero modificando el carril de lava»; cada uno con su ajuste en Ajustes → Modo Arcos, de serie; sustituyen a
   arcos sueltos y rectos de la cola, nunca dos seguidos, así que la oleada pide lo mismo):
@@ -1230,7 +1240,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   Los que hacen daño, si te dan, como un arco (vida y racha). *En pruebas* hasta que el usuario los vea en las gafas.
 - Arcos: **los orbes, gemas doradas talladas** (pedido del usuario: «más atractivos, más relieve, más sombreado»): con caras
   de varios tonos que giran y atrapan la luz, un núcleo de luz, un halo con destello y sus dos aros; al cogerlos, muchos más
-  destellos (oro, blanco y turquesa) y el sonido más fuerte.
+  destellos (oro, blanco y turquesa) y el sonido más fuerte. «¡En el pulso! ×2» es solo para el que se coge en el pulso de la
+  música (como en RepArena): por un fallo, con música, lo decían todos.
 - Arcos: **los orbes, también con los dedos** (pedido del usuario: «solo computa un orbe cogido cuando la mano ha llegado de
   plano, y no solo los dedos… a veces la cámara tarda en detectar la mano»): vale tocarlos con la muñeca, la punta de cualquier
   dedo o los nudillos (también el orbe alto de «Salta y coge»); si las gafas tardan en ver la mano, la que aparece donde el orbe

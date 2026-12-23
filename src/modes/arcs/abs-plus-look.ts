@@ -29,7 +29,7 @@ import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
 import type { AbsBody } from './abs.js';
 import { ABOSS, ABSX, type AbsBoss, type AbsBugs, type AbsMeteor, type AbsShield, type AbsSnake } from './abs-plus.js';
-import { fieldMaterial } from './wall-looks.js';
+import { fieldMaterial, fieldMesh } from './wall-looks.js';
 
 const ease = (k: number): number => 1 - (1 - k) * (1 - k);
 
@@ -177,7 +177,7 @@ export class AbsPlusLook {
       this.root.add(fx.group);
       this.plasma.push({ fx, owner: null, i: 0, done: false });
     }
-    this.shieldDisc = new Mesh(new CircleGeometry(0.3, 6), fieldMaterial(false));
+    this.shieldDisc = fieldMesh(new Mesh(new CircleGeometry(0.3, 6), fieldMaterial(false)));
     this.shieldDisc.userData.noInk = true;
     this.shieldDisc.renderOrder = 6;
     this.shieldDisc.visible = false;

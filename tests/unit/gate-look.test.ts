@@ -1,6 +1,6 @@
 /** Las compuertas de cada sitio: su barro, su desgaste y la tierra pisada delante de la boca. */
 import { describe, expect, it } from 'vitest';
-import { GATE_DECO, GATE_GROUND, GATE_LOOKS, GATE_PARTS, GATE_PAT, gateDecoPuts, gateLook, groundAt } from '../../src/env/gate-look.js';
+import { GATE_DECO, GATE_GROUND, GATE_LOOKS, GATE_PARTS, GATE_PAT, gateDecoPuts, gateLook, groundAt, gateSpot } from '../../src/env/gate-look.js';
 
 describe('las compuertas de cada sitio', () => {
   it('cada entorno de Combate tiene las suyas; uno desconocido, las de la fortaleza', () => {
@@ -87,5 +87,24 @@ describe('cada sitio, sus compuertas', () => {
     }
     expect(gateDecoPuts('island', gates, (n) => n !== 'Barrel').every((q) => q.n !== 'Barrel')).toBe(true);
     expect(gateDecoPuts('arena', gates)).toEqual([]);
+  });
+});
+
+describe('dónde va cada compuerta', () => {
+  it('la del centro, enfrente; las otras, a los lados y giradas hacia ti, a la distancia pedida', () => {
+    for (const D of [5, 8, 11, 16]) {
+      const [l, c, r] = [0, 1, 2].map((i) => gateSpot(i, D));
+      expect(c.x).toBeCloseTo(0);
+      expect(c.z).toBe(-D);
+      expect(c.ry).toBeCloseTo(0);
+      expect(l.x).toBeCloseTo(-r.x);
+      expect(l.ry).toBeCloseTo(-r.ry);
+      expect(r.x).toBeGreaterThan(3.5); // (no se pisan: cada una mide unos 3,4 m con sus pilares)
+      // (miran a donde estás tú: su frente, +Z girado, apunta al origen)
+      expect(Math.atan2(-r.x, D)).toBeCloseTo(r.ry);
+    }
+  });
+  it('a los 11 m de serie, donde estaban', () => {
+    expect(gateSpot(2, 11).x).toBeCloseTo(4.62);
   });
 });

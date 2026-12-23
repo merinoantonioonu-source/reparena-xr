@@ -12,6 +12,7 @@ import type { Material, Texture } from '@iwsdk/core';
 import { cemeteryLayout, CLIFF_EDGE, cliffLayout, hillH, ISL_SHORE, islandLayout, natureLayout, rng, SKY_EDGE, skyLayout, villageLayout, type Gate, type Models, type Put } from './placement.js';
 import { CloudSea } from '../modes/trek/cloud-sea.js';
 import { blobR, blobTexture, groundLook } from '../modes/trek/ground-look.js';
+import { onTrack, trackSize } from '../modes/arcs/track-look.js';
 import { gateDecoPuts } from './gate-look.js';
 
 // (lo que mide la sombra de contacto de cada modelo: los de la Travesía y, además, las palmeras de la isla)
@@ -224,6 +225,9 @@ interface Built {
   sea: Mesh | null;
   solids: { x: number; z: number; r: number }[];
   sunYaw: number;
+  /** Lo que se ha quitado de en medio de la pasarela de Arcos (`lane`) y de cuál. */
+  lane?: number;
+  cut?: { im: InstancedMesh; i: number; m: Matrix4 }[];
 }
 
 /** Un entorno de día: se carga la primera vez que hace falta y se pone y se quita sin rehacerlo (salvo si cambia la distancia de
@@ -497,6 +501,33 @@ export class Scenery {
       sea.userData.noInk = true;
     }
     return [ground, sea];
+  }
+
+  /** En Arcos (`on`), la hierba, las flores y los adornos que caen en la pasarela (con las compuertas a `D` m y los inclinados de
+   * `tiltW` cm) se quitan de en medio: la cinta los atravesaba. Sin rehacer el entorno: cada copia de más se encoge a nada, y se
+   * guarda cómo estaba para devolverla. */
+  lane(on: boolean, D: number, tiltW: number): void {
+    const b = this.cur, key = on ? Math.round(D * 100) * 1000 + tiltW : 0;
+    if (!b || (b.lane ?? 0) === key) return;
+    b.lane = key;
+    for (const c of b.cut ?? []) {
+      c.im.setMatrixAt(c.i, c.m);
+      c.im.instanceMatrix.needsUpdate = true;
+    }
+    b.cut = [];
+    if (!on) return;
+    const S = trackSize(D, tiltW), m = new Matrix4(), none = new Matrix4().makeScale(0, 0, 0);
+    for (const o of b.plants.children) {
+      const im = o as InstancedMesh;
+      if (!im.isInstancedMesh) continue;
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m);
+        if (!onTrack(m.elements[12], m.elements[14], S, 0.25)) continue;
+        b.cut.push({ im, i, m: m.clone() });
+        im.setMatrixAt(i, none);
+        im.instanceMatrix.needsUpdate = true;
+      }
+    }
   }
 
   /** Lo quita (vuelve la fortaleza) y deja la niebla como estaba. */

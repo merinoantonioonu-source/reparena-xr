@@ -12,6 +12,7 @@ import { Flyer, Foe, FoeState, Gate, Obstacle } from './components.js';
 import { SND } from '../audio/sound.js';
 import { Puffs } from '../style/comic-fx.js';
 import { GATE_LIGHT } from '../scene-assets/gate.scene-asset.js';
+import { gateSpot } from '../env/gate-look.js';
 
 const WHITE = new Color(0xffffff);
 
@@ -27,6 +28,8 @@ interface GateRt {
   floor: Object3D | null;
   body: MeshBasicMaterial | null;
   doors: Entity[];
+  /** Sus cuerpos quietos (los de `SOLIDS`, en su orden): al cambiar la distancia de las compuertas, van con ella. */
+  solids: Entity[];
   lastOpen: number;
   /** ¿Se le pidió abrirse el fotograma anterior? (al pedírselo, suena y echa vapor) */
   was: boolean;
@@ -96,13 +99,14 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
         m.material = body;
       }
     });
-    const doors: Entity[] = [];
+    const doors: Entity[] = [], solids: Entity[] = [];
     for (const [x, y, z, w, h, d, ry, r] of SOLIDS) {
       const s = this.collider(root, x, y, z, ry, [w, h, d], PhysicsState.Static);
       if (r > 0) s.addComponent(Obstacle, { radius: r });
+      solids.push(s);
     }
     for (const sx of [-1, 1]) doors.push(this.collider(root, sx * DOOR.x, DOOR.y, DOOR.z, 0, [DOOR.w, DOOR.h, DOOR.d], PhysicsState.Kinematic));
-    this.rt.set(e, { root, doorL: root.getObjectByName('door-left') ?? null, doorR: root.getObjectByName('door-right') ?? null, spin: root.getObjectByName('beacon-spin') ?? null, beams, spots, floor: root.getObjectByName('beacon-floor') ?? null, body, doors, lastOpen: -1, was: false, wait: 0 });
+    this.rt.set(e, { root, doorL: root.getObjectByName('door-left') ?? null, doorR: root.getObjectByName('door-right') ?? null, spin: root.getObjectByName('beacon-spin') ?? null, beams, spots, floor: root.getObjectByName('beacon-floor') ?? null, body, doors, solids, lastOpen: -1, was: false, wait: 0 });
   }
 
   // un cuerpo de física (una caja) en (x, y, z) del marco de la compuerta
@@ -129,8 +133,8 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
     return pick;
   }
 
-  /** La compuerta del centro, si está libre (por ella sale el jefe, como en RepArena). */
-  centerGate(): Entity | null {
+  // la del centro (la de x más pequeña)
+  private center(): Entity | null {
     let best: Entity | null = null, bx = Infinity;
     for (const e of this.queries.gates.entities) {
       const x = Math.abs(e.object3D?.position.x ?? 99);
@@ -139,7 +143,52 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
         best = e;
       }
     }
+    return best;
+  }
+  /** La compuerta del centro, si está libre (por ella sale el jefe, como en RepArena). */
+  centerGate(): Entity | null {
+    const best = this.center();
     return best && (best.getValue(Gate, 'busy') ?? 0) <= 0 ? best : null;
+  }
+  /** Cuánto alumbran las balizas (0 a 1). En Arcos, flojas: sus manchas de luz roja barrían la pasarela, por donde llega lo que
+   * hay que esquivar; en la fiebre, a tope. */
+  siren = 1;
+  /** ¿Está abierta (o abriéndose) la del centro? */
+  get centerOpen(): boolean {
+    return (this.center()?.getValue(Gate, 'want') ?? 0) > 0;
+  }
+  /** Arcos: la del centro, abierta al menos `secs` segundos más (aunque ya lo esté): por ella salen los obstáculos. */
+  openCenter(secs: number): void {
+    const e = this.center();
+    if (e) this.openGate(e, Math.max(secs, e.getValue(Gate, 'busy') ?? 0));
+  }
+
+  /** Las compuertas, a `D` m de ti (el ajuste «Distancia de las compuertas»; en RepArena, layoutArena): cada una, a su sitio y
+   * de cara a ti, y sus cuerpos de física con ella. No hace nada si ya están ahí. */
+  private laidD = 11;
+  layout(D: number): void {
+    if (Math.abs(D - this.laidD) < 1e-3 || this.rt.size < 3) return;
+    this.laidD = D;
+    const list = [...this.queries.gates.entities].filter((e) => this.rt.has(e)).sort((a, b) => (a.object3D?.position.x ?? 0) - (b.object3D?.position.x ?? 0));
+    list.forEach((e, i) => {
+      const r = this.rt.get(e)!, P = gateSpot(i, D);
+      r.root.position.set(P.x, r.root.position.y, P.z);
+      r.root.quaternion.setFromAxisAngle(this.up, P.ry);
+      r.root.updateMatrixWorld(true);
+      SOLIDS.forEach(([x, y, z, , , , ry], k) => {
+        r.root.localToWorld(this.pose.position.set(x, y, z));
+        r.root.getWorldQuaternion(this.pose.quaternion).multiply(this.q2.setFromAxisAngle(this.up, ry));
+        this.moveBody(r.solids[k]);
+      });
+      r.lastOpen = -1; // (y las puertas, en el siguiente fotograma)
+    });
+  }
+
+  // a su sitio (`pose`): el cuerpo y, por si la física aún no lo ha hecho, su grupo (de donde lo saca al hacerlo)
+  private moveBody(e: Entity): void {
+    e.object3D?.position.copy(this.pose.position);
+    e.object3D?.quaternion.copy(this.pose.quaternion);
+    this.physics.setBodyTransform(e, this.pose);
   }
 
   /** Ábrela para sacar a uno (se queda abierta secs segundos y luego se cierra sola). */
@@ -212,7 +261,7 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
         r.root.getWorldQuaternion(this.pose.quaternion);
         for (let i = 0; i < 2; i++) {
           r.root.localToWorld(this.pose.position.set(i ? off : -off, DOOR.y, DOOR.z));
-          this.physics.setBodyTransform(r.doors[i], this.pose);
+          this.moveBody(r.doors[i]);
         }
       }
       // la baliza: abierta, gira y echa sus haces
@@ -223,7 +272,7 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
       const th = r.spin?.rotation.y ?? 0;
       if (r.floor) r.floor.rotation.y = th;
       for (const m of r.beams) {
-        m.uniforms.uA.value = on ? 0.7 : 0;
+        m.uniforms.uA.value = on ? 0.7 * this.siren : 0;
         m.uniforms.uT.value = time;
         (m.uniforms.uColor.value as Color).copy(GATE_LIGHT);
       }
@@ -231,7 +280,7 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
       let glare = 0;
       for (let i = 0; i < r.spots.length; i++) {
         const a = th + i * Math.PI, fwd = Math.max(0, -Math.sin(a));
-        r.spots[i].opacity = on ? fwd : 0;
+        r.spots[i].opacity = on ? fwd * this.siren : 0;
         r.spots[i].color.copy(GATE_LIGHT);
         glare = Math.max(glare, Math.pow(fwd, 24));
       }

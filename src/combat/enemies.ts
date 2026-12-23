@@ -332,7 +332,9 @@ export class EnemySystem extends createSystem(
     const tint = d.tex ? this.texMat(d.tex[tex >= 0 ? tex % d.tex.length : Math.floor(Math.random() * d.tex.length)]) : null;
     model.traverse((o) => {
       const m = o as Mesh;
-      if (m.isMesh) {
+      // (los contornos no se tocan: su material de tinta es uno para todo el juego; al repintarlo con la paleta del zombi, todos
+      // los contornos salían de colores en vez de negros)
+      if (m.isMesh && !m.userData.isOutline) {
         if (tint) m.material = tint;
         m.castShadow = true;
         m.receiveShadow = false;
@@ -374,8 +376,10 @@ export class EnemySystem extends createSystem(
         comicScan(a, () => false);
         warmKeep(a);
         if (t === 0) {
-          // (desvanecido, uno basta: los colores no cambian el sombreador)
-          const b = this.model(d, gl.scene, t);
+          // (desvanecido, uno basta: los colores no cambian el sombreador; otra copia, que la de antes se queda como está)
+          const g2 = this.gltfOf(d);
+          if (!g2) return true;
+          const b = this.model(d, g2.scene, t);
           comicScan(b, () => false);
           fadeCopy(b);
           warmKeep(b);

@@ -435,6 +435,18 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **Arcos, más real: la pasarela, los marcos y la compuerta** (`src/modes/arcs/track-look.ts`, puro; `arc-pool.ts`;
+  `src/scene-assets/arc*.scene-asset.ts`): lo que llega sale del túnel de la compuerta del centro (1,65 m por dentro,
+  `EMERGE`), que se abre 0,55 s antes (`GATE_LEAD`) y se cierra cuando ha salido (`gateClear`). La pasarela es una malla con
+  todo en el sombreador (tablas o chapa, rayas de luz, charcos de luz y sombra de las farolas) y las farolas, instancias; por
+  imagen, menos dibujos que antes (fortaleza, con tres arcos: de 240 a 182; bosque: de 282 a 232). Las farolas del lado del
+  marcador son bajas (`lamps(scroll, low)`). «Distancia de las compuertas» mueve ya de verdad las compuertas
+  (`GateSystem.layout`). **Arreglos de paso**: con música, todos los orbes contaban «en el pulso ×2» (a `ArcOrbCore.update` no le
+  llegaba el compás); la huella de la mano del semipuente era un cuadro amarillo; los contornos de todo el juego salían
+  rojizos (el zombi, al ponerse su paleta, repintaba el material de tinta, que es uno para todos: la partida simulada lo
+  comprueba ya). *Falta verlo en las gafas.* Quedan para los siguientes: la tormenta y los relámpagos de la fiebre, y el fondo
+  realista en Arcos (hoy, con las compuertas delante).
+
 - **Las compuertas de cada sitio** (`src/env/gate-look.ts`, puro): `GATE_LOOKS[sitio].skin` da el material de cada parte
   (`GATE_PARTS`, en ese orden) y `light`, la luz. `setGateLook` (`gate.scene-asset.ts`) solo cambia uniformes: `GATE_SKIN`
   (un `Vector4` por parte: color lineal y dibujo, 0 = tal cual), `GATE_WEAR` y `GATE_LIGHT`, que GateSystem copia cada

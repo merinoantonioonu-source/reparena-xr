@@ -22,12 +22,22 @@
 /** Los sitios con compuertas: la fortaleza y los entornos de Combate y Toques. */
 export type GatePlace = 'arena' | 'nature' | 'island' | 'cliff' | 'sky' | 'village' | 'cemetery';
 
+/** El sitio que se ve ahora (lo pone EnvSystem; al cruzar un portal, cambia): con él se visten también los Arcos. */
+export const PLACE: { now: GatePlace } = { now: 'arena' };
+
+/** Dónde va la compuerta `i` (0, izquierda; 1, centro; 2, derecha) con las compuertas a `D` m (RepArena: layoutArena): en fila,
+ * separadas según la distancia, y de cara a ti. */
+export function gateSpot(i: number, D: number): { x: number; z: number; ry: number } {
+  const x = (i - 1) * Math.max(3.6, D * 0.42);
+  return { x, z: -D, ry: Math.atan2(-x, D) };
+}
+
 /** Las partes de la compuerta que se visten (en este orden): pilares y remate, hojas, bloques de los lados, herrajes (pies,
  * flejes, franjas de los pilares), tubos y el dintel con el umbral del suelo. */
 export const GATE_PARTS = ['pilar', 'hoja', 'bloque', 'herraje', 'tubo', 'dintel'] as const;
 /** Cómo se dibuja cada parte: tal cual (las industriales), tablas de pie, tablas tumbadas (vigas), sillares de piedra,
- * hierro liso o hierro con barrotes. */
-export const GATE_PAT = { tal: 0, tablas: 1, viga: 2, piedra: 3, hierro: 4, barrotes: 5 } as const;
+ * hierro liso, hierro con barrotes o franjas de peligro en diagonal (el dibujo: src/scene-assets/lib/wear.ts). */
+export const GATE_PAT = { tal: 0, tablas: 1, viga: 2, piedra: 3, hierro: 4, barrotes: 5, franjas: 6 } as const;
 export type GatePat = (typeof GATE_PAT)[keyof typeof GATE_PAT];
 
 export interface GateLook {

@@ -7,24 +7,29 @@
  * patterns.ts), comparada con RepArena. Cada arco pasado cuenta una repetición (sin disparo): la partida (GameSystem) suma
  * los puntos y pasa las oleadas con lo que este sistema le dice (`waveLeft`).
  */
-import { AdditiveBlending, BackSide, Color, BufferGeometry, createSystem, VisibilityState, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, Vector3, type Sprite } from '@iwsdk/core';
-import type { Material, Object3D } from '@iwsdk/core';
+import { AdditiveBlending, BackSide, Color, createSystem, VisibilityState, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Sprite } from '@iwsdk/core';
+import type { Float32BufferAttribute, Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { haptic } from '../../input/hand-system.js';
 import { dv, nWaves, store } from '../../core/settings.js';
 import { GAME, HOOKS, RIVERVIEW } from '../../core/state.js';
-import { num, on, settings, str } from '../../core/values.js';
+import { gateDist, num, on, settings, str } from '../../core/values.js';
 import { hands, head } from '../../input/hand-model.js';
 import { createArcTrack, type ArcTrackParts } from '../../scene-assets/arc-track.scene-asset.js';
-import { createArc, type ArcParts } from '../../scene-assets/arc.scene-asset.js';
+import { ARC_CLOCK, setArcsLook, type ArcParts } from '../../scene-assets/arc.scene-asset.js';
+import { comicScan } from '../../style/comic.js';
 import { warmKeep } from '../../style/warm.js';
-import { createLaser, createMace, createOrb, createWalls, type LaserParts, type MaceParts, type OrbParts, type WallsParts } from '../../scene-assets/arc-extras.scene-asset.js';
+import { createSill, setWalls, type LaserParts, type MaceParts, type OrbParts, type WallsParts } from '../../scene-assets/arc-extras.scene-asset.js';
+import { GateSystem } from '../../combat/gates.js';
+import { PLACE } from '../../env/gate-look.js';
+import { ArcPool, type SideParts } from './arc-pool.js';
+import { arcsLook, bladeHold, EMERGE, emergeLight, emergeScale, GATE_KEEP, GATE_LEAD, gateClear, TRACK_LOOP } from './track-look.js';
 import { ArcCore, arxHard, arxSpeed, type ArcOutcome } from './arc.js';
-import { HEAD_TOP, type ArcsEnv } from './env.js';
+import type { ArcsEnv } from './env.js';
 import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './obstacles.js';
 import { BladeCore, bladeMix, type BladeKind } from './blades.js';
 import { SCREEN, standMix, StandXCore, type StandOutcome, type StandXKind } from './stand-plus.js';
-import { createBeam, createRoof, ScreenLooks, type RoofParts } from './stand-plus-look.js';
+import { ScreenLooks, type RoofParts } from './stand-plus-look.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
 import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
 import { AbsPlusLook, type AbsBugTarget } from './abs-plus-look.js';
@@ -39,13 +44,11 @@ import { BEAT } from '../../core/beat-hub.js';
 import { MoveLog, paceK, type MoveNeed } from '../../core/adapt.js';
 import { pulse } from '../../services/hub.js';
 import { AnimationMixer, AssetManager, LoopOnce, type AnimationAction } from '@iwsdk/core';
-import { robotGltf } from '../../combat/robots.js';
+import { LEFTY, robotGltf } from '../../combat/robots.js';
 import { arxBeatP } from '../../core/beat.js';
 import { ARX_GHOST, ArxState, arxBeatTick, arxClean, arxEnd, arxGhostDiff, arxHit, arxPtsK, arxReset, arxStep, type ArxEnd, type ArxEvent, type ArxFrame, type ArxGhost } from './state.js';
 
-const TAU = Math.PI * 2;
 const rnd = Math.random;
-const H = 2.55; // (lo alto de los marcos)
 /** Para coger los orbes con los dedos: las puntas de los cinco dedos y el nudillo del corazón (src/input/hand-model.ts, HJ),
  * y cuánto se recuerda lo último que se vio de una mano perdida (s). */
 const REACH_J = [4, 9, 14, 19, 24, 11], REACH_KEEP = 0.3;
@@ -54,7 +57,7 @@ interface ArcEntry {
   arc: ArcCore;
   parts: ArcParts;
   grp: Group;
-  side?: { mesh: Mesh; edge: Mesh; edgeMat: MeshBasicMaterial };
+  side?: SideParts;
   print?: Mesh;
   zapT: number;
 }
@@ -64,11 +67,16 @@ interface ObsEntry {
   laser?: LaserParts;
   walls?: WallsParts;
   mace?: MaceParts;
-  own: Material[];
 }
 interface BladeEntry {
   blade: BladeCore;
   look: BladeLook;
+  /** El robot que la lanza (null: aún sin robots), lo que le falta para soltarla (s), lo que lleva suelta (s) y desde dónde. */
+  by: Thrower | null;
+  hold: number;
+  hold0: number;
+  out: number;
+  from: Vector3;
 }
 /** Un robot lanzador (el Destructor de RepArena), a un lado de la pista. */
 interface Thrower {
@@ -78,6 +86,8 @@ interface Thrower {
   toss: AnimationAction | null;
   side: -1 | 1;
   tossT: number;
+  /** Su mano derecha (de donde sale la cuchilla). */
+  hand: Object3D | null;
 }
 interface OrbEntry {
   orb: ArcOrbCore;
@@ -100,7 +110,7 @@ interface AbsEntry {
   arcs: ArcParts[];
   /** La reja del oblicuo (las de Arcos) y su base, que cierra el hueco por abajo. */
   walls?: WallsParts;
-  sill?: Mesh;
+  sill?: ReturnType<typeof createSill>;
   /** Las cuchillas del túnel, en horizontal (las hélices de Arcos). */
   blades?: BladeLook[];
   orb?: OrbParts;
@@ -123,6 +133,10 @@ const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.
 const RIVER_HIDE = ['player-pad', 'gate-left', 'gate-center', 'gate-right'];
 /** Lo que subes al sentarte (m), medido en la última partida de abdominales (para empezar ya con lo tuyo). */
 const ABS_RISE = 'reparenaxr-absrise';
+
+/** El lanzamiento por encima del hombro (el gesto `OverhandThrow` de los robots): a los cuántos segundos la mano va más deprisa
+ * hacia delante, que es cuando suelta la cuchilla. Y lo que tarda la cuchilla, suelta, en coger su vuelo (s). */
+const TOSS_AT = 0.33, TOSS_EASE = 0.45;
 
 /** Una raya quebrada de chispas a lo largo de la barra (RepArena: zapLines). */
 function zapLines(lines: ArcParts['lines']): void {
@@ -212,7 +226,15 @@ export class ArcsSystem extends createSystem({}) {
   private feverOn = false;
   private veil!: Mesh;
   private track!: ArcTrackParts;
+  /** Los arcos y los obstáculos, hechos en el arranque y reutilizados; y la compuerta del centro, por la que salen. */
+  private readonly pool = new ArcPool();
+  private gates: GateSystem | null = null;
+  private lookOf = '';
+  /** La plataforma de siempre (la redonda), que se aparta mientras se ve la de la pasarela. */
+  private pad: Object3D | null = null;
+  private padOff = false;
   private scroll = 0;
+  private beltV = 0;
   private readonly tint = new Color(0x3cf0c6);
   private readonly tintT = new Color();
   private veilK = 0;
@@ -220,6 +242,8 @@ export class ArcsSystem extends createSystem({}) {
   /** La altura de tus ojos de pie al calibrar (RepArena: calibRef). */
   calibRef = 1.6;
   private readonly env: ArcsEnv;
+  /** Lo mismo, con el fondo a ras de la compuerta: las cuchillas salen de la mano de los robots, no de dentro del túnel. */
+  private readonly envNear: ArcsEnv;
   private readonly tmp = new Vector3();
   private readonly tmpB = new Vector3();
   private readonly tmpC = new Vector3();
@@ -238,7 +262,7 @@ export class ArcsSystem extends createSystem({}) {
         return self.calibRef;
       },
       get arenaDepth() {
-        return num('depth') > 0 ? num('depth') : 11;
+        return gateDist() + (self.absOn ? 0 : EMERGE.in); // (de pie, salen de dentro del túnel de la compuerta del centro)
       },
       get jumpFastT() {
         return self.jumpFast;
@@ -250,6 +274,7 @@ export class ArcsSystem extends createSystem({}) {
         return self.clock;
       },
     };
+    this.envNear = Object.create(this.env, { arenaDepth: { get: gateDist } }) as ArcsEnv;
   }
 
   init(): void {
@@ -264,10 +289,14 @@ export class ArcsSystem extends createSystem({}) {
     this.veil.renderOrder = 20;
     this.veil.visible = false;
     this.world.createTransformEntity(this.veil);
-    // la pasarela: rayas en la pista y farolas a los lados que pasan a la velocidad de los arcos
+    // la pasarela: la cinta y las farolas a los lados, que pasan a la velocidad de los arcos
     this.track = createArcTrack();
     this.track.grp.visible = false;
     this.world.createTransformEntity(this.track.grp);
+    comicScan(this.track.grp, () => false);
+    this.gates = this.world.getSystem(GateSystem) ?? null;
+    // los arcos y los obstáculos, hechos ya (en la ronda se reutilizan)
+    this.pool.build();
     // lo nuevo de los abdominales (sus piezas, hechas ya; los bichos y el jefe, al cargar sus modelos)
     this.xlook.build();
     this.world.createTransformEntity(this.xlook.root);
@@ -276,36 +305,46 @@ export class ArcsSystem extends createSystem({}) {
     this.hints.warm();
     // (la cabeza fantasma, compilada en el menú)
     warmKeep(this.ghostKit.make().g);
-    // (el orbe, compilado en el menú: su primer brillo no da un tirón en plena ronda)
-    warmKeep(createOrb().grp);
     // (los cuatro biombos: sus hojas se pintan una vez, ahora)
     this.screens.build();
   }
 
-  // RepArena: arxDeco (sin la tormenta del cielo): la pista y las farolas corren hacia ti; del color de la racha (rojo en la fiebre)
+  // RepArena: arxDeco (sin la tormenta del cielo): la cinta y las farolas corren hacia ti; su luz, del color de la racha (roja en
+  // la fiebre). Sin «Sensación de avance», la pasarela, quieta y sin farolas
   private stepTrack(dt: number, play: boolean): void {
     // (en el río, sin pista: sus arcos de luz no pintaban nada entre las orillas)
-    const T = this.track, live = this.on && GAME.phase === 'playing' && on('arcMove') && !this.absOn;
-    T.grp.visible = live;
+    const T = this.track, live = this.on && GAME.phase === 'playing' && !this.absOn, move = on('arcMove');
+    this.showTrack(live);
     if (!live) return;
-    // (con abdominales, cada tramo de la racha, su color: abs-plus.ts)
-    this.tintT.setHex(this.arx.fever ? 0xff2414 : this.absOn && on('absBeat') ? ABS_TINT[this.tier] : this.arx.streak >= 5 ? 0xffd166 : 0x3cf0c6);
+    this.tintT.setHex(this.arx.fever ? 0xff2414 : this.arx.streak >= 5 ? 0xffd166 : 0x3cf0c6);
     this.tint.lerp(this.tintT, Math.min(1, dt * 3));
-    if (play) this.scroll += arxSpeed(this.env, this.arx) * dt * (this.absOn ? this.flowK : 1);
-    const D = this.env.arenaDepth, z0 = -D + 0.5, span = D + 3, len = D + 1.5, pulse = this.arx.fever ? 0.75 + 0.25 * Math.sin(this.clock * 10) : 0.8;
-    T.grid.scale.y = len;
-    T.grid.position.z = -D + len / 2 + 0.4;
-    const U = T.gridMat.uniforms;
-    U.uLen.value = len;
-    U.uScroll.value = -this.scroll;
-    (U.uCol.value as Color).copy(this.tint);
-    U.uK.value = pulse;
-    T.archMat.color.copy(this.tint);
-    T.archMat.opacity = Math.min(1, (0.35 + 0.25 * pulse) * (this.arx.fever ? 0.8 : 1));
-    T.tipMat.color.copy(this.tint);
-    T.posts.forEach((g, i) => {
-      g.position.z = z0 + ((Math.floor(i / 2) * 3.2 + this.scroll) % span);
-    });
+    // (arranca y se para como una cinta de verdad, no de golpe)
+    this.beltV += ((play && move ? arxSpeed(this.env, this.arx) : 0) - this.beltV) * Math.min(1, dt * 3.5);
+    this.scroll += this.beltV * dt;
+    T.layout(gateDist(), num('arcTiltW'));
+    const pulse = this.arx.fever ? 0.75 + 0.25 * Math.sin(this.clock * 10) : 0.8;
+    T.U.uTs.value = this.scroll % TRACK_LOOP;
+    T.U.uTp.value = pulse;
+    T.U.uTL.value.copy(this.tint);
+    T.U.uTf.value = this.veilK;
+    T.lightMat.color.copy(this.tint).multiplyScalar(0.55 + 0.45 * pulse);
+    T.lamps(this.scroll, str('board') === 'gate' ? 0 : str('board') === 'right' ? 1 : -1, move); // (del lado del marcador, bajas)
+  }
+  /** Enseña la pasarela (y aparta la plataforma redonda de siempre: la suya va en su sitio) o la quita. */
+  private showTrack(live: boolean): void {
+    this.track.grp.visible = live;
+    if (live === this.padOff) return;
+    this.pad ??= this.world.getSceneEntity('player-pad')?.object3D ?? null;
+    if (this.pad) this.pad.visible = !live;
+    this.padOff = live;
+  }
+  /** Los arcos, la pasarela y los obstáculos, con lo del sitio que se ve (como las compuertas: src/env/gate-look.ts). */
+  private stepLook(): void {
+    if (this.lookOf === PLACE.now) return;
+    this.lookOf = PLACE.now;
+    const L = arcsLook(PLACE.now);
+    setArcsLook(L);
+    this.track.look(L);
   }
 
   private get on(): boolean {
@@ -416,7 +455,7 @@ export class ArcsSystem extends createSystem({}) {
     for (const e of this.arcs) this.freeArc(e);
     for (const e of this.obstacles) this.freeObs(e);
     for (const e of this.orbs) this.freeOrb(e);
-    for (const e of this.blades) this.root.remove(e.look.grp);
+    for (const e of this.blades) e.look.grp.parent?.remove(e.look.grp);
     for (const e of this.abs) this.freeAbs(e);
     for (const e of this.stands) this.freeStand(e);
     this.stands.length = 0;
@@ -433,7 +472,7 @@ export class ArcsSystem extends createSystem({}) {
     this.arx.orbT = -1;
     if (this.throwers) for (const T of this.throwers) T.root.visible = false;
     this.setFever(false);
-    if (this.track) this.track.grp.visible = false;
+    if (this.track) this.showTrack(false);
   }
 
   // ---------------------------------------------------------------- cada fotograma
@@ -441,13 +480,17 @@ export class ArcsSystem extends createSystem({}) {
   update(dt: number): void {
     fieldTick(this.clock);
     this.clock += dt;
+    ARC_CLOCK.value = this.clock;
     this.stepRiver(dt);
     const live = GAME.phase === 'playing';
+    if (this.gates) this.gates.siren = this.on && live ? (this.feverOn ? 1 : 0.35) : 1;
     if (!this.on) {
       if (this.arcs.length || this.obstacles.length || this.orbs.length || this.blades.length || this.abs.length || this.stands.length) this.clear();
       this.veil.visible = false;
+      if (this.padOff) this.showTrack(false);
       return;
     }
+    this.stepLook();
     if (GAME.paused) return;
     // el salto (RepArena: jumpTrack): cuánto hace que subiste deprisa
     if (dt > 0) {
@@ -459,7 +502,7 @@ export class ArcsSystem extends createSystem({}) {
     if (!live) {
       // (la ronda ha acabado: los orbes que quedaban, fuera; ya no se podrían coger)
       if (this.orbs.length) this.dropOrbs();
-      this.track.grp.visible = false;
+      this.showTrack(false);
       if (this.throwers) for (const T of this.throwers) T.root.visible = false;
       return;
     }
@@ -469,6 +512,9 @@ export class ArcsSystem extends createSystem({}) {
       this.spawnT -= dt * (this.absOn ? this.flowK : 1); // (con abdominales, al paso del remo y de la racha)
       // con ritmo, el siguiente sale cuando pasa el pulso en que ha de llegarte; sin ritmo, siempre (RepArena: arxBeatTick)
       const onBeat = arxBeatTick(this.arx, this.env, arxSpeed(this.env, this.arx), BEAT.now());
+      // (la compuerta del centro se abre un poco antes de que salga algo por ella; las cuchillas las lanzan los robots)
+      if (this.gates && this.queue.length && this.queue[0].kind !== 'blade' && this.spawnT < (this.gates.centerOpen ? GATE_KEEP : GATE_LEAD)) this.gates.openCenter(0.4);
+      if (this.arx.orbT > 0 && this.arx.orbT < GATE_LEAD && !this.absOn) this.gates?.openCenter(0.4);
       if (this.spawnT <= 0 && this.queue.length && onBeat) this.spawn();
       if (!this.absOn) this.moves.update((this.playT += dt), head.p.x, head.p.y, this.calibRef); // (lo que haces: de lado, hondo, saltos)
       if (this.spawnT <= 0 && this.absQueue.length && onBeat) this.spawnAbs();
@@ -508,7 +554,7 @@ export class ArcsSystem extends createSystem({}) {
     for (const e of this.blades) this.stepBlade(e, dt, judging);
     this.stepThrowers(dt, num('arcBlades') > 0 && !this.absOn);
     for (let i = this.blades.length - 1; i >= 0; i--) if (!this.blades[i].blade.alive) {
-      this.root.remove(this.blades[i].look.grp); // (su hoja comparte malla y material: no se tira nada)
+      this.blades[i].look.grp.parent?.remove(this.blades[i].look.grp); // (su hoja comparte malla y material: no se tira nada)
       this.blades.splice(i, 1);
     }
     for (const e of this.stands) this.stepStand(e, dt, judging);
@@ -590,61 +636,54 @@ export class ArcsSystem extends createSystem({}) {
     return { ...spec, tilt: sg * (0.7 + 0.3 * rnd()) * tiltMax * Math.PI / 180 };
   }
 
+  // lo que sale a `speed` m/s por la compuerta (`back`, m más atrás; `len`, su largo): que no se cierre hasta que haya pasado
+  private leave(speed: number, len = 0): void {
+    this.gates?.openCenter(gateClear(speed, len));
+  }
+
   private addArc(arc: ArcCore): void {
-    const p = createArc(arc.barY, H, arc.spin ? 0 : arc.tilt, arc.jump, arc.hw), grp = p.grp;
-    grp.position.set(0, 0, arc.z);
+    const p = this.pool.takeArc(arc.barY, arc.tilt, arc.jump, arc.hw, !!arc.spin), grp = p.grp;
+    grp.position.z = arc.z;
     this.root.add(grp);
     const e: ArcEntry = { arc, parts: p, grp, zapT: 0 };
-    // los inclinados: una pared de energía bajo el lado bajo, con su canto verde: ahí no se pasa
+    // los inclinados: una pared de energía bajo el lado bajo, con su canto verde: ahí no se pasa (el campo de fuerza, elegido
+    // por el usuario: wall-looks.ts)
     if (arc.sideMin) {
-      const [xa, xe] = arc.sideWallX(), g = new BufferGeometry(), y = (x: number): number => Math.max(0.05, arc.barAt(x) - 0.04);
-      g.setAttribute('position', new Float32BufferAttribute([xa, y(xa), 0, xe, y(xe), 0, xa, 0.05, 0, xe, 0.05, 0], 3));
-      g.setIndex([0, 2, 1, 1, 2, 3]);
-      // (el campo de fuerza, elegido por el usuario: wall-looks.ts)
-      const mesh = new Mesh(g, fieldMaterial());
-      mesh.userData.noInk = true;
-      const eh = Math.max(0.05, arc.barAt(xe) - 0.03), edge = new Mesh(new PlaneGeometry(0.07, eh), new MeshBasicMaterial({ color: 0x3cf0c6, toneMapped: false, side: DoubleSide }));
-      edge.position.set(xe, eh / 2, 0);
-      edge.userData.noInk = true;
-      grp.add(mesh, edge);
-      e.side = { mesh, edge, edgeMat: edge.material as MeshBasicMaterial };
+      const [xa, xe] = arc.sideWallX(), y = (x: number): number => Math.max(0.05, arc.barAt(x) - 0.04);
+      e.side = this.pool.takeSide(xa, y(xa), xe, y(xe), Math.max(0.05, arc.barAt(xe) - 0.03));
+      grp.add(e.side.mesh, e.side.edge);
     }
     // el semipuente: la huella de la mano en el suelo, en el lado alto, que late mientras llega
     if (arc.low) {
-      const pr = new Mesh(new PlaneGeometry(0.26, 0.26), new MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-      pr.rotation.x = -Math.PI / 2;
-      pr.userData.noInk = true;
-      this.root.add(pr);
-      e.print = pr;
+      e.print = this.pool.takePrint(arc.leanX < 0);
+      this.root.add(e.print);
     }
-    if (arc.spin) parts0(p).curtain.visible = false; // (la rueda: la cortina no la sigue)
-    // los inclinados, por encima de la barra, también el campo de fuerza (pedido del usuario: arriba parecía hueco)
-    else if (arc.tilt && !arc.jump) p.curtain.material = fieldMaterial();
     zapLines(p.lines);
     this.arcs.push(e);
+    this.leave(arc.speed, -this.env.arenaDepth + 0.9 - arc.z);
+    this.emerge(grp, arc.z, 1.1 * arc.hw + 0.13);
+  }
+
+  /** Lo que sale de la compuerta: en el túnel, tan estrecho (y tan bajo) como la boca; al salir, se abre. Devuelve lo
+   * encendido que va (0 a 1; un fogonazo al encenderse). `half`: medio ancho; `top`: alto. */
+  private emerge(grp: Object3D, z: number, half: number, top = 0): number {
+    const d = z + gateDist(), k = emergeLight(d);
+    grp.visible = d > -1.45; // (lo que aún va por detrás del túnel no se pinta)
+    grp.scale.set(emergeScale(d, half), top ? emergeScale(d, top, EMERGE.top) : 1, 1);
+    return k < 1 ? k + 0.55 * Math.sin(Math.PI * k) : 1;
   }
 
   private addObs(kind: 'laser' | 'walls' | 'mace', slide = false): void {
-    const o = new ArcObsCore(kind, this.env, arxSpeed(this.env, this.arx)), e: ObsEntry = { obs: o, grp: new Group(), own: [] };
+    const o = new ArcObsCore(kind, this.env, arxSpeed(this.env, this.arx)), e: ObsEntry = { obs: o, grp: this.root };
     if (slide) o.setSlide(this.env, arxHard(this.env)); // (el hueco que se mueve: stand-plus.ts)
     o.track = true; // (el láser acaba donde estás tú: src/modes/arcs/obstacles.ts)
-    if (kind === 'laser') {
-      e.laser = createLaser();
-      e.grp = e.laser.grp;
-      e.own = e.laser.own;
-    } else if (kind === 'walls') {
-      e.walls = createWalls();
-      e.grp = e.walls.grp;
-      e.own = e.walls.own;
-      for (const w of e.walls.walls) w.rotation.z = o.ang;
-    } else {
-      e.mace = createMace(o.piv, o.L);
-      e.grp = e.mace.grp;
-      e.own = e.mace.own;
-    }
+    const P = kind === 'laser' ? (e.laser = this.pool.takeLaser()) : kind === 'walls' ? (e.walls = this.pool.takeWalls()) : (e.mace = this.pool.takeMace(o.piv, o.L));
+    e.grp = P.grp;
     e.grp.position.z = o.z;
     this.root.add(e.grp);
     this.obstacles.push(e);
+    this.leave(o.speed);
+    this.stepObsLook(e, 0, false);
   }
 
   // ---------------------------------------------------------------- los retos nuevos de pie (RepArena XR: stand-plus.ts)
@@ -652,8 +691,9 @@ export class ArcsSystem extends createSystem({}) {
   private addStand(kind: StandXKind, spec: ArcSpec): void {
     const core = new StandXCore(kind, this.env, arxSpeed(this.env, this.arx), arxHard(this.env), spec);
     const e: StandEntry = { core, grp: new Group() };
+    this.leave(core.speed, core.len);
     if (kind === 'roof') {
-      e.roof = createRoof(core.len, core.ceilY);
+      e.roof = this.pool.takeRoof(core.len, core.ceilY);
       e.grp = e.roof.grp;
     } else if (kind === 'screen') {
       // (va a por tu tercio; en fila, sin pegarse detrás del de delante que aún no ha pasado)
@@ -662,10 +702,9 @@ export class ArcsSystem extends createSystem({}) {
       core.follow(prev, this.env.head.x);
       e.screen = this.screens.take(core.look);
       e.grp.add(e.screen);
-      e.grp.position.x = core.x;
     } else {
       // el orbe alto: el de los Arcos, en turquesa, con su columna de luz hasta el suelo
-      const P = createOrb();
+      const P = this.pool.takeOrb();
       P.bodyMat.color.setHex(0x9ffff0);
       P.bodyMat.emissive.setHex(0x2ad4c0);
       P.ringMat.color.setHex(0x7ff7e0);
@@ -673,7 +712,7 @@ export class ArcsSystem extends createSystem({}) {
       P.haloMat.color.setHex(0x5cf0e0);
       P.grp.scale.setScalar(1.25);
       P.grp.position.y = core.y;
-      const beam = createBeam();
+      const beam = this.pool.takeBeam();
       beam.scale.y = core.y - 0.2;
       beam.position.y = (core.y - 0.2) / 2;
       e.grp.add(P.grp, beam);
@@ -690,15 +729,15 @@ export class ArcsSystem extends createSystem({}) {
     const c = e.core, t = this.clock;
     const hs = this.handsNow(), f = c.update(dt, this.env, judging, hs);
     e.grp.position.z = c.z;
+    const d = c.z + gateDist();
     if (e.roof) {
-      for (const m of e.roof.fields) m.material = fieldMaterial(f.danger); // (metiéndote en él, parpadea)
-      (e.roof.lip.material as MeshBasicMaterial).color.setHex(f.danger ? 0xffffff : 0xffb0a0);
-      // (aparece abriéndose y sale de la compuerta: no asoma por detrás de ella)
-      const out = Math.min(c.len, Math.max(0.05, c.z + this.env.arenaDepth - 0.9));
-      e.grp.scale.set(Math.min(1, c.t / 0.4), 1, out / c.len);
+      // (sale entero de la compuerta: cabe por su boca, y lo que queda dentro lo tapan el túnel y el marco)
+      const k = Math.min(1, emergeLight(d));
+      for (const m of e.roof.fields) m.material = fieldMaterial(f.danger), m.userData.fk = k; // (metiéndote en él, parpadea)
+      (e.roof.lip.material as MeshBasicMaterial).color.setHex(f.danger ? 0xffffff : 0xffb0a0).multiplyScalar(0.3 + 0.7 * k);
     } else if (e.screen) {
-      e.screen.scale.y = Math.min(1, 0.05 + c.t / 0.4); // (sale del suelo)
-      e.grp.position.x = c.x; // (se desliza hacia tu tercio hasta poco antes de llegarte)
+      // (sale por el centro de la compuerta y se desliza hacia tu tercio hasta poco antes de llegarte)
+      e.grp.position.x = c.x * emergeScale(d, 1, 0);
     }
     else if (e.orb) {
       const P = e.orb;
@@ -730,16 +769,10 @@ export class ArcsSystem extends createSystem({}) {
 
   private freeStand(e: StandEntry): void {
     this.root.remove(e.grp);
-    if (e.screen) this.screens.give(e.screen); // (del montón: comparte mallas y materiales)
-    if (e.roof) {
-      for (const g of e.roof.geos) g.dispose();
-      for (const m of e.roof.own) m.dispose();
-    }
-    if (e.orb) {
-      e.orb.grp.remove(e.orb.gem); // (la talla de la gema es compartida)
-      this.disposeTree(e.orb.grp);
-      for (const m of e.orb.own) m.dispose();
-    }
+    if (e.screen) this.screens.give(e.screen); // (todo vuelve a su montón: comparte mallas y materiales)
+    if (e.roof) this.pool.giveRoof(e.roof);
+    if (e.beam) this.pool.giveBeam(e.beam);
+    if (e.orb) this.pool.giveOrb(e.orb);
   }
 
   /** Las manos que se ven, en la arena (reutilizadas), con los puntos para coger los orbes con los dedos (`reachTouch`). */
@@ -778,18 +811,20 @@ export class ArcsSystem extends createSystem({}) {
   private addBlade(kind: BladeKind): void {
     const look = createBladeLook(kind);
     if (!look) return;
-    const blade = new BladeCore(kind, this.env, arxSpeed(this.env, this.arx), arxHard(this.env));
-    look.grp.position.set(blade.x, blade.y, blade.z);
+    const speed = arxSpeed(this.env, this.arx), blade = new BladeCore(kind, this.envNear, speed, arxHard(this.env));
+    // el robot de su lado la lanza (con un gruñido): carga el brazo con ella en la mano y la suelta a tiempo de que llegue
+    // cuando llegaría lo que sale ahora de la compuerta (con música, al compás)
+    const T = this.throwers?.find((t) => t.side === blade.from) ?? null, hold = T?.toss ? bladeHold(speed) : 0;
+    const e: BladeEntry = { blade, look, by: hold ? T : null, hold, hold0: hold, out: 0, from: new Vector3(blade.x, blade.y, blade.z) };
     this.root.add(look.grp);
-    this.blades.push({ blade, look });
-    // el robot de su lado la lanza (con un gruñido)
-    const T = this.throwers?.find((t) => t.side === blade.from);
+    this.blades.push(e);
     if (T?.toss) {
-      T.toss.reset().setLoop(LoopOnce, 1).play();
+      T.toss.reset().setLoop(LoopOnce, 1).setEffectiveTimeScale(TOSS_AT / hold).play();
       T.toss.crossFadeFrom(T.idle ?? T.toss, 0.12, false);
-      T.tossT = T.toss.getClip().duration;
+      T.tossT = (T.toss.getClip().duration * hold) / TOSS_AT;
       SND.roar(this.tmp.copy(T.root.position), 0.6, 'robot');
     }
+    this.stepBlade(e, 0, false);
   }
 
   /** Los robots lanzadores (los Destructores de RepArena: pedido del usuario), uno a cada lado del fondo de la pista, de
@@ -804,22 +839,22 @@ export class ArcsSystem extends createSystem({}) {
         const g = robotGltf('destroyer', lib);
         if (!g) return;
         const root = g.scene, mixer = new AnimationMixer(root), clip = (n: string) => g.animations.find((c) => c.name === n);
-        root.position.set(side * 2.5, 0, -this.env.arenaDepth + 1.2);
         root.rotation.y = -side * 0.35; // (de cara a la pista, algo hacia ti)
         root.scale.setScalar(1.1);
-        const idleC = clip('Idle_Loop'), tossC = clip('OverhandThrow');
+        const idleC = clip('Idle_Loop'), tossC = clip('OverhandThrow' + LEFTY); // (con la garra: en el otro brazo lleva el cañón)
         const idle = idleC ? mixer.clipAction(idleC) : null, toss = tossC ? mixer.clipAction(tossC) : null;
         idle?.play();
         if (toss) toss.clampWhenFinished = false;
         // (cada uno a su compás: no se mueven a la vez)
         mixer.update(side > 0 ? 0.7 : 0);
         this.root.add(root);
-        this.throwers.push({ root, mixer, idle, toss, side, tossT: 0 });
+        this.throwers.push({ root, mixer, idle, toss, side, tossT: 0, hand: root.getObjectByName('clawL') ?? null });
       }
     }
     for (const T of this.throwers) {
       T.root.visible = show;
       if (!show) continue;
+      T.root.position.set(T.side * Math.max(2.5, this.track.size.lampX + 0.95), 0, -gateDist() + 1.2); // (por fuera de las farolas)
       if (T.tossT > 0) {
         T.tossT -= dt;
         if (T.tossT <= 0.15 && T.idle && T.toss) {
@@ -833,13 +868,33 @@ export class ArcsSystem extends createSystem({}) {
   }
 
   private stepBlade(e: BladeEntry, dt: number, judging: boolean): void {
-    const b = e.blade, L = e.look, f = b.update(dt, this.env, judging);
-    L.grp.position.set(b.x, b.y, b.z);
-    L.grp.rotation.set(0, 0, b.bank);
+    const b = e.blade, L = e.look, at = this.tmp;
+    if (e.hold > 0) {
+      // en la mano del robot, que coge impulso (aparece creciendo)
+      e.hold -= dt;
+      const T = e.by as Thrower;
+      if (T.hand) T.hand.getWorldPosition(e.from);
+      else e.from.set(T.root.position.x, 1.9, T.root.position.z + 0.3);
+      L.grp.position.copy(e.from);
+      L.grp.rotation.set(-0.9, T.side * 0.4, 0);
+      L.spin.rotation.y = 0;
+      L.disc.visible = false;
+      L.grp.scale.setScalar(Math.min(1, Math.max(0.05, (e.hold0 - e.hold) / 0.18)));
+      if (e.hold > 0) return;
+      SND.whoosh(at.copy(e.from), 'throw');
+      dt = -e.hold;
+    }
+    const f = b.update(dt, this.env, judging);
+    e.out += dt;
+    // (de la mano a su vuelo, sin saltos: enseguida va por donde manda su lógica)
+    const k = e.by ? Math.min(1, e.out / TOSS_EASE) : 1, u = k * k * (3 - 2 * k);
+    at.set(b.x, b.y, b.z);
+    L.grp.position.copy(e.from).lerp(at, u);
+    L.grp.rotation.set(-0.9 * (1 - u), 0, b.bank * u);
     L.spin.rotation.y = b.ang;
+    L.disc.visible = true;
     L.disc.scale.y = b.dir; // (la estela, siempre detrás de las puntas)
-    // (aparece creciendo)
-    L.grp.scale.setScalar(Math.min(1, b.t / 0.35));
+    L.grp.scale.setScalar(e.by ? 1 : Math.min(1, b.t / 0.35));
     if (f.whoosh) SND.whoosh(this.tmp.set(b.x, b.y, b.z), 'arc');
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.obsOutcome(f.outcome);
@@ -852,7 +907,7 @@ export class ArcsSystem extends createSystem({}) {
     if (ABSX_KINDS.includes(spec.kind as AbsXKind)) return this.spawnX(spec);
     const core = new AbsCore(spec.kind as AbsKind, spec.side, B, this.env, arxSpeed(this.env, this.arx)), grp = new Group(), e: AbsEntry = { core, grp, arcs: [], zapT: 0 };
     const arc = (y: number, low: boolean, tilt = 0, hw = 1, z = 0): void => {
-      const p = createArc(y, H, tilt, low, hw);
+      const p = this.pool.takeArc(y, tilt, low, hw);
       p.grp.position.z = z;
       zapLines(p.lines);
       grp.add(p.grp);
@@ -884,15 +939,10 @@ export class ArcsSystem extends createSystem({}) {
     else if (spec.kind === 'tilt') {
       // el oblicuo: la reja de Arcos con su hueco a un lado (con su canto verde) y, abajo, una base de reja hasta media altura
       // (por el hueco se pasa sentado e inclinado, no tumbado)
-      const W = createWalls(), gx = core.gapAt, half = ABS.gapW / 2;
-      W.walls[0].position.x = gx - half;
-      W.walls[1].position.x = gx + half;
-      const sm = new MeshBasicMaterial({ map: W.mats[0].map, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: DoubleSide });
-      const sill = new Mesh(new PlaneGeometry(ABS.gapW, core.lowY), sm);
-      sill.position.set(gx, core.lowY / 2, 0);
-      sill.userData.noInk = true;
-      W.own.push(sm);
-      W.grp.add(sill);
+      const W = this.pool.takeWalls(), gx = core.gapAt, half = ABS.gapW / 2, sill = createSill(ABS.gapW, core.lowY);
+      setWalls(W, gx - half, gx + half);
+      sill.mesh.position.x = gx;
+      W.grp.add(sill.mesh);
       grp.add(W.grp);
       e.walls = W;
       e.sill = sill;
@@ -919,7 +969,7 @@ export class ArcsSystem extends createSystem({}) {
       e.blades = B;
     } else {
       // los toques: un orbe (el del giro, turquesa; el de la reja y el de las rodillas, dorados)
-      e.orb = createOrb();
+      e.orb = this.pool.takeOrb();
       if (spec.kind === 'twist') {
         e.orb.bodyMat.color.setHex(0x7ff7e0);
         e.orb.bodyMat.emissive.setHex(0x2ad6b8);
@@ -1307,11 +1357,11 @@ export class ArcsSystem extends createSystem({}) {
         if (e.zapT <= 0) zapLines(P.lines);
         if (P.saws.length) for (const sw of P.saws) sw.rotation.y -= dt * 22;
         P.glowMat.opacity = Math.min(1, (c.danger ? 1 : 0.7) * flick);
-        P.curtainMat.opacity = c.danger ? 0.32 + 0.15 * Math.sin(t * 30) : 0.18;
+        P.curtainMat.uniforms.uA.value = c.danger ? 0.32 + 0.15 * Math.sin(t * 30) : 0.18;
         P.coreMat.color.setHex(c.danger ? 0xffffff : 0xffb0a0);
       }
       if (e.zapT <= 0) e.zapT = 0.045;
-      if (e.walls) for (const m of e.walls.mats) m.opacity = c.danger ? 0.8 + 0.2 * Math.sin(t * 30) : 0.9;
+      if (e.walls) for (const m of e.walls.mats) m.uniforms.uA.value = c.danger ? 0.87 + 0.13 * Math.sin(t * 30) : 1;
       if (e.blades) for (const L of e.blades) L.spin.rotation.y += dt * 13 * (L.grp.position.x >= 0 ? 1 : -1);
     }
     if (e.tag) {
@@ -1359,12 +1409,15 @@ export class ArcsSystem extends createSystem({}) {
       });
       return;
     }
-    if (e.orb) e.orb.grp.remove(e.orb.gem); // (la talla de la gema es compartida: no se tira)
+    if (e.orb) this.pool.giveOrb(e.orb);
     if (e.blades) for (const L of e.blades) L.grp.parent?.remove(L.grp); // (las hojas y su estela son compartidas: no se tiran)
-    this.disposeTree(e.grp);
-    for (const p of e.arcs) for (const m of p.own) m.dispose();
-    if (e.orb) for (const m of e.orb.own) m.dispose();
-    if (e.walls) for (const m of e.walls.own) m.dispose();
+    for (const p of e.arcs) this.pool.giveArc(p);
+    if (e.sill) {
+      e.sill.mesh.parent?.remove(e.sill.mesh);
+      e.sill.mesh.geometry.dispose();
+      e.sill.mat.dispose();
+    }
+    if (e.walls) this.pool.giveObs({ walls: e.walls });
   }
 
   // ---------------------------------------------------------------- un arco
@@ -1374,25 +1427,34 @@ export class ArcsSystem extends createSystem({}) {
     const out = a.update(dt, this.env, judging);
     e.grp.position.z = a.z;
     if (a.spin) P.bar.rotation.z = a.tilt; // (la rueda: la barra gira mientras llega)
-    e.grp.scale.set(Math.min(1, a.t / 0.4), 1, 1); // (aparece abriéndose)
+    const lit = this.emerge(e.grp, a.z, 1.1 * a.hw + 0.13); // (sale por la compuerta: se abre y se enciende)
     e.zapT -= dt;
     if (e.zapT <= 0) {
       e.zapT = 0.045;
       zapLines(P.lines);
-      for (const s of P.ends) s.scale.setScalar(0.22 + rnd() * 0.16 + 0.1);
+      for (const s of P.ends) {
+        s.scale.setScalar((0.32 + rnd() * 0.16) * Math.min(1, lit));
+        s.rotation.z = rnd() * 6.28;
+      }
     }
     if (P.saws.length) for (const s of P.saws) s.rotation.y -= dt * 22; // (las sierras giran)
-    // la luz: más viva y más blanca cuando te va a dar
-    const flick = 0.75 + rnd() * 0.25;
-    P.glowMat.opacity = Math.min(1, (a.danger ? 1 : 0.7) * flick);
-    P.curtainMat.opacity = a.danger ? 0.32 + 0.15 * Math.sin(t * 30) : 0.18;
-    P.coreMat.color.setHex(a.danger ? 0xffffff : 0xffb0a0);
-    if (e.side) e.side.mesh.material = fieldMaterial(a.danger && a.sideBad); // (metiéndote en él, parpadea)
+    // la luz: más viva y más blanca cuando te va a dar; en el suelo, su resplandor
+    const flick = 0.75 + rnd() * 0.25, near = Math.max(0, 1 - Math.abs(head.p.z - a.z) / 4);
+    P.glowMat.opacity = Math.min(1, (a.danger ? 1 : 0.7) * flick * lit);
+    P.curtainMat.uniforms.uA.value = (a.danger ? 0.32 + 0.15 * Math.sin(t * 30) : 0.18) * lit;
+    P.coreMat.color.setHex(a.danger ? 0xffffff : 0xffb0a0).multiplyScalar(0.12 + 0.88 * Math.min(1, lit));
+    P.floorMat.uniforms.uG.value = (a.danger ? 0.62 : 0.26 + 0.14 * near) * flick * lit;
+    P.curtain.userData.fk = Math.min(1, lit);
+    if (P.lines[0].visible !== lit > 0.4) for (const l of P.lines) l.visible = lit > 0.4;
+    if (e.side) {
+      e.side.mesh.material = fieldMaterial(a.danger && a.sideBad); // (metiéndote en él, parpadea)
+      e.side.mesh.userData.fk = Math.min(1, lit);
+    }
     if (e.print) {
-      const d = head.p.z - a.z, o = a.judged ? Math.max(0, (e.print.material as MeshBasicMaterial).opacity - dt * 2) : d < 9 ? Math.min(1, (9 - d) / 2) * (0.65 + 0.35 * Math.sin(t * 9)) : 0;
-      (e.print.material as MeshBasicMaterial).opacity = o;
+      const d = head.p.z - a.z, M = e.print.material as MeshBasicMaterial, o = a.judged ? Math.max(0, M.opacity - dt * 2) : d < 9 ? Math.min(1, (9 - d) / 2) * (0.82 + 0.18 * Math.sin(t * 9)) : 0;
+      M.opacity = o;
       e.print.visible = o > 0.01;
-      e.print.position.set(a.leanX + Math.sign(a.leanX) * 0.3, 0.008, head.p.z - 0.4);
+      e.print.position.set(a.leanX + Math.sign(a.leanX) * 0.3, 0.034, head.p.z - 0.4);
     }
     if (a.beep) SND.beep(a.beep);
     if (out) this.arcOutcome(out);
@@ -1429,24 +1491,36 @@ export class ArcsSystem extends createSystem({}) {
   // ---------------------------------------------------------------- un obstáculo nuevo
 
   private stepObs(e: ObsEntry, dt: number, judging: boolean): void {
-    const o = e.obs, f = o.update(dt, this.env, judging), t = this.clock;
-    e.grp.position.z = o.z;
-    if (e.laser) {
-      e.laser.beam.position.x = o.beamX;
-      e.laser.mat.opacity = f.danger ? 1 : 0.7;
-    } else if (e.walls) {
-      e.walls.walls[0].position.x = o.wallL;
-      e.walls.walls[1].position.x = o.wallR;
-      for (const m of e.walls.mats) m.opacity = f.danger ? 0.8 + 0.2 * Math.sin(t * 30) : 0.9;
-    } else if (e.mace) {
-      const M = e.mace;
-      M.arm.quaternion.setFromUnitVectors(this.tmp.set(0, -1, 0), this.lw2(o.bx, o.by - o.piv, o.bz));
-      M.ball.rotation.x = o.t * 0.7;
-      M.glowMat.opacity = f.danger ? 0.75 + 0.2 * Math.sin(t * 30) : 0.25;
-      if (f.whoosh) SND.whoosh(this.tmp.set(o.bx, o.by, o.z + o.bz), 'arc');
-    }
+    const o = e.obs, f = o.update(dt, this.env, judging);
+    this.stepObsLook(e, dt, f.danger);
+    if (e.mace && f.whoosh) SND.whoosh(this.tmp.set(o.bx, o.by, o.z + o.bz), 'arc');
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.obsOutcome(f.outcome);
+  }
+  // cómo se ve ahora (`danger`: te va a dar)
+  private stepObsLook(e: ObsEntry, dt: number, danger: boolean): void {
+    const o = e.obs, t = this.clock, lit = this.emerge(e.grp, o.z, e.laser ? 1.23 : e.walls ? 1.29 : 1.3, e.mace ? o.piv + 0.2 : 0);
+    e.grp.position.z = o.z;
+    if (e.laser) {
+      const P = e.laser, k = (danger ? 1 : 0.7) * Math.min(1, lit), w = P.floorMat.uniforms.uP.value as { x: number; w: number };
+      P.beam.position.x = o.beamX;
+      P.mat.opacity = k * (0.86 + 0.14 * rnd());
+      P.coreMat.color.setHex(danger ? 0xffffff : 0xffd0d0).multiplyScalar(0.12 + 0.88 * Math.min(1, lit));
+      w.x = o.beamX;
+      w.w = 0.9 * k;
+    } else if (e.walls) {
+      setWalls(e.walls, o.wallL, o.wallR, o.ang);
+      for (const m of e.walls.mats) m.uniforms.uA.value = danger ? 0.87 + 0.13 * Math.sin(t * 30) : 1;
+    } else if (e.mace) {
+      const M = e.mace, w = M.floorMat.uniforms.uP.value as { x: number; y: number; w: number };
+      M.arm.quaternion.setFromUnitVectors(this.tmp.set(0, -1, 0), this.lw2(o.bx, o.by - o.piv, o.bz));
+      M.ball.rotation.x = o.t * 0.7;
+      M.glowMat.opacity = danger ? 0.75 + 0.2 * Math.sin(t * 30) : 0.25;
+      w.x = o.bx;
+      w.y = o.bz;
+      w.w = danger ? 0.45 : 0.12;
+    }
+    void dt;
   }
   private readonly dir = new Vector3();
   private lw2(x: number, y: number, z: number): Vector3 {
@@ -1483,11 +1557,11 @@ export class ArcsSystem extends createSystem({}) {
    * ni con la oleada acabada. Si no cabe ahora, espera (al siguiente pulso, con música) hasta `ORB_SAFE` s y, si no, se pierde. */
   private tryOrb(dt: number): void {
     const speed = arxSpeed(this.env, this.arx), headZ = this.env.head.z, z0 = -this.env.arenaDepth + 0.9;
-    const H = this.hz;
+    const H = this.hz; // (dónde va cada cosa)
     H.length = 0;
     for (const e of this.arcs) H.push(e.arc);
     for (const e of this.obstacles) H.push(e.obs);
-    for (const e of this.blades) H.push(e.blade);
+    for (const e of this.blades) H.push(e.hold > 0 ? { z: e.blade.z - e.hold * e.blade.speed, speed: e.blade.speed } : e.blade);
     let ri = 0;
     for (const e of this.stands) {
       H.push(e.core);
@@ -1520,7 +1594,8 @@ export class ArcsSystem extends createSystem({}) {
   }
 
   private addOrb(): void {
-    const orb = new ArcOrbCore(this.env, arxSpeed(this.env, this.arx)), parts = createOrb();
+    const orb = new ArcOrbCore(this.env, arxSpeed(this.env, this.arx)), parts = this.pool.takeOrb();
+    this.leave(orb.speed);
     parts.grp.position.set(orb.at.x, orb.at.y, orb.at.z);
     this.root.add(parts.grp);
     this.orbs.push({ orb, parts });
@@ -1537,7 +1612,7 @@ export class ArcsSystem extends createSystem({}) {
     const hs = this.handsNow(); // (también con los dedos: reachTouch)
     const t = this.clock;
     for (const e of this.orbs) {
-      const out = e.orb.update(dt, t, this.env, this.arx, hs, play);
+      const out = e.orb.update(dt, t, this.env, this.arx, hs, play, BEAT.now()); // (con música, cogido en el pulso vale doble)
       const P = e.parts, o = e.orb;
       P.grp.position.set(o.at.x, o.at.y, o.at.z);
       const pulse = 1 + 0.12 * Math.sin(t * 6 + o.ph);
@@ -1595,37 +1670,16 @@ export class ArcsSystem extends createSystem({}) {
 
   // ---------------------------------------------------------------- soltar
 
+  // (todo vuelve a su montón: no se tira ni se crea nada en plena ronda)
   private freeArc(e: ArcEntry): void {
-    this.root.remove(e.grp);
-    this.disposeTree(e.grp);
-    for (const m of e.parts.own) m.dispose();
-    if (e.side) e.side.edgeMat.dispose();
-    if (e.print) {
-      this.root.remove(e.print);
-      e.print.geometry.dispose();
-      (e.print.material as Material).dispose();
-    }
+    this.pool.giveArc(e.parts);
+    if (e.side) this.pool.giveSide(e.side);
+    if (e.print) this.pool.givePrint(e.print);
   }
   private freeObs(e: ObsEntry): void {
-    this.root.remove(e.grp);
-    this.disposeTree(e.grp);
-    for (const m of e.own) m.dispose();
+    this.pool.giveObs(e);
   }
   private freeOrb(e: OrbEntry): void {
-    this.root.remove(e.parts.grp);
-    e.parts.grp.remove(e.parts.gem); // (la talla de la gema es compartida: no se tira)
-    this.disposeTree(e.parts.grp);
-    for (const m of e.parts.own) m.dispose();
-  }
-  // (las mallas con geometría propia, que no se comparte entre arcos)
-  private disposeTree(o: Object3D): void {
-    o.traverse((c) => {
-      const m = c as Mesh;
-      if (m.isMesh || (c as { isLine?: boolean }).isLine) (m.geometry as BufferGeometry | undefined)?.dispose();
-    });
+    this.pool.giveOrb(e.parts);
   }
 }
-
-const parts0 = (p: ArcParts): ArcParts => p;
-void TAU;
-void HEAD_TOP;
