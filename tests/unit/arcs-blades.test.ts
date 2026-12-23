@@ -52,6 +52,14 @@ describe('las cuchillas', () => {
       expect(r.hit, `semilla ${s}`).toBe(false);
     }
   });
+  it('entra por el lado del robot que la lanza; sin robot, por cualquiera', () => {
+    for (const k of ['spin', 'wheel', 'sweep'] as BladeKind[]) for (let s = 1; s < 5; s++) for (const from of [-1, 1] as const) {
+      const b = new BladeCore(k, mkEnv({}, s), 3, 0.5, from);
+      expect(b.from).toBe(from);
+      expect(Math.sign(b.x), `${k} ${s}`).toBe(from);
+    }
+    expect(new Set(Array.from({ length: 12 }, (_, s) => new BladeCore('spin', mkEnv({}, s * 97 + 1), 3, 0.5).from)).size).toBe(2);
+  });
   it('de lejos ondula y entra en curva; al final, quieta en su sitio (se lee a tiempo)', () => {
     const env = mkEnv(), b = new BladeCore('spin', env, 3, 0.5);
     let far = 0;

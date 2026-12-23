@@ -24,7 +24,7 @@ const smooth = (a: number, b: number, v: number): number => {
 
 /** Las medidas del paisaje (m): su suelo, bajo la pasarela; hasta dónde se pone por delante y por detrás; lo llano a cada lado
  * del camino y dónde las lomas ya son enteras; cada cuánto va una fila de puntos del terreno; y hasta dónde, a los lados del
- * camino, no crece nada más alto que la hierba (por ahí corren los robots). */
+ * camino, no crece nada más alto que la hierba (ahí caen los robots). */
 export const LAND = { y: -0.5, ahead: 112, back: 34, flat: 6.5, hills: 26, row: 6, verge: 4.1, ch: TREK_CH } as const;
 /** Las columnas de puntos del terreno (x, m): apretadas cerca, sueltas lejos. */
 export const LAND_X = [-140, -100, -72, -52, -39, -30, -23.5, -18, -13.5, -10, LAND.flat * -1, 0, LAND.flat, 10, 13.5, 18, 23.5, 30, 39, 52, 72, 100, 140] as const;

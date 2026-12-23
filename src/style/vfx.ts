@@ -82,6 +82,10 @@ class Pool {
   private readonly drag: Float32Array;
   private readonly grav: Float32Array;
   private readonly spin: Float32Array;
+  /** El suelo de cada una (m): de ahí no baja. El de las que salen ahora, `floor` (0, el de la arena; la hierba del paisaje de Arcos
+   * está más baja que la pasarela). */
+  private readonly low: Float32Array;
+  floor = 0;
   private alive = 0;
 
   constructor(n: number, frag: string, add: boolean, map: DataTexture) {
@@ -102,6 +106,7 @@ class Pool {
     this.drag = f(1);
     this.grav = f(1);
     this.spin = f(1);
+    this.low = f(1);
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(this.pos, 3));
     g.setAttribute('size', new BufferAttribute(this.size, 1));
@@ -143,6 +148,7 @@ class Pool {
     this.amax[i] = a;
     this.drag[i] = drag;
     this.grav[i] = grav;
+    this.low[i] = this.floor + 0.01;
     this.alive = 2; // (hay algo que mover: se suben los números este fotograma y el siguiente)
   }
 
@@ -164,7 +170,7 @@ class Pool {
       this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * dr - this.grav[i] * dt;
       this.vel[i * 3 + 2] *= dr;
       this.pos[i * 3] += this.vel[i * 3] * dt;
-      this.pos[i * 3 + 1] = Math.max(0.01, this.pos[i * 3 + 1] + this.vel[i * 3 + 1] * dt);
+      this.pos[i * 3 + 1] = Math.max(this.low[i], this.pos[i * 3 + 1] + this.vel[i * 3 + 1] * dt);
       this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
       this.size[i] = this.s0[i] * (1 + (this.grow[i] - 1) * Math.sqrt(k));
       this.rot[i] += this.spin[i] * dt;
@@ -246,11 +252,16 @@ export class Vfx {
     }
   }
 
+  /** El suelo de lo que se pida a partir de ahora (m; al acabar, otra vez a 0). */
+  set floor(y: number) {
+    this.light.floor = this.matter.floor = y;
+  }
+
   /** Una onda de polvo a ras de suelo: un anillo que se abre desde `p` (el golpe contra el suelo, el impacto de algo pesado). */
   shockRing(p: Vector3, k: number, pal: Pal = PAL.dust, n = 30): void {
     for (let i = 0; i < n; i++) {
       const an = (i / n) * 6.283 + r(-0.1, 0.1), s = r(3.2, 4.4) * k;
-      this.matter.emit(p.x + Math.cos(an) * 0.15, Math.max(0.05, p.y), p.z + Math.sin(an) * 0.15, Math.cos(an) * s, r(0.2, 0.7), Math.sin(an) * s, 0.22 * k, 3.2, r(0.8, 1.2), pal[0], pal[1], 0.7, 2.8, -0.1);
+      this.matter.emit(p.x + Math.cos(an) * 0.15, Math.max(this.matter.floor + 0.05, p.y), p.z + Math.sin(an) * 0.15, Math.cos(an) * s, r(0.2, 0.7), Math.sin(an) * s, 0.22 * k, 3.2, r(0.8, 1.2), pal[0], pal[1], 0.7, 2.8, -0.1);
     }
   }
 }

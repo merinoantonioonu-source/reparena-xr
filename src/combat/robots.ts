@@ -406,6 +406,40 @@ function bakeRigClips(S: Object3D, anims: AnimationClip[], M: RigMap, lefty: str
   return out;
 }
 
+// ---------------------------------------------------------------- posturas sueltas del Destructor
+
+/** Una postura quieta (la biblioteca no trae caer ni saltar): lo que bajan las caderas (m), dónde va cada tobillo desde la suya
+ * (m: hacia delante y levantado del suelo) y lo que cae la punta del pie (rad), y el giro de los demás huesos ([x, y, z], rad). */
+export interface RobotPose {
+  hip: number;
+  footL: [number, number, number];
+  footR: [number, number, number];
+  bones: Record<string, [number, number, number]>;
+}
+/** Las piernas del Destructor (m): la cadera, de pie; de ella al muslo; el muslo, la espinilla y lo que queda bajo el tobillo. */
+const LEG = { hip: 1.06, drop: 0.04, l1: 0.47, l2: 0.45, sole: 0.1 };
+/** La postura, como una animación de un fotograma: se mezcla con las suyas (el mezclador de animaciones reparte los pesos). Las
+ * rodillas se doblan lo que haga falta para que los pies queden en su sitio. */
+export function robotPose(name: string, P: RobotPose): AnimationClip {
+  const tracks: (QuaternionKeyframeTrack | VectorKeyframeTrack)[] = [], lean = P.bones.hips?.[0] ?? 0, y = LEG.hip - P.hip;
+  const rot = (b: string, x: number, yy = 0, z = 0): void => {
+    const q = new Quaternion().setFromEuler(_eu.set(x, yy, z));
+    if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); // (como las de la biblioteca: al mezclarlas no se tuercen)
+    tracks.push(new QuaternionKeyframeTrack(b + '.quaternion', [0], [q.x, q.y, q.z, q.w]));
+  };
+  for (const b in P.bones) rot(b, ...P.bones[b]);
+  for (const [sd, [fwd, up, tip]] of [['L', P.footL], ['R', P.footR]] as const) {
+    // (de la cadera al tobillo: hacia dónde y a qué distancia; de ahí, el ángulo del muslo y el de la rodilla)
+    const down = y - LEG.drop - LEG.sole - up, D = Math.min(LEG.l1 + LEG.l2 - 1e-3, Math.hypot(fwd, down)), dir = Math.atan2(fwd, down);
+    const a1 = Math.acos((LEG.l1 ** 2 + D * D - LEG.l2 ** 2) / (2 * LEG.l1 * D)), a2 = Math.acos((LEG.l2 ** 2 + D * D - LEG.l1 ** 2) / (2 * LEG.l2 * D));
+    rot('th' + sd, -(dir + a1) - lean);
+    rot('kn' + sd, a1 + a2);
+    rot('an' + sd, tip + dir - a2);
+  }
+  tracks.push(new VectorKeyframeTrack('hips.position', [0], [0, y, 0]));
+  return new AnimationClip(name, 1, tracks);
+}
+
 // ---------------------------------------------------------------- para el juego
 
 export type RobotKind = 'ripper' | 'destroyer' | 'colossus';

@@ -479,9 +479,10 @@ export class AbsBugs implements AbsChallenge {
   private bitten = false;
 
   constructor(n: number, body: AbsBody, env: ArcsEnv, rnd: () => number) {
-    const H = env.head, X = n === 3 ? [-0.6, 0.6, 0] : [-0.5, 0.5];
+    // (de frente y a tu derecha: a la izquierda está el panel de indicaciones, que tapaba al de ese lado)
+    const H = env.head, X = n === 3 ? [0.14, 1, 0.55] : [0.16, 0.95];
     for (let i = 0; i < n; i++)
-      this.bugs.push({ x: X[i], y: body.sit + 0.2 + 0.2 * rnd(), z: H.z - 1.5 - 0.35 * (i % 2) - (i === 2 ? 0.5 : 0), st: 'in', st0: 0, hp: 1, biteAt: ABSX.bugsIn + ABSX.bugsBite + i * ABSX.bugsEvery });
+      this.bugs.push({ x: X[i], y: body.sit + 0.2 + 0.2 * rnd() + (i === 2 ? 0.35 : 0), z: H.z - 1.5 - 0.35 * (i % 2) - (i === 2 ? 0.9 : 0), st: 'in', st0: 0, hp: 1, biteAt: ABSX.bugsIn + ABSX.bugsBite + i * ABSX.bugsEvery });
   }
 
   /** ¿Se le puede disparar? (ya plantado o llegando, y vivo) */

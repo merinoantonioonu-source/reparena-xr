@@ -410,7 +410,9 @@ export class AbsPlusLook {
         P.y = Math.max(0.1, P.y - dt * (1 + k * 6));
         C.g.rotation.z += dt * 6;
       }
-      if (B.st !== 'down') C.g.lookAt(this.w.set(eye.x, P.y, eye.z));
+      // (a tus ojos, también hacia abajo: tumbado estás más bajo que ellos y, mirando de frente, parecía que miraban al cielo; tras
+      // morder, se van como iban)
+      if (B.st !== 'down' && !(B.st === 'bite' && k > 0.3)) C.g.lookAt(eye);
     }
   }
   /** El rayo da a un bicho (`absBug`): ¿derribado? */

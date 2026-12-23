@@ -601,8 +601,9 @@ No las cambies sin preguntarle.
   horizonte y sigue detrás de ti; a los lados, lomas con el suelo del color de la foto y lo que crece en ella (prado y
   flores en el valle alpino, hierba seca y piedras en la meseta, pinares al atardecer…), que corren contigo. **Los arcos se
   levantan del camino**: vienen tumbados en las tablas y se alzan, bisagra en los pies, a la distancia de siempre (se
-  entrenan los reflejos: ni antes ni después), con un crujido y algo de polvo. Los robots corren de espaldas por la hierba,
-  delante de ti, y lanzan sin pararse. Los árboles, por detrás del marcador. Cada partida, otro sitio («Entorno distinto en
+  entrenan los reflejos: ni antes ni después), con un crujido y algo de polvo. Los robots caen del cielo en la hierba del
+  borde, lanzan su cuchilla y se van de un salto (abajo, en «los robots lanzan las cuchillas»; antes corrían de espaldas
+  delante de ti: quitado por el usuario). Los árboles, por detrás del marcador. Cada partida, otro sitio («Entorno distinto en
   cada partida»); el paisaje no salta entre rondas.
 - Su caricatura no habla de rayos: cada repetición empuja por el sendero.
 - Los cofres (también el de Combate) dicen al aparecer qué hay dentro (en el marcador: no es un aviso de lo que viene); el de
@@ -1217,7 +1218,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Los bichos**: dos o tres abejas o murciélagos se plantan sobre tus piernas; **cada abdominal explosivo suelta una
     onda**: una esfera de campo de fuerza (turquesa, con panal de hexágonos) que nace de ti y se expande unos 3,4 m,
     reventando a los bichos que alcanza (pedido del usuario; antes, un rayo desde cada mano); uno lento avisa «¡Más deprisa!
-    El explosivo dispara». Si no los derribas a tiempo, muerden: el primero quita una vida y la racha.
+    El explosivo dispara». Si no los derribas a tiempo, muerden: el primero quita una vida y la racha. **Te miran a los ojos**,
+    también tumbado (corregido por el usuario: «parecen mirar hacia arriba en lugar de hacia el usuario»), y se ponen de frente
+    y a tu derecha (a la izquierda, el panel de indicaciones tapaba a uno).
   - **La serpiente de orbes**: una fila de ocho perlas doradas **talladas** (con caras que atrapan la luz y giran: pedido del
     usuario, «no tienen relieve») que sube, baja y va de lado a lado; se cogen con la cabeza al
     pasar. Todas, perfecta; seis o más, vale; menos, se rompe la racha (sin quitar vida).
@@ -1229,10 +1232,15 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     abdominal es una palada, **al subir** (pedido del usuario: se notaba poco y al bajar), con chapoteo, salpicadura y
     vibración, más fuertes cuanto más deprisa subes, y **la proa se levanta** con la fuerza de la subida; te lleva más deprisa, así que todo llega antes (hasta un 25 % más,
     y la rápida empuja más). Sin remar, la corriente te lleva despacio (un 15 % menos).
-- Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena»): dos
-  Destructores, uno a cada lado del fondo de la pista, esperan a su aire y, al salir una cuchilla de su lado, la lanzan por
-  encima del hombro con un rugido metálico: **con la garra** (en el otro brazo llevan el cañón), con la hoja a la vista en la mano
-  mientras cogen impulso y suelta en lo alto del gesto. Solo con «Cuchillas que vuelan» por encima de 0.
+- Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena») y **caen del
+  cielo justo antes** (corregido por el usuario: esperaban a los lados y, por el paisaje, «van corriendo hacia atrás, lo cual no
+  tiene sentido. Prefiero que caigan del cielo hasta el suelo justo antes de lanzar sus armas, y que luego den un salto y
+  desaparezcan en el cielo»). Un Destructor baja a plomo con la cuchilla en la garra y rayas de velocidad, a un lado del fondo
+  de la pista, por fuera de las farolas; se clava en el suelo doblando las rodillas (el golpe, un anillo de polvo y tierra que
+  salta, un rugido metálico); la lanza por encima del hombro **con la garra** (en el otro brazo lleva el cañón); se agacha y
+  salta hasta perderse en el cielo. Del golpe al lanzamiento, menos de un segundo; en todo, unos tres y medio. La cuchilla te
+  llega a la misma hora de siempre (con música, al compás). Si van seguidas, un robot por cuchilla, uno a cada lado por turnos.
+  **Entre cuchilla y cuchilla no hay robots a la vista.** Solo con «Cuchillas que vuelan» por encima de 0.
 - Arcos de pie, **cinco retos nuevos** (pedido del usuario: «¿se te ocurre algún obstáculo más para arcos de pie?»; elegidos
   «del 1 al 5, pero modificando el carril de lava»; cada uno con su ajuste en Ajustes → Modo Arcos, de serie; sustituyen a
   arcos sueltos y rectos de la cola, nunca dos seguidos, así que la oleada pide lo mismo):
