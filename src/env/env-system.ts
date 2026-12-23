@@ -28,7 +28,7 @@ import { BEAT, MOTES } from '../core/beat-hub.js';
 import { moteBpm } from '../core/beat.js';
 import { bpm as bpmSvc, spotify } from '../services/hub.js';
 import { settings } from '../core/values.js';
-import { GAME, LITE, MAPVIEW, RIVERVIEW, SPECIAL, TRAVEL, WAVE_EV } from '../core/state.js';
+import { GAME, LANDVIEW, LITE, MAPVIEW, RIVERVIEW, SPECIAL, TRAVEL, WAVE_EV } from '../core/state.js';
 import { journeyRoute, type Place } from '../combat/journey.js';
 import { head } from '../input/hand-model.js';
 
@@ -295,8 +295,10 @@ export class EnvSystem extends createSystem({}) {
     if (!(num('envVary') > 0)) this.seed = 0;
     this.wasPlaying = playing;
     // (de noche en el bosque de Barras, en el cañón de la cuerda del remo invertido o volando sobre el mapa, el entorno de serie se aparta)
-    const bs = this.world.getSystem(BarsSystem), night = bs?.nightForest ?? false, rope = bs?.ropeShown ?? false, want = night || rope || MAPVIEW.on || RIVERVIEW.on ? 'arena' : this.sceneryWanted(), D = gateDist();
-    this.gateLook(want);
+    const bs = this.world.getSystem(BarsSystem), night = bs?.nightForest ?? false, rope = bs?.ropeShown ?? false, land = LANDVIEW.on, want = night || rope || MAPVIEW.on || RIVERVIEW.on || land ? 'arena' : this.sceneryWanted(), D = gateDist();
+    // (en Arcos por el paisaje de la foto, ni entorno ni compuertas: solo el camino, vestido con la madera del bosque)
+    const place = land ? 'nature' : want;
+    this.gateLook(place);
     // (las compuertas, a la distancia elegida: en plena ronda no se mueven)
     if (!playing) this.world.getSystem(GateSystem)?.layout(D);
     if (want === 'arena') this.scenery.hide();
@@ -306,12 +308,20 @@ export class EnvSystem extends createSystem({}) {
     const on = this.scenery.visible;
     // (en el río de los abdominales, sin el suelo de la arena ni el valle: las orillas y el agua; quedan las nubes)
     if (RIVERVIEW.on) for (const o of this.floor) o.visible = o === this.floor[2];
+    else if (land) for (const o of this.floor) o.visible = false;
     else if (!night && !rope && !MAPVIEW.on && settings.mode !== 'trek') for (const o of this.floor) o.visible = !on && !(this.panoWanted() && o !== this.floor[0]); // (la Travesía los esconde ella)
     this.scenery.lane(settings.mode === 'arcs' && settings.exercise !== 'abs', D, num('arcTiltW')); // (sin hierba en medio de la pasarela)
     this.scenery.lite(LITE.on); // (con un menú abierto en las gafas, sin el bosque: va más fluido)
     this.scenery.update(dt, time, head.p, (at, isl, night) => (night ? SND.owl(this.tmp.copy(at)) : isl ? SND.gull(this.tmp.copy(at)) : SND.bird(this.tmp.copy(at)))); // (en el cementerio, búhos)
-    this.stepSky(dt, time, want);
+    // (por el paisaje, los pájaros los pone el camino)
+    if (land && (this.birdT -= dt) <= 0) {
+      const a = TAU * Math.random(), r = 9 + Math.random() * 14;
+      this.birdT = 2.5 + Math.random() * 5;
+      SND.bird(this.tmp.set(Math.sin(a) * r, 2 + Math.random() * 5, -Math.cos(a) * r));
+    }
+    this.stepSky(dt, time, place);
   }
+  private birdT = 3;
 
   /** La hora y el tiempo de la oleada (pedido del usuario; «Hora y tiempo con las oleadas»): en los entornos de día, el cielo,
    * la luz y la niebla van cambiando suave; la lluvia, la nieve y la tormenta, en todos (también en la fortaleza). */
@@ -475,6 +485,12 @@ export class EnvSystem extends createSystem({}) {
     if (bs?.ropeShown) {
       fog.color.setHex(ROPE_HAZE[bs.ropePano] ?? ROPE_HAZE.aldea);
       fog.density = ROPE_FOG;
+      return;
+    }
+    // (en Arcos por el paisaje de la foto, su neblina)
+    if (LANDVIEW.on) {
+      fog.color.setHex(LANDVIEW.fog);
+      fog.density = LANDVIEW.dens;
       return;
     }
     if (day) return;

@@ -91,6 +91,9 @@ export const LITE = { on: false };
 /** Los abdominales en el río (Arcos con abdominales: src/modes/arcs/river-look.ts): mientras se ve, el entorno de siempre se
  * aparta (EnvSystem). */
 export const RIVERVIEW = { on: false };
+/** Arcos por el paisaje (con un fondo realista: src/modes/arcs/land-look.ts): mientras se ve, el entorno de siempre se aparta y la
+ * niebla es la suya (EnvSystem). Lo pone ArcsSystem. */
+export const LANDVIEW = { on: false, fog: 0xc4dcea, dens: 0.01 };
 export const MAPVIEW = { on: false, alt: 0, haze: [0.72, 0.84, 0.98], flat: false };
 /** Quien pilota el mapa cuando no es la Travesía (el parapente de Barras: lo llena `BarsSystem`, lo lee `MapSystem`): si
  * está en marcha, lo que vira (−1 a 1; +, a la derecha), lo que sube o baja (−1 a 1), la marcha, dónde queda el punto del

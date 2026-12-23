@@ -293,6 +293,25 @@ try {
       const after = await look();
       if (JSON.stringify({ ...after, k: 0 }) !== JSON.stringify({ ...before, k: 0 })) throw new Error('la tormenta de la fiebre ha dejado algo teñido: ' + JSON.stringify({ before, after }));
       console.log(`  ✓ ${what}: la tormenta de la fiebre, y al acabar todo como estaba`);
+      // con un fondo realista, sin compuertas: el paisaje de la foto corre hacia ti; al quitarlo, todo vuelve a su sitio
+      const land = () => page.evaluate(() => {
+        const g = window.__rx.game, a = g.arcs(), see = (id) => !!g.world.getSceneEntity(id)?.object3D?.visible;
+        return { ...a.land.info(), gates: ['gate-left', 'gate-center', 'gate-right'].filter(see).length, floor: see('arena-floor'), s: a.scroll };
+      });
+      const arena = await land();
+      await page.evaluate(() => window.__rx.setSetting('pano', 'lago'));
+      await page.waitForFunction(() => window.__rx.game.arcs().land.info().n > 40, null, { timeout: 60000 });
+      const l0 = await land();
+      await page.waitForFunction((s) => window.__rx.game.arcs().scroll > s + 1, l0.s, { timeout: 30000 });
+      const l1 = await land();
+      if (arena.on || arena.gates !== 3 || !arena.floor || !l1.on || l1.gates || l1.floor) throw new Error('Arcos con un fondo realista: el paisaje no se ve, o siguen las compuertas: ' + JSON.stringify({ arena, l0, l1 }));
+      if (l1.z === l0.z) throw new Error('Arcos con un fondo realista: el paisaje no corre: ' + JSON.stringify({ l0, l1 }));
+      await page.evaluate(() => window.__rx.setSetting('pano', 'off'));
+      await page.waitForFunction(() => !window.__rx.game.arcs().land.info().on, null, { timeout: 10000 });
+      await page.waitForTimeout(300);
+      const back = await land();
+      if (back.gates !== 3 || !back.floor) throw new Error('Arcos: al quitar el fondo realista no vuelven las compuertas o el suelo: ' + JSON.stringify(back));
+      console.log(`  ✓ ${what}: con un fondo realista, por el paisaje y sin compuertas; sin él, todo vuelve`);
     }
     await page.evaluate(() => window.__rx.game.endRound(false, true));
     await until(`${what}: el resumen`, (s) => s.menu === 'summary' && s.phase === 'over', 20);

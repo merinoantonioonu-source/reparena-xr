@@ -8,6 +8,8 @@
  * - **Las farolas**: postes de verdad, plantados en la cinta: salen de ella junto a la compuerta y se recogen detrás de ti.
  * - **Los arcos**: vestidos con lo del sitio (como las compuertas), con sus pies y sus ruedas; salen por la compuerta del
  *   centro, que se abre para ellos: estrechos, que es lo que da la boca, y abriéndose al salir (`emergeScale`).
+ * - **Con un fondo realista** (land.ts), sin compuertas: la pasarela es un camino de tablas, algo elevado sobre la hierba, que
+ *   viene de la neblina y sigue detrás de ti (`ROAD`), y los arcos se levantan de él.
  */
 import { GATE_PAT, type GatePat, type GatePlace } from '../../env/gate-look.js';
 
@@ -66,6 +68,10 @@ export const TRACK = { y: 0.008, kerbW: 0.1, kerbH: 0.07, from: 1.0, to: 2.0, li
 /** El dibujo de la cinta se repite cada tantos metros (lo que corre se cuenta hasta ahí: sin perder precisión). */
 export const TRACK_LOOP = 40;
 
+/** El camino por el paisaje (con un fondo realista): de dónde viene (z, ya entre la neblina), hasta dónde sigue detrás de ti, dónde
+ * se acaban las farolas (z), cada cuánto van, en cuánto trecho salen de la neblina y lo que asoma del suelo (m). */
+export const ROAD = { z0: -112, z1: 60, lampEnd: 26, lampGap: 5, rise: 9, deep: 0.5 } as const;
+
 export interface TrackSize {
   /** Medio ancho de la cinta (sin los bordillos) y dónde van las farolas (x). */
   half: number;
@@ -73,21 +79,29 @@ export interface TrackSize {
   /** De dónde (z, junto a la compuerta) a dónde (detrás de ti). */
   z0: number;
   z1: number;
-  /** Cuántas parejas de farolas y cada cuánto (m): justas en el trecho, para que al dar la vuelta no salte ninguna. */
+  /** Cuántas parejas de farolas y cada cuánto (m): justas en el trecho, para que al dar la vuelta no salte ninguna. Y en cuánto
+   * trecho salen (y se recogen). */
   lamps: number;
   gap: number;
+  rise: number;
+  /** ¿Es el camino por el paisaje? (sin compuerta ni remates) */
+  road: boolean;
 }
 /** Las medidas de la pasarela con la compuerta a `D` m y los arcos inclinados de `tiltW` cm de ancho: que quepan los arcos más
  * anchos y, por fuera de ellos, las farolas; nada se desliza por encima del suelo quieto. */
-export function trackSize(D: number, tiltW: number): TrackSize {
-  const hw = clamp(tiltW / 200, 1.1, 1.6), lampX = 1.16 * hw + 0.3, z0 = -D + TRACK.from, z1 = TRACK.to, span = z1 - z0 - 0.3;
-  const lamps = clamp(Math.round(span / TRACK.lampGap), 3, 12);
-  return { half: lampX + 0.17, lampX, z0, z1, lamps, gap: span / lamps };
+export function trackSize(D: number, tiltW: number, road = false): TrackSize {
+  const hw = clamp(tiltW / 200, 1.1, 1.6), lampX = 1.16 * hw + 0.3, half = lampX + 0.17;
+  if (road) {
+    const span = ROAD.lampEnd - ROAD.z0 - 0.3, lamps = Math.round(span / ROAD.lampGap);
+    return { half, lampX, z0: ROAD.z0, z1: ROAD.z1, lamps, gap: span / lamps, rise: ROAD.rise, road };
+  }
+  const z0 = -D + TRACK.from, z1 = TRACK.to, span = z1 - z0 - 0.3, lamps = clamp(Math.round(span / TRACK.lampGap), 3, 12);
+  return { half, lampX, z0, z1, lamps, gap: span / lamps, rise: TRACK.rise, road };
 }
 /** La pareja de farolas `i` cuando la cinta ha corrido `scroll` m: dónde está (z) y lo que sale de la cinta (0-1). */
 export function lampAt(i: number, scroll: number, S: TrackSize): { z: number; up: number } {
   const span = S.gap * S.lamps, d = (((i * S.gap + scroll) % span) + span) % span;
-  return { z: S.z0 + 0.15 + d, up: smooth(0, TRACK.rise, d) * (1 - smooth(span - TRACK.rise, span, d)) };
+  return { z: S.z0 + 0.15 + d, up: smooth(0, S.rise, d) * (1 - smooth(span - S.rise, span, d)) };
 }
 
 // ---------------------------------------------------------------- salir por la compuerta

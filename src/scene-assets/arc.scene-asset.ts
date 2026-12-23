@@ -234,6 +234,7 @@ export function floorDecal(): Mesh {
     floorPlane.rotateX(-Math.PI / 2);
   }
   const m = noInk(new Mesh(floorPlane, floorMaterial()));
+  m.name = 'arc-floor';
   m.position.y = 0.026;
   m.renderOrder = -1;
   return m;
