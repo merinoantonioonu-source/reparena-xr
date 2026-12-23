@@ -350,6 +350,8 @@ export const SND = {
     if (!ambMute()) playSound('gaviota', at);
   },
   creak: (at: Vector3): void => playSound('crujido', at),
+  /** Las tablas del camino al levantarse de ellas un arco (flojo: suena a cada uno). */
+  boards: (at: Vector3): void => playSound('crujido', at, 0.4, syn('crujido', 1.25)),
   clankFar: (at: Vector3): void => playSound('metal-lejano', at),
   wolfHowl: (at: Vector3): void => playSound('lobo-aullido', at),
   /** El gruñido del lobo, más fuerte cuanto más cerca (k: de 0, lejos, a 1, encima). */

@@ -435,6 +435,15 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **Arcos por el paisaje de la foto, sin compuertas** (`src/modes/arcs/land.ts`, puro, y `land-look.ts`; RepArena: `arcScenic`):
+  con un fondo realista, la pasarela es un camino largo (`ROAD`), el terreno y lo que crece corren con ella y los arcos se
+  levantan del camino (`ArcsSystem.rise`). `LANDVIEW` manda: se pone en `ArcsSystem.stepLand`, antes que los demás modos, para
+  que las compuertas se devuelvan antes de que la Travesía o Barras las escondan con sus listas. Si se añade otra foto
+  a «Fondo realista» (`pano`, en `src/core/schema.ts`), hay que darle su sitio en `LAND_LOOKS` (una prueba mira que estén las siete); la hierba verde del kit necesita
+  su propio tono (`blade`) para secarse. Medido: de 160 000 a 380 000 triángulos por imagen según la foto y unos 50 dibujos
+  (antes, con las compuertas y el bosque, 317 000 y 183). Estrena las **sombras de contacto** (`src/style/foot-shadow.ts`), de
+  momento solo en los robots de Arcos. *Falta verlo en las gafas* (sobre todo, si los arcos que se levantan se leen a tiempo).
+
 - **La tormenta de la fiebre y la fortaleza natural** (Arcos; `src/env/storm.ts`, `storm-look.ts`, `desert.ts`,
   `src/scene-assets/comic-valley.scene-asset.ts` y `arena.scene-asset.ts`): la tormenta va en una cúpula pegada al infinito,
   después de cualquier cielo (también la foto) y antes de lo demás; entera, el cielo de debajo se esconde. Lo dibujado se tiñe
@@ -443,8 +452,7 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   niebla, la arena y las sierras quedan como estaban. El suelo de la fortaleza es un `MeshBasicMaterial` con su propio dibujo: si
   se cambia, que siga teniendo `#include <common>`, `<project_vertex>` y `<fog_fragment>` (los usa `DomeFade`). Medido en la
   fortaleza vacía: 127 dibujos por imagen (antes, 134) y 76 000 triángulos (antes, 40 000; el bosque, 383 000). Se quitaron las
-  rocas que flotaban (regla «nada flota»). *Falta verlo en las gafas* (sobre todo, que el suelo nuevo vaya fluido). Queda para el
-  siguiente: el fondo realista en Arcos, sin compuertas.
+  rocas que flotaban (regla «nada flota»). *Falta verlo en las gafas* (sobre todo, que el suelo nuevo vaya fluido).
 
 - **Arcos, más real: la pasarela, los marcos y la compuerta** (`src/modes/arcs/track-look.ts`, puro; `arc-pool.ts`;
   `src/scene-assets/arc*.scene-asset.ts`): lo que llega sale del túnel de la compuerta del centro (1,65 m por dentro,

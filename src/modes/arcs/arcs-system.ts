@@ -7,12 +7,12 @@
  * patterns.ts), comparada con RepArena. Cada arco pasado cuenta una repetición (sin disparo): la partida (GameSystem) suma
  * los puntos y pasa las oleadas con lo que este sistema le dice (`waveLeft`).
  */
-import { AdditiveBlending, BackSide, Color, createSystem, VisibilityState, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Sprite } from '@iwsdk/core';
+import { AdditiveBlending, AnimationClip, BackSide, Color, createSystem, VisibilityState, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Sprite } from '@iwsdk/core';
 import type { Float32BufferAttribute, Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { haptic } from '../../input/hand-system.js';
 import { dv, nWaves, store } from '../../core/settings.js';
-import { GAME, HOOKS, RIVERVIEW } from '../../core/state.js';
+import { GAME, HOOKS, LANDVIEW, LITE, MAPVIEW, RIVERVIEW } from '../../core/state.js';
 import { gateDist, num, on, settings, str } from '../../core/values.js';
 import { hands, head } from '../../input/hand-model.js';
 import { createArcTrack, type ArcTrackParts } from '../../scene-assets/arc-track.scene-asset.js';
@@ -39,6 +39,10 @@ import { absHand, type HintKey } from './abs-hints.js';
 import { GhostKit, type GhostHead } from './ghost-head.js';
 import { bladesReady, createBladeLook, type BladeLook } from './blade-look.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
+import { LAND, landFog, landLook, RISE, riseK, riseTilt } from './land.js';
+import { LandScene } from './land-look.js';
+import { footShadow } from '../../style/foot-shadow.js';
+import { PAL, vfx } from '../../style/vfx.js';
 import { ARX_JUMP_GAP, ArcNewKind, arcGap, arcSpawnPlan, arxBeatGap, buildArcsWave, type ArcSpec } from './patterns.js';
 import { BEAT } from '../../core/beat-hub.js';
 import { MoveLog, paceK, type MoveNeed } from '../../core/adapt.js';
@@ -79,14 +83,24 @@ interface BladeEntry {
   out: number;
   from: Vector3;
 }
+interface ThrowerMoves {
+  idle: AnimationAction | null;
+  jog: AnimationAction | null;
+  toss: AnimationAction | null;
+}
 /** Un robot lanzador (el Destructor de RepArena), a un lado de la pista. */
 interface Thrower {
   root: Object3D;
   mixer: AnimationMixer;
-  idle: AnimationAction | null;
-  toss: AnimationAction | null;
+  /** Lo que hacen sus piernas y su tronco, por separado: quieto, corriendo (por el paisaje, de espaldas delante de ti) y
+   * lanzando. Corre y lanza a la vez. */
+  legs: ThrowerMoves;
+  top: ThrowerMoves;
   side: -1 | 1;
+  /** Lo que le queda de lanzamiento (s), cuánto manda (0-1) y cuánto corre (0-1). */
   tossT: number;
+  tossK: number;
+  run: number;
   /** Su mano derecha (de donde sale la cuchilla). */
   hand: Object3D | null;
 }
@@ -130,14 +144,19 @@ interface AbsEntry {
 /** Las frutas que saltan del agua en cada toque (no hay modelo de pez: se cambió el elemento). */
 const BOSS_HINT: Record<string, HintKey> = { high: 'boss-high', low: 'boss-low', side: 'boss-side' };
 const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.3], grab: ['Pineapple', 0.3], twist: ['Grapes', 0.26], wave: ['Apple', 0.22] };
-/** Lo que se ve del entorno de siempre y se aparta en el río (la arena y sus compuertas). */
-const RIVER_HIDE = ['player-pad', 'gate-left', 'gate-center', 'gate-right'];
+/** Las compuertas (por el paisaje, se apartan) y lo que se ve del entorno de siempre y se aparta en el río. */
+const GATES = ['gate-left', 'gate-center', 'gate-right'];
+const RIVER_HIDE = ['player-pad', ...GATES];
 /** Lo que subes al sentarte (m), medido en la última partida de abdominales (para empezar ya con lo tuyo). */
 const ABS_RISE = 'reparenaxr-absrise';
 
 /** El lanzamiento por encima del hombro (el gesto `OverhandThrow` de los robots): a los cuántos segundos la mano va más deprisa
  * hacia delante, que es cuando suelta la cuchilla. Y lo que tarda la cuchilla, suelta, en coger su vuelo (s). */
 const TOSS_AT = 0.33, TOSS_EASE = 0.45;
+/** Los huesos de las piernas de los robots (lo demás, el tronco) y a qué velocidad corre su paso de carrera (m/s). */
+const LEG_BONES = /^(hips|thL|thR|knL|knR|anL|anR)\./, JOG_V = 3.1;
+/** Lo que se esconde bajo las tablas lo que aún no se ha levantado (m). */
+const RISE_SINK = 0.26;
 
 /** Una raya quebrada de chispas a lo largo de la barra (RepArena: zapLines). */
 function zapLines(lines: ArcParts['lines']): void {
@@ -196,6 +215,10 @@ export class ArcsSystem extends createSystem({}) {
   private readonly ghostPool: GhostHead[] = [];
   /** Los rápidos del río (river-look.ts: elegida por el usuario la propuesta A) y lo que se aparta mientras se ve. */
   private readonly river = new RiverScene();
+  /** El paisaje de la foto de fondo (land.ts), por el que se avanza sin compuertas, y las compuertas que se han apartado. */
+  private readonly land = new LandScene();
+  private landSeed = 0;
+  private gatesHidden: Object3D[] = [];
   private riverHidden: Object3D[] = [];
   private bigFall: Group | null = null;
   /** La gran cascada del jefe se ve venir de lejos (pedido del usuario: «no puede aparecer de repente de la nada»): dónde va
@@ -301,6 +324,7 @@ export class ArcsSystem extends createSystem({}) {
     this.xlook.build();
     this.world.createTransformEntity(this.xlook.root);
     this.world.createTransformEntity(this.river.root);
+    this.world.createTransformEntity(this.land.root);
     this.world.createTransformEntity(this.hints.root);
     this.hints.warm();
     // (la cabeza fantasma, compilada en el menú)
@@ -315,7 +339,8 @@ export class ArcsSystem extends createSystem({}) {
   // la fiebre). Sin «Sensación de avance», la pasarela, quieta y sin farolas
   private stepTrack(dt: number, play: boolean): void {
     // (en el río, sin pista: sus arcos de luz no pintaban nada entre las orillas)
-    const T = this.track, live = this.on && GAME.phase === 'playing' && !this.absOn, move = on('arcMove');
+    // (por el paisaje, también en el menú: es el camino en el que estás)
+    const T = this.track, live = this.on && !this.absOn && (GAME.phase === 'playing' || LANDVIEW.on), move = on('arcMove');
     this.showTrack(live);
     if (!live) return;
     this.tintT.setHex(this.arx.fever ? 0xff2414 : this.arx.streak >= 5 ? 0xffd166 : 0x3cf0c6);
@@ -323,7 +348,7 @@ export class ArcsSystem extends createSystem({}) {
     // (arranca y se para como una cinta de verdad, no de golpe)
     this.beltV += ((play && move ? arxSpeed(this.env, this.arx) : 0) - this.beltV) * Math.min(1, dt * 3.5);
     this.scroll += this.beltV * dt;
-    T.layout(gateDist(), num('arcTiltW'));
+    T.layout(gateDist(), num('arcTiltW'), LANDVIEW.on);
     // (con música, el compás se ve: un destello en cada pulso, más vivo en la fiebre)
     const beat = (this.beatK = 1 + (arxBeatGlow(this.env, BEAT.now()) - 1) * (this.arx.fever ? 1.4 : 1)), pulse = (this.arx.fever && !this.env.beatP ? 0.75 + 0.25 * Math.sin(this.clock * 10) : 0.8) * beat;
     T.beamA.value = this.veilK * (0.62 + 0.3 * beat + 0.5 * Math.min(1, STORM.f));
@@ -332,7 +357,58 @@ export class ArcsSystem extends createSystem({}) {
     T.U.uTL.value.copy(this.tint);
     T.U.uTf.value = this.veilK;
     T.lightMat.color.copy(this.tint).multiplyScalar(0.55 + 0.45 * pulse);
-    T.lamps(this.scroll, str('board') === 'gate' ? 0 : str('board') === 'right' ? 1 : -1, move); // (del lado del marcador, bajas)
+    // (del lado del marcador, bajas; en el camino por el paisaje, plantadas aunque no corra)
+    T.lamps(this.scroll, this.boardSide(), move || LANDVIEW.on);
+  }
+  /** El lado del marcador (−1, a la izquierda; 1, a la derecha; 0, encima de las compuertas). */
+  private boardSide(): -1 | 0 | 1 {
+    return str('board') === 'gate' ? 0 : str('board') === 'right' ? 1 : -1;
+  }
+
+  // ---------------------------------------------------------------- por el paisaje, con un fondo realista (land.ts)
+
+  /** ¿Se avanza por el paisaje de la foto? (de pie, con un fondo realista). Entonces, sin compuertas. */
+  private stepLand(): void {
+    const pano = str('pano'), L = this.on && !this.absOn && !MAPVIEW.on ? landLook(pano) : null, was = LANDVIEW.on;
+    LANDVIEW.on = !!L && this.land.build();
+    if (L && LANDVIEW.on) {
+      LANDVIEW.fog = landFog(pano);
+      LANDVIEW.dens = L.dens;
+      // (cada vez que se entra, por otro sitio; «Entorno distinto en cada partida» apagado, siempre el mismo)
+      if (!was || !on('envVary') !== !this.landSeed) this.landSeed = on('envVary') ? 1 + Math.floor(rnd() * 999983) : 0;
+      // (otros modos las esconden y las devuelven: se aparta la que se vea)
+      for (const id of GATES) {
+        const o = this.world.getSceneEntity(id)?.object3D;
+        if (o?.visible) {
+          o.visible = false;
+          this.gatesHidden.push(o);
+        }
+      }
+    } else if (this.gatesHidden.length) {
+      for (const o of this.gatesHidden) o.visible = true;
+      this.gatesHidden.length = 0;
+    }
+  }
+  /** Lo que aún no se ha levantado del camino va tumbado, bajo las tablas; se alza con la bisagra en los pies a la distancia a la
+   * que antes salía por la compuerta (`d`, m desde ella) y, al encajar, levanta un poco de polvo. `half`: medio ancho. */
+  private rise(grp: Object3D, d: number, half: number): void {
+    const k = riseK(d), a = riseTilt(d), U = grp.userData as { up?: number; floor?: Mesh | null };
+    grp.visible = d > RISE.from;
+    grp.rotation.x = a;
+    grp.position.y = -RISE_SINK * (1 - Math.min(1, k / 0.3));
+    // (su sombra se queda en el suelo)
+    const F = (U.floor ??= (grp.children.find((o) => o.name === 'arc-floor') as Mesh | undefined) ?? null);
+    if (F) {
+      F.rotation.x = -a;
+      (F.material as unknown as { uniforms: { uS: { value: number } } }).uniforms.uS.value = k;
+    }
+    if (!U.up && d > RISE.from) {
+      U.up = 1;
+      SND.boards(this.tmpC.set(grp.position.x, 0.4, grp.position.z));
+    } else if (U.up === 1 && k >= 1) {
+      U.up = 2;
+      for (const s of [-1, 1]) vfx().puffs(this.tmpC.set(grp.position.x + s * half, 0.05, grp.position.z), 3, 0.13, 0.7, PAL.dust, 0.4, 0.12, 3, 0.42);
+    }
   }
   /** Enseña la pasarela (y aparta la plataforma redonda de siempre: la suya va en su sitio) o la quita. */
   private showTrack(live: boolean): void {
@@ -398,6 +474,7 @@ export class ArcsSystem extends createSystem({}) {
     const best = store<ArxGhost>(ARX_GHOST);
     this.apply(arxReset(this.arx, best && Array.isArray(best.tl) ? best : null));
     if (head.p.y > 1.1) this.calibRef = head.p.y;
+    if (LANDVIEW.on && !on('envVary')) this.scroll = 0; // (el paisaje, siempre el mismo: desde el principio)
     this.jumpFast = 9;
     this.lastY = head.p.y;
     this.moves.reset(this.playT, head.p.x);
@@ -476,12 +553,18 @@ export class ArcsSystem extends createSystem({}) {
     this.arx.orbT = -1;
     if (this.throwers) for (const T of this.throwers) T.root.visible = false;
     this.setFever(false);
-    if (this.track) this.showTrack(false);
+    if (this.track) this.showTrack(LANDVIEW.on);
   }
 
   // ---------------------------------------------------------------- cada fotograma
 
   update(dt: number): void {
+    this.stepLand();
+    this.frame(dt);
+    // (detrás de la pasarela: corre lo mismo)
+    this.land.update({ on: LANDVIEW.on, pano: str('pano'), s: this.scroll, half: this.track.size.half, clear: this.boardSide(), seed: this.landSeed, lite: LITE.on }, STORM.k);
+  }
+  private frame(dt: number): void {
     fieldTick(this.clock);
     this.clock += dt;
     ARC_CLOCK.value = this.clock;
@@ -506,7 +589,8 @@ export class ArcsSystem extends createSystem({}) {
     if (!live) {
       // (la ronda ha acabado: los orbes que quedaban, fuera; ya no se podrían coger)
       if (this.orbs.length) this.dropOrbs();
-      this.showTrack(false);
+      if (LANDVIEW.on) this.stepTrack(dt, false); // (el camino sigue bajo tus pies; se para como una cinta de verdad)
+      else this.showTrack(false);
       if (this.throwers) for (const T of this.throwers) T.root.visible = false;
       return;
     }
@@ -517,8 +601,8 @@ export class ArcsSystem extends createSystem({}) {
       // con ritmo, el siguiente sale cuando pasa el pulso en que ha de llegarte; sin ritmo, siempre (RepArena: arxBeatTick)
       const onBeat = arxBeatTick(this.arx, this.env, arxSpeed(this.env, this.arx), BEAT.now());
       // (la compuerta del centro se abre un poco antes de que salga algo por ella; las cuchillas las lanzan los robots)
-      if (this.gates && this.queue.length && this.queue[0].kind !== 'blade' && this.spawnT < (this.gates.centerOpen ? GATE_KEEP : GATE_LEAD)) this.gates.openCenter(0.4);
-      if (this.arx.orbT > 0 && this.arx.orbT < GATE_LEAD && !this.absOn) this.gates?.openCenter(0.4);
+      if (this.gates && this.queue.length && this.queue[0].kind !== 'blade' && this.spawnT < (this.gates.centerOpen ? GATE_KEEP : GATE_LEAD)) this.openDoor(0.4);
+      if (this.arx.orbT > 0 && this.arx.orbT < GATE_LEAD && !this.absOn) this.openDoor(0.4);
       if (this.spawnT <= 0 && this.queue.length && onBeat) this.spawn();
       if (!this.absOn) this.moves.update((this.playT += dt), head.p.x, head.p.y, this.calibRef); // (lo que haces: de lado, hondo, saltos)
       if (this.spawnT <= 0 && this.absQueue.length && onBeat) this.spawnAbs();
@@ -642,7 +726,11 @@ export class ArcsSystem extends createSystem({}) {
 
   // lo que sale a `speed` m/s por la compuerta (`back`, m más atrás; `len`, su largo): que no se cierre hasta que haya pasado
   private leave(speed: number, len = 0): void {
-    this.gates?.openCenter(gateClear(speed, len));
+    this.openDoor(gateClear(speed, len));
+  }
+  // la compuerta del centro, abierta `secs` s (por el paisaje no hay)
+  private openDoor(secs: number): void {
+    if (!LANDVIEW.on) this.gates?.openCenter(secs);
   }
 
   private addArc(arc: ArcCore): void {
@@ -668,12 +756,17 @@ export class ArcsSystem extends createSystem({}) {
     this.emerge(grp, arc.z, 1.1 * arc.hw + 0.13);
   }
 
-  /** Lo que sale de la compuerta: en el túnel, tan estrecho (y tan bajo) como la boca; al salir, se abre. Devuelve lo
-   * encendido que va (0 a 1; un fogonazo al encenderse). `half`: medio ancho; `top`: alto. */
+  /** Lo que sale de la compuerta: en el túnel, tan estrecho (y tan bajo) como la boca; al salir, se abre. Sin compuertas (por el
+   * paisaje), se levanta del camino. Devuelve lo encendido que va (0 a 1; un fogonazo al encenderse). `half`: medio ancho;
+   * `top`: alto. */
   private emerge(grp: Object3D, z: number, half: number, top = 0): number {
     const d = z + gateDist(), k = emergeLight(d);
-    grp.visible = d > -1.45; // (lo que aún va por detrás del túnel no se pinta)
-    grp.scale.set(emergeScale(d, half), top ? emergeScale(d, top, EMERGE.top) : 1, 1);
+    if (LANDVIEW.on) this.rise(grp, d, half);
+    else {
+      grp.visible = d > -1.45; // (lo que aún va por detrás del túnel no se pinta)
+      grp.scale.set(emergeScale(d, half), top ? emergeScale(d, top, EMERGE.top) : 1, 1);
+      if (grp.rotation.x) this.rise(grp, 9, half); // (se levantaba del camino y has quitado el fondo a media ronda: de pie)
+    }
     return k < 1 ? k + 0.55 * Math.sin(Math.PI * k) : 1;
   }
 
@@ -733,7 +826,11 @@ export class ArcsSystem extends createSystem({}) {
     const c = e.core, t = this.clock;
     const hs = this.handsNow(), f = c.update(dt, this.env, judging, hs);
     e.grp.position.z = c.z;
-    const d = c.z + gateDist();
+    const d = c.z + gateDist(), land = LANDVIEW.on, up = land ? riseK(d) : 1;
+    // (por el paisaje: el techo se alza sobre sus postes; el orbe alto crece desde las tablas; el biombo, como los arcos)
+    if (land && !e.screen) e.grp.visible = d > RISE.from;
+    if (land && e.roof) e.grp.scale.y = Math.max(0.01, up);
+    if (land && e.orb) e.grp.scale.setScalar(Math.max(0.01, up));
     if (e.roof) {
       // (sale entero de la compuerta: cabe por su boca, y lo que queda dentro lo tapan el túnel y el marco)
       const k = Math.min(1, emergeLight(d));
@@ -741,7 +838,8 @@ export class ArcsSystem extends createSystem({}) {
       (e.roof.lip.material as MeshBasicMaterial).color.setHex(f.danger ? 0xffffff : 0xffb0a0).multiplyScalar(0.3 + 0.7 * k);
     } else if (e.screen) {
       // (sale por el centro de la compuerta y se desliza hacia tu tercio hasta poco antes de llegarte)
-      e.grp.position.x = c.x * emergeScale(d, 1, 0);
+      e.grp.position.x = land ? c.x : c.x * emergeScale(d, 1, 0);
+      if (land) this.rise(e.grp, d, 0.5);
     }
     else if (e.orb) {
       const P = e.orb;
@@ -818,14 +916,13 @@ export class ArcsSystem extends createSystem({}) {
     const speed = arxSpeed(this.env, this.arx), blade = new BladeCore(kind, this.envNear, speed, arxHard(this.env));
     // el robot de su lado la lanza (con un gruñido): carga el brazo con ella en la mano y la suelta a tiempo de que llegue
     // cuando llegaría lo que sale ahora de la compuerta (con música, al compás)
-    const T = this.throwers?.find((t) => t.side === blade.from) ?? null, hold = T?.toss ? bladeHold(speed) : 0;
+    const T = this.throwers?.find((t) => t.side === blade.from) ?? null, toss = T?.top.toss ?? null, hold = toss ? bladeHold(speed) : 0;
     const e: BladeEntry = { blade, look, by: hold ? T : null, hold, hold0: hold, out: 0, from: new Vector3(blade.x, blade.y, blade.z) };
     this.root.add(look.grp);
     this.blades.push(e);
-    if (T?.toss) {
-      T.toss.reset().setLoop(LoopOnce, 1).setEffectiveTimeScale(TOSS_AT / hold).play();
-      T.toss.crossFadeFrom(T.idle ?? T.toss, 0.12, false);
-      T.tossT = (T.toss.getClip().duration * hold) / TOSS_AT;
+    if (T && toss) {
+      for (const a of [toss, T.legs.toss]) a?.reset().setLoop(LoopOnce, 1).setEffectiveTimeScale(TOSS_AT / hold).setEffectiveWeight(T.tossK).play();
+      T.tossT = (toss.getClip().duration * hold) / TOSS_AT;
       SND.roar(this.tmp.copy(T.root.position), 0.6, 'robot');
     }
     this.stepBlade(e, 0, false);
@@ -845,29 +942,43 @@ export class ArcsSystem extends createSystem({}) {
         const root = g.scene, mixer = new AnimationMixer(root), clip = (n: string) => g.animations.find((c) => c.name === n);
         root.rotation.y = -side * 0.35; // (de cara a la pista, algo hacia ti)
         root.scale.setScalar(1.1);
-        const idleC = clip('Idle_Loop'), tossC = clip('OverhandThrow' + LEFTY); // (con la garra: en el otro brazo lleva el cañón)
-        const idle = idleC ? mixer.clipAction(idleC) : null, toss = tossC ? mixer.clipAction(tossC) : null;
-        idle?.play();
-        if (toss) toss.clampWhenFinished = false;
+        // (cada gesto, partido en piernas y tronco)
+        const half = (n: string, legs: boolean): AnimationAction | null => {
+          const c = clip(n), a = c ? mixer.clipAction(new AnimationClip(n + (legs ? '-piernas' : '-tronco'), c.duration, c.tracks.filter((t) => LEG_BONES.test(t.name) === legs))) : null;
+          if (a) a.clampWhenFinished = true;
+          return a;
+        };
+        const moves = (legs: boolean): ThrowerMoves => {
+          const M = { idle: half('Idle_Loop', legs), jog: half('Jog_Fwd_Loop', legs), toss: half('OverhandThrow' + LEFTY, legs) }; // (con la garra: en el otro brazo lleva el cañón)
+          M.idle?.play();
+          M.jog?.play().setEffectiveWeight(0);
+          return M;
+        };
+        const legs = moves(true), top = moves(false);
         // (cada uno a su compás: no se mueven a la vez)
         mixer.update(side > 0 ? 0.7 : 0);
         this.root.add(root);
-        this.throwers.push({ root, mixer, idle, toss, side, tossT: 0, hand: root.getObjectByName('clawL') ?? null });
+        this.throwers.push({ root, mixer, legs, top, side, tossT: 0, tossK: 0, run: 0, hand: root.getObjectByName('clawL') ?? null });
       }
     }
     for (const T of this.throwers) {
       T.root.visible = show;
       if (!show) continue;
-      T.root.position.set(T.side * Math.max(2.5, this.track.size.lampX + 0.95), 0, -gateDist() + 1.2); // (por fuera de las farolas)
-      if (T.tossT > 0) {
-        T.tossT -= dt;
-        if (T.tossT <= 0.15 && T.idle && T.toss) {
-          T.idle.reset().play();
-          T.idle.crossFadeFrom(T.toss, 0.2, false);
-          T.tossT = 0;
-        }
-      }
+      // (por fuera de las farolas; por el paisaje, por la hierba y corriendo de espaldas delante de ti, al paso de la pasarela)
+      const land = LANDVIEW.on;
+      T.root.position.set(T.side * Math.max(land ? 2.8 : 2.5, this.track.size.lampX + (land ? 1.25 : 0.95)), land ? LAND.y : 0, -gateDist() + 1.2);
+      T.tossT = Math.max(0, T.tossT - dt);
+      T.tossK = T.tossT > 0.15 ? Math.min(1, T.tossK + dt / 0.12) : Math.max(0, T.tossK - dt / 0.2);
+      T.run += ((land ? Math.min(1, this.beltV / 1.4) : 0) - T.run) * Math.min(1, dt * 6);
+      const w = T.run < 0.01 ? 0 : T.run, k = T.tossK, mix = (M: ThrowerMoves, idle: number, jog: number, toss: number): void => {
+        M.idle?.setEffectiveWeight(idle);
+        M.jog?.setEffectiveWeight(jog).setEffectiveTimeScale(-Math.max(0.35, this.beltV / JOG_V));
+        M.toss?.setEffectiveWeight(toss);
+      };
+      mix(T.legs, (1 - w) * (1 - k), w, (1 - w) * k);
+      mix(T.top, (1 - w) * (1 - k), w * (1 - k), k);
       T.mixer.update(dt);
+      footShadow(T.root.position.x, T.root.position.y, T.root.position.z + 0.08, 0.8, 0.95);
     }
   }
 
@@ -1619,7 +1730,7 @@ export class ArcsSystem extends createSystem({}) {
       const out = e.orb.update(dt, t, this.env, this.arx, hs, play, BEAT.now()); // (con música, cogido en el pulso vale doble)
       const P = e.parts, o = e.orb;
       P.grp.position.set(o.at.x, o.at.y, o.at.z);
-      const pulse = 1 + 0.12 * Math.sin(t * 6 + o.ph);
+      const pulse = (1 + 0.12 * Math.sin(t * 6 + o.ph)) * (LANDVIEW.on ? Math.max(0.01, riseK(o.at.z + gateDist())) : 1); // (sin compuerta, crecen al salir)
       P.grp.scale.setScalar(pulse);
       // (la gema gira y sus caras atrapan la luz; el halo late con un destello de vez en cuando)
       P.gem.rotation.set(0.35 * Math.sin(t * 0.9 + o.ph), t * 1.8 + o.ph, 0);

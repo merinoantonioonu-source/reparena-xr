@@ -6,18 +6,20 @@
  *  - El suelo entero (la cinta, los bordillos, los remates y la plataforma) es una sola malla, sin luces ni texturas: todo lo
  *    dibuja su sombreador en metros, suavizado con lo que ocupa cada píxel (de lejos no hace aguas al correr).
  *  - Las farolas, dos mallas repetidas (el poste, con su tinta, y su luz).
+ *  - Con un fondo realista, la misma cinta es un camino de tablas que viene de la neblina y sigue detrás de ti (`ROAD`): todo lo que
+ *    lleva, también los bordillos, corre con el paisaje.
  * Sin reloj ni azar: el sistema de los Arcos dice lo que ha corrido y el color de la luz (el de la racha; rojo en la fiebre).
  */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4 } from '@iwsdk/core';
 import type { Material } from '@iwsdk/core';
-import { arcsLook, lampAt, TRACK, TRACK_LOOP, trackSize, type ArcsLook, type TrackSize } from '../modes/arcs/track-look.js';
+import { arcsLook, lampAt, ROAD, TRACK, TRACK_LOOP, trackSize, type ArcsLook, type TrackSize } from '../modes/arcs/track-look.js';
 import { ownMaterial } from './arc.scene-asset.js';
 import { Pieces } from './lib/pieces.js';
 import { COMIC } from '../style/comic.js';
 
 /** Qué es cada trozo del suelo (el tercer número de cada punto). */
 const K = { cinta: 0, bordillo: 1, lado: 2, luz: 3, remate: 4, plataforma: 5, canto: 6 } as const;
-const MAX_LAMPS = 24;
+const MAX_LAMPS = 60; // (en el camino por el paisaje, 28 parejas; más de 64 irían sin tinta)
 
 export interface ArcTrackParts {
   grp: Group;
@@ -29,7 +31,7 @@ export interface ArcTrackParts {
   beamA: { value: number };
   size: TrackSize;
   /** La pone a medida (solo si cambia) y la viste con lo del sitio. */
-  layout(D: number, tiltW: number): void;
+  layout(D: number, tiltW: number, road?: boolean): void;
   look(L: ArcsLook): void;
   /** Coloca las farolas con lo que ha corrido la cinta. `low`: el lado (−1, 1) en que van bajas, como balizas (el del marcador:
    * altas, al pasar, lo tapaban); 0, ninguno. `show`: sin «Sensación de avance», ninguna. */
@@ -43,7 +45,7 @@ varying vec3 vT; // (x, z, qué es)
 uniform vec3 uTA, uTB, uTE, uTL;
 uniform vec4 uTk; // (lo largo de cada lámina, de qué es, franja de peligro, medio ancho)
 uniform vec4 uTm; // (farolas: x, cada cuánto y su fase; el principio de la cinta)
-uniform float uTs, uTp, uTd, uTf;
+uniform float uTs, uTp, uTd, uTf, uTo; // (uTo: 1, el camino por el paisaje: los bordillos también corren)
 uniform vec4 uTi;
 float tHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float tNoise(vec2 p) {
@@ -112,7 +114,12 @@ void trackColor(inout vec3 col) {
     // la sombra de la compuerta al salir y la de la plataforma, que está encima
     c *= mix(0.45, 1.0, smoothstep(0.0, 0.9, p.y - uTm.w));
     c *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.14, max(ax - ${TRACK.padW.toFixed(2)}, abs(p.y) - ${TRACK.padD.toFixed(2)})));
-  } else if (k < 1.5) c = uTE * (0.92 + 0.16 * tNoise(p * vec2(9.0, 1.7)));
+  } else if (k < 1.5) {
+    float z = mod(p.y - uTs * uTo, ${TRACK_LOOP.toFixed(1)});
+    c = uTE * (0.92 + 0.16 * tNoise(vec2(p.x * 9.0, z * 1.7)));
+    // (en el camino: largueros de 2,5 m, con su junta y sus dos tornillos)
+    if (uTo > 0.5) c *= (1.0 + 0.22 * (tHash(vec2(floor(z / 2.5), 8.0)) - 0.5)) * mix(1.0, 0.3, tRay(z / 2.5 + 0.004, 0.008, fwidth(p.y) / 2.5));
+  }
   else if (k < 2.5) c = uTE * 0.55;
   else if (k < 3.5) glow = uTL * uTp * 1.1 + vec3(0.12) * uTp;
   else if (k < 4.5) {
@@ -139,7 +146,8 @@ void trackColor(inout vec3 col) {
 
 /** El suelo: cada trozo, sus esquinas en el mundo y lo que es (x, z y qué, para su dibujo). */
 function floorGeo(S: TrackSize): BufferGeometry {
-  const pos: number[] = [], aT: number[] = [], W = S.half, { y, kerbW: kw, kerbH: kh, lip, padW, padD, padY } = TRACK;
+  const pos: number[] = [], aT: number[] = [], W = S.half, { y, kerbW: kw, kerbH: kh, padW, padD, padY } = TRACK, lip = S.road ? 0 : TRACK.lip;
+  const foot = S.road ? -ROAD.deep - 0.1 : 0; // (el camino, elevado: su canto llega hasta la hierba)
   const quad = (a: number[], b: number[], c: number[], d: number[], k: number): void => {
     for (const v of [a, b, c, a, c, d]) pos.push(v[0], v[1], v[2]), aT.push(v[0], v[2], k);
   };
@@ -159,13 +167,15 @@ function floorGeo(S: TrackSize): BufferGeometry {
     const inn = (x: number, a: number, b: number, dir: number, k: number): void => (dir > 0 ? quad([x, a, z1 + lip], [x, a, z0 - lip], [x, b, z0 - lip], [x, b, z1 + lip], k) : quad([x, a, z0 - lip], [x, a, z1 + lip], [x, b, z1 + lip], [x, b, z0 - lip], k));
     inn(xi, 0, kh - 0.022, -s, K.lado);
     inn(xi, kh - 0.022, kh, -s, K.luz);
-    inn(xo, 0, kh, s, K.lado);
+    inn(xo, foot, kh, s, K.lado);
     // (las puntas)
     quad([lo - (s < 0 ? 0 : 0.022), 0, z1 + lip], [hi + (s < 0 ? 0.022 : 0), 0, z1 + lip], [hi + (s < 0 ? 0.022 : 0), kh, z1 + lip], [lo - (s < 0 ? 0 : 0.022), kh, z1 + lip], K.lado);
   }
-  // los remates de los dos extremos (montan 2 cm sobre la cinta)
-  flat(-W, W, z0 - lip, z0 + 0.1, y + 0.006, K.remate);
-  flat(-W, W, z1 - 0.1, z1 + lip, y + 0.006, K.remate);
+  // los remates de los dos extremos (montan 2 cm sobre la cinta); el camino no los tiene: se pierde en la neblina
+  if (!S.road) {
+    flat(-W, W, z0 - lip, z0 + 0.1, y + 0.006, K.remate);
+    flat(-W, W, z1 - 0.1, z1 + lip, y + 0.006, K.remate);
+  }
   // la plataforma quieta y su canto
   flat(-padW, padW, -padD, padD, padY, K.plataforma);
   quad([-padW, 0, padD], [padW, 0, padD], [padW, padY, padD], [-padW, padY, padD], K.canto);
@@ -267,7 +277,7 @@ export function createArcTrack(): ArcTrackParts {
   const U = {
     uTA: { value: new Color() }, uTB: { value: new Color() }, uTE: { value: new Color() }, uTL: { value: new Color(0x3cf0c6) },
     uTk: { value: new Vector4(0.25, 0, 1, 1.75) }, uTm: { value: new Vector4(1.58, 2.4, 0, -10) },
-    uTs: { value: 0 }, uTp: { value: 0.8 }, uTd: COMIC.uK, uTi: COMIC.uTint, uTf: { value: 0 },
+    uTs: { value: 0 }, uTp: { value: 0.8 }, uTd: COMIC.uK, uTi: COMIC.uTint, uTf: { value: 0 }, uTo: { value: 0 },
   };
   const mat = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   mat.onBeforeCompile = (sh) => {
@@ -306,11 +316,12 @@ export function createArcTrack(): ArcTrackParts {
   let kind: ArcsLook['lamp'] = 'poste', key = '';
   const parts: ArcTrackParts = {
     grp, floor, U, lightMat, beamA: (cols.material as ShaderMaterial).uniforms.uA as { value: number }, size: trackSize(11, 200), own,
-    layout(D, tiltW) {
-      const k = `${D}:${tiltW}`;
+    layout(D, tiltW, road = false) {
+      const k = `${road ? 'camino' : D}:${tiltW}`;
       if (k === key) return;
       key = k;
-      const S = (parts.size = trackSize(D, tiltW));
+      const S = (parts.size = trackSize(D, tiltW, road));
+      U.uTo.value = road ? 1 : 0;
       floor.geometry.dispose();
       floor.geometry = floorGeo(S);
       U.uTk.value.w = S.half;

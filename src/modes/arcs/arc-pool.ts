@@ -118,6 +118,14 @@ export class ArcPool {
     g.visible = true;
     g.position.set(0, 0, 0);
     g.scale.set(1, 1, 1);
+    // (de la última vez, por el paisaje, se levantó del suelo: arcs-system.ts, `rise`)
+    g.rotation.set(0, 0, 0);
+    g.userData.up = 0;
+    const F = g.userData.floor as Mesh | null | undefined;
+    if (F) {
+      F.rotation.x = 0;
+      (F.material as unknown as { uniforms: { uS: { value: number } } }).uniforms.uS.value = 1;
+    }
   }
   // (uno más de los que había: solo con el cómic; sus programas ya están)
   private fresh<T extends { grp: Object3D }>(p: T): T {

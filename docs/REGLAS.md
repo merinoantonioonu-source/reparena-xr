@@ -598,7 +598,13 @@ No las cambies sin preguntarle.
 - Fondos realistas (fotos de Poly Haven en `models/fondos/`, ver su `LEEME.md`): en la Travesía, uno por tramo; en los
   demás modos, «Fondo realista» (Opciones → Entorno, 7 para elegir). Solo paisajes abiertos, al fondo con el bosque de cómic
   delante: los de bosque por dentro, ciudad y playa se quitaron (lo cercano se veía plano, de cartón). En Arcos, con
-  fondo, sin compuertas: avanzas por el paisaje de la Travesía.
+  fondo, sin compuertas: avanzas por el paisaje de la Travesía. (Hecho.) La pasarela es un camino de tablas que viene del
+  horizonte y sigue detrás de ti; a los lados, lomas con el suelo del color de la foto y lo que crece en ella (prado y
+  flores en el valle alpino, hierba seca y piedras en la meseta, pinares al atardecer…), que corren contigo. **Los arcos se
+  levantan del camino**: vienen tumbados en las tablas y se alzan, bisagra en los pies, a la distancia de siempre (se
+  entrenan los reflejos: ni antes ni después), con un crujido y algo de polvo. Los robots corren de espaldas por la hierba,
+  delante de ti, y lanzan sin pararse. Los árboles, por detrás del marcador. Cada partida, otro sitio («Entorno distinto en
+  cada partida»); el paisaje no salta entre rondas.
 - Su caricatura no habla de rayos: cada repetición empuja por el sendero.
 - Los cofres (también el de Combate) dicen al aparecer qué hay dentro (en el marcador: no es un aviso de lo que viene); el de
   la Travesía, abierto, se esfuma con humo (no se aparta). **Al abrirse, lo que llevan sale flotando de su boca** (pedido del
