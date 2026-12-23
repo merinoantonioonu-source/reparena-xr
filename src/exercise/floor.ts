@@ -1,7 +1,6 @@
 /**
  * Los ejercicios en el suelo y sentado, como en RepArena (src/70_game.js: runDetectors, con los mismos números y reglas),
- * con la misma forma que los de pie (src/exercise/standing.ts: devuelven sucesos). Lógica pura, sin IWSDK: se compara con
- * el código de RepArena en tests/compare/floor.compare.test.ts.
+ * con la misma forma que los de pie (src/exercise/standing.ts: devuelven sucesos). Lógica pura, sin IWSDK (con pruebas en tests/unit).
  *  - Fondos en silla (dips): la cabeza baja al doblar los codos y sube al estirarlos (como la sentadilla, con su bajada).
  *  - Flexiones (pushup): igual, desde la plancha.
  *  - Plancha lateral (splank): aguantar con la cadera arriba; cada «Segundos de plancha lateral» seguidos, un disparo; si
@@ -51,7 +50,7 @@ export interface FloorCfg {
   /**
    * Superman, «aguante que protege» (elegido por el usuario; en RepArena XR): cumplido el aguante, la bola se llena pero
    * no dispara; aguantar de más carga ×2, ×3 y ×4 (como la sentadilla, con «Carga: aguantar para ×2») y el rayo sale **al
-   * bajar**. Sin él, como en RepArena: dispara al cumplir el aguante (lo compara tests/compare/floor.compare.test.ts).
+   * bajar**. Sin él, dispara al cumplir el aguante.
    */
   supGuard?: boolean;
   /** Press de pecho en el suelo: lo que bajan las pesas desde los brazos estirados (cm; RepArena XR). */

@@ -1,4 +1,4 @@
-// Lo de fuera del pulsómetro, falso, para las pruebas (tests/unit/pulse.test.ts y tests/compare/pulse.compare.test.ts):
+// Lo de fuera del pulsómetro, falso, para las pruebas (tests/unit/pulse.test.ts):
 // un reloj que se mueve a mano, un Bluetooth con un pulsómetro de mentira, Firebase en memoria, el flujo (EventSource) y
 // los temporizadores en una cola.
 

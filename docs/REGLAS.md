@@ -1,9 +1,8 @@
-# Reglas de diseño de RepArena
+# Reglas de diseño de RepArena XR
 
-Las ha ido fijando el usuario mientras jugaba a RepArena, y siguen valiendo en RepArena XR: **no las cambies sin
-preguntarle**. Están copiadas tal cual del `CLAUDE.md` de RepArena (`merinoantonioonu-source/reparena`); las rutas
-`src/NN_*.js` y los nombres de funciones (`h.est`, `HF`, `LIFE`…) son de RepArena: es lo que hay que portar y donde se
-explica el porqué.
+Las ha ido fijando el usuario mientras jugaba, primero al juego anterior (RepArena) y luego a este: **no las cambies sin
+preguntarle**. Las rutas `src/NN_*.js` que citan algunas son del juego anterior, que ya no se consulta: solo dicen de dónde
+venía cada regla.
 
 Algunas eran soluciones a problemas del motor viejo (Three.js r128 hecho a mano) y van marcadas **[A REVISAR]** con el PR
 en que se decide: puede que con IWSDK ya no hagan falta, pero eso lo decide el usuario (con propuestas), no la IA.
@@ -1023,7 +1022,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   y contaba curls y disparos que no se habían hecho. Fuera de la partida (menús), tampoco.
 - **[PR 30: portado de RepArena (opción B del usuario): los guantes se pintan con la mano suavizada (`J.s`, `J.sq`) y la que se pierde se queda 0,3 s donde se la vio; con «Mano lisa», la de IWSDK opaca (esa la pinta IWSDK, sin suavizar)]** La mano que se pinta usa la posición suavizada (`J.s`) y también el giro suavizado (`J.sq`, mismo filtro): con el giro
   tal cual, la palma y las falanges temblaban. Solo para pintar: el juego sigue con lo que dan las gafas.
-- **[PR 30: todo como en RepArena (opción B del usuario): la lectura, el suavizado, el pellizco (las puntas del pulgar y el índice a menos de 2 cm) y el filtro `HF`, comparados con su código (`tests/compare/hands.compare.test.ts`, `standing.compare.test.ts`); la sacudida y el puñetazo, desde el PR 3]** La lectura de las manos (suavizado, filtro `HF` de las dos manos juntas, lanzamiento, puñetazo, pellizco) está como antes
+- **[PR 30: todo como en RepArena (opción B del usuario): la lectura, el suavizado, el pellizco (las puntas del pulgar y el índice a menos de 2 cm) y el filtro `HF`; la sacudida y el puñetazo, desde el PR 3]** La lectura de las manos (suavizado, filtro `HF` de las dos manos juntas, lanzamiento, puñetazo, pellizco) está como antes
   de la auditoría externa: sus cambios (solo posturas nuevas, pellizco con puño, salto de la mano recuperada) empeoraron
   mucho los dos curls en las gafas y el usuario pidió quitarlos. No vuelvas a tocarla sin probarlo con él en las gafas.
 - Espada: corta solo con el brazo (la mano también a ≥ 0,6 m/s, `SWORD_ARM`); el bloqueo, con la hoja en la marca en los
@@ -1222,9 +1221,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **La serpiente de orbes**: una fila de ocho perlas doradas **talladas** (con caras que atrapan la luz y giran: pedido del
     usuario, «no tienen relieve») que sube, baja y va de lado a lado; se cogen con la cabeza al
     pasar. Todas, perfecta; seis o más, vale; menos, se rompe la racha (sin quitar vida).
-  - **Los meteoritos**: caen desde delante y arriba hacia donde tienes la cara, con su **sombra en el suelo** donde van a dar
-    y un silbido; se esquivan **rodando la cabeza a un lado** (o incorporándote). Llegan cuando llegaría lo que sale con
-    ellos.
+  - **Sin meteoritos** (pedido del usuario: «mejor quitar los meteoritos»; antes caían hacia la cara y no se sabía qué eran).
   - **El escudo**: tres bolas de plasma seguidas hacia la cara; se paran **aguantando medio tumbado con los brazos arriba,
     delante de la cara**, y entonces sale un escudo hexagonal de luz entre las manos. Si las gafas no ven las manos, solo
     cuenta la altura.
@@ -1363,7 +1360,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   lado y se perdían de vista): se mueven siempre, en curvas amplias y continuas, sin parones ni bandazos; vistos desde tu
   cabeza nunca giran más de 40° por segundo mientras van a su aire (solo al lanzarse a morder, al huir y al recibir un
   golpe), y ya cerca se van poniendo delante de ti. Lo errático manda en lo lejos que se desvían y lo vivos que son. Su
-  mordisco se sigue anunciando igual (se echan atrás y se lanzan).
+  mordisco se sigue anunciando igual (se echan atrás y se lanzan). De cerca, ni el más errático se va a más de unos 37° a un
+  lado (alguno llegaba a 49° y había que girar la cabeza para verlo), y los lentos nunca se quedan quietos: se mecen con su
+  aleteo.
 - Cada enemigo tiene resistencia, fuerza y dureza en la tabla del desarrollador; los nuevos entran solos en ella.
 - En el menú, cada enemigo es una ficha con su retrato (de su modelo), su nombre, su resistencia y su fuerza. Un enemigo
   nuevo: añádelo a `FOE_PIC` (`src/00_core.js`) y rehaz `models/retratos.png` con `node tests/retratos.js`.

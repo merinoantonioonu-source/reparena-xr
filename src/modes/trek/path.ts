@@ -8,7 +8,7 @@
  * bandidos), uno de cada tipo por turnos, que salen a lo lejos, entre la niebla. Las paradas, en halts.ts.
  *
  * Lógica pura, sin IWSDK: lo que pide del juego, en `TrekEnv`; lo que se ve y se oye, en los sucesos de `Trek.ev`, que la
- * partida aplica en orden y vacía. Se compara con el código de RepArena en tests/compare/trek-path.compare.test.ts.
+ * partida aplica en orden y vacía (con pruebas en tests/unit).
  */
 import { HEAD_TOP, TAU, type TrekEnv, type TrekEv, type TrekHooks, type TrekKind, type TrekMove, type TrekObs, type TrekPiece, type TrekPos } from './env.js';
 import { rockPick, trekChestVanish, trekHaltSay, trekHaltStep, trekHopStep, trekJudge, trekLungeStep, type LungeState, type MoveState } from './halts.js';

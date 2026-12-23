@@ -1,5 +1,4 @@
-// La ergonomía (docs/ERGONOMIA.md): cada postura pide las cosas donde cae su mirada natural y con el tiempo que necesita. Lo
-// cambiado en RepArena XR frente a RepArena (lo de RepArena sigue igual con `classic`, y lo comparan tests/compare).
+// La ergonomía (docs/ERGONOMIA.md): cada postura pide las cosas donde cae su mirada natural y con el tiempo que necesita.
 import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bodyDir } from '../../src/input/body-dir.js';
@@ -11,25 +10,22 @@ import { GUIDE_TOAST_EX, guideSpot, type GuideSpot } from '../../src/ui/guide-sp
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 const BASE: Record<string, number | string> = { exercise: 'slam', comboBase: 'stand', tchRing: 15, squatDepth: 26, lungeDepth: 28, pushDepth: 13, jumpHeight: 10, slamDeep: 12, tchGap: 1, plankHold: 5, abMin: 25, abMax: 55, abTwist: 25, sword: 'off', bpm: 0 };
-function env(over: Record<string, number | string> = {}, classic = false): TouchEnv {
+function env(over: Record<string, number | string> = {}): TouchEnv {
   const st = { ...BASE, ...over };
-  return { s: (k: string) => +st[k] || 0, str: (k: string) => String(st[k] ?? ''), dv: (k: string) => +st[k] || 0, rnd: rng(3), now: () => 0, state: 'play', head: new Vector3(0, 1.6, 0), headSpeed: 0, hands: { left: mkHand(), right: mkHand() }, toArena: (v: Vector3) => v, ar: false, standY: 1.6, swordActive: () => false, swordCut: () => null, waveReps: () => 6, classic } as TouchEnv;
+  return { s: (k: string) => +st[k] || 0, str: (k: string) => String(st[k] ?? ''), dv: (k: string) => +st[k] || 0, rnd: rng(3), now: () => 0, state: 'play', head: new Vector3(0, 1.6, 0), headSpeed: 0, hands: { left: mkHand(), right: mkHand() }, toArena: (v: Vector3) => v, ar: false, standY: 1.6, swordActive: () => false, swordCut: () => null, waveReps: () => 6 } as TouchEnv;
 }
 const DEG = 180 / Math.PI;
 
 describe('Toques: donde cae la mirada', () => {
-  it('lo de arriba (reach) queda a unos 30° sobre los ojos y al alcance de la mano (RepArena: casi encima de la cabeza)', () => {
+  it('lo de arriba (reach) queda a unos 30° sobre los ojos y al alcance de la mano (no casi encima de la cabeza)', () => {
     for (let i = 0; i < 20; i++) {
       const o = moveSpec(env(), 1.6, 'reach'), up = o.pos.y - 1.6, hor = Math.hypot(o.pos.x, o.pos.z);
       expect(Math.atan2(up, hor) * DEG).toBeLessThan(40);
       expect(Math.hypot(hor, o.pos.y - 1.35)).toBeLessThan(0.85); // (desde el hombro, con la mano estirada y saltando)
-      const c = moveSpec(env({}, true), 1.6, 'reach');
-      expect(Math.atan2(c.pos.y - 1.6, Math.hypot(c.pos.x, c.pos.z)) * DEG).toBeGreaterThan(50);
     }
   });
-  it('en plancha nacen a 2,5 m (RepArena: 3,5)', () => {
+  it('en plancha nacen a 2,5 m', () => {
     expect(moveSpec(env({ exercise: 'pushup' }), 0.45, 'push').from.z).toBeCloseTo(-2.5, 6);
-    expect(moveSpec(env({ exercise: 'pushup' }, true), 0.45, 'push').from.z).toBeCloseTo(-3.5, 6);
   });
   it('boca arriba bajan del aire, por delante y por encima, no a ras de suelo desde los pies', () => {
     const o = moveSpec(env({ exercise: 'abs' }), 0.2, 'crunch');
@@ -42,7 +38,6 @@ describe('Toques: donde cae la mirada', () => {
     expect(tchGapFor(env({ exercise: 'pushup' }), 'push')).toBe(TCH_FLOOR_GAP);
     expect(tchGapFor(env({ exercise: 'abs' }), 'crunch')).toBe(TCH_FLOOR_GAP);
     expect(tchGapFor(env({ exercise: 'slam' }), 'duck')).toBe(1);
-    expect(tchGapFor(env({ exercise: 'pushup' }, true), 'push')).toBe(1);
   });
 });
 
@@ -65,12 +60,11 @@ describe('Toques: los objetivos salen de las compuertas (pedido del usuario: apa
     const r = moveSpec(gates(env()), 1.6, 'lside', 1);
     expect(r.from.x).toBe(4.62);
   });
-  it('boca arriba siguen bajando del aire; sin compuertas o como en RepArena, como siempre', () => {
+  it('boca arriba siguen bajando del aire; sin compuertas, como siempre', () => {
     const a = moveSpec(gates(env({ exercise: 'abs' })), 0.2, 'crunch');
     expect(a.gate).toBe(false);
     expect(gateLead(gates(env({ exercise: 'abs' })))).toBe(1);
     expect(moveSpec(env(), 1.6, 'duck').gate).toBe(false);
-    expect(moveSpec(gates(env({}, true)), 1.6, 'duck').gate).toBe(false);
   });
 });
 

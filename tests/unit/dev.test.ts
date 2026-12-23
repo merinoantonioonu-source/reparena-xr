@@ -5,7 +5,7 @@ import { DEV } from '../../src/core/dev-state.js';
 import * as D from '../../src/core/dev.js';
 import { DEV_KEY, DEV_ON_KEY, devEye, devVal, initSettings, setSetting } from '../../src/core/settings.js';
 import { settings } from '../../src/core/values.js';
-import { Mem } from '../compare/ra.js';
+import { Mem } from './mem.js';
 
 const ls = new Mem();
 (globalThis as unknown as { localStorage: Mem }).localStorage = ls;

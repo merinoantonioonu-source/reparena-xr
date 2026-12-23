@@ -6,8 +6,8 @@
  * marcar el ojo, copiar a otro ejercicio, volver a los de fábrica, exportar e importar, cambiar a un enemigo, las
  * canciones de cada ejercicio (lo guardado: «reparena3-exsongs») y las filas de la tabla ya listas para pintarlas.
  *
- * Mismas claves y misma forma que RepArena (las dos versiones comparten los datos). Lógica pura (sin IWSDK): se prueba en
- * tests/unit/dev.test.ts y se compara con RepArena en tests/compare/dev.compare.test.ts.
+ * Las claves guardan la tabla del usuario: no se les cambia el nombre ni la forma. Lógica pura (sin IWSDK): se prueba en
+ * tests/unit/dev.test.ts.
  */
 import { DEV_FOE_HP, FOE_TIER, devFoe } from '../combat/foes.js';
 import { EX_NAMES, FOE_FLY, FOE_GATE, FOE_HATCH, MODE_EX, MODE_NAMES, RANKS, RANK_VALS, RANK_VALS_XR, exOk } from './catalog.js';

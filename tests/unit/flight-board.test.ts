@@ -11,7 +11,7 @@ const DT = 1 / 72;
 /** Lo que pasa tapado (s) en 60 s de vuelo con el marcador a un lado (el de serie: a 5 m y unos 48° del frente). */
 function hidden(side: number, seed: number, withBoard: boolean): number {
   const a = 0.83, B = { x: side * 5 * Math.sin(a), y: 2.15, z: -5 * Math.cos(a), r: 1.6 };
-  const head = new Vector3(0, 1.6, 0), env: FlyEnv = { head, play: false, active: true, beat: true, low: 0, sup: null, board: withBoard ? B : null };
+  const head = new Vector3(0, 1.6, 0), env: FlyEnv = { head, play: false, active: true, low: 0, sup: null, board: withBoard ? B : null };
   const f = new Flight(['bee', 'bat', 'cthulhu'][seed % 3], GATES[seed % 3], 3.5, 160, 99, rng(seed), false, false);
   const db = Math.hypot(B.x, B.z), ab = Math.atan2(B.x, -B.z), hw = Math.atan(B.r / db);
   let t0 = 0;

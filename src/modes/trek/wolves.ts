@@ -14,7 +14,7 @@
  * Todo en las coordenadas del sendero (s, u: ver env-foes.ts). Cada fotograma, `wolvesStep` (detrás de los retos, como
  * RepArena: trekChaseStep va después de trekHaltStep). Al entrar en el arroyo o el desfiladero, o al empezar la ronda, el
  * que llama usa `chaseEnd` / `wolvesReset`.
- * Sin IWSDK: se compara con el código de RepArena en tests/compare/trek-foes.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { clamp, type PathPt, type WolfEvent, type WolvesEnv } from './env-foes.js';
 

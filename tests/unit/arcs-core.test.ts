@@ -173,12 +173,11 @@ describe('Arcos: las oleadas', () => {
     });
   });
 
-  it('sacar un arco de plancha: los de detrás esperan a que pase, con su aviso', () => {
+  it('sacar un arco de plancha: los de detrás esperan a que pase, con su bocina', () => {
     const env = mkEnv(), plan = arcSpawnPlan({ kind: 'plank', drop: 0, tilt: 0, hp: 1, gap: 2.4 }, env, calm, 2);
     expect(plan.arcs.length).toBe(1);
     expect(plan.arcs[0].plank).toBe(true);
     expect(plan.minNext).toBeGreaterThan(2.5);
-    expect(plan.notice?.[0]).toBe('¡ARCO DE PLANCHA!');
     expect(plan.horn).toBe(true);
     expect(plan.nextGap).toBe(2.4);
     expect(plan.orbT).toBe(null);
@@ -191,15 +190,14 @@ describe('Arcos: las oleadas', () => {
 });
 
 describe('el arco de plancha y el burpee se endurecen con la dificultad (RepArena XR)', () => {
-  it('el arco de plancha llega más deprisa cuanto más difícil, sin pasar nunca de 6,5 km/h; como RepArena, siempre igual', () => {
-    const v = (arcSpeed: number, classic = false): number => arxPlankSpeed({ ...mkEnv({ arcSpeed }), classic }, calm) * 3.6;
+  it('el arco de plancha llega más deprisa cuanto más difícil, sin pasar nunca de 6,5 km/h', () => {
+    const v = (arcSpeed: number): number => arxPlankSpeed(mkEnv({ arcSpeed }), calm) * 3.6;
     expect(v(4)).toBeCloseTo(3.5, 6); // (el recluta, como siempre)
     expect(v(10)).toBeGreaterThan(v(7));
     expect(v(14)).toBeGreaterThan(v(10));
     expect(v(14)).toBeLessThanOrEqual(6.5 + 1e-9);
     expect(v(30)).toBeLessThanOrEqual(6.5 + 1e-9);
     expect(v(14)).toBeLessThan(14 / 2); // (nunca como los demás arcos)
-    expect(v(14, true)).toBeCloseTo(3.5, 6);
   });
   it('tras el arco de plancha del burpee, menos tiempo para levantarte cuanto más difícil (de 3 s a 2,3 s)', () => {
     // (lo que se espera tras el arco lento, menos lo que tarda en pasar: el tiempo para levantarte)

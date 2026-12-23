@@ -2,7 +2,7 @@
  * «Hoy», tu progreso y tu historial en la página web, como en RepArena (src/00_core.js: numTxt, renderToday y
  * renderHistory; src/73_career.js: careerHTML): el HTML tal cual lo escribe RepArena (mismas clases, mismos textos), para
  * que la hoja de estilos portada sirva igual. Aquí solo se arma el texto, con los datos que se le pasan (sin DOM ni
- * globales, para probarlo y compararlo con RepArena); lo escribe en la página src/page/today.ts.
+ * globales, para probarlo); lo escribe en la página src/page/today.ts.
  */
 import { CHEST_XP, MIS, SHIELD_MAX, titleOf, type Career, type Mis } from '../core/career.js';
 import { EX_NAMES } from '../core/catalog.js';

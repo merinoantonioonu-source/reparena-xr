@@ -14,8 +14,8 @@ repiten esos cambios a ciegas.
 - Nada se da por arreglado sin (a) una prueba que lo reproduzca y (b) que el usuario lo pruebe en las gafas.
 - Todo comportamiento nuevo, detrás de un ajuste solo de RepArena XR (`xr: true` en `SCHEMA`), «Manos: filtro nuevo», que
   el usuario pueda encender y apagar en las gafas. **Apagado = exactamente lo de ahora.**
-- `tests/compare` (`standing.compare.test.ts`, `hands.compare.test.ts`) siguen en verde con el ajuste apagado: lo nuevo va
-  por un camino aparte (p. ej. `StandCfg.robust`), con sus pruebas en `tests/unit`.
+- Lo nuevo va por un camino aparte (p. ej. `StandCfg.robust`), con sus pruebas en `tests/unit` y las capturas de las gafas en
+  `tests/replay`: con el ajuste apagado, todo sigue igual.
 - No se toca la lectura que se usa para PINTAR las manos ni los menús (`handSmooth`, `poke`): solo la que decide repeticiones.
 
 ## Defectos encontrados (trazas sintéticas, `curlRange` 27 cm, 72 imágenes por segundo)
@@ -135,9 +135,9 @@ arreglarlo, cambia de signo). Lo medido allí:
    dicen que es fiable, la muñeca del cuerpo para CONFIRMAR la subida, nunca para inventarla). El ajuste en `SCHEMA` con su
    explicación, su fila en el menú y la página, y la documentación.
 4. **Cierre**: con el visto bueno del usuario en las gafas (encendido frente a apagado, kettlebell y barra), encendido de
-   serie; el camino antiguo y sus comparaciones se quedan mientras el usuario no pida quitarlos. Repasar con las capturas lo
+   serie; el camino antiguo se queda mientras el usuario no pida quitarlos. Repasar con las capturas lo
    «sin confirmar».
 
-Cada PR: `npm run typecheck`, `npm test`, `RA_DIR=../reparena npm run test:compare` y `npm run test:e2e`; en español, con qué
+Cada PR: `npm run typecheck`, `npm test` y `npm run test:e2e`; en español, con qué
 cambia en las gafas, cómo se ha probado y qué tiene que mirar el usuario. No se fusiona un cambio de comportamiento sin que
 el usuario lo haya probado.

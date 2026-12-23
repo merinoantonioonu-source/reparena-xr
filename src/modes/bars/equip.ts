@@ -8,7 +8,7 @@
  * Para que no se muevan si cambia el origen de la sesión, RepArena los guarda de tres maneras, de más a menos precisa: el
  * ancla persistente de WebXR (`handle`), la pose respecto al suelo del guardián (`b`, bounded-floor: no se mueve entre
  * sesiones) y la pose en local-floor, que se corrige al recentrar (`refReset`). Lo de WebXR (crear y recuperar anclas) lo
- * hace la escena; aquí, solo las cuentas. Sin IWSDK: se compara en tests/compare/bars.compare.test.ts.
+ * hace la escena; aquí, solo las cuentas. Sin IWSDK.
  *
  * En RepArena XR, lo de WebXR lo resuelve IWSDK (regla del usuario: su solución de serie): un **ancla persistente del mundo**
  * (`XRAnchor`, de su SceneUnderstandingSystem), la misma en todas las sesiones (en pruebas y vigilada: `room-anchor.ts`). Cada aparato se guarda además respecto a

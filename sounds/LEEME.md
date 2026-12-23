@@ -160,6 +160,5 @@ satura.
 
 ## Los de serie
 
-Se rehacen desde el código de RepArena (por si cambiara) con `RA_DIR=../reparena node tests/sonidos.mjs`: cada uno, solo,
-con su eco de sala y antes del compresor; los efectos en `.mp3` y los que se repiten en bucle en `.ogg` (empalman sin
-corte).
+Están ya grabados en `sounds/de-serie/`: cada uno, solo, con su eco de sala y antes del compresor; los efectos en `.mp3` y
+los que se repiten en bucle en `.ogg` (empalman sin corte).

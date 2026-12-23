@@ -15,8 +15,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "replay": "vitest run tests/replay --silent=false",
-    "test:e2e": "vite build --logLevel warn && node tests/e2e/run.mjs",
-    "test:compare": "vitest run --config vitest.compare.config.ts"
+    "test:e2e": "vite build --logLevel warn && node tests/e2e/run.mjs"
   },
   "dependencies": {
     "@iwsdk/core": "1.1.0-rc.2",

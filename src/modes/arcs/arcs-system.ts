@@ -4,7 +4,7 @@
  * en plancha, o apartándote de los inclinados). Aquí viven los obstáculos y los orbes en la escena (los arcos y los
  * obstáculos nuevos, con su luz que avisa del peligro), la cola de cada oleada, cuándo sale cada uno, la racha con su
  * fiebre y lo que se enseña de ella; cómo se mueven y se juzgan lo dice la lógica pura (arc.ts, obstacles.ts, state.ts,
- * patterns.ts), comparada con RepArena. Cada arco pasado cuenta una repetición (sin disparo): la partida (GameSystem) suma
+ * patterns.ts). Cada arco pasado cuenta una repetición (sin disparo): la partida (GameSystem) suma
  * los puntos y pasa las oleadas con lo que este sistema le dice (`waveLeft`).
  */
 import { AdditiveBlending, AnimationClip, BackSide, Color, createSystem, VisibilityState, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Sprite } from '@iwsdk/core';
@@ -694,7 +694,7 @@ export class ArcsSystem extends createSystem({}) {
     });
     for (const a of plan.arcs) this.addArc(a);
     // (no se avisa de lo que viene —decidido por el usuario: se entrenan los reflejos—: sin texto; queda la bocina y, en el
-    // semipuente, la huella de la mano en el suelo. `plan.notice` sigue para compararlo con RepArena)
+    // semipuente, la huella de la mano en el suelo)
     if (plan.horn) SND.horn();
     arx.minNext = plan.minNext;
     arx.nextGap = plan.nextGap;
@@ -711,7 +711,7 @@ export class ArcsSystem extends createSystem({}) {
    * marcador no anuncia lo que viene. Lo demás (vallas en ráfaga, planchas, burpees, coreografías con aviso) no se toca.
    */
   private fit(spec: ArcSpec): ArcSpec {
-    if (!on('adaptMoves') || spec.kind !== 'single' || spec.tilt || spec.low || spec.burpee || spec.note) return spec;
+    if (!on('adaptMoves') || spec.kind !== 'single' || spec.tilt || spec.low || spec.burpee || spec.burst) return spec;
     const nx = this.queue[0]?.kind ?? '', tiltMax = num('arcTiltMax');
     const ok = (k: MoveNeed): boolean => k === 'side' ? tiltMax > 0 && num('arcTilt') > 0 : k === 'jump' ? (num('arcJump') > 0 || num('arcHurdles') > 0) && this.lastKind !== 'jump' && this.lastKind !== 'plank' && nx !== 'jump' && nx !== 'plank' : true;
     const k = this.moves.need(ok);

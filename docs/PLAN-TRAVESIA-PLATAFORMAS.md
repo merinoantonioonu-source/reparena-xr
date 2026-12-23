@@ -74,8 +74,7 @@ niveles ni aspecto de ningún juego existente. Los modelos son los de los packs 
 
 - `src/modes/trek/path.ts`: `Trek` (impulso por repetición, velocidad, frenada, turbo por racha, curvas, biomas),
   `trekRng`, `trekBoardLine`. `halts.ts`: `trekMoveStep` (salto, sentadilla y zancada contados por la cabeza), `trekHop`
-  (el mundo que te lleva en un salto). **Estos archivos se comparan con RepArena (`tests/compare/trek-*.compare.test.ts`):
-  no se modifican; lo nuevo va en archivos nuevos que los usan.**
+  (el mundo que te lleva en un salto). Lo nuevo va en archivos nuevos que los usan.
 - `src/modes/arcs/`: cómo se juzga agacharse, apartarse, la valla y la plancha (`arc.ts`), el tiempo para levantarse tras
   la plancha (`BURPEE_UP`, 3 s) y entre saltos (`ARX_JUMP_GAP`, 1,1 s), y el salto (`jumpFastT`). `arcs-system.ts` es el
   patrón de un sistema de modo: `begin`, `startWave`, `waveLeft`, `hud`, `end`, `clear`, enganchados en
@@ -223,14 +222,9 @@ npm test
 ```
 
 ```bash
-RA_DIR=../reparena npm run test:compare
-```
-
-```bash
 npm run test:e2e
 ```
 
-- `test:compare` tiene que seguir en verde sin tocar los archivos comparados de `src/modes/trek/`.
 - Capturas del modo en «Probar en el ordenador».
 - El PR, en español, con: qué cambia (lo que se ve en las gafas), cómo se ha probado, qué mirar en las gafas y fallos
   conocidos. El usuario fusiona.

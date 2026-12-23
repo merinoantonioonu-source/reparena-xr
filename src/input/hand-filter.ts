@@ -1,7 +1,7 @@
 /**
  * La lectura de las manos de RepArena (src/80_main.js: handSmooth y handRescue; src/70_game.js: handFilter), portada tal
  * cual (opción B del usuario, PR 30: con lo de serie de IWSDK las manos iban peor). Lógica pura, sin IWSDK; la llama
- * HandSystem (src/input/hand-system.ts) con lo que dan las gafas y se compara con el original (tests/compare).
+ * HandSystem (src/input/hand-system.ts) con lo que dan las gafas.
  *  - handSmooth: la mano que se pinta (J.s, J.sq, tipS), sin el temblor del seguimiento (filtro «One Euro»; si las gafas
  *    repiten la misma postura, se adelanta con la velocidad que llevaba) y sin los saltos imposibles de la muñeca (más de
  *    30 cm de una postura a la siguiente: no se pinta hasta que la siguiente lo confirma). El juego sigue con J.p.

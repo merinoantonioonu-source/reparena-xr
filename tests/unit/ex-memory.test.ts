@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { comboKeysXr, comboKnown, initSettings, setSetting, XR_COMBO_KEY } from '../../src/core/settings.js';
 import { settings } from '../../src/core/values.js';
-import { Mem } from '../compare/ra.js';
+import { Mem } from './mem.js';
 
 const ls = new Mem();
 (globalThis as unknown as { localStorage: Mem }).localStorage = ls;

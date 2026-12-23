@@ -1,5 +1,5 @@
 // Los Arcos: la racha y la fiebre, la medalla y el fantasma, y los obstáculos nuevos y los orbes (src/modes/arcs/state.ts
-// y obstacles.ts). Lo que se compara con RepArena, en tests/compare/arcs-extras.compare.test.ts.
+// y obstacles.ts).
 import { describe, expect, it } from 'vitest';
 import type { ArcsEnv } from '../../src/modes/arcs/env.js';
 import { ArcObsCore, ArcOrbCore, LASER_STILL, type ObsOutcome } from '../../src/modes/arcs/obstacles.js';

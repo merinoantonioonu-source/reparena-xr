@@ -3,8 +3,8 @@
  * trekLungeStep, trekHaltSay, trekCrumbleT, trekHop, trekHopStep, trekHaltStep, trekAside, trekRockHit, trekRockBurst,
  * trekChestVanish, trekHaltEnd y, de trekStep, el juicio del tronco y la rama y el empezar de cada parada). Ante el cofre,
  * la roca, el arroyo o el desfiladero te paras: lo que te mueve ahora es otro movimiento, contado por la cabeza (salto,
- * sentadilla o la zancada que embiste). Lógica pura, sin IWSDK: lo que se ve y se oye sale en sucesos (env.ts); se compara
- * con el código de RepArena en tests/compare/trek-path.compare.test.ts.
+ * sentadilla o la zancada que embiste). Lógica pura, sin IWSDK: lo que se ve y se oye sale en sucesos (env.ts; con pruebas
+ * en tests/unit).
  */
 import { HEAD_TOP, TAU, TREK_GEMS, type TrekChip, type TrekEnv, type TrekMove, type TrekObs, type TrekPos, type TrekRock } from './env.js';
 import type { Trek } from './path.js';

@@ -1,11 +1,17 @@
 # RepArena XR — léelo primero
 
 Juego de ejercicio físico para **Meta Quest 3**, en el navegador de las gafas, hecho con el Immersive Web SDK de Meta
-(IWSDK): es la migración de RepArena (`merinoantonioonu-source/reparena`). Cada repetición bien hecha es un disparo; el
-objetivo es **hacer ejercicio**: cada mecánica tiene que pedir movimiento real del cuerpo, no solo de los dedos.
+(IWSDK). Cada repetición bien hecha es un disparo; el objetivo es **hacer ejercicio**: cada mecánica tiene que pedir
+movimiento real del cuerpo, no solo de los dedos.
 
 - **Antes de nada**, lee [`MIGRACION.md`](MIGRACION.md) (el plan, en qué PR vamos, cómo se trabaja y cómo se prueba) y
   [`docs/REGLAS.md`](docs/REGLAS.md) (las reglas de diseño que ha fijado el usuario: no se cambian sin preguntarle).
+- **RepArena XR es el único juego** (decidido por el usuario). El antiguo (RepArena) ya no se consulta: ni se lee su
+  repositorio, ni se porta nada de él, ni se compara con él, aunque lo pida un comentario del código, un plan o una nota
+  vieja. Lo que vale es lo que hace hoy RepArena XR y lo que dice `docs/REGLAS.md`. Donde el código o los documentos dicen
+  «como en RepArena» o citan sus archivos (`src/70_game.js`…), es historia: de dónde salió cada cosa. Las claves del
+  navegador `reparena3-*` **no** son restos: guardan los ajustes y el progreso del usuario; no se les cambia el nombre ni el
+  formato.
 - Con el usuario, en **español**; también los textos del juego, los comentarios del código, los commits y los PR. El
   usuario no programa: explícale los cambios por lo que se ve y se siente en las gafas, no por el código.
 - Cuando algo sea ambiguo o haya varias formas razonables de hacerlo, dale propuestas (o modelos visuales) y deja que
@@ -15,11 +21,10 @@ objetivo es **hacer ejercicio**: cada mecánica tiene que pedir movimiento real 
   el curl con barra, a veces disparaba rayos al azar porque detectaba mal las manos—, los movimientos del cuerpo, la física
   de pulsar los menús, el pellizco, los rayos de apuntar, la física, las letras…, y también cómo se pintan las estructuras,
   las formas y los elementos de la escena: compuertas, armas… o las piezas para hacerlas, como sus objetos de escena, el
-  JSON de la escena, su entorno, luces y sombras y sus habilidades `iwsdk-*`), se usa su solución de serie, sin forzar la
-  de RepArena: la migración es precisamente para ver si así se van los problemas que tenía RepArena. IWSDK prima en todas
-  las soluciones. De RepArena se porta lo que IWSDK no trae (la lógica del juego). Si en las gafas un problema vuelve, se
-  busca primero lo que ofrezca IWSDK y, si no hay nada, se le proponen al usuario los apaños de RepArena; si la solución
-  de IWSDK tiene un fallo, se arregla lo mínimo y se apunta en `MIGRACION.md` › Fallos de IWSDK. **Excepción (PR 30,
+  JSON de la escena, su entorno, luces y sombras y sus habilidades `iwsdk-*`), se usa su solución de serie. IWSDK prima en
+  todas las soluciones; lo que no trae (la lógica del juego) se hace aquí. Si en las gafas un problema vuelve, se busca
+  primero lo que ofrezca IWSDK y, si no hay nada, se le proponen soluciones al usuario; si la solución de IWSDK tiene un
+  fallo, se arregla lo mínimo y se apunta en `MIGRACION.md` › Fallos de IWSDK. **Excepción (PR 30,
   decidida por el usuario: opción B): las manos y los menús son los de RepArena enteros** (IWSDK no especifica cómo deben
   comportarse y lo de serie iba peor).
 
@@ -41,7 +46,7 @@ objetivo es **hacer ejercicio**: cada mecánica tiene que pedir movimiento real 
 | `tests/unit/` | Pruebas de la lógica pura (Vitest: `npm test`) |
 | `tests/e2e/` | La partida simulada en un navegador sin gafas (`npm run test:e2e`) |
 
-Los demás modos, en `src/modes/<modo>/` (Flow, solo de RepArena XR: `src/modes/flow/`, Bastones —`bat.ts`— y Taichí —`tai.ts`—, lógica pura, con lo que se ve en `flow-look.ts` y `ribbon-look.ts` y su sistema, `flow-system.ts`, al ritmo de `BEAT`; Barras: la aventura en la cuerda del remo invertido, con `barRope`, en `rope.ts` —lógica pura: `RopeCourse` (un solo cable del valle a la cima, el terreno y el agua: el río, el lago, las cascadas y sus arroyos; otra montaña con cada semilla, que `BarsSystem` sortea con «Entorno distinto en cada partida»), `RopeRun`, `ropeDecoPuts`— y `rope-scene.ts`, con su agua en `rope-water.ts`; sus retos y premios, `rope-trials.ts` y `rope-trials-look.ts` (los de bichos —murciélagos, cangrejo, tirador y abeja— y el turbo, `rope-foes-look.ts`); las zonas de su montaña (valle, bosque, garganta y cima), `rope-worlds.ts`; sus jefes, `rope-boss.ts` (`ropeBosses`: uno en cada zona y el dragón) con `rope-boss-look.ts` (el dragón) y `rope-mini-look.ts` (los del cable), plan en `docs/PLAN-BARRAS-CUERDA.md`; el parapente del remo invertido sobre el mapa, `para.ts` (lógica pura: el piloto y las térmicas), `para-flight.ts`, que pilota el mapa de la Travesía por `MAPPILOT`, y `para-look.ts` (la vela y sus líneas); el mapa se inclina a tu mirada con `barParaTilt` (`MAPPILOT.pitch`); el combate en las islas del cielo (`barPara` = 'sky': voladores que esquivar y disparos con el remo), `sky-fight.ts` (lógica pura) y `sky-scene.ts` (lo que se ve; el dragón oriental, hecho por piezas, `serpent-look.ts`; las sombras de las islas y los dibujos de las nubes sueltas, `sky-shade.ts`); las espadas de Combate, `src/combat/sword-logic.ts` (pura) y `swords.ts`, y los puños, `fistsOn`; los aparatos se colocan al colgarte, cada vez, donde están tus manos (`GripFix`, `place.ts`; sin verlas, el sitio guardado: `BarsSystem.stepGuardian`, `equip.ts`); Arcos: `arcs-system.ts` pinta lo que la lógica de `arc.ts`/`patterns.ts`/`state.ts` decide; las cuchillas, solo de RepArena XR, en `blades.ts` (se añaden a la cola con `bladeMix`, sin tocar la de RepArena) y sus hojas en `blade-look.ts`; los retos nuevos de pie (el techo, el orbe alto, los biombos en tercios —van a por tu tercio: `aim`, y en fila `follow` con el de delante— y el eslalon; el hueco que se mueve, `ArcObsCore.setSlide`), en `stand-plus.ts` (`standMix`, tras `bladeMix`) y `stand-plus-look.ts`; los orbes se cogen también con los dedos y con el retraso de las gafas (`reachTouch` con `ArcHands.pts`, que llena `ArcsSystem.handsNow`); lo que llevas rato sin hacer (apartarte, bajar hondo, saltar) y el ritmo de oleada en oleada, `src/core/adapt.ts` (`ArcsSystem.fit` y `paceK`; en la Travesía, `PlatEnv.favor` → `CourseEnv.favor`); Arcos con abdominales (tumbado, medio tumbado y sentado: la viga, la ola, el inclinado, el túnel y los toques), solo de RepArena XR, en `abs.ts` (lógica pura: `AbsCore`, `AbsBody`, `buildAbsWave`), con su cola aparte en `ArcsSystem` (`spawnAbs`), y lo que los hace más dinámicos (el ritmo con la racha, el jefe, los bichos con el rayo de la mano, la serpiente, los meteoritos, el escudo y el remo) en `abs-plus.ts` (lógica pura; lo que subes lo mide `SitCal` antes de empezar) y `abs-plus-look.ts` (la onda del explosivo, `blast`); por dónde pasar la cabeza, la cabeza fantasma (`ghost-head.ts`, `ArcsSystem.frameFor`); qué hacer ante cada reto, a tu izquierda, y la mano I/D de las frutas, `abs-hints.ts` (puro) y `abs-hints-look.ts`; el río, `river-look.ts`, sus orillas, `river-bank.ts`, y su agua, `river-water.ts`; lo que se endurece con la dificultad, `arxHard`, con `ArcsEnv.classic` para compararlo; qué modos y ejercicios se pueden jugar, `src/core/playable.ts`; los metros, `dist` en el historial); Spotify, el compás, la sincronización y el pulsómetro, en `src/services/` (los crea `hub.ts`; el pulso del juego, `src/core/beat-hub.ts`; las pantallas del menú, `HOOKS.openScreen` con las filas de `openMenu` (`src/ui/ra/menu-core.ts`)). La
+Los demás modos, en `src/modes/<modo>/` (Flow, solo de RepArena XR: `src/modes/flow/`, Bastones —`bat.ts`— y Taichí —`tai.ts`—, lógica pura, con lo que se ve en `flow-look.ts` y `ribbon-look.ts` y su sistema, `flow-system.ts`, al ritmo de `BEAT`; Barras: la aventura en la cuerda del remo invertido, con `barRope`, en `rope.ts` —lógica pura: `RopeCourse` (un solo cable del valle a la cima, el terreno y el agua: el río, el lago, las cascadas y sus arroyos; otra montaña con cada semilla, que `BarsSystem` sortea con «Entorno distinto en cada partida»), `RopeRun`, `ropeDecoPuts`— y `rope-scene.ts`, con su agua en `rope-water.ts`; sus retos y premios, `rope-trials.ts` y `rope-trials-look.ts` (los de bichos —murciélagos, cangrejo, tirador y abeja— y el turbo, `rope-foes-look.ts`); las zonas de su montaña (valle, bosque, garganta y cima), `rope-worlds.ts`; sus jefes, `rope-boss.ts` (`ropeBosses`: uno en cada zona y el dragón) con `rope-boss-look.ts` (el dragón) y `rope-mini-look.ts` (los del cable), plan en `docs/PLAN-BARRAS-CUERDA.md`; el parapente del remo invertido sobre el mapa, `para.ts` (lógica pura: el piloto y las térmicas), `para-flight.ts`, que pilota el mapa de la Travesía por `MAPPILOT`, y `para-look.ts` (la vela y sus líneas); el mapa se inclina a tu mirada con `barParaTilt` (`MAPPILOT.pitch`); el combate en las islas del cielo (`barPara` = 'sky': voladores que esquivar y disparos con el remo), `sky-fight.ts` (lógica pura) y `sky-scene.ts` (lo que se ve; el dragón oriental, hecho por piezas, `serpent-look.ts`; las sombras de las islas y los dibujos de las nubes sueltas, `sky-shade.ts`); las espadas de Combate, `src/combat/sword-logic.ts` (pura) y `swords.ts`, y los puños, `fistsOn`; los aparatos se colocan al colgarte, cada vez, donde están tus manos (`GripFix`, `place.ts`; sin verlas, el sitio guardado: `BarsSystem.stepGuardian`, `equip.ts`); Arcos: `arcs-system.ts` pinta lo que la lógica de `arc.ts`/`patterns.ts`/`state.ts` decide; las cuchillas, solo de RepArena XR, en `blades.ts` (se añaden a la cola con `bladeMix`, sin tocar la de RepArena) y sus hojas en `blade-look.ts`; los retos nuevos de pie (el techo, el orbe alto, los biombos en tercios —van a por tu tercio: `aim`, y en fila `follow` con el de delante— y el eslalon; el hueco que se mueve, `ArcObsCore.setSlide`), en `stand-plus.ts` (`standMix`, tras `bladeMix`) y `stand-plus-look.ts`; los orbes se cogen también con los dedos y con el retraso de las gafas (`reachTouch` con `ArcHands.pts`, que llena `ArcsSystem.handsNow`); lo que llevas rato sin hacer (apartarte, bajar hondo, saltar) y el ritmo de oleada en oleada, `src/core/adapt.ts` (`ArcsSystem.fit` y `paceK`; en la Travesía, `PlatEnv.favor` → `CourseEnv.favor`); Arcos con abdominales (tumbado, medio tumbado y sentado: la viga, la ola, el inclinado, el túnel y los toques), solo de RepArena XR, en `abs.ts` (lógica pura: `AbsCore`, `AbsBody`, `buildAbsWave`), con su cola aparte en `ArcsSystem` (`spawnAbs`), y lo que los hace más dinámicos (el ritmo con la racha, el jefe, los bichos con el rayo de la mano, la serpiente, el escudo y el remo) en `abs-plus.ts` (lógica pura; lo que subes lo mide `SitCal` antes de empezar) y `abs-plus-look.ts` (la onda del explosivo, `blast`); por dónde pasar la cabeza, la cabeza fantasma (`ghost-head.ts`, `ArcsSystem.frameFor`); qué hacer ante cada reto, a tu izquierda, y la mano I/D de las frutas, `abs-hints.ts` (puro) y `abs-hints-look.ts`; el río, `river-look.ts`, sus orillas, `river-bank.ts`, y su agua, `river-water.ts`; lo que se endurece con la dificultad, `arxHard`; qué modos y ejercicios se pueden jugar, `src/core/playable.ts`; los metros, `dist` en el historial); Spotify, el compás, la sincronización y el pulsómetro, en `src/services/` (los crea `hub.ts`; el pulso del juego, `src/core/beat-hub.ts`; las pantallas del menú, `HOOKS.openScreen` con las filas de `openMenu` (`src/ui/ra/menu-core.ts`)). La
 tabla de `README.md` dice qué hace cada archivo.
 
 ## Cómo está hecho
@@ -58,7 +63,7 @@ tabla de `README.md` dice qué hace cada archivo.
   RepArena (`GloveSystem`) o la mano de IWSDK opaca (`SkinHand`), según «Manos que se ven»; la que agarra el mando, la de IWSDK
   opaca. La mano que se ve se apoya en los paneles (`HOLD`, `src/ui/ra/poke.ts`): lo que pinte manos nuevas, que lo sume.
 - **Travesía de plataformas** (`src/modes/trek/plat/`, plan en `docs/PLAN-TRAVESIA-PLATAFORMAS.md`): el paisaje de los lados sale de la semilla de la partida (`setScape`, `daily.ts`: con «Entorno distinto», otra cada vez; la ruta del día, la de la fecha, y `PlatEnv.reseed` da a cada tramo su azar; lo nuevo de paisaje que use azar, con `scaped`); el recorrido viene hacia
-  ti a fuerza de repeticiones (el impulso es el `Trek` de `path.ts`, sin tocarlo: lo comparan `tests/compare/trek-*`). La
+  ti a fuerza de repeticiones (el impulso es el `Trek` de `path.ts`). La
   lógica pura decide (`Runner`, `buildCourse`, `BodyMoves`) y devuelve sucesos (`PlatEv`) que `TrekSystem` aplica en orden;
   cada pieza es un `Piece` y lo que se ve de ella sale de `pieces.ts` (modelos de los kits ya cargados: `kitParts`). Fluidas
   (se pasan sin parar, también el hueco, que se salta en marcha: el avance nunca se para ante un obstáculo, pedido del
@@ -85,20 +90,19 @@ tabla de `README.md` dice qué hace cada archivo.
   desarrollador; `buildCourse` la recibe en `CourseEnv.tune` (`platTune`). Un ajuste solo de RepArena XR que mande el rango,
   ahí (no en `RANK_VALS`, que es de las dos versiones). Cada salto se nota (el mundo baja `JUMP_LIFT` bajo los pies) y en el aire llevas tu inercia. Las reglas de separación (`minGap`) las comprueba `plat-course.test.ts`; los guiones
   de cabeza, `plat-runner.test.ts` con `plat-sim.ts`. Todo con instancias y sin crear objetos en cada fotograma.
-- **Datos**: RepArena guarda todo en el navegador con claves `reparena3-*`, y las dos versiones comparten esos datos (se
-  publican en el mismo sitio): usa las mismas claves con el mismo formato; lo nuevo, con `reparenaxr-*` (un ajuste que solo tiene RepArena XR lleva `xr: true` en
-  el esquema y se guarda en `reparenaxr-settings`).
+- **Datos**: lo del usuario (ajustes, historial, carrera, rangos…) está en el navegador con claves `reparena3-*`: no se les
+  cambia el nombre ni el formato. Lo nuevo, con `reparenaxr-*` (un ajuste nuevo lleva `xr: true` en el esquema y se guarda en
+  `reparenaxr-settings`).
 - **Ajustes**: se leen con `num`, `str` u `on` (`src/core/values.ts`), con `dv` si les afecta la dificultad creciente, y
-  se cambian solo con `setSetting` (`src/core/settings.ts`). `initSettings()` se llama una vez al arrancar. Lo portado de
-  RepArena se compara con su código original (`tests/compare`, ver `MIGRACION.md` › Cómo probar).
+  se cambian solo con `setSetting` (`src/core/settings.ts`). `initSettings()` se llama una vez al arrancar.
 - **Ejercicios**: el detector (`StandingDetector`, `src/exercise/standing.ts`) recibe la cabeza y las manos tal como las da
   IWSDK y devuelve sucesos (`charge`, `power`, `rep`, `partial`, `top`, `say`); la partida (`src/combat/game.ts`) les pone
   la bola, el sonido, el rayo y los avisos. Lo que se hace mal (los `partial` y los `say` naranjas, `WARN_COL`) sale además
   en grande en el suelo (`floorWarn`). Lo que pide cada ejercicio (`StandCfg`) se lee de los ajustes al empezar cada
   oleada. El curl con un brazo cada vez (`StandCfg.alt`, «Curl: un brazo cada vez»): el detector solo mueve el brazo que toca
-  (`alt`), avisa con el suceso `swap` y la partida lo enseña (`armSwap`, `idleText`). Un ejercicio nuevo: su paso en el detector, su comparación en `tests/compare/standing.compare.test.ts` y sus
-  líneas en `src/exercise/how.ts`. Los de suelo y sentado, en `FloorDetector` (`src/exercise/floor.ts`, misma forma; su
-  comparación, `floor.compare.test.ts`); los que se pueden elegir, en `PLAY_EX` (`src/ui/fields.ts`).
+  (`alt`), avisa con el suceso `swap` y la partida lo enseña (`armSwap`, `idleText`). Un ejercicio nuevo: su paso en el detector, su prueba de movimientos en
+  `tests/unit/exercises.test.ts` y sus líneas en `src/exercise/how.ts`. Los de suelo y sentado, en `FloorDetector`
+  (`src/exercise/floor.ts`, misma forma); los que se pueden elegir, en `PLAY_EX` (`src/ui/fields.ts`).
 - Los campos de un componente con `min` no admiten valores por debajo: `setValue` lanza un error y para el sistema
   entero (pasó con la vida de los zombis).
 - La física (Havok) manda en la posición de los cuerpos dinámicos y cinemáticos: no se mueven escribiendo en su
@@ -130,7 +134,7 @@ tabla de `README.md` dice qué hace cada archivo.
   (`foe(...)`, que IWSDK carga después de arrancar) y en `public/models/` con su licencia, y su retrato en
   `public/retratos/`. Los que salen del suelo (los esqueletos de KayKit, `public/models/kaykit/`) llevan `rise` en su fila: aparecen delante, sin compuerta, y no se mueven hasta acabar su animación (`FoeRuntime.riseT`). Los robots de RepArena no tienen modelo: los hace `src/combat/robots.ts` (`robot` en su fila; `EnemySystem.gltfOf`). La prueba `tests/unit/foes.test.ts` comprueba que sus animaciones están en el modelo. Los voladores, con `fly` en su
   fila: los saca `FlyerSystem` (`src/combat/flyers.ts`) con su vuelo (`Flight`, `src/combat/flight.ts`, de RepArena) y su
-  número en `FLYER_KIND`; en el press de pecho (boca arriba) bajan del cielo en vez de salir por las compuertas (`skyFoes`, `skySpawn`, `Flight.toSky`: lo de encima de la cara queda libre; la bola, los avisos y el marcador van hacia los pies); sin cuerpo de física mientras vuelan; su vuelo es el suave (sin bandazos: `wander` y `turnCap`), y el de RepArena queda tras `classic` solo para compararlo. Los blancos (`EnemySystem.targets`) son de todos. Los de élite y el jefe errante (`src/combat/elite.ts`: `spiceWave` tras `buildWave`, sin tocar la de RepArena) llevan `elite`/`roam` en su `WaveSpec`; `EnemySystem.spawn(…, elite)` les pone su fila (`eliteDef`), su aro y su escudo.
+  número en `FLYER_KIND`; en el press de pecho (boca arriba) bajan del cielo en vez de salir por las compuertas (`skyFoes`, `skySpawn`, `Flight.toSky`: lo de encima de la cara queda libre; la bola, los avisos y el marcador van hacia los pies); sin cuerpo de física mientras vuelan; su vuelo es el suave (sin bandazos: `wander` y `turnCap`). Los blancos (`EnemySystem.targets`) son de todos. Los de élite y el jefe errante (`src/combat/elite.ts`: `spiceWave` tras `buildWave`, sin tocar la de RepArena) llevan `elite`/`roam` en su `WaveSpec`; `EnemySystem.spawn(…, elite)` les pone su fila (`eliteDef`), su aro y su escudo.
   Los de tierra andan con su marcha (`Gait`, `src/combat/gait.ts`: forma de moverse, velocidades, amenaza y esquivas, de
   RepArena) pidiendo velocidad a la física; su reloj de gestos va a su `pace`; sin contorno de tinta, `noInk` en su fila.
 - **Oleadas** (`src/combat/waves.ts`, de RepArena): `buildWave` da la cola de cada oleada con los nombres de RepArena
@@ -165,8 +169,7 @@ tabla de `README.md` dice qué hace cada archivo.
   ronda, lo de `warmKeep` (`src/style/warm.ts`) se compila de uno en uno en el menú y lo que falte, con la carátula del duelo
   ya en negro; nada pesado en el fotograma de EMPEZAR (la imagen se congelaba y seguía a la cabeza). No crees materiales en
   plena partida (para copiar uno, `fadeCopy` o `comicPatch`).
-- **Casa**: RepArena XR es la única; la dirección vieja (`…/reparena/`) trae aquí y RepArena sigue en `…/reparena/clasica.html`
-  para lo aplazado. Un ejercicio nuevo, con su prueba de movimientos en `tests/unit/exercises.test.ts`.
+- **Casa**: RepArena XR es la única; la dirección vieja (`…/reparena/`) trae aquí.
 - La letra que trae IWSDK (Inter) no tiene tildes: los paneles usan las de `public/fonts` (ver su `LEEME.md`), que se
   ponen al cargar (`src/ui/fonts.ts`). En el UIKitML solo se pueden nombrar letras de IWSDK: los títulos llevan la clase
   `display` y el código les pone Bungee. Las letras se encogen solas si no caben (`src/ui/fit.ts`; un panel nuevo, en `PANELS`
