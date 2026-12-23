@@ -77,6 +77,7 @@ import { FlyerSystem } from './flyers.js';
 import { ArcsSystem } from '../modes/arcs/arcs-system.js';
 import { BarsSystem } from '../modes/bars/bars-system.js';
 import { EnvSystem } from '../env/env-system.js';
+import { STORM } from '../env/storm.js';
 import { BEAT } from '../core/beat-hub.js';
 import { exSongsStart, pulse, spotify } from '../services/hub.js';
 import { FlowSystem } from '../modes/flow/flow-system.js';
@@ -514,7 +515,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     };
     HOOKS.sparks = (p, n, c) => this.fx.sparks.burst(p, n, c, 2.4, 0.04);
     // (para las pruebas en el navegador: el estado de la partida, solo para mirarlo)
-    (window as unknown as { __rx: unknown }).__rx = { GAME, TRAVEL, WAVE_EV, game: this, enemies: this.enemies, Foe, career, snapshot: () => this.snapshot(), setSetting, HOOKS, spotify, sceneryOn: () => this.world.getSystem(EnvSystem)?.sceneryOn ?? false, fitLog: FIT_LOG };
+    (window as unknown as { __rx: unknown }).__rx = { GAME, TRAVEL, WAVE_EV, game: this, enemies: this.enemies, Foe, career, snapshot: () => this.snapshot(), setSetting, HOOKS, spotify, sceneryOn: () => this.world.getSystem(EnvSystem)?.sceneryOn ?? false, fitLog: FIT_LOG, STORM };
     // la letra de la ×N de la bola (Bungee, para el lienzo)
     try {
       const face = new FontFace('Bungee', `url(${import.meta.env.BASE_URL}fonts/Bungee-Regular.ttf)`);
@@ -753,7 +754,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         // Arcos: metros, racha y la diferencia con tu mejor ronda (el fantasma); sin avisos de lo que viene
         const h = this.arcs()?.hud();
         if (h) {
-          lines[0] = `${Math.floor(h.dist)} m · racha ${h.streak}`;
+          lines[0] = `${Math.floor(h.dist)} m · racha ${h.streak}${h.bpm ? ` · ${String.fromCodePoint(0x266a)} ${h.bpm}` : ''}`; // (al compás: la nota y su ritmo, como en RepArena)
           lines[1] = h.ghost == null ? '' : `Tu mejor: ${h.ghost >= 0 ? '+' : '-'}${Math.abs(Math.round(h.ghost))}`;
           lines[2] = h.fever ? '¡FIEBRE!' : h.got ? `Orbes: ${h.got}` : '';
           if (!msg && h.fever) { msg = '¡FIEBRE! ×2'; col = '#ff4a5a'; }

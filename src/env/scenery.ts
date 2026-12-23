@@ -6,7 +6,7 @@
  */
 import {
   AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Object3D, Quaternion, RepeatWrapping,
-  RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3,
+  RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, Vector4,
 } from '@iwsdk/core';
 import type { Material, Texture } from '@iwsdk/core';
 import { cemeteryLayout, CLIFF_EDGE, cliffLayout, hillH, ISL_SHORE, islandLayout, natureLayout, rng, SKY_EDGE, skyLayout, villageLayout, type Gate, type Models, type Put } from './placement.js';
@@ -84,12 +84,12 @@ void main(){
 function seaMaterial(): ShaderMaterial {
   return new ShaderMaterial({
     fog: false,
-    uniforms: { time: { value: 0 }, shore: { value: ISL_SHORE } },
+    uniforms: { time: { value: 0 }, shore: { value: ISL_SHORE }, uStorm: { value: new Vector4() } },
     vertexShader: `uniform float time; varying vec2 vXZ; varying float vR;
 void main(){ vec3 p = position; vXZ = (modelMatrix * vec4(p, 1.0)).xz; vR = length(p.xy);
   p.z += (sin(vXZ.x * 0.35 + time * 1.1) + sin(vXZ.y * 0.27 - time * 0.8)) * 0.06 * smoothstep(20.0, 40.0, vR);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform float time, shore; varying vec2 vXZ; varying float vR;
+    fragmentShader: `uniform float time, shore; uniform vec4 uStorm; varying vec2 vXZ; varying float vR;
 void main(){
   float w = sin(vXZ.x * 1.3 + time * 1.7) * sin(vXZ.y * 1.1 - time * 1.3) + sin((vXZ.x + vXZ.y) * 2.7 + time * 2.3) * 0.4;
   vec3 c = mix(vec3(0.22, 0.78, 0.76), vec3(0.04, 0.27, 0.48), smoothstep(shore, shore + 22.0, vR));
@@ -97,6 +97,8 @@ void main(){
   float foam = smoothstep(shore + 1.4, shore, vR) * (0.55 + 0.45 * sin(time * 1.2 + vR * 2.0));
   c = mix(c, vec3(0.95, 0.97, 0.95), clamp(foam, 0.0, 1.0) * 0.8);
   c = mix(c, vec3(0.75, 0.87, 0.92), smoothstep(45.0, 130.0, vR));
+  // (en la tormenta roja, el agua la refleja)
+  c = mix(c, mix(vec3(0.2, 0.03, 0.03) + vec3(0.62, 0.16, 0.12) * pow(dot(c, vec3(0.3, 0.5, 0.2)), 2.0), uStorm.rgb, smoothstep(25.0, 75.0, vR)), uStorm.a);
   gl_FragColor = vec4(c, 1.0); }`,
   });
 }
@@ -539,6 +541,13 @@ export class Scenery {
       sc.fog.color.copy(this.savedFog.color);
       sc.fog.density = this.savedFog.density;
     }
+  }
+  /** La tormenta roja de la fiebre (src/env/storm.ts): el mar y el mar de nubes la reflejan (`fog`, su niebla en pantalla, 0 a 1) y,
+   * entera (`k` = 1), el cielo de siempre no se pinta: lo tapa. */
+  storm(k: number, fog: { r: number; g: number; b: number }): void {
+    (this.sea.uniforms.uStorm.value as Vector4).set(fog.r, fog.g, fog.b, k);
+    this.clouds.storm(fog, k);
+    this.skyMesh.visible = k < 0.995;
   }
   /** Con un menú abierto en las gafas: sin árboles, rocas ni plantas (el suelo y el cielo se quedan). */
   lite(on: boolean): void {

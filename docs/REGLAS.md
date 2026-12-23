@@ -551,6 +551,13 @@ No las cambies sin preguntarle.
   árboles, rocas, casas e islas, otros desniveles a lo lejos (colinas y hondonadas pasadas las compuertas; donde se juega,
   siempre llano), el sol por otro lado y otra hora para empezar. Se prepara al acabar la partida anterior (en el menú), no al
   empezar.
+- **La fortaleza, un desierto de verdad** (pedido del usuario: «Mejora el realismo de los escenarios de Arcos»; es también el
+  sitio de serie de Combate y Toques): antes, un suelo liso de un color, conos de colores apilados y rocas flotando en el aire.
+  Ahora, **barro seco partido en placas** y, donde el viento la ha traído, **arena peinada en ondas**, con piedrecitas y el
+  polvo que corre a ras de suelo; dunas bajas pasadas las compuertas (donde se juega, siempre llano); **mesetas de arenisca** con
+  sus capas, sus grietas, churretes y su talud; ruinas de columnas estriadas (las rotas, con los trozos en el suelo) y arcos de
+  sillares, un arco natural y rocas en equilibrio (**nada flota**), y dos sierras al fondo entre la calima. Cada cosa, donde
+  estaba, y sin acercarse al sitio de juego.
 - **Combate, más real** (pedido del usuario: «mejora el realismo de los distintos escenarios de Combate, sobre todo en
   aquellos ejercicios en los que hay compuertas»): **las compuertas, gastadas y con el barro de cada sitio** (antes, limpias
   y de un solo color, iguales en todos): manchas que rompen los planos lisos, churretes de óxido que bajan desde arriba y,
@@ -1067,6 +1074,13 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Arcos: la fiebre se ve muy roja (columnas de luz, pista y arena) y con tormenta roja en el cielo de todos los entornos
   (nubarrones, niebla roja y cerrada, relámpagos); empieza de golpe con un relámpago enorme y un trueno, también con música,
   y un velo rojo tiñe toda la vista (por debajo de los paneles). Con música, el compás se ve (♪ y destellos en cada pulso).
+  **La tormenta, de verdad** (pedido del usuario: «Mejora el realismo de los escenarios de Arcos»): los nubarrones se cierran
+  delante del cielo que haya —también de la foto— y corren con el viento; los relámpagos encienden las nubes por dentro y se ve
+  **el rayo quebrado**, con sus ramas, bajar al horizonte, a un lado de lo que llega; el resplandor aclara un instante la arena,
+  los árboles, el agua y las compuertas. La hierba no se queda verde ni la foto clara: todo enrojece. De cada farola sube una
+  columna de luz (a tu lado se apaga: no tapa nada). Truena uno de cada dos relámpagos. Al acabar la fiebre, todo vuelve a ser
+  como era. El compás: el marcador pone «♪ 128» junto a los metros, y la cinta, las farolas y la luz de los arcos destellan en
+  cada pulso (en la fiebre, más).
 - Arcos: **la pasarela y los marcos, de verdad** (pedido del usuario: «Mejora el realismo de los escenarios de Arcos»): los
   arcos y los obstáculos llegan sobre una **pasarela que corre hacia ti** (arranca y se para como una cinta), hecha con lo
   de cada sitio —chapa de acero y franjas de peligro en la fortaleza, planchas remachadas en el risco y tablones de madera en

@@ -4,8 +4,8 @@
  * luciérnagas (puntitos de luz que flotan alrededor, todo en la tarjeta gráfica). Cada ajuste se lee al cambiarlo (también el
  * menú y la página lo cambian por `setSetting`).
  */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, createSystem, DomeGradient, DomeTexture, Points, ShaderMaterial, Vector3 } from '@iwsdk/core';
-import type { DirectionalLight, Entity, HemisphereLight, Object3D } from '@iwsdk/core';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, createSystem, DomeGradient, DomeTexture, Points, ShaderMaterial, SRGBColorSpace, Vector3 } from '@iwsdk/core';
+import type { DirectionalLight, Entity, HemisphereLight, Mesh, MeshBasicMaterial, Object3D } from '@iwsdk/core';
 import { SND } from '../audio/sound.js';
 import { GateSystem } from '../combat/gates.js';
 import { setGateLook } from '../scene-assets/gate.scene-asset.js';
@@ -15,6 +15,10 @@ import { BarsSystem } from '../modes/bars/bars-system.js';
 import { gateDist, num, str, on } from '../core/values.js';
 import { Scenery, type SceneKind } from './scenery.js';
 import { eventLook, lerpLook, skyLook, wavePlan, type SkyLook } from './sky-plan.js';
+import { STORM, STORM_FOG, STORM_MIN, STORM_THICK, stormStep, stormTint } from './storm.js';
+import { StormDome } from './storm-look.js';
+import { SAND } from '../scene-assets/arena.scene-asset.js';
+import { warmKeep } from '../style/warm.js';
 import { Weather } from './weather.js';
 import { COMIC } from '../style/comic.js';
 import { isBossWave } from '../combat/waves.js';
@@ -205,6 +209,9 @@ export class EnvSystem extends createSystem({}) {
     this.world.createTransformEntity(this.motes);
     this.scenery = new Scenery(this.world.scene);
     this.world.createTransformEntity(this.scenery.root);
+    this.storm = new StormDome();
+    this.world.createTransformEntity(this.storm.mesh);
+    warmKeep(this.storm.copy()); // (compilada en el menú: la fiebre empieza de golpe)
     this.weather = new Weather();
     this.world.createTransformEntity(this.weather.rain);
     this.world.createTransformEntity(this.weather.snow);
@@ -347,6 +354,72 @@ export class EnvSystem extends createSystem({}) {
     const r = this.world.renderer, xs = r.xr.isPresenting ? r.xr.getSession() : null, BL = xs?.renderState?.baseLayer as { framebufferHeight?: number } | undefined;
     const wx = cyc && playing && !LITE.on ? 1 : 0;
     this.weather.update(L.rain * wx, L.snow * wx, time, head.p, BL?.framebufferHeight ? BL.framebufferHeight : innerHeight * r.getPixelRatio());
+  }
+
+  private storm!: StormDome;
+  private readonly fogWas = { on: false, c: new Color(), d: 0 };
+  private readonly fogSee = { r: 0, g: 0, b: 0 };
+  private gradWas: number[] | null = null;
+  private stormy = false;
+  private stormMats: { o: Mesh; c: Color; to: Color }[] | null = null;
+  private fogNow(): { color: Color; density: number } | null {
+    return (this.world.scene as unknown as { fog: { color: Color; density: number } | null }).fog;
+  }
+  /** Al empezar cada fotograma, la niebla como la dejó quien la pone (la tormenta va encima, al final). */
+  private unStorm(): void {
+    const W = this.fogWas, fog = this.fogNow();
+    if (!W.on || !fog) return;
+    fog.color.copy(W.c);
+    fog.density = W.d;
+    W.on = false;
+  }
+  /** La tormenta roja de la fiebre de Arcos (src/env/storm.ts; RepArena: arxStorm): sus nubes y sus rayos delante del cielo que
+   * haya, la niebla roja y más cerrada, y lo dibujado, la arena, las montañas y el agua, teñidos; el relámpago lo enciende todo. */
+  private stepStorm(dt: number): void {
+    const S = STORM;
+    if (settings.mode !== 'arcs') {
+      S.want = false;
+      S.k = 0;
+    }
+    const boom = stormStep(S, GAME.paused ? 0 : dt, Math.random);
+    if (boom >= 0) this.thunderT = boom;
+    if (!S.k && !this.stormy) return;
+    const k = S.k, fog = this.fogNow(), see = this.fogSee, l = Math.min(1, S.f) * k;
+    this.stormy = k > 0;
+    if (fog) {
+      if (k > 0) {
+        this.fogWas.c.copy(fog.color);
+        this.fogWas.d = fog.density;
+        this.fogWas.on = true;
+        fog.color.lerp(this.c1.setHex(STORM_FOG), k);
+        fog.density = Math.max(fog.density * (1 + STORM_THICK * k), STORM_MIN * k); // (con foto, casi sin niebla: que también se cierre)
+      }
+      fog.color.getRGB(see, SRGBColorSpace); // (como la pinta Three: el color de la pantalla)
+    }
+    stormTint(k, S.f, COMIC.uTint.value);
+    this.storm.step(S, see);
+    this.scenery.storm(k, see);
+    if (k > 0.995 && this.floor[2]) this.floor[2].visible = false; // (las nubes de dibujo, tapadas: ni se pintan)
+    // la arena y las montañas del fondo no llevan el sombreado de cómic: su color
+    if (!this.stormMats) {
+      this.stormMats = [];
+      const root = this.world.scene;
+      for (const [n, to] of [['arena-floor-plane', 0xc97a68], ['valley-mountains', 0x7a3438]] as [string, number][]) {
+        const o = root.getObjectByName(n) as Mesh | undefined;
+        if (o) this.stormMats.push({ o, c: (o.material as MeshBasicMaterial).color.clone(), to: new Color(to) });
+      }
+    }
+    for (const M of this.stormMats) (M.o.material as MeshBasicMaterial).color.copy(M.c).lerp(M.to, k).addScalar(0.22 * l);
+    // y el degradado del cielo (con él se funde el suelo lejano de la fortaleza)
+    const lv = this.level();
+    if (lv?.hasComponent(DomeGradient) && !MAPVIEW.on) {
+      const V = (['sky', 'equator', 'ground'] as const).map((n) => lv.getVectorView(DomeGradient, n)), F = [see.r, see.g, see.b];
+      if (!this.gradWas) this.gradWas = V.flatMap((v) => [v[0], v[1], v[2]]);
+      V.forEach((v, j) => {
+        for (let i = 0; i < 3; i++) v[i] = this.gradWas![j * 3 + i] + (F[i] - this.gradWas![j * 3 + i]) * k;
+      });
+      if (!k) this.gradWas = null;
+    }
   }
 
   /** Tiñe el sol y la luz de relleno con la hora (y el relámpago); sin ella, las deja como estaban. */
@@ -495,9 +568,14 @@ export class EnvSystem extends createSystem({}) {
 
   update(dt: number, time: number): void {
     this.clock += dt;
+    // el polvo de la fortaleza, con el viento (en la tormenta, mucho más)
+    SAND.uSandT.value = (SAND.uSandT.value + (GAME.paused ? 0 : dt) * (1 + 2.2 * STORM.k)) % 4096;
+    SAND.uSandW.value = 1 + 1.2 * STORM.k;
+    this.unStorm();
     this.stepPano();
     this.stepMapSky();
     this.stepScenery(dt, time);
+    this.stepStorm(dt);
     // las luciérnagas: solo en partida y con el ajuste; doradas de día, verdes de noche
     const live = on('motes') && GAME.phase === 'playing' && !GAME.paused;
     this.motes.visible = on('motes') && GAME.phase === 'playing' && !MAPVIEW.on;

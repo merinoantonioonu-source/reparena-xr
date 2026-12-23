@@ -10,7 +10,7 @@
  * los colores que cambia el juego; al quitarlo («Realista»), todo vuelve a ser como antes.
  * Adaptado a la versión de Three de IWSDK: el punto donde se juntan las luces ya no es el de r128.
  */
-import { BackSide, BufferAttribute, Color, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3 } from '@iwsdk/core';
+import { BackSide, BufferAttribute, Color, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, Vector4 } from '@iwsdk/core';
 import type { BufferGeometry, Material, MeshStandardMaterial, Object3D, Texture } from '@iwsdk/core';
 
 interface ComicState {
@@ -26,6 +26,9 @@ export const COMIC = {
   ol: new WeakMap<Object3D, Mesh | null>(),
   uL: { value: new Vector3(-0.45, 0.8, 0.4).normalize() },
   uK: { value: 1.08 },
+  /** Un tinte para todo lo dibujado (la tormenta roja de la fiebre: src/env/storm.ts): el color y, antes, cuánto se apaga lo
+   * verde y lo azul (0 a 1: sin esto, la hierba seguía verde). Blanco y 0, ninguno. */
+  uTint: { value: new Vector4(1, 1, 1, 0) },
   uShadow: { value: new Color().setRGB(0.6, 0.56, 0.86) },
   on: true,
 };
@@ -34,7 +37,8 @@ export const COMIC = {
 const COMIC_OUT = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
 // (COMIC_SOFT: un degradado redondeado en vez del corte duro; COMIC_CHAR: los personajes con esqueleto, corte suave para
 // que el relieve de la cara se lea, sin el brillo plano ni el rayado, que les deformaban la cara; y a todo, un poco de luz
-// dentro de cada tono y un degradado de abajo arriba, para que los planos grandes no queden de un solo color)
+// dentro de cada tono y un degradado de abajo arriba, para que los planos grandes no queden de un solo color; COMIC_MATE lo
+// define el sombreador de lo que no brilla: la roca)
 const COMIC_LIGHT = `
 	vec3 cL = normalize( ( viewMatrix * vec4( uComicL, 0.0 ) ).xyz );
 	float cD = dot( normal, cL );
@@ -48,13 +52,15 @@ const COMIC_LIGHT = `
 	vec3 cBase = diffuseColor.rgb; float cLum = dot( cBase, vec3( 0.299, 0.587, 0.114 ) ); cBase = max( mix( vec3( cLum ), cBase, 1.3 ), 0.0 );
 	vec3 cCol = mix( cBase * uComicShadow, cBase, cLit ) * ( 0.9 + 0.13 * clamp( cD, 0.0, 1.0 ) );
 	#ifndef COMIC_CHAR
+		#ifndef COMIC_MATE
 		float cSp = smoothstep( 0.9, 0.93, dot( reflect( - cL, normal ), normalize( vViewPosition ) ) ) * cLit; cCol += vec3( 0.3 ) * cSp;
+		#endif
 		vec3 cW = transpose( mat3( viewMatrix ) ) * ( - vViewPosition ) + cameraPosition;
 		cCol *= mix( 0.8, 1.07, smoothstep( -0.2, 3.4, cW.y ) );
 		float cH = abs( fract( dot( cW, vec3( 0.9, 0.55, -0.7 ) ) * 26.0 ) - 0.5 );
 		cCol *= 1.0 - ( 1.0 - smoothstep( 0.1, 0.2, cH ) ) * ( 1.0 - cLit ) * 0.3 * smoothstep( 7.0, 3.0, length( vViewPosition ) ); // (solo de cerca: a lo lejos hacía aguas)
 	#endif
-	vec3 outgoingLight = cCol * uComicK + totalEmissiveRadiance * 1.4;`;
+	vec3 outgoingLight = mix( cCol, dot( cCol, vec3( 0.42, 0.46, 0.12 ) ) * vec3( 1.32, 0.8, 0.7 ), uComicTint.a * smoothstep( -0.03, 0.1, max( cCol.g, cCol.b ) - cCol.r ) ) * uComicK * uComicTint.rgb + totalEmissiveRadiance * 1.4;`;
 
 /** El sombreador de un material estándar de Three, con el cómic (null si no es uno: se queda como estaba). */
 export function comicFragment(src: string, soft: boolean, char: boolean): string | null {
@@ -63,12 +69,12 @@ export function comicFragment(src: string, soft: boolean, char: boolean): string
   if (soft) f = '#define COMIC_SOFT\n' + f;
   else if (char) f = '#define COMIC_CHAR\n' + f;
   for (const inc of ['lights_physical_fragment', 'lights_fragment_begin', 'lights_fragment_maps', 'lights_fragment_end', 'aomap_fragment']) f = f.replace(`#include <${inc}>`, '');
-  return 'uniform vec3 uComicL;\nuniform float uComicK;\nuniform vec3 uComicShadow;\n' + f.replace(COMIC_OUT, COMIC_LIGHT);
+  return 'uniform vec3 uComicL;\nuniform float uComicK;\nuniform vec3 uComicShadow;\nuniform vec4 uComicTint;\n' + f.replace(COMIC_OUT, COMIC_LIGHT);
 }
 function comicShader(sh: { fragmentShader: string; uniforms: Record<string, unknown> }, soft: boolean, char: boolean): void {
   const f = comicFragment(sh.fragmentShader, soft, char);
   if (!f) return;
-  Object.assign(sh.uniforms, { uComicL: COMIC.uL, uComicK: COMIC.uK, uComicShadow: COMIC.uShadow });
+  Object.assign(sh.uniforms, { uComicL: COMIC.uL, uComicK: COMIC.uK, uComicShadow: COMIC.uShadow, uComicTint: COMIC.uTint });
   sh.fragmentShader = f;
 }
 
