@@ -15,8 +15,7 @@ juicio de cada reto, `src/modes/trek/plat/runner.ts` (`flyStep`, `judgeFly`); lo
 
 ## 0. Cómo se trabaja
 
-- **Un PR por bloque** del apartado 4, en ese orden. Cada PR: `npm run typecheck`, `npm test`, `npm run test:compare` (con
-  `RA_DIR` si hay clon de RepArena), `npm run build`, `npm run test:e2e`; capturas en «Probar en el ordenador» con la cámara
+- **Un PR por bloque** del apartado 4, en ese orden. Cada PR: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; capturas en «Probar en el ordenador» con la cámara
   en plancha (tecla P) de lo que cambia a la vista; la regla en `docs/REGLAS.md`, nota en `MIGRACION.md`.
 - **Lo que no se toca**: el impulso de la Travesía (`Trek` de `path.ts`), la lectura de las manos (`hand-filter.ts`) y la
   Travesía en plancha sin volar (sus gestos de `BodyMoves` siguen igual: lo nuevo del vuelo va aparte, en `fly.ts`, y solo se

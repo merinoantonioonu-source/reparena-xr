@@ -14,14 +14,11 @@ cuando haya varias formas, lógica pura con pruebas, nada de crear objetos en `u
   cómo se comprueba): pruebas unitarias y de comparación, tablas y catálogos (`short-msg.ts`, `how.ts`, esquema de ajustes),
   inventarios y documentación, guiones de capturas, y los arreglos mecánicos marcados con **[S]**.
 - En cada apartado, **[O]** = lo hace Opus, **[S]** = lo hace Sonnet y lo revisa Opus.
-- **Un PR por bloque**, en el orden del apartado 3. Cada PR: `npm run typecheck`, `npm test`, `npm run test:compare` (con
-  `RA_DIR` si hay clon de RepArena), `npm run build`, `npm run test:e2e`; capturas en el ordenador de lo que cambia a la
+- **Un PR por bloque**, en el orden del apartado 3. Cada PR: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; capturas en el ordenador de lo que cambia a la
   vista (con la cámara en la postura del ejercicio: de pie, en plancha —tecla W en la Travesía—, tumbado); reglas nuevas en
   `docs/REGLAS.md`, nota en `MIGRACION.md` y, si cambia dónde está algo, `AGENTS.md` y la tabla de `README.md`.
 - **Lo que no se toca sin el usuario**: la lectura de las manos (`hand-filter.ts`), `barStep`/`armStep`, el impulso de la
-  Travesía (`Trek` de `path.ts`: lo comparan `tests/compare/trek-*`) y las reglas de `docs/REGLAS.md` que este plan no
-  cambia expresamente. Lo portado de RepArena que aquí se cambia (el vuelo, el superman) conserva su camino antiguo detrás de
-  un parámetro para que `tests/compare` siga comparándolo.
+  Travesía (`Trek` de `path.ts`) y las reglas de `docs/REGLAS.md` que este plan no cambia expresamente.
 - Si al implementar algo resulta ambiguo, **propuestas al usuario** (con capturas), no decisiones por libre.
 
 ## 1. Lo que se encontró (causas, con su sitio en el código)
@@ -84,8 +81,7 @@ cuando haya varias formas, lógica pura con pruebas, nada de crear objetos en `u
 
 - `Flight.step` (`src/combat/flight.ts:171-181`): cada 0,8–3 s elige al azar un punto nuevo (`dartT`, hasta 2,4 m × lo
   errático: el murciélago, 1,9) y va hacia él con un acercamiento exponencial rápido (`dart.lerp`, 2,2 × lo errático por
-  segundo). Resultado: quieto, bandazo de varios metros en un cuarto de segundo, quieto. Es el vuelo de RepArena tal cual
-  (lo compara `tests/compare/flight.compare.test.ts`).
+  segundo). Resultado: quieto, bandazo de varios metros en un cuarto de segundo, quieto.
 
 ### 1.7 De paso (no pedido; apuntado por si el usuario lo quiere)
 
@@ -150,7 +146,7 @@ vista; el marcador de la Travesía se lee en todos los mundos; los enemigos de l
 3. **El ritmo de los enemigos en los ejercicios de suelo** [S]. Una sola función pura `repTimeOf(ex, ajustes)` (en
    `src/combat/waves.ts` o `src/core/rep-time.ts`) con todos los ejercicios, igual que RepArena (`00_core.js:586`: el
    superman, `supHold + 3`; el inchworm, 8; flexiones, 2,4; plancha con un brazo, 2,2…). La usan `game.ts:890` y
-   `src/page/pick.ts:18` (que deja de tener su copia). Comparación con RepArena en `tests/compare/waves.compare.test.ts`.
+   `src/page/pick.ts:18` (que deja de tener su copia).
 4. **La fruta en la cara** [S] (si el usuario lo confirma, 1.7): las frutas y los trozos de barril se encogen y se apagan a
    menos de 45 cm de los ojos, como las chispas.
 
@@ -171,8 +167,7 @@ onda que alcanza a los cercanos).
    se vea), 6 cm por encima; si no se ve ninguna, a 45 cm de la cabeza en la dirección del cuerpo y a 12 cm del suelo. Y
    **crece con el aguante**: `EnergyBall.update` recibe la carga de 0 a 1 de `fl.supK` mientras se aguanta (como
    `sorbCharge` de RepArena). El rayo sale de la bola.
-4. **El detector** [O] (`floor.ts`, `superman`), camino nuevo detrás de `FloorCfg.supGuard` (encendido en el juego;
-   apagado en `tests/compare/floor.compare.test.ts`, que sigue comparando el de RepArena):
+4. **El detector** [O] (`floor.ts`, `superman`), camino nuevo detrás de `FloorCfg.supGuard` (encendido en el juego):
    - al cumplir `supHold` arriba: la bola llena, chasquido (`topCue`) y carga ×1; **no dispara todavía**;
    - si sigues arriba: ×2 a los `powHold` s, ×3 y ×4 con `powHoldInc` (los ajustes de carga de los demás ejercicios, que hoy
      excluyen al superman en `schema.ts:84-85`);
@@ -199,7 +194,7 @@ onda que alcanza a los cercanos).
 Lo que se nota: los voladores se mueven siempre, en curvas amplias y continuas; se les sigue con la cabeza sin perderlos;
 siguen siendo imprevisibles y su mordisco se sigue anunciando igual (se echan atrás y se lanzan).
 
-1. **Vuelo nuevo** [O] (`flight.ts`), de serie; el de RepArena queda tras `classic` solo para `flight.compare.test.ts`:
+1. **Vuelo nuevo** [O] (`flight.ts`), de serie:
    - fuera los saltos de objetivo (`dartT` al azar + acercamiento exponencial). En su lugar, un **deambular continuo**: el
      desvío respecto a su sitio es la suma de dos o tres vaivenes de frecuencias que no casan (por eje), con la amplitud que
      hoy da «Vuelo errático» y la distancia, y un objetivo que se desplaza despacio; el volador lo sigue con aceleración
@@ -298,7 +293,7 @@ C y D en sus tres versiones (de pie, plancha, zancada); prueba que recorre todas
 
 **Reparto** [S, con la lista de Opus]: cada `say`, `message(..., true)`, `HOOKS.say`/`toast` del apéndice A pasa a su
 destino nuevo; las de la clase A se quitan en su origen (en `ask()` de `runner.ts:1428-1453` y compañía, tras un parámetro
-para poder volver atrás si el usuario lo pide). Los detectores no cambian sus frases (las compara `tests/compare`): el
+para poder volver atrás si el usuario lo pide). Los detectores no cambian sus frases: el
 cambio es de canal, en `game.ts`. `tests/e2e`: en una ronda entera de cada modo no sale ningún texto de la clase A.
 
 **Reglas** [S]: `REGLAS.md` › Paneles y avisos: «No se avisa de lo que viene…», «El panel de indicaciones…» y la corrección

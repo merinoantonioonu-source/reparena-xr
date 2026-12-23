@@ -4,8 +4,7 @@
  * de verdad y lo agarras con las dos manos por encima de la cabeza; si se quedan quietas PLACE_HOLD segundos (cortes del
  * seguimiento de hasta medio segundo se perdonan; moverlas más de 5 cm vuelve a empezar), la media de esas posiciones es
  * el aparato: dónde está, hacia dónde va y su altura (y, con dos paralelas, lo que las separa). Cuando estés de pie otra
- * vez, salen los ajustes finos (`adjust`). Sin lo que se ve: la línea entre las manos sale en `line`. Sin IWSDK: se
- * compara en tests/compare/bars.compare.test.ts.
+ * vez, salen los ajustes finos (`adjust`). Sin lo que se ve: la línea entre las manos sale en `line`. Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { Vector3 } from 'three';
 import type { Side } from '../../input/hand-model.js';

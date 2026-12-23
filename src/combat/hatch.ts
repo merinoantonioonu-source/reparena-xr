@@ -6,8 +6,7 @@
  * alzan y saltan a morderte; luego retroceden y vuelven. Rodean el marcador tumbado en el suelo y nunca lo pisan. Un
  * disparo los empuja unos centímetros (y, si estaban alzados, les quita el ataque). Las arañas de RepArena, geométricas,
  * no (decisión del usuario).
- * En coordenadas de la arena (delante es −Z; tu cabeza, HL). Sin IWSDK: se compara con el código de RepArena en
- * tests/compare/hatch.compare.test.ts.
+ * En coordenadas de la arena (delante es −Z; tu cabeza, HL). Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { Vector3 } from 'three';
 

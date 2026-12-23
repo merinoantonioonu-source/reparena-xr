@@ -39,7 +39,7 @@ describe('los voladores que bajan del cielo', () => {
   it('bajan frenando hasta tu cara, sin pasar por el lado de los pies (la bola, los avisos y el marcador) ni bajar de 55 cm sobre tus ojos salvo al morder', () => {
     for (const kind of Object.keys(FLYER_KIND))
       for (let seed = 1; seed <= 6; seed++) {
-        const f = skyFlight(kind, seed), env: FlyEnv = { head: HEAD, play: false, active: true, beat: true, low: 0, sup: null };
+        const f = skyFlight(kind, seed), env: FlyEnv = { head: HEAD, play: false, active: true, low: 0, sup: null };
         let feet = -9, low = 9, vEnd = 0, arrived = -1;
         for (let t = 0; t < 40; t += DT) {
           const was = f.pos.clone();
@@ -61,7 +61,7 @@ describe('los voladores que bajan del cielo', () => {
   });
 
   it('en partida, sobre tu cara se lanza a morderte y luego vuelve a subir', () => {
-    const f = skyFlight('bee', 3), env: FlyEnv = { head: HEAD, play: true, active: true, beat: true, low: 0, sup: null };
+    const f = skyFlight('bee', 3), env: FlyEnv = { head: HEAD, play: true, active: true, low: 0, sup: null };
     let bite = -1, minD = 9, upAfter = 0;
     for (let t = 0; t < 40; t += DT) {
       f.step(DT, env);
@@ -76,7 +76,7 @@ describe('los voladores que bajan del cielo', () => {
   });
 
   it('un disparo lo sube, no lo tira hacia los lados ni hacia ti', () => {
-    const f = skyFlight('bat', 5), env: FlyEnv = { head: HEAD, play: false, active: true, beat: true, low: 0, sup: null };
+    const f = skyFlight('bat', 5), env: FlyEnv = { head: HEAD, play: false, active: true, low: 0, sup: null };
     for (let t = 0; t < 30; t += DT) f.step(DT, env);
     const y0 = f.pos.y;
     f.hit(1, false, 4, HEAD, new Vector3(0, 1, 0), 1);

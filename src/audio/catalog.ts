@@ -1,8 +1,7 @@
 /**
  * Los sonidos del juego, por su nombre de archivo: los de RepArena (la lista, con cuándo suena cada uno, en
  * sounds/LEEME.md). Cada uno suena con tu archivo de sounds/ (<nombre>.mp3, .ogg o .wav) si lo has puesto y, si no, con
- * el de serie de sounds/de-serie/ (los que RepArena fabricaba al vuelo, grabados una vez con tests/sonidos.mjs). Qué
- * archivo es cada uno lo decide Vite al construir la página, leyendo las dos carpetas: basta con subir uno a sounds/.
+ * el de serie de sounds/de-serie/ (los que RepArena fabricaba al vuelo, ya grabados). Qué archivo es cada uno lo decide Vite al construir la página, leyendo las dos carpetas: basta con subir uno a sounds/.
  *
  * Sin IWSDK (se prueba en el ordenador): el catálogo de recursos (src/assets.ts) los registra para que los cargue IWSDK.
  */

@@ -8,7 +8,7 @@
  *  - la última oleada (o cada quinta, al fallo) trae un jefe (un 30 % de las repeticiones): el de tu clase si solo eliges
  *    una, el capitán Barbarroja si está, el dragón si es de los voladores…;
  *  - la dificultad creciente sube solo con las oleadas superadas con soltura.
- * Sin IWSDK: se compara con el código de RepArena en tests/compare/waves.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 
 /** Uno que va a salir: qué es (el nombre de RepArena: zombie, impthrow, captainboss, dragon…), cuánto aguanta y su fila en

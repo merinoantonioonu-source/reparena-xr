@@ -2,7 +2,7 @@
  * Qué sale en la carátula del duelo, al empezar cada ronda (RepArena, src/64_intro.js: introBoss, introRecord, introScene,
  * introName, introSub e INTRO_DRAW): el ejercicio, tú (tu récord) y el jefe que saldría en la ronda (como lo elige
  * buildWave), con la silueta con que se dibuja y sus barras. Solo datos: lo pinta src/ui/duel-art.ts.
- * Sin IWSDK: se compara con el código de RepArena en tests/compare/duel.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { BODY_ZONES, EX_NAMES, FOE_FLY, FOE_GATE, FOE_HATCH, MODE_NAMES } from '../core/catalog.js';
 

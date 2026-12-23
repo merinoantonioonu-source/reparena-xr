@@ -11,7 +11,7 @@
  *    el suelo).
  *  - Colgado: cada segundo agarrado suma puntos.
  * Sin IWSDK: los efectos salen como sucesos (BarEvent) y los objetivos que se revientan con la cabeza van aparte
- * (targets.ts: BarField, que recibe las repeticiones y las ondas). Se compara en tests/compare/bars.compare.test.ts.
+ * (targets.ts: BarField, que recibe las repeticiones y las ondas). Con pruebas en tests/unit.
  */
 import { Vector3 } from 'three';
 import { powLevel } from '../../exercise/vertical.js';

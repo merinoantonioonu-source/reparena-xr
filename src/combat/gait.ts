@@ -9,7 +9,7 @@
  *  - la amenaza a media distancia (taunt): una vez por avance, entre 3 y 7 m de ti, se planta y te ruge;
  *  - las esquivas: se apartan de golpe hacia un lado (con voltereta los que la tienen), de vez en cuando y, a veces, al
  *    recibir un disparo.
- * Sin IWSDK: se compara con el código de RepArena en tests/compare/gait.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 
 const TAU = Math.PI * 2;

@@ -17,7 +17,7 @@
  * La animación de cada bandido (`cur`: el clip, su tiempo, si está parado y su velocidad) es parte de la lógica: el
  * lanzamiento sale cuando su animación pasa el brazo por encima de la cabeza. El que pinta pone en su modelo ese clip en
  * ese tiempo. Sin modelo (env.clips = null), como RepArena sin b.mix: el lanzamiento va por reloj.
- * Sin IWSDK: se compara con el código de RepArena en tests/compare/trek-foes.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { Vector3 } from 'three';
 import { clamp, smooth, type BanditEvent, type BanditsEnv, type P3 } from './env-foes.js';

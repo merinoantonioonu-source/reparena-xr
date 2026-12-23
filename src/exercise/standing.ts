@@ -1,8 +1,8 @@
 /**
  * Los ejercicios de pie de Combate, como en RepArena (src/70_game.js: vertDetector, CHAIN y chainStep, deadliftStep,
  * armStep, barStep, fraiseStep, twistStep, jumpTrack), con sus mismos números y reglas. Lógica pura, sin IWSDK: recibe la
- * cabeza y las manos de cada fotograma y devuelve lo que ha pasado (se prueba en tests/unit y se compara con el código de
- * RepArena en tests/compare).
+ * cabeza y las manos de cada fotograma y devuelve lo que ha pasado (con pruebas en tests/unit y, con las capturas de las
+ * gafas del usuario, en tests/replay).
  *
  *  - Con la cabeza (bajar y subir: src/exercise/vertical.ts): sentadilla, zancada (cada una, la otra pierna delante) y
  *    peso muerto. Aguantar abajo carga ×2, ×3 y ×4; al subir, el disparo.

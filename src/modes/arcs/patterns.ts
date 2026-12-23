@@ -2,8 +2,7 @@
  * Las oleadas de los Arcos, tal cual en RepArena (src/71_arcs.js: arxNewKind, arxPatterns, ARX_JUMP_GAP, arxHurdles,
  * arxBurpee, arxPlankRoom y arxBeatGap; src/70_game.js: la parte de los Arcos de buildWave, arcGap, BURPEE_UP y la de
  * spawnFromQueue): qué llega en cada oleada (en coreografías o al azar según los porcentajes de Ajustes → Arcos), cuánto
- * hueco hay hasta el siguiente y qué arcos salen de cada uno. Con el mismo azar, en el mismo orden que RepArena (se
- * compara con su código en tests/compare/arcs-core.compare.test.ts).
+ * hueco hay hasta el siguiente y qué arcos salen de cada uno. Con pruebas en tests/unit.
  */
 import { arxHard, ArcCore, arxSpeed, randIn, type ArxFever } from './arc.js';
 import type { ArcsEnv } from './env.js';
@@ -21,8 +20,8 @@ export interface ArcSpec {
   low?: boolean;
   /** El arco de plancha de un burpee (detrás, la valla). */
   burpee?: boolean;
-  /** Aviso grande al salir: título y texto (la ráfaga de vallas). */
-  note?: [string, string];
+  /** La primera de una ráfaga de vallas (suena la bocina). */
+  burst?: boolean;
   /** La combinación: con qué obstáculo llega a la vez el arco ('laser' o 'walls'). */
   with?: string;
   /** Una cuchilla (RepArena XR, kind 'blade': src/modes/arcs/blades.ts): cuál ('spin', 'wheel' o 'sweep'). */
@@ -53,11 +52,11 @@ export const ARX_JUMP_GAP = 1.1;
 /** Burpee: lo que tarda en llegar la valla tras pasar el arco de plancha (con 1,6 s no daba tiempo a levantarse). */
 export const BURPEE_UP = 3.0;
 
-/** Ráfaga de vallas: 3 o 4 seguidas (con ritmo, a uno o dos pulsos una de otra), con su aviso. */
+/** Ráfaga de vallas: 3 o 4 seguidas (con ritmo, a uno o dos pulsos una de otra), con su bocina. */
 export function arxHurdles(env: ArcsEnv): ArcSpec[] {
   const n = env.rnd() < 0.5 ? 3 : 4, l: ArcSpec[] = [];
   for (let k = 0; k < n; k++) l.push({ kind: 'jump', drop: 0, tilt: 0, hp: 1, gap: k < n - 1 ? 0.4 : 1.4 });
-  l[0].note = ['¡RÁFAGA DE VALLAS!', `${n} saltos seguidos`];
+  l[0].burst = true;
   return l;
 }
 
@@ -225,8 +224,7 @@ export interface ArcSpawnPlan {
   /** El obstáculo nuevo que sale con ellos ('laser', 'walls' o 'mace'; RepArena: new ArcObs(kind)), si hay. En la
    * combinación sale antes que el arco: para el mismo azar que RepArena, créalo en `onObs` (ver arcSpawnPlan). */
   obs: string | null;
-  /** El aviso grande (bigNotice): título, texto y color; y si suena la bocina (SND.horn). */
-  notice: [string, string, string] | null;
+  /** Si suena la bocina (SND.horn): el arco de plancha, el semipuente y la ráfaga de vallas (sin aviso de texto). */
   horn: boolean;
   /** Lo que como poco hay que esperar al siguiente (s; ARX.minNext) y el hueco que marca la coreografía (ARX.nextGap). */
   minNext: number;
@@ -241,7 +239,7 @@ export interface ArcSpawnPlan {
  * (antes del arco de la combinación y del orbe): así lo que gaste del azar sale en el mismo orden.
  */
 export function arcSpawnPlan(spec: ArcSpec, env: ArcsEnv, arx: ArxFever, spawnInterval: number, onObs?: (kind: string) => void): ArcSpawnPlan {
-  const plan: ArcSpawnPlan = { arcs: [], obs: null, notice: null, horn: false, minNext: 0, nextGap: 0, orbT: null };
+  const plan: ArcSpawnPlan = { arcs: [], obs: null, horn: false, minNext: 0, nextGap: 0, orbT: null };
   const obs = (k: string): void => {
     plan.obs = k;
     if (onObs) onObs(k);
@@ -262,7 +260,6 @@ export function arcSpawnPlan(spec: ArcSpec, env: ArcsEnv, arx: ArxFever, spawnIn
     // —más esfuerzo—, y tras la plancha sola, hasta 0,5 s menos)
     const hk = arxHard(env);
     plan.minNext = wait(a, spec.burpee ? BURPEE_UP - 0.7 * hk : 2.5 - 0.5 * hk);
-    plan.notice = spec.burpee ? ['¡BURPEE!', 'Al suelo en plancha… ¡y arriba a saltar la valla!', '#ffd166'] : ['¡ARCO DE PLANCHA!', 'Manos al suelo y pies atrás', '#ffd166'];
     plan.horn = true;
     plan.nextGap = spec.gap || 0;
     return plan;
@@ -270,21 +267,17 @@ export function arcSpawnPlan(spec: ArcSpec, env: ArcsEnv, arx: ArxFever, spawnIn
     const tilt = (env.rnd() < 0.5 ? -1 : 1) * randIn(env, 0.6, 1) * Math.max(15, env.s('arcTiltMax')) * Math.PI / 180;
     const spin = (env.rnd() < 0.5 ? -1 : 1) * randIn(env, 2.2, 3.4);
     plan.arcs.push(new ArcCore({ drop: spec.drop, tilt, spin }, env, arx));
-  } else if (spec.low) { // de semipuente: más despacio y con su aviso (y 1,5 s para levantarte)
+  } else if (spec.low) { // de semipuente: más despacio y con su bocina (y 1,5 s para levantarte)
     const a = new ArcCore({ drop: spec.drop, tilt: spec.tilt || 1, low: true }, env, arx);
     plan.arcs.push(a);
     plan.minNext = wait(a, 1.5);
-    plan.notice = ['¡MANO AL SUELO!', `Apártate a la ${a.tilt > 0 ? 'derecha' : 'izquierda'} y apóyate en una mano`, '#ffd166'];
     plan.horn = true;
     plan.nextGap = spec.gap || 0;
     return plan;
   } else {
     plan.arcs.push(new ArcCore({ drop: spec.drop, tilt: spec.tilt || 0, jump: spec.kind === 'jump' }, env, arx));
     if (spec.kind === 'double') plan.arcs.push(new ArcCore({ drop: spec.drop, offset: 1.0, second: true, tilt: spec.tilt || 0 }, env, arx));
-    if (spec.note) {
-      plan.notice = [spec.note[0], spec.note[1], '#3cf0c6'];
-      plan.horn = true;
-    }
+    if (spec.burst) plan.horn = true;
   }
   plan.nextGap = spec.gap || 0; // la coreografía marca el hueco hasta el siguiente
   if (env.rnd() * 100 < env.s('arcOrbs')) plan.orbT = spawnInterval * (spec.gap || 1) * 0.5; // un orbe a medio camino

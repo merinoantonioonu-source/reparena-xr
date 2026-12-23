@@ -37,11 +37,7 @@ export const MODE_EX: Record<string, string[]> = {
   bars: ['row', 'pullup', 'hang'], touch: ['slam', 'jump', 'abs', 'pushup', 'combo'], // (en Toques, sentadillas y zancadas pasan a ser el Slam)
   trek: ['squat', 'lunge', 'jsquat', 'frontsq', 'curl', 'curl2', 'pushup'], // (de pie se avanza por el sendero; con flexiones, en plancha: RepArena XR)
   flow: ['flowbat', 'flowtai'] // (RepArena XR: golpear dianas con bastones o seguir cintas al ritmo de la música)
-};/** Lo que solo tiene RepArena XR (los modos y ejercicios que RepArena no ofrece): la Travesía con flexiones (en plancha).
- * Las comparaciones con RepArena se lo saltan (tests/compare). */
-/** Los enemigos que solo tiene RepArena XR (los esqueletos de KayKit): RepArena no los conoce. */
-export const XR_ONLY_FOES = ['skelminion', 'skelwarrior', 'skelmage'];
-export const XR_ONLY_EX: Record<string, string[]> = { trek: ['pushup'], combat: ['slunge', 'skater', 'fpress'], flow: ['flowbat', 'flowtai'], arcs: ['abs'] };
+};
 
 // Zonas del cuerpo, para ordenar los ejercicios por lo que trabajan (opcional)
 export const BODY_ZONES: [string, string[]][] = [

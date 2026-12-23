@@ -1,48 +1,40 @@
-# Migración de RepArena a RepArena XR
+# RepArena XR: cómo se trabaja y diario
 
-RepArena (`merinoantonioonu-source/reparena`: Three.js r128 hecho a mano, unas 17.500 líneas) se pasa entero a este
-repositorio, sobre el Immersive Web SDK de Meta (IWSDK). El prototipo (PR #1) demostró que en las gafas va mucho más
-fluido y se ve mejor. Este archivo es **el plan y el diario de la migración**: lo siguen todas las IA que trabajen en
-ella (una cada vez, nunca a la vez) y cada PR lo deja al día.
+**La migración ha terminado: RepArena XR es el único juego** (decidido por el usuario). El antiguo (RepArena) ya no se
+consulta: ni se lee su repositorio, ni se porta nada de él, ni se compara con él. Lo que vale es lo que hace hoy RepArena XR
+y lo que dice `docs/REGLAS.md`. Las notas viejas de este archivo (y muchos comentarios del código) cuentan de dónde salió
+cada cosa y hablan de «portar», de «como en RepArena» o de `tests/compare` (las comparaciones con su código, ya quitadas):
+es historia, no una orden.
+
+Este archivo es **cómo se trabaja, el estado y el diario del proyecto**: lo siguen todas las IA que trabajen en él (una cada
+vez, nunca a la vez) y cada PR lo deja al día.
 
 ## Antes de empezar un PR
 
 1. Lee este archivo entero, [`docs/REGLAS.md`](docs/REGLAS.md) (las reglas de diseño del usuario) y `AGENTS.md`
    (cómo está hecho el código y la guía de IWSDK).
-2. Coge el primer PR sin marcar de [Estado](#estado), en orden (o el que te haya asignado el usuario).
+2. Haz lo que te haya pedido el usuario (o el primer PR sin marcar de [Estado](#estado), salvo lo que tiene aplazado).
 3. Haz una rama nueva desde el `main` más reciente.
-4. Ten a mano RepArena (`git clone https://github.com/merinoantonioonu-source/reparena`) y lee los módulos que portas:
-   sus números, sus reglas y sus comentarios explican el porqué de cada cosa.
-5. Lee las [Notas para el siguiente PR](#notas-para-el-siguiente-pr): las deja quien hizo el anterior.
+4. Lee las [Notas para el siguiente PR](#notas-para-el-siguiente-pr): las deja quien hizo el anterior.
 
 ## Cómo se trabaja
 
-- **RepArena está congelado**: nada nuevo allí, solo arreglos urgentes (si no, migraríamos algo que no para de cambiar).
-  Lo nuevo va aquí.
 - **Un PR cada vez, en orden.** Cada PR deja `main` jugable y publicado (GitHub Pages se publica solo al fusionar). Si un
   PR crece demasiado, se parte en a/b sin cambiar el orden.
-- **Mismos datos.** RepArena guarda todo en el navegador con claves `reparena3-*` (ajustes, historial, carrera,
-  sesiones, Spotify, sincronización…). Las dos versiones se publican en el mismo sitio
-  (`merinoantonioonu-source.github.io`), así que **comparten esos datos**: usa las mismas claves con el mismo formato y lo
-  del usuario aparece solo, sin exportar nada. Lo que solo exista aquí, con claves `reparenaxr-*`. La sincronización
-  (Firebase) también es la misma: las dos versiones se sincronizan entre sí hasta el cambio de casa.
+- **Los datos del usuario no se tocan.** Están en su navegador con claves `reparena3-*` (ajustes, historial, carrera,
+  Spotify, sincronización…): el nombre viene de antes, pero **no son restos**; no se les cambia el nombre ni el formato. Lo
+  nuevo, con claves `reparenaxr-*`.
 - **Lo que resuelve IWSDK, como lo resuelve IWSDK** (pedido del usuario en el PR 3: «primarán siempre las soluciones de
-  IWSDK de serie»). Si IWSDK resuelve algo de forma distinta a como lo hacía RepArena, se usa su solución de serie, sin
-  forzar la de RepArena: la migración es precisamente para ver si las soluciones de IWSDK resuelven los problemas que
-  tenía RepArena. Por ejemplo: la lectura de las manos (RepArena, sobre todo en el curl con barra, a veces disparaba rayos
-  al azar porque detectaba mal las manos), los movimientos del cuerpo, la física de pulsar los menús, pintar las manos y
+  IWSDK de serie»). Si IWSDK resuelve algo, se usa su solución de serie. Por ejemplo: la lectura de las manos (salvo lo que decidió el usuario en el PR 30), los movimientos del cuerpo, la física de pulsar los menús, pintar las manos y
   los mandos, el pellizco, los rayos de apuntar, la física de los cuerpos, las letras… Y también **cómo se pintan las
   estructuras, las formas y los elementos de la escena**: si IWSDK trae compuertas propias (o algo parecido), armas,
   etc., o las piezas para hacerlas (sus modelos, los objetos de escena hechos en código de `src/scene-assets/`, la
   composición en el JSON de la escena, el entorno, las luces y las sombras de IWSDK, y sus habilidades para construir
-  modelos y componer escenas), primará IWSDK. IWSDK prima en todas las soluciones. Los apaños de RepArena para esas
-  cosas no se portan (en `docs/REGLAS.md`, marcados **[Con IWSDK, de serie]**); si en las gafas vuelve un problema, se
-  busca primero lo que ofrezca IWSDK y, si no hay nada, se le proponen al usuario los de RepArena. Si la solución de
-  IWSDK tiene un fallo, se arregla lo mínimo y se apunta en [Fallos de IWSDK](#fallos-de-iwsdk).
-- **Portar, no copiar.** Cada parte se rehace sobre IWSDK (sistemas y componentes, física Havok para los cuerpos,
-  paneles UIKit para los menús, las manos y mandos de IWSDK), conservando el comportamiento y los números de RepArena en lo
-  que IWSDK no trae (la lógica del juego). La lógica pura (detectores, ajustes, sacudida, carrera, sesiones…) se pasa casi
-  tal cual a módulos sin IWSDK, con pruebas y comparada con el código de RepArena.
+  modelos y componer escenas), primará IWSDK. IWSDK prima en todas las soluciones. Si en las gafas vuelve un problema, se
+  busca primero lo que ofrezca IWSDK y, si no hay nada, se le proponen soluciones al usuario. Si la solución de IWSDK tiene
+  un fallo, se arregla lo mínimo y se apunta en [Fallos de IWSDK](#fallos-de-iwsdk).
+- **La lógica, aparte.** Lo que IWSDK no trae (la lógica del juego: detectores, oleadas, recorridos, carrera…) va en módulos
+  sin IWSDK, con sus pruebas en `tests/unit`.
 - **Las reglas de diseño siguen valiendo** (`docs/REGLAS.md`). Las marcadas **[A REVISAR]** se deciden con el usuario
   en el PR que dicen, con propuestas. Si algo no puede hacerse igual en IWSDK, se le pregunta; no se decide por él.
 - Con el usuario, en **español**; también los textos del juego, los comentarios, los commits y los PR. El usuario no
@@ -67,18 +59,10 @@ npm run typecheck      # siempre lo primero: un error de tipos puede parar los s
 npm test               # la lógica pura (Vitest, tests/unit)
 npm run test:e2e       # construye y juega una partida simulada en un navegador sin gafas (tests/e2e/run.mjs)
 npm run build          # la versión publicable, en dist/
-RA_DIR=../reparena npm run test:compare   # compara lo portado con el código original de RepArena (tests/compare)
 ```
 
-- **Comparar con RepArena** (`tests/compare`): ejecuta trozos del código original de RepArena (con `RA_DIR` apuntando a
-  un clon suyo en `main`) junto a lo portado, con los mismos datos y miles de cambios al azar, y comprueba que dan lo
-  mismo. Así se portaron los ajustes (`settings.compare.test.ts`: 24.000 cambios, idénticos) y la sacudida y la mirada
-  (`throw.compare.test.ts`: manos al azar durante miles de fotogramas, los mismos rayos; `SEEDS=200` para más). Úsalo
-  para portar cualquier lógica pura (detectores, carrera, sesiones…): `raSlice` saca las líneas entre dos marcas de un
-  archivo de RepArena y `raRun` las ejecuta aisladas. No va en la comprobación de GitHub (allí no está RepArena).
-
 - **Modo ordenador** (la página sin gafas): flecha abajo (o S) para agacharse (al subir, el rayo sale solo al zombi más
-  cercano, como en RepArena) y Enter para empezar. `window.__rx.snapshot()` da el estado de la partida en datos simples
+  cercano) y Enter para empezar. `window.__rx.snapshot()` da el estado de la partida en datos simples
   (lo usa la partida simulada). En la Travesía, además: Espacio salta, C se agacha, A/D dan un paso a un lado y P te echa
   en plancha. El cuerpo del teclado se mueve en tiempo real (no con el tope de 50 ms por fotograma del resto del juego):
   la Travesía mide tus movimientos con el reloj de verdad y, con el tope, a menos de 20 imágenes por segundo el cuerpo iba
@@ -192,10 +176,18 @@ RA_DIR=../reparena npm run test:compare   # compara lo portado con el código or
   cortinilla; EMPEZAR siempre a la vista con lo de la última vez; la tira rápida de la muñeca en plena ronda, también en
   plancha; y cada ejercicio recuerda todo lo suyo, también lo de RepArena XR y la Travesía) — falta que el usuario lo pruebe
   en las gafas
+- [ ] **Todos los ejercicios, más reales y más jugables** (encargo del usuario del 23/12/2026: «mejora el realismo de los
+  escenarios de Arcos y aplica todas las mejoras que consideres convenientes en todos los ejercicios»; los Arcos, ya hechos)
+  - [x] **Limpieza** · Sin lo que solo servía con el juego antiguo
+  - [ ] **PR D** · La hora, las sombras, el viento y el sonido, en todos los modos
+  - [ ] **PR E** · El bosque de noche de Barras (colgarse) y de Flow (taichí)
+  - [ ] **PR F** · Toques, Flow y los ejercicios de suelo
+  - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
 
 ## Los PR
 
-Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño orientativo: S (pequeño), M (mediano), L
+(Historia de la migración: lo que se portó en cada PR y de dónde salía.) Cada uno: qué cubre, de dónde salía en RepArena y
+cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 (grande), XL (muy grande; seguramente en dos).
 
 ### Fase 0 · Cimientos (mejor seguidos y por la misma IA: fijan cómo se trabaja)
@@ -433,7 +425,16 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 ## Notas para el siguiente PR
 
-*(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
+*(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
+
+- **Sin el juego antiguo** (pedido del usuario: RepArena XR es el único juego): fuera `tests/compare`, su configuración, la
+  orden `test:compare` y `tests/sonidos.mjs` (los sonidos ya grabados se quedan). Con ellas se va el código que solo existía
+  para compararse: los interruptores `classic` del vuelo, Toques, Barras y Arcos, `XR_ONLY_EX`, `xrOpts` y el aviso
+  `plan.notice` de los Arcos (que ya no se enseñaba). El almacén en memoria de las pruebas (`Mem`) está en
+  `tests/unit/mem.ts`. **Los voladores**: al quitar los números al azar del vuelo antiguo salió que el pulpo volador, con el
+  vuelo errático al máximo, se iba a 49° del frente, y que el dragón podía quedarse casi quieto 1,8 s: ahora, de cerca,
+  ninguno pasa de 37° a un lado (`SIDE_ANG`, `flight.ts`) y todos se mecen un poco con su aleteo (`BOB`); la prueba
+  (`flight-smooth.test.ts`) lo mira con 24 semillas por volador en vez de 4.
 
 - **Arcos por el paisaje de la foto, sin compuertas** (`src/modes/arcs/land.ts`, puro, y `land-look.ts`; RepArena: `arcScenic`):
   con un fondo realista, la pasarela es un camino largo (`ROAD`), el terreno y lo que crece corren con ella y los arcos se

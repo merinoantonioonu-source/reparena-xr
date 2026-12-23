@@ -5,8 +5,7 @@
  * en un PR posterior: sin «bpm», el pulso es 0 y llegan a su separación).
  *
  * Cada fotograma, la partida llama a touchStep(tch, cola, dt, t) con el entorno al día (tch.env: state, head, headSpeed,
- * hands) y aplica los sucesos que devuelve, en su orden (ver TouchEvent en env.ts). Sin IWSDK: se compara con RepArena
- * en tests/compare/touch.compare.test.ts.
+ * hands) y aplica los sucesos que devuelve, en su orden (ver TouchEvent en env.ts). Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import type { TouchEnv, TouchEvent } from './env.js';
 import { CUT_MOVES, SLAM_HAND, SLAM_HEAD, SWORD_CUTS, TCH_MOVES, TouchTarget, gateLead, isFloor, pick, pickW, sampleHands, tchPeriod, type TouchPart, type TouchState } from './targets.js';
@@ -79,7 +78,7 @@ export function snapBeat(tch: TouchState, c: number): number {
 export function tchGapFor(env: TouchEnv, move: string): number {
   // (en el suelo, al menos 2 s entre uno y otro: tumbado o en plancha no da tiempo a menos, ni a volver a la postura de
   // partida; en RepArena XR, docs/ERGONOMIA.md)
-  const gap = env.classic || !isFloor(env) ? env.dv('tchGap') : Math.max(TCH_FLOOR_GAP, env.dv('tchGap'));
+  const gap = !isFloor(env) ? env.dv('tchGap') : Math.max(TCH_FLOOR_GAP, env.dv('tchGap'));
   const P = tchPeriod(env), base = gap + (move === 'plank' ? env.s('plankHold') : 0);
   return P ? Math.max(1, Math.round(base / P)) * P : base;
 }

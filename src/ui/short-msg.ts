@@ -1,8 +1,7 @@
 /**
- * Los avisos, cortos (pedido del usuario: «tienen que ser menos verbosos en todos los ejercicios»). Los detectores dicen lo
- * mismo que en RepArena (lo comparan las pruebas de tests/compare): aquí, justo antes de enseñarlo, cada aviso largo que se
- * conoce se cambia por su versión corta (lo esencial: qué hacer, en dos a cuatro palabras). Lo que no está en la lista sale
- * tal cual. Lógica pura (sin IWSDK).
+ * Los avisos, cortos (pedido del usuario: «tienen que ser menos verbosos en todos los ejercicios»). Los detectores dan el
+ * aviso largo: aquí, justo antes de enseñarlo, cada uno que se conoce se cambia por su versión corta (lo esencial: qué
+ * hacer, en dos a cuatro palabras). Lo que no está en la lista sale tal cual. Lógica pura (sin IWSDK).
  */
 
 const EXACT: Record<string, string> = {

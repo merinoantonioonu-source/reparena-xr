@@ -39,7 +39,7 @@ const ICHOR = 0x525c0f; // (la baba de los bichos de RepArena: fx.ichor)
 
 export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe] } }, {}) {
   private enemies: EnemySystem | null = null;
-  private env: FlyEnv = { head: GAME.head, play: false, active: false, beat: true, low: 0, sup: null };
+  private env: FlyEnv = { head: GAME.head, play: false, active: false, low: 0, sup: null };
   private p = new Vector3();
   private look = new Vector3();
   private ax = new Vector3();
@@ -47,7 +47,6 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
   private az = new Vector3();
   private m4 = new Matrix4();
   private manip = { force: [0, 0, 0] as [number, number, number], linearVelocity: [0, 0, 0] as [number, number, number], angularVelocity: [0, 0, 0] as [number, number, number] };
-  private beatK = -1;
   private wingMats = new Set<Material>();
 
   // (los blancos y las cuentas de vida son los de todos los enemigos: los lleva su sistema, que se registra antes)
@@ -205,10 +204,6 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     // (el marcador grande de un lado: no se meten detrás; el de las compuertas o el del suelo, pequeños, no tapan)
     const B = VIEW.board;
     env.board = B.on && B.r >= 1.2 && !GAME.lowFly ? B : null;
-    // con ritmo marcado, los bandazos van en el pulso (RepArena: beatP, BEAT.hit)
-    const P = num('bpm') > 0 ? 60 / num('bpm') : 0, bk = P ? Math.floor(time / P) : -1;
-    env.beat = !P || (bk !== this.beatK && this.beatK >= 0);
-    this.beatK = bk;
     for (const e of this.queries.flyers.entities) {
       const o = e.object3D, rt = o?.userData.fly as FlyRt | undefined;
       if (!o || !rt) continue;

@@ -1,9 +1,8 @@
 /**
- * El vuelo de los voladores con modelo (abeja, murciélago, Cthulhu y el dragón), tal cual en RepArena (src/70_game.js:
- * FLYER_KIND, FLAP_HZ, Flyer, gateKeep y frontKeep): salen por el hueco de una compuerta, se acercan volando hacia ti con
- * un vuelo errático (bandazos al azar y un vaivén suave), se quedan cerca de tu cara y, cuando les toca, se echan atrás y
- * se lanzan a morderte; luego se alejan y vuelven. Un disparo los empuja hacia atrás (y, si estaban cogiendo impulso, se
- * lo quita). Sin IWSDK: se compara con el código de RepArena en tests/compare/flight.compare.test.ts.
+ * El vuelo de los voladores con modelo (abeja, murciélago, Cthulhu y el dragón): salen por el hueco de una compuerta, se
+ * acercan volando hacia ti en curvas suaves (`wander`), se quedan cerca de tu cara y, cuando les toca, se echan atrás y se
+ * lanzan a morderte; luego se alejan y vuelven. Un disparo los empuja hacia atrás (y, si estaban cogiendo impulso, se lo
+ * quita). Lógica pura, sin IWSDK (tests/unit/flight-*.test.ts).
  *
  * Tumbado (superman, plancha lateral) vienen bajos, a la altura de la cabeza; en el superman, además, esperan a la vista y
  * solo pican después de dar tiempo a una repetición entera y nunca mientras aguantas arriba (RepArena: lowFly, SUP_ATK).
@@ -51,8 +50,6 @@ export interface FlyEnv {
   /** Partida en juego (o en la pausa de entre oleadas: active). Solo en juego se lanzan a morder. */
   play: boolean;
   active: boolean;
-  /** Con ritmo marcado, ¿es el pulso? (sin ritmo, siempre) */
-  beat: boolean;
   /** Tumbado: la altura a la que vienen (0: de pie, a tu cara). */
   low: number;
   /** El superman: lo que aguantas arriba (s), si estás arriba ahora, el tiempo de la ronda y cuándo puede lanzarse el
@@ -73,7 +70,7 @@ export const SHOVE_K = 7;
 
 /**
  * El vuelo suave (pedido del usuario: los voladores se paraban y, de golpe, hacían una diagonal rapidísima hacia un lado y
- * se perdían de vista). En vez de saltar cada pocos segundos a un punto al azar (RepArena: dartT), el desvío sigue un
+ * se perdían de vista). En vez de saltar cada pocos segundos a un punto al azar, el desvío sigue un
  * objetivo que se mueve sin parar (vaivenes de frecuencias que no casan) con un muelle amortiguado, con la velocidad y la
  * aceleración limitadas; y, visto desde tu cabeza, nunca gira más deprisa que `TURN_MAX` (salvo al lanzarse a morder, al
  * huir y al recibir un golpe). Lo errático sigue mandando: lo lejos que se desvía y lo vivo que es.
@@ -81,8 +78,12 @@ export const SHOVE_K = 7;
 const TURN_MAX = 0.7; // rad/s (40°/s)
 const WANDER_V = 1.6, WANDER_A = 3; // m/s y m/s², con «Vuelo errático» al 100 %
 const WANDER_K = 2.2; // el muelle (1/s²): critico, sin rebotes
+/** El vaivén de su aleteo, de arriba abajo (m): los más lentos (el dragón) a veces se quedaban casi quietos un par de segundos. */
+const BOB = 0.035;
 /** Lo más que se aparta del frente, a un lado (respecto a lo lejos que está de ti): ±35°. */
 const SIDE_MAX = 0.4; // (con el vaivén y lo que se acerca, no pasa de unos 35°)
+/** Lo más a un lado que se le ve mientras va a su aire (rad: 37°), salvo que aún venga de más allá (una compuerta lateral). */
+const SIDE_ANG = 0.65;
 
 /** Bajando del cielo (el press de pecho): de dónde salen (lo alto sobre tus ojos, m, y lo que se apartan de la vertical,
  * rad: hacia lo alto de tu cabeza, hasta `tilt[1]`; hacia los pies y los lados, solo `tiltLow`, que allí van la bola, los
@@ -109,19 +110,13 @@ export class Flight {
   readonly pos: Vector3;
   readonly last: Vector3;
   readonly dart = new Vector3();
-  readonly dartT: Vector3;
-  /** El vuelo de RepArena tal cual (a saltos): solo para compararlo (tests/compare/flight.compare.test.ts). */
-  classic = false;
   /** El vuelo suave: la velocidad del desvío y lo que se invierte tras un golpe (−1: se va hacia el otro lado). */
   private readonly dartV = new Vector3();
   private flip = 1;
   /** «Vuelo errático» (1 = 100 %). */
   private readonly errSet: number;
-  nextDart = 1.2;
   speed: number;
   erratic: number;
-  w1: number;
-  w2: number;
   ph1: number;
   ph2: number;
   t = 0;
@@ -156,11 +151,8 @@ export class Flight {
     this.base = start.clone();
     this.pos = start.clone();
     this.last = start.clone();
-    this.dartT = new Vector3(0, tiny ? 0.25 : this.rand(1.8, 3.6), 0);
     this.speed = sp * K.speed * this.rand(0.85, 1.15);
     this.erratic = (K.erratic * erratic) / 100;
-    this.w1 = this.rand(0.6, 1.6);
-    this.w2 = this.rand(0.8, 1.8);
     this.ph1 = this.rand(0, TAU);
     this.ph2 = this.rand(0, TAU);
     this.radius = 0.24 * K.scale * (tiny ? 0.42 : 1);
@@ -199,13 +191,13 @@ export class Flight {
     const low = env.low > 0, push = this.tiny;
     if (env.active) {
       const tgt = _a.set(HL.x * 0.6, low ? env.low : Math.max(push ? 0.2 : 1.0, HL.y - (push ? 0.05 : 0.12)), HL.z * 0.6);
-      const S = env.sup, to = _b.subVectors(tgt, this.base), d = to.length(), reach = push ? 0.32 : S ? (this.classic ? 1.4 : 2.0) : 0.85; // (el superman, en RepArena XR: a 1-1,5 m de las manos, en la mirada baja)
+      const S = env.sup, to = _b.subVectors(tgt, this.base), d = to.length(), reach = push ? 0.32 : S ? 2.0 : 0.85; // (el superman: a 1-1,5 m de las manos, en la mirada baja)
       if (d > reach || this.retreat > 0) this.waitT = 0;
       else this.waitT += dt;
       if (this.retreat > 0) {
         this.retreat -= dt;
         this.base.addScaledVector(to.normalize(), -this.speed * 1.6 * dt);
-      } else if (d > reach) this.base.addScaledVector(to.normalize(), Math.min(this.classic ? d : d - reach + 0.005, this.speed * dt)); // (el suave se para justo al llegar: sin tirones en el borde)
+      } else if (d > reach) this.base.addScaledVector(to.normalize(), Math.min(d - reach + 0.005, this.speed * dt)); // (se para justo al llegar: sin tirones en el borde)
       else if (S && !this.windT && (S.rest !== undefined ? S.up || S.rest < (S.restMax ?? 5) || S.time < S.next.t : this.waitT < S.hold + 3 || S.up || S.time < S.next.t)) {
         /* (en el superman, esperando: a la vista, sin picar mientras aguantas arriba; con el aguante que protege, solo
            pican si llevas tumbado más del descanso sin subir) */
@@ -213,8 +205,8 @@ export class Flight {
         this.windT = 1e-3; // (se echa atrás antes de lanzarse: te da un momento para dispararle), con su voz
         this.evRoar = true;
       }
-      if (!this.classic && !push && d <= reach && this.retreat <= 0 && !this.windT) {
-        // (el vuelo suave: ya cerca, se va poniendo despacio delante de ti, donde se le ve sin girar la cabeza)
+      if (!push && d <= reach && this.retreat <= 0 && !this.windT) {
+        // (ya cerca, se va poniendo despacio delante de ti, donde se le ve sin girar la cabeza)
         const k = Math.min(1, dt * 0.35);
         this.base.x += (tgt.x - this.base.x) * k;
         this.base.z += (tgt.z - reach - this.base.z) * k;
@@ -238,26 +230,20 @@ export class Flight {
           this.windT = 0;
         }
       }
-      if (!this.classic) this.wander(dt, d, push, low, HL);
-      else if (this.t > this.nextDart && !this.windT && env.beat) {
-        const A = clamp(d * (push ? 0.25 : 0.2), push ? 0.06 : 0.4, push ? 0.35 : 2.4) * this.erratic;
-        this.dartT.set(this.rand(-1, 1) * A, this.rand(-0.4, 0.6) * A * (low ? 0.2 : 0.7), this.rand(-0.5, 0.5) * A * 0.4);
-        this.nextDart = this.t + this.rand(0.8, 3.0) / Math.sqrt(Math.max(0.2, this.erratic));
-      }
+      this.wander(dt, d, push, low, HL);
     }
     if (this.pushV.lengthSq() > 1e-6) {
       // empujado
       this.base.addScaledVector(this.pushV, dt);
       this.pushV.multiplyScalar(Math.exp(-dt * SHOVE_K));
     }
-    if (this.classic) this.dart.lerp(this.dartT, 1 - Math.exp(-dt * 2.2 * Math.max(0.3, this.erratic)));
     const dir = _b.set(-this.base.x, 0, -this.base.z);
     if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
     dir.normalize();
-    const right = _c.set(dir.z, 0, -dir.x), wob = this.classic ? (push ? 0.04 : 0.25) * this.erratic : 0; // (el suave ya se mece con su desvío)
+    const right = _c.set(dir.z, 0, -dir.x);
     this.last.copy(this.pos);
-    this.pos.copy(this.base).addScaledVector(right, this.dart.x + Math.sin(this.t * this.w1 + this.ph1) * wob).addScaledVector(dir, this.dart.z);
-    this.pos.y += this.dart.y + Math.sin(this.t * this.w2 * 1.7 + this.ph2) * wob * 0.6;
+    this.pos.copy(this.base).addScaledVector(right, this.dart.x).addScaledVector(dir, this.dart.z);
+    this.pos.y += this.dart.y + (this.errSet > 0 ? BOB * (push ? 0.3 : 1) * Math.sin(this.t * 2.1 + this.ph2) : 0);
     this.pos.y = Math.max(push ? 0.06 : low ? 0.2 : 0.45, this.pos.y);
     if (low) this.pos.y = Math.min(this.pos.y, 1.0);
     if (this.windT > 0) {
@@ -266,11 +252,18 @@ export class Flight {
       const k = w < 0.45 ? -0.1 * s * smooth(w / 0.45) : -0.1 * s + (Math.max(0, d - 0.12 * s) + 0.1 * s) * smooth(Math.min(1, (w - 0.45) / 0.25));
       if (d > 1e-3) this.pos.addScaledVector(to, k / d);
     }
-    // (el vuelo suave: visto desde ti, nunca gira más deprisa que TURN_MAX mientras va a su aire)
-    if (!this.classic && !this.windT && this.retreat <= 0 && this.pushV.lengthSq() < 0.01 && this.t > dt * 1.5) this.turnCap(HL, dt);
+    const lim = HL.z - FRONT_MIN - (push ? 0.05 : 0.15); // (tampoco se van detrás de ti)
+    if (this.pos.z > lim) this.pos.z = lim;
+    if (!push && !this.windT) {
+      // (ni muy a un lado: de cerca, el vaivén que lo trae hacia ti abría el ángulo hasta 50°)
+      const front = Math.max(0.05, HL.z - this.pos.z), a = Math.max(SIDE_ANG, Math.abs(Math.atan2(this.base.x - HL.x, Math.max(0.05, HL.z - this.base.z))));
+      const x = front * Math.tan(Math.min(a, 1.4));
+      this.pos.x = clamp(this.pos.x, HL.x - x, HL.x + x);
+    }
+    // (visto desde ti, nunca gira más deprisa que TURN_MAX mientras va a su aire)
+    if (!this.windT && this.retreat <= 0 && this.pushV.lengthSq() < 0.01 && this.t > dt * 1.5) this.turnCap(HL, dt);
     if (!push) this.gateKeep();
     if (!push && !low && env.board) this.boardKeep(HL, env.board);
-    const lim = HL.z - FRONT_MIN - (push ? 0.05 : 0.15); // (tampoco se van detrás de ti)
     if (this.pos.z > lim) this.pos.z = lim;
     const lat = ((this.pos.x - this.last.x) * right.x + (this.pos.z - this.last.z) * right.z) / Math.max(dt, 1e-3);
     this.bank += (clamp(-lat * 0.25, -0.7, 0.7) - this.bank) * Math.min(1, dt * 5);
@@ -424,8 +417,7 @@ export class Flight {
    * impulso para morder, se le quita. knock: «Retroceso» (1 = 100 %). Devuelve si sigue vivo. */
   hit(dmg: number, perfect: boolean, pow: number, head: Vector3, dir: Vector3 | null, knock: number): boolean {
     this.hp -= dmg;
-    this.dartT.multiplyScalar(-1);
-    this.flip = -this.flip; // (el vuelo suave: se va hacia el otro lado, sin saltos)
+    this.flip = -this.flip; // (se va hacia el otro lado, sin saltos)
     const k = knock * (this.K.boss ? 0.3 : 1);
     if (k && this.hp > 0) {
       this.shove((0.25 + 0.12 * (pow - 1) + (perfect ? 0.08 : 0)) * k * (this.tiny ? 0.42 : 1), head, dir);

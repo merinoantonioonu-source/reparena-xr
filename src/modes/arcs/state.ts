@@ -3,7 +3,7 @@
  * vea ni se oiga: la racha y la fiebre (10 seguidos sin fallo: más deprisa y puntos ×2 hasta que te dan), los metros
  * recorridos, cuándo sale un orbe, la línea de tus puntos cada 2 s (el fantasma de tu mejor ronda) y la medalla al acabar.
  * Lo que RepArena hacía a la vez (cheer, SND, arxFeverLook, arxFeverStart, store) se devuelve como sucesos o datos: la
- * partida los pinta, los suena y los guarda. Sin IWSDK: se compara con RepArena en tests/compare/arcs-extras.compare.test.ts.
+ * partida los pinta, los suena y los guarda. Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import type { ArcsEnv } from './env.js';
 

@@ -107,7 +107,7 @@ export function buildForm(): void {
   }
 }
 
-/** El HTML de un ajuste (igual que el de RepArena: lo comprueba tests/compare/form.compare.test.ts). */
+/** El HTML de un ajuste. */
 export function fieldHTML(f: FieldDef): string {
   const id = 'f-' + f.key;
   let body = '';

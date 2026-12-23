@@ -6,7 +6,7 @@
  * hueco de Firebase (con la forma `meta` + `blob` de lo sincronizado, uno por segundo como mucho), y las gafas lo escuchan.
  *
  * Lógica pura (sin IWSDK): todo lo de fuera (Bluetooth, red, cifrado, reloj, almacén, avisos) llega por `PulseEnv`, así
- * se prueba con un Bluetooth falso (tests/unit/pulse.test.ts) y se compara con RepArena (tests/compare/pulse.compare.test.ts).
+ * se prueba con un Bluetooth falso (tests/unit/pulse.test.ts).
  * Los textos de estado y el número en la página los pinta quien la haga (onStatus, onBpm); el marcador, con pulseBoard().
  */
 

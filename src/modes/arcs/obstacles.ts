@@ -7,7 +7,7 @@
  *  - Las paredes: dos que se cierran dejando un hueco a un lado (a veces inclinadas): métete en él.
  *  - La maza: una bola de pinchos colgada de una cadena que se balancea (o gira en círculo) a la altura de tu cabeza.
  *  - El orbe: cruza la pista en diagonal con un vuelo imprevisible; se coge con la cabeza o con una mano.
- * Sin IWSDK: se compara con RepArena en tests/compare/arcs-extras.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { HEAD_TOP, type ArcsEnv } from './env.js';
 import { arxPtsK, type ArxCheer, type ArxState } from './state.js';
@@ -91,7 +91,7 @@ export class ArcObsCore {
   ph2 = 0;
   still = 0;
   /** El láser que te busca (RepArena XR; pedido del usuario: los láseres no obligaban a esquivar nada): acaba donde estás tú
-   * cuando empieza a frenarse y, frenado, sigue meciéndose. Sin él, el de RepArena (lo compara arcs-extras.compare). */
+   * cuando empieza a frenarse y, frenado, sigue meciéndose. Sin él, acaba en su sitio, estés donde estés. */
   track = false;
   /** Lo que se aparta de tu cabeza al fijarse (m) y si ya se ha fijado. */
   private jit = 0;

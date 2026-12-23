@@ -9,7 +9,7 @@
  * Entre un toque y el siguiente hay que volver a la postura de partida: la cabeza a su altura (o al centro, tras una a un
  * lado) y la mano atrás. Con espadas, los diamantes de pie son bloques que se cortan en la dirección de su flecha.
  *
- * Sin IWSDK: se compara con el código de RepArena en tests/compare/touch.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { Quaternion, Vector3 } from 'three';
 import type { Side } from '../../input/hand-model.js';
@@ -125,7 +125,7 @@ export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveS
   else if (move === 'punch') o.pos.set(side * R3(0.15, 0.3), S - 0.3 + R3(-0.05, 0.05), -0.45);
   // (en RepArena XR, algo más bajo y por delante: encima de la cabeza, a 20 cm, no se veía al ir a por él; así queda a unos
   // 30° sobre los ojos y al alcance de la mano estirada; docs/ERGONOMIA.md)
-  else if (move === 'reach') o.pos.set(side * R3(0.2, 0.35), S + (env.classic ? 0.5 : 0.28) + jh, env.classic ? -0.2 : -0.45);
+  else if (move === 'reach') o.pos.set(side * R3(0.2, 0.35), S + 0.28 + jh, -0.45);
   else if (move === 'push' || move === 'plank') {
     o.r = clamp(r * 0.65, 0.07, 0.13);
     const ri = o.r * 0.75;
@@ -180,9 +180,8 @@ export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveS
     if (env.str('sword') !== 'two') o.hand = env.str('swordHand') as Side;
   }
   // (en plancha, la vista alcanza unos 2,5 m por delante de las manos: desde 3,5 m no se veía llegar; docs/ERGONOMIA.md)
-  const far = isFloor(env) ? (env.classic ? 3.5 : 2.5) : D;
+  const far = isFloor(env) ? 2.5 : D;
   if (move === 'side') o.from.set(side * 2.4, o.pos.y + 0.25, o.pos.z - 0.5); // por el costado
-  else if (isSupine(env) && env.classic) o.from.set(o.pos.x * 1.5, o.pos.y + 0.6, -3.5);
   // boca arriba (RepArena XR): baja del aire, por delante y por encima, donde va la mirada al subir el tronco (antes llegaba a
   // ras de suelo desde los pies y solo se veía al final; docs/ERGONOMIA.md)
   else if (isSupine(env)) o.from.set(o.pos.x * 1.3, o.pos.y + 1.9, o.pos.z - 1.3);
@@ -197,10 +196,10 @@ export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveS
 }
 
 /** Cuánto antes salen los que vienen de las compuertas (× «Tiempo que tardan en llegar»: vienen de más lejos, a su paso de
- * siempre). 1: tal cual RepArena. */
+ * siempre). 1: sin compuertas o boca arriba. */
 export const TCH_GATE_K = 1.6;
 export function gateLead(env: TouchEnv): number {
-  return !env.classic && env.gateFrom && !isSupine(env) ? TCH_GATE_K : 1;
+  return env.gateFrom && !isSupine(env) ? TCH_GATE_K : 1;
 }
 const _gf = new Vector3();
 

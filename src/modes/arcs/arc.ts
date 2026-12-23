@@ -3,8 +3,7 @@
  * arxMul, arxBpmK y arxSpeed), sin lo que se ve ni lo que suena: la barra llega por la pista hacia ti y, al pasar por
  * donde tienes la cabeza, se juzga si la has esquivado (agachándote, apartándote al lado alto, saltando la valla o en
  * plancha). Lo que en RepArena hacía `resolve()` (chispas, sonido, avisos, daño, repetición) sale aquí como un resultado
- * (`ArcOutcome`) que la partida convierte en todo eso. Sin IWSDK: se compara con el código de RepArena en
- * tests/compare/arcs-core.compare.test.ts.
+ * (`ArcOutcome`) que la partida convierte en todo eso. Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { HEAD_TOP, type ArcsEnv } from './env.js';
 
@@ -42,7 +41,7 @@ export const arxSpeed = (env: ArcsEnv, arx: ArxFever): number => env.dv('arcSpee
 /** Lo duro que va la partida (de 0 a 1): la velocidad de los arcos (el rango y la dificultad creciente) del recluta (4 km/h)
  * a la del general (14 km/h). Con ella se endurecen el arco de plancha y el burpee (pedido del usuario: «siempre llega igual
  * de lento»). */
-export const arxHard = (env: ArcsEnv): number => (env.classic ? 0 : clamp((env.dv('arcSpeed') - 4) / 10, 0, 1));
+export const arxHard = (env: ArcsEnv): number => clamp((env.dv('arcSpeed') - 4) / 10, 0, 1);
 
 /** El arco de plancha, como mucho (m/s): nunca tan rápido como los demás arcos (6,5 km/h). */
 export const PLANK_VMAX = 6.5 / 3.6;
@@ -51,7 +50,6 @@ export const PLANK_VMAX = 6.5 / 3.6;
  * dificultad, sin pasar de `PLANK_VMAX` (salvo que su ajuste ya sea mayor). */
 export const arxPlankSpeed = (env: ArcsEnv, arx: ArxFever): number => {
   const base = Math.max(0.3, env.s('arcPlankSpeed') / 3.6);
-  if (env.classic) return base * arxMul(env, arx);
   return Math.min(Math.max(base, PLANK_VMAX), base * (1 + 0.6 * arxHard(env))) * arxMul(env, arx);
 };
 

@@ -6,7 +6,7 @@
  *  - el enemigo dorado (×3 puntos), el relámpago (20 s en los que llegan seguidos y todo vale el doble) y, en algunos
  *    descansos, un cofre que se abre saltando (una mejora más, una vida o puntos);
  *  - la carrera contra tu récord: tus repeticiones de ahora frente a las de tu mejor ronda de ese ejercicio.
- * Sin IWSDK: se compara con el código de RepArena en tests/compare/perks.compare.test.ts.
+ * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 
 export interface PerkDef {

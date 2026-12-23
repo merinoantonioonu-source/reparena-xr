@@ -183,7 +183,7 @@ describe('curl2 con el filtro nuevo · la pausa', () => {
 });
 
 describe('curl2 con el filtro nuevo · apagado, como siempre', () => {
-  it('sin robust, el camino de siempre (el mismo que comparan las pruebas con RepArena)', () => {
+  it('sin robust, el camino de siempre', () => {
     const a = new Rig(72, false);
     a.hold(KL, KR, 0.5);
     a.hold(up(KL, 0.3), up(KR, 0.3), 3 / 72);

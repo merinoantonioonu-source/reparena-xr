@@ -13,7 +13,7 @@ const GATE: FlyGate = { x: 0, z: -6, ry: 0, scale: 1 };
 function run(n: number, secs: number, up: (t: number) => boolean, restMax = 5): number[] {
   const head = new Vector3(0, 0.3, 0), next = { t: 0 };
   const sup = { hold: 2, up: false, time: 0, next, rest: 0, restMax };
-  const env: FlyEnv = { head, play: true, active: true, beat: true, low: 0.45, sup };
+  const env: FlyEnv = { head, play: true, active: true, low: 0.45, sup };
   const r = rng(7), fl = Array.from({ length: n }, () => new Flight('bee', GATE, 3.5, 100, 3, r, true));
   const bites: number[] = [], dt = 1 / 72;
   for (let t = 0; t < secs; t += dt) {

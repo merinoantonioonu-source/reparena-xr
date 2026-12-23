@@ -2,8 +2,8 @@
  * La caricatura del ejercicio (RepArena, src/62_demo.js: de DL a drawFoe): un monigote visto de lado repite el movimiento
  * correcto; al completar la repetición sale el rayo (o revientas la pompa, o pasas la cabeza por el aro…) y cae el robot,
  * el volador o la araña que toque, todo esquemático. Debajo, una línea por cosa: el ejercicio y el modo, lo que haces,
- * cómo sale una PERFECTA y el extra. Solo dibujo en un lienzo 2D: sin IWSDK ni three (se prueba sin navegador y se compara
- * con RepArena en tests/compare/demo.compare.test.ts). Lo que RepArena leía de los ajustes llega en DemoOpts.
+ * cómo sale una PERFECTA y el extra. Solo dibujo en un lienzo 2D: sin IWSDK ni three (se prueba sin navegador). Lo que
+ * depende de los ajustes llega en DemoOpts.
  * Coordenadas: metros, x hacia delante (el monigote mira a la derecha), y hacia arriba, suelo en y = 0.
  */
 import { DEEP_EX, EX_NAMES, MODE_NAMES } from '../core/catalog.js';
