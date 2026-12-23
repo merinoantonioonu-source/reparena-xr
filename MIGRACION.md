@@ -179,6 +179,8 @@ npm run build          # la versión publicable, en dist/
 - [ ] **Todos los ejercicios, más reales y más jugables** (encargo del usuario del 23/12/2026: «mejora el realismo de los
   escenarios de Arcos y aplica todas las mejoras que consideres convenientes en todos los ejercicios»; los Arcos, ya hechos)
   - [x] **Limpieza** · Sin lo que solo servía con el juego antiguo
+  - [x] **Los robots de Arcos y los voladores del río** (pedido del usuario a mitad del encargo) · Los robots caen del cielo,
+    lanzan y se van de un salto; los voladores de los abdominales miran a tus ojos
   - [ ] **PR D** · La hora, las sombras, el viento y el sonido, en todos los modos
   - [ ] **PR E** · El bosque de noche de Barras (colgarse) y de Flow (taichí)
   - [ ] **PR F** · Toques, Flow y los ejercicios de suelo
@@ -426,6 +428,17 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 ## Notas para el siguiente PR
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
+
+- **Los robots de Arcos caen del cielo** (pedido del usuario: corrían de espaldas; `src/modes/arcs/thrower-drop.ts`, puro, y
+  `throwers.ts`): el robot no decide cuándo lanza. La cuchilla sale de su mano a la hora de antes (`bladeHold` s después de que
+  le toque en la cola) y el robot se llama `DROP_LEAD` (1,74 s) antes; con música, `arxBeatEta` dice en qué pulso saldrá de
+  verdad, y si aun así se retrasa, aguanta el gesto. `ArcsSystem.stepBlade` la coge de `Thrower.at` y la lleva a su vuelo en
+  `TOSS_EASE` s. En `anims.glb` no hay ni caer ni saltar: esas posturas son `robotPose` (`src/combat/robots.ts`), números en
+  `POSES`; para retocarlas, mirarlas de cerca con el mundo parado. Las sombras, el polvo y los sonidos van con su suelo
+  (`vfx().floor`: el del paisaje está 50 cm más bajo que la pasarela). **Los voladores del río** miran con `lookAt(eye)`, con la
+  altura de los ojos (antes, solo giraban a los lados), y `AbsBugs` los pone a la derecha del panel. La partida simulada
+  comprueba las dos cosas. Medido en el mismo instante, justo antes de soltar: en la fortaleza, 122 dibujos y
+  71 000 triángulos (antes, con los dos robots siempre puestos, 129 y 77 000); por el lago, 53 y 286 000 (antes, 60 y 291 000). *Falta verlo en las gafas.*
 
 - **Sin el juego antiguo** (pedido del usuario: RepArena XR es el único juego): fuera `tests/compare`, su configuración, la
   orden `test:compare` y `tests/sonidos.mjs` (los sonidos ya grabados se quedan). Con ellas se va el código que solo existía

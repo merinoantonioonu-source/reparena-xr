@@ -298,6 +298,11 @@ export const SND = {
   metalHit: (at: Vector3, heavy = false): void => playSound('impacto-metal', at, heavy ? syn('impacto-metal', 0.9 / 0.7) : 1),
   door: (at: Vector3): void => playSound('compuerta', at),
   step: (at: Vector3, heavy = false): void => playSound('paso-robot', at, heavy ? syn('paso-robot', 1 / 0.65) : 1, heavy ? syn('paso-robot', 70 / 95) : 1),
+  /** Un robot que cae del cielo y se clava en el suelo: el golpe grave de la onda y, encima, el del metal. */
+  stomp: (at: Vector3): void => {
+    playSound('onda-expansiva', at, 0.55, syn('onda-expansiva', 0.9));
+    playSound('impacto-metal', at, 0.7, syn('impacto-metal', 0.7));
+  },
   servo: (at: Vector3): void => playSound('servo', at),
   /** La voz de cada uno (who) con su tono (s: el de serie, más agudo cuanto más). */
   roar: (at: Vector3, s = 1, who = 'robot'): void => {

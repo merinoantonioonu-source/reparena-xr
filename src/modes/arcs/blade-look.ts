@@ -8,6 +8,7 @@
  * blanco sólido» sin sensación de movimiento.
  */
 import { AssetManager, Box3, BufferAttribute, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3, type Object3D } from '@iwsdk/core';
+import { comicScan } from '../../style/comic.js';
 import { warmKeep } from '../../style/warm.js';
 import { BLADE_R, type BladeKind } from './blades.js';
 
@@ -86,6 +87,7 @@ export function bladesReady(): boolean {
 }
 
 export interface BladeLook {
+  kind: BladeKind;
   /** Va donde va la cuchilla; `spin` gira con su hoja (en su plano de giro) y `disc` es la estela de su barrido (gira con
    * ella; girando al revés, en espejo: `scale.y` = −1). */
   grp: Group;
@@ -109,5 +111,33 @@ export function createBladeLook(kind: BladeKind): BladeLook | null {
   // la rueda gira de canto (su plano, el de la pista: de pie y de frente a ti)
   if (kind === 'wheel') plane.rotation.z = Math.PI / 2;
   grp.add(plane);
-  return { grp, spin, disc };
+  return { kind, grp, spin, disc };
+}
+
+/** Las que no se usan (las que ya han pasado vuelven aquí: en la ronda se reutilizan). */
+const free: Record<BladeKind, BladeLook[]> = { spin: [], wheel: [], sweep: [] };
+/** Una cuchilla del montón, quieta y en su tamaño (null si sus modelos aún no han cargado). */
+export function takeBladeLook(kind: BladeKind): BladeLook | null {
+  const L = free[kind].pop() ?? createBladeLook(kind);
+  if (!L) return null;
+  L.grp.visible = true;
+  L.grp.scale.setScalar(1);
+  L.grp.rotation.set(0, 0, 0);
+  L.spin.rotation.y = 0;
+  L.disc.visible = false;
+  L.disc.scale.y = 1;
+  return L;
+}
+export function giveBladeLook(L: BladeLook): void {
+  L.grp.parent?.remove(L.grp);
+  free[L.kind].push(L);
+}
+/** Hace ya unas cuantas de cada clase (en el menú: que no se creen en plena ronda). */
+export function stockBladeLooks(n: number): void {
+  for (const k in free) while (free[k as BladeKind].length < n) {
+    const L = createBladeLook(k as BladeKind);
+    if (!L) return;
+    comicScan(L.grp, () => false);
+    free[k as BladeKind].push(L);
+  }
 }

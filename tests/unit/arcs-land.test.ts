@@ -18,7 +18,7 @@ describe('Arcos por el paisaje de la foto', () => {
     for (const n of LAND_MODELS) expect(TRIS[n], n).toBeGreaterThan(0);
   });
 
-  it('nada en el camino ni, más alto que la hierba, por donde corren los robots', () => {
+  it('nada en el camino ni, más alto que la hierba, donde caen los robots', () => {
     for (const k of Object.keys(LAND_LOOKS)) for (const seed of [0, 7, 4321]) for (const u of all(k, seed)) {
       expect(Math.abs(u.x), `${k}: ${u.n}`).toBeGreaterThan(EDGE + 0.2);
       if (!isTuft(u.n)) expect(Math.abs(u.x), `${k}: ${u.n}`).toBeGreaterThanOrEqual(LAND.verge);

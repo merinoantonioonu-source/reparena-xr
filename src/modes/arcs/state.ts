@@ -111,6 +111,14 @@ function beatCross(st: ArxState, env: ArcsEnv, key: 'bk' | 'obk', speed: number,
 }
 /** Si el siguiente obstáculo puede salir ya para llegar a ti en un pulso (RepArena: arxBeatTick). */
 export const arxBeatTick = (st: ArxState, env: ArcsEnv, speed: number, beatNow: number): boolean => beatCross(st, env, 'bk', speed, beatNow);
+/** Lo que falta (s) para que salga el siguiente, si su espera es de `wait` s: con música, el pulso de llegada que toque después (el
+ * mismo que espera `arxBeatTick`). Lo usan los robots: caen del cielo a tiempo de lanzar. */
+export function arxBeatEta(wait: number, env: ArcsEnv, speed: number, beatNow: number): number {
+  const P = env.beatP, w = Math.max(0, wait);
+  if (!P) return w;
+  const ph = beatNow + (env.head.z + env.arenaDepth - 0.9) / Math.max(0.3, speed) / P;
+  return Math.max(w, (Math.ceil(ph + w / P - 1e-6) - ph) * P);
+}
 /** Lo mismo para el orbe (RepArena: arxOrbBeat). */
 export const arxOrbBeat = (st: ArxState, env: ArcsEnv, speed: number, beatNow: number): boolean => beatCross(st, env, 'obk', speed, beatNow);
 

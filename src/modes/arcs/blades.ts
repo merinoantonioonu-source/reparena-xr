@@ -67,9 +67,10 @@ export class BladeCore {
   from: -1 | 1 = 1;
   readonly frame: ObsFrame = { danger: false, beep: 0, whoosh: false, outcome: null };
 
-  /** Sale al fondo de la pista a la velocidad de ahora; `hard`, lo difícil de la partida (de 0 a 1: `arxHard`). */
-  constructor(readonly kind: BladeKind, env: ArcsEnv, speed: number, hard: number) {
-    const rand = (a: number, b: number): number => a + env.rnd() * (b - a), side = env.rnd() < 0.5 ? -1 : 1;
+  /** Sale al fondo de la pista a la velocidad de ahora; `hard`, lo difícil de la partida (de 0 a 1: `arxHard`); `from`, el lado del
+   * robot que la lanza (sin robot, al azar). */
+  constructor(readonly kind: BladeKind, env: ArcsEnv, speed: number, hard: number, from?: -1 | 1) {
+    const rand = (a: number, b: number): number => a + env.rnd() * (b - a), side = from ?? (env.rnd() < 0.5 ? -1 : 1);
     this.z = -env.arenaDepth + 0.9;
     this.speed = speed;
     this.tReach = Math.max(0.8, (env.head.z - this.z) / speed);

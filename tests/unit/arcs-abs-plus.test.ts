@@ -175,6 +175,15 @@ describe('abdominales: los bichos', () => {
     expect(o).toMatchObject({ kind: 'hurt', hurt: true });
     expect(bites).toBeGreaterThan(0);
   });
+  it('de frente y a tu derecha, separados: el panel de indicaciones, a la izquierda, no tapa a ninguno', () => {
+    for (const n of [2, 3]) {
+      const G = new AbsBugs(n, body(), env(), rnd), P = G.bugs;
+      for (const b of P) expect(b.x).toBeGreaterThan(0.1);
+      for (const a of P) for (const b of P) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), `${n}`).toBeGreaterThan(0.6);
+      // (ni tan a un lado que haya que girar la cabeza)
+      for (const b of P) expect(Math.atan2(b.x, -b.z)).toBeLessThan(0.5);
+    }
+  });
 });
 
 describe('abdominales: el remo', () => {

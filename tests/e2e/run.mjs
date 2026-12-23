@@ -274,7 +274,37 @@ try {
     await until(`${what}: empieza la oleada 1`, (s) => s.mode === mode && s.phase === 'playing' && s.wave >= 1, ex === 'abs' ? 90 : 30);
     await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length + g.arcs().abs.length > 0 : g.touch().entries.length > 0; }, mode, { timeout: 40000 });
     console.log(`  ✓ ${what}: sale lo primero`);
+    if (ex === 'abs') {
+      // los voladores del río: miran a tus ojos (tumbado estás más bajo que ellos) y no se ponen tras el panel de la izquierda
+      await page.evaluate(() => { const a = window.__rx.game.arcs(); a.absQueue.unshift({ kind: 'bugs', side: 0, gap: 1, n: 2 }); a.spawnT = 0; });
+      const bugs = await page.waitForFunction(() => {
+        const a = window.__rx.game.arcs(), L = a.xlook.critters.filter((c) => c.owner && c.g.visible);
+        if (L.length < 2 || a.xs.find((c) => c.kind === 'bugs').t < 0.3) return null;
+        const eye = window.__rx.game.world.camera.getWorldPosition(L[0].g.position.clone());
+        return L.map((c) => { const to = eye.clone().sub(c.g.getWorldPosition(eye.clone())).normalize(); return { off: Math.round((c.g.getWorldDirection(eye.clone()).angleTo(to) * 180) / Math.PI), x: +c.g.position.x.toFixed(2) }; });
+      }, null, { timeout: 60000 }).then((h) => h.jsonValue());
+      if (bugs.some((b) => b.off > 6 || b.x < 0)) throw new Error('los voladores del río no te miran, o quedan tras el panel: ' + JSON.stringify(bugs));
+      console.log(`  ✓ ${what}: los voladores miran a tus ojos`);
+    }
     if (ex === 'squat') {
+      // las cuchillas las lanza un robot que cae del cielo justo antes, la suelta y se va de un salto; luego no queda ninguno
+      await page.evaluate(() => {
+        const a = window.__rx.game.arcs(), T = a.throwers, step = T.step.bind(T), log = (window.__robot = []);
+        T.step = (...p) => {
+          step(...p);
+          const R = T.list.find((r) => r.drop.busy), st = R ? R.drop.st + (R.drop.rel > 0 ? '' : ', suelta') : 'nadie';
+          if (log[log.length - 1] !== st) log.push(st);
+        };
+        a.queue = a.queue.filter((q) => q.kind !== 'blade');
+        a.queue.unshift({ kind: 'blade', blade: 'spin', drop: 0, tilt: 0, hp: 1, gap: 1 });
+        a.spawnT = 2.5;
+      });
+      const robot = await page.waitForFunction(() => window.__robot.length > 2 && window.__robot[window.__robot.length - 1] === 'nadie' && window.__robot, null, { timeout: 40000 }).then((h) => h.jsonValue());
+      const seen = robot.join(' → ').replace(/^nadie → /, '');
+      if (seen !== 'fall → ground → ground, suelta → crouch, suelta → leap, suelta → nadie') throw new Error('el robot no cae, lanza y se va: ' + seen);
+      const left = await page.evaluate(() => { const a = window.__rx.game.arcs(); delete a.throwers.step; return { n: a.throwers.list.length, seen: a.throwers.list.filter((r) => r.root.visible || r.streak.visible || r.look).length }; });
+      if (left.n < 3 || left.seen) throw new Error('tras lanzar, los robots no se van: ' + JSON.stringify(left));
+      console.log(`  ✓ ${what}: un robot cae del cielo, lanza la cuchilla y se va de un salto`);
       // la fiebre: la tormenta roja se cierra (el cielo, la niebla, la arena y lo dibujado) y, al acabar, todo vuelve a ser como era
       const look = () => page.evaluate(() => {
         let sc = window.__rx.game.arcs().root;
