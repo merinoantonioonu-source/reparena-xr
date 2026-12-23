@@ -45,8 +45,9 @@ import { MoveLog, paceK, type MoveNeed } from '../../core/adapt.js';
 import { pulse } from '../../services/hub.js';
 import { AnimationMixer, AssetManager, LoopOnce, type AnimationAction } from '@iwsdk/core';
 import { LEFTY, robotGltf } from '../../combat/robots.js';
+import { STORM, stormStart } from '../../env/storm.js';
 import { arxBeatP } from '../../core/beat.js';
-import { ARX_GHOST, ArxState, arxBeatTick, arxClean, arxEnd, arxGhostDiff, arxHit, arxPtsK, arxReset, arxStep, type ArxEnd, type ArxEvent, type ArxFrame, type ArxGhost } from './state.js';
+import { ARX_GHOST, ArxState, arxBeatGlow, arxBeatTick, arxClean, arxEnd, arxGhostDiff, arxHit, arxPtsK, arxReset, arxStep, type ArxEnd, type ArxEvent, type ArxFrame, type ArxGhost } from './state.js';
 
 const rnd = Math.random;
 /** Para coger los orbes con los dedos: las puntas de los cinco dedos y el nudillo del corazón (src/input/hand-model.ts, HJ),
@@ -238,7 +239,6 @@ export class ArcsSystem extends createSystem({}) {
   private readonly tint = new Color(0x3cf0c6);
   private readonly tintT = new Color();
   private veilK = 0;
-  private flash = 0;
   /** La altura de tus ojos de pie al calibrar (RepArena: calibRef). */
   calibRef = 1.6;
   private readonly env: ArcsEnv;
@@ -309,7 +309,9 @@ export class ArcsSystem extends createSystem({}) {
     this.screens.build();
   }
 
-  // RepArena: arxDeco (sin la tormenta del cielo): la cinta y las farolas corren hacia ti; su luz, del color de la racha (roja en
+  /** El destello de cada pulso de la música (sin ella, 1): la cinta, las farolas y la luz de los arcos. */
+  private beatK = 1;
+  // RepArena: arxDeco: la cinta y las farolas corren hacia ti; su luz, del color de la racha (roja en
   // la fiebre). Sin «Sensación de avance», la pasarela, quieta y sin farolas
   private stepTrack(dt: number, play: boolean): void {
     // (en el río, sin pista: sus arcos de luz no pintaban nada entre las orillas)
@@ -322,7 +324,9 @@ export class ArcsSystem extends createSystem({}) {
     this.beltV += ((play && move ? arxSpeed(this.env, this.arx) : 0) - this.beltV) * Math.min(1, dt * 3.5);
     this.scroll += this.beltV * dt;
     T.layout(gateDist(), num('arcTiltW'));
-    const pulse = this.arx.fever ? 0.75 + 0.25 * Math.sin(this.clock * 10) : 0.8;
+    // (con música, el compás se ve: un destello en cada pulso, más vivo en la fiebre)
+    const beat = (this.beatK = 1 + (arxBeatGlow(this.env, BEAT.now()) - 1) * (this.arx.fever ? 1.4 : 1)), pulse = (this.arx.fever && !this.env.beatP ? 0.75 + 0.25 * Math.sin(this.clock * 10) : 0.8) * beat;
+    T.beamA.value = this.veilK * (0.62 + 0.3 * beat + 0.5 * Math.min(1, STORM.f));
     T.U.uTs.value = this.scroll % TRACK_LOOP;
     T.U.uTp.value = pulse;
     T.U.uTL.value.copy(this.tint);
@@ -438,8 +442,8 @@ export class ArcsSystem extends createSystem({}) {
   }
 
   /** Lo que se enseña en el marcador: metros, racha y la fiebre; y cómo vas frente a tu mejor ronda. */
-  hud(): { dist: number; streak: number; fever: boolean; got: number; ghost: number | null } {
-    return { dist: this.arx.dist, streak: this.arx.streak, fever: this.arx.fever, got: this.arx.got, ghost: arxGhostDiff(this.arx, GAME.score) };
+  hud(): { dist: number; streak: number; fever: boolean; got: number; ghost: number | null; bpm: number } {
+    return { dist: this.arx.dist, streak: this.arx.streak, fever: this.arx.fever, got: this.arx.got, ghost: arxGhostDiff(this.arx, GAME.score), bpm: this.env.beatP ? Math.round(60 / this.env.beatP) : 0 };
   }
 
   /** Al acabar (RepArena: arxEnd): la medalla, los metros, los orbes y, si fue tu mejor ronda, el fantasma nuevo guardado. */
@@ -570,7 +574,7 @@ export class ArcsSystem extends createSystem({}) {
     // (entre oleadas no se coge nada: los que quedaban se esfuman)
     if (!play && this.orbs.length) this.dropOrbs();
     this.stepOrbs(dt, play);
-    this.stepFever(dt);
+    this.stepFever();
     this.stepTrack(dt, play);
   }
 
@@ -1352,7 +1356,7 @@ export class ArcsSystem extends createSystem({}) {
       const out = Math.min(c.len, Math.max(0.05, c.z + this.env.arenaDepth - 0.9));
       e.grp.scale.set(Math.min(1, c.t / 0.4), 1, c.len > 0 ? out / c.len : 1);
       e.zapT -= dt;
-      const flick = 0.75 + rnd() * 0.25;
+      const flick = (0.75 + rnd() * 0.25) * this.beatK;
       for (const P of e.arcs) {
         if (e.zapT <= 0) zapLines(P.lines);
         if (P.saws.length) for (const sw of P.saws) sw.rotation.y -= dt * 22;
@@ -1439,7 +1443,7 @@ export class ArcsSystem extends createSystem({}) {
     }
     if (P.saws.length) for (const s of P.saws) s.rotation.y -= dt * 22; // (las sierras giran)
     // la luz: más viva y más blanca cuando te va a dar; en el suelo, su resplandor
-    const flick = 0.75 + rnd() * 0.25, near = Math.max(0, 1 - Math.abs(head.p.z - a.z) / 4);
+    const flick = (0.75 + rnd() * 0.25) * this.beatK, near = Math.max(0, 1 - Math.abs(head.p.z - a.z) / 4);
     P.glowMat.opacity = Math.min(1, (a.danger ? 1 : 0.7) * flick * lit);
     P.curtainMat.uniforms.uA.value = (a.danger ? 0.32 + 0.15 * Math.sin(t * 30) : 0.18) * lit;
     P.coreMat.color.setHex(a.danger ? 0xffffff : 0xffb0a0).multiplyScalar(0.12 + 0.88 * Math.min(1, lit));
@@ -1647,24 +1651,29 @@ export class ArcsSystem extends createSystem({}) {
 
   private apply(ev: ArxEvent): void {
     if (ev.feverLook !== undefined) this.setFever(ev.feverLook);
-    if (ev.feverStart) this.flash = 1;
+    if (ev.feverStart) {
+      // (de golpe: un relámpago enorme, un trueno cercano —también con música— y las dos manos que vibran)
+      stormStart(STORM, Math.random);
+      SND.thunder(0.2, true);
+      haptic('left', 0.7, 260);
+      haptic('right', 0.7, 260);
+    }
     if (ev.cheer) HOOKS.say(ev.cheer[0], ev.cheer[1], ev.cheer[2], false);
     if (ev.sound === 'combo') SND.combo();
     else if (ev.sound === 'horn') SND.horn();
   }
   private setFever(on: boolean): void {
-    this.feverOn = on;
+    this.feverOn = STORM.want = on; // (y con ella, la tormenta roja: src/env/storm.ts)
     GAME.ptsK = on ? 2 : 1; // (en la fiebre, los puntos valen el doble)
     for (const e of this.orbs) this.paintOrb(e.parts);
   }
-  // el velo rojo (y el relámpago enorme del principio), que se enciende y se apaga poco a poco
-  private stepFever(dt: number): void {
-    this.veilK += ((this.feverOn ? 1 : 0) - this.veilK) * Math.min(1, dt * 3);
-    this.flash = Math.max(0, this.flash - dt * 2);
-    const o = 0.1 * this.veilK * (0.8 + 0.2 * Math.sin(this.clock * 5)) + 0.5 * this.flash * this.flash;
+  // el velo rojo de la fiebre, que sigue a su tormenta y se enciende con cada relámpago (RepArena: ARX_VEIL)
+  private stepFever(): void {
+    this.veilK = STORM.k;
+    const o = STORM.k * (0.085 + 0.015 * Math.sin(this.clock * 5) + 0.16 * Math.min(1.6, STORM.f));
     const m = this.veil.material as MeshBasicMaterial;
     m.opacity = o;
-    this.veil.visible = o > 0.005;
+    this.veil.visible = o > 0.004;
     this.veil.position.copy(head.p);
   }
 

@@ -8,7 +8,7 @@
  *  - Las farolas, dos mallas repetidas (el poste, con su tinta, y su luz).
  * Sin reloj ni azar: el sistema de los Arcos dice lo que ha corrido y el color de la luz (el de la racha; rojo en la fiebre).
  */
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, Vector4 } from '@iwsdk/core';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4 } from '@iwsdk/core';
 import type { Material } from '@iwsdk/core';
 import { arcsLook, lampAt, TRACK, TRACK_LOOP, trackSize, type ArcsLook, type TrackSize } from '../modes/arcs/track-look.js';
 import { ownMaterial } from './arc.scene-asset.js';
@@ -25,6 +25,8 @@ export interface ArcTrackParts {
   /** Lo que cambia: lo corrido (m), el pulso de la luz, su color y lo rojo de la fiebre (0-1). */
   U: { uTs: { value: number }; uTp: { value: number }; uTL: { value: Color }; uTf: { value: number } };
   lightMat: MeshBasicMaterial;
+  /** Las columnas de luz (`uA`: lo que se ven, 0 a 1). */
+  beamA: { value: number };
   size: TrackSize;
   /** La pone a medida (solo si cambia) y la viste con lo del sitio. */
   layout(D: number, tiltW: number): void;
@@ -42,6 +44,7 @@ uniform vec3 uTA, uTB, uTE, uTL;
 uniform vec4 uTk; // (lo largo de cada lámina, de qué es, franja de peligro, medio ancho)
 uniform vec4 uTm; // (farolas: x, cada cuánto y su fase; el principio de la cinta)
 uniform float uTs, uTp, uTd, uTf;
+uniform vec4 uTi;
 float tHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float tNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -128,9 +131,9 @@ void trackColor(inout vec3 col) {
     c = mix(c, vec3(0.04, 0.72, 0.52), ring * 0.95);
     glow = vec3(0.03, 0.6, 0.44) * (0.25 * ring + 0.12 * exp(-abs(r - 0.47) / 0.06) + 0.05 * (1.0 - smoothstep(0.3, 0.44, r)));
   } else c = uTE * 0.4;
-  // (en la fiebre, el suelo enrojece; y lo que no es luz, tan claro como el día)
-  c = mix(c, vec3(dot(c, vec3(0.45, 0.4, 0.15))) * vec3(1.9, 0.42, 0.3), uTf * 0.6);
-  col = c * uTd / 1.08 + glow;
+  // (en la fiebre, el suelo enrojece; y lo que no es luz, tan claro como el día y con el tinte de la tormenta)
+  c = mix(c, vec3(dot(c, vec3(0.45, 0.4, 0.15))) * vec3(1.9, 0.42, 0.3), uTf * 0.45);
+  col = c * uTd / 1.08 * uTi.rgb + glow;
 }
 `;
 
@@ -205,6 +208,37 @@ function farolGeo(): { body: BufferGeometry; light: BufferGeometry } {
   return { body: b.build(), light: l.build() };
 }
 
+/** Las columnas de luz de la fiebre: de cada farola, un haz rojo hacia el cielo, que se apaga al subir. Un plano por columna, de
+ * pie y siempre de cara a ti. */
+function columnas(uTL: { value: Color }): InstancedMesh {
+  const g = new PlaneGeometry(0.95, 1);
+  g.translate(0, 0.5, 0);
+  const m = new InstancedMesh(g, new ShaderMaterial({
+    uniforms: { uTL, uA: { value: 0 } },
+    vertexShader: `varying vec3 vQ;
+void main() {
+  vQ = vec3(uv.x * 2.0 - 1.0, uv.y, 0.0);
+  vec3 o = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, to = cameraPosition - o;
+  vec2 r = normalize(vec2(to.z, -to.x) + vec2(1e-5, 0.0));
+  vQ.z = smoothstep(1.2, 4.5, length(to.xz)); // (a tu lado, se apaga: no tapa nada)
+  o += vec3(r.x * position.x, position.y * length(instanceMatrix[1].xyz), r.y * position.x);
+  gl_Position = projectionMatrix * viewMatrix * vec4(o, 1.0);
+}`,
+    fragmentShader: `uniform vec3 uTL; uniform float uA; varying vec3 vQ;
+void main() {
+  float x = vQ.x * vQ.x, up = pow(1.0 - vQ.y, 1.35) * smoothstep(0.0, 0.02, vQ.y), edge = 1.0 - smoothstep(0.55, 1.0, abs(vQ.x));
+  gl_FragColor = vec4((uTL * 0.62 * exp(-x * 5.0) + (uTL + vec3(0.16, 0.1, 0.08)) * 0.7 * exp(-x * 60.0)) * edge * up * uA * vQ.z, 1.0);
+}`,
+    transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, toneMapped: false, side: DoubleSide,
+  }), MAX_LAMPS);
+  m.name = 'lamp-column';
+  m.frustumCulled = false;
+  m.userData.noInk = true;
+  return m;
+}
+/** Lo que miden: enteras y, del lado del marcador, cortas (que nunca lo tapen). */
+const COLUMN = [9, 1.0] as const;
+
 /** La baliza baja de acero: un bolardo con su funda y su aro de luz. */
 function bolardoGeo(): { body: BufferGeometry; light: BufferGeometry } {
   const b = new Pieces()
@@ -233,7 +267,7 @@ export function createArcTrack(): ArcTrackParts {
   const U = {
     uTA: { value: new Color() }, uTB: { value: new Color() }, uTE: { value: new Color() }, uTL: { value: new Color(0x3cf0c6) },
     uTk: { value: new Vector4(0.25, 0, 1, 1.75) }, uTm: { value: new Vector4(1.58, 2.4, 0, -10) },
-    uTs: { value: 0 }, uTp: { value: 0.8 }, uTd: COMIC.uK, uTf: { value: 0 },
+    uTs: { value: 0 }, uTp: { value: 0.8 }, uTd: COMIC.uK, uTi: COMIC.uTint, uTf: { value: 0 },
   };
   const mat = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   mat.onBeforeCompile = (sh) => {
@@ -266,10 +300,12 @@ export function createArcTrack(): ArcTrackParts {
     return p;
   };
   const sets = { poste: [pair(posteGeo()), pair(bolardoGeo())], farol: [pair(farolGeo()), pair(farolilloGeo())] };
+  const cols = columnas(U.uTL);
+  grp.add(cols);
   const M = new Matrix4(), Q = [new Quaternion(), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)], P = new Vector3(), Sc = new Vector3();
   let kind: ArcsLook['lamp'] = 'poste', key = '';
   const parts: ArcTrackParts = {
-    grp, floor, U, lightMat, size: trackSize(11, 200), own,
+    grp, floor, U, lightMat, beamA: (cols.material as ShaderMaterial).uniforms.uA as { value: number }, size: trackSize(11, 200), own,
     layout(D, tiltW) {
       const k = `${D}:${tiltW}`;
       if (k === key) return;
@@ -290,6 +326,7 @@ export function createArcTrack(): ArcTrackParts {
     },
     lamps(scroll, low = 0, show = true) {
       const S = parts.size, n = [0, 0];
+      let nc = 0;
       U.uTm.value.x = show ? S.lampX : 99; // (su sombra y su charco de luz)
       for (let i = 0; show && i < S.lamps; i++) {
         const { z, up } = lampAt(i, scroll, S);
@@ -298,6 +335,7 @@ export function createArcTrack(): ArcTrackParts {
           M.compose(P.set(s ? -S.lampX : S.lampX, TRACK.y, z), Q[s], Sc.set(1, Math.max(0.001, up), 1));
           for (const m of set) m.setMatrixAt(n[k], M);
           n[k]++;
+          cols.setMatrixAt(nc++, M.compose(P, Q[s], Sc.set(1, Math.max(0.001, up * COLUMN[k]), 1)));
         }
       }
       sets[kind].forEach((set, k) => {
@@ -306,6 +344,9 @@ export function createArcTrack(): ArcTrackParts {
           m.instanceMatrix.needsUpdate = true;
         }
       });
+      cols.visible = parts.beamA.value > 0.01;
+      cols.count = nc;
+      cols.instanceMatrix.needsUpdate = true;
       U.uTm.value.z = S.z0 + 0.15 + (scroll % S.gap);
     },
   };

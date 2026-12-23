@@ -9,7 +9,7 @@ describe('el sombreado de cómic', () => {
     const f = comicFragment(ShaderLib.standard.fragmentShader, false, false);
     expect(f).not.toBeNull();
     expect(f).toContain('uniform vec3 uComicShadow;');
-    expect(f).toContain('vec3 outgoingLight = cCol * uComicK');
+    expect(f).toMatch(/vec3 outgoingLight = mix\( cCol,.* \* uComicK \* uComicTint\.rgb/);
     for (const inc of ['lights_fragment_begin', 'lights_fragment_maps', 'lights_fragment_end', 'aomap_fragment']) expect(f).not.toContain(`#include <${inc}>`);
   });
   it('los personajes con esqueleto, con su corte suave', () => {

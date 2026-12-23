@@ -435,6 +435,17 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber.)*
 
+- **La tormenta de la fiebre y la fortaleza natural** (Arcos; `src/env/storm.ts`, `storm-look.ts`, `desert.ts`,
+  `src/scene-assets/comic-valley.scene-asset.ts` y `arena.scene-asset.ts`): la tormenta va en una cúpula pegada al infinito,
+  después de cualquier cielo (también la foto) y antes de lo demás; entera, el cielo de debajo se esconde. Lo dibujado se tiñe
+  con un uniforme de todo el juego, `COMIC.uTint` (nada recompila); lo que no lleva cómic (la arena, las sierras, el mar), a mano
+  en `EnvSystem.stepStorm`. `__rx.STORM` la enseña a las pruebas, y la partida simulada comprueba que, al acabar la fiebre, la
+  niebla, la arena y las sierras quedan como estaban. El suelo de la fortaleza es un `MeshBasicMaterial` con su propio dibujo: si
+  se cambia, que siga teniendo `#include <common>`, `<project_vertex>` y `<fog_fragment>` (los usa `DomeFade`). Medido en la
+  fortaleza vacía: 127 dibujos por imagen (antes, 134) y 76 000 triángulos (antes, 40 000; el bosque, 383 000). Se quitaron las
+  rocas que flotaban (regla «nada flota»). *Falta verlo en las gafas* (sobre todo, que el suelo nuevo vaya fluido). Queda para el
+  siguiente: el fondo realista en Arcos, sin compuertas.
+
 - **Arcos, más real: la pasarela, los marcos y la compuerta** (`src/modes/arcs/track-look.ts`, puro; `arc-pool.ts`;
   `src/scene-assets/arc*.scene-asset.ts`): lo que llega sale del túnel de la compuerta del centro (1,65 m por dentro,
   `EMERGE`), que se abre 0,55 s antes (`GATE_LEAD`) y se cierra cuando ha salido (`gateClear`). La pasarela es una malla con
@@ -444,8 +455,7 @@ Cada uno: qué cubre, de dónde sale en RepArena y cuándo está listo. Tamaño 
   (`GateSystem.layout`). **Arreglos de paso**: con música, todos los orbes contaban «en el pulso ×2» (a `ArcOrbCore.update` no le
   llegaba el compás); la huella de la mano del semipuente era un cuadro amarillo; los contornos de todo el juego salían
   rojizos (el zombi, al ponerse su paleta, repintaba el material de tinta, que es uno para todos: la partida simulada lo
-  comprueba ya). *Falta verlo en las gafas.* Quedan para los siguientes: la tormenta y los relámpagos de la fiebre, y el fondo
-  realista en Arcos (hoy, con las compuertas delante).
+  comprueba ya). *Falta verlo en las gafas.*
 
 - **Las compuertas de cada sitio** (`src/env/gate-look.ts`, puro): `GATE_LOOKS[sitio].skin` da el material de cada parte
   (`GATE_PARTS`, en ese orden) y `light`, la luz. `setGateLook` (`gate.scene-asset.ts`) solo cambia uniformes: `GATE_SKIN`

@@ -274,6 +274,26 @@ try {
     await until(`${what}: empieza la oleada 1`, (s) => s.mode === mode && s.phase === 'playing' && s.wave >= 1, ex === 'abs' ? 90 : 30);
     await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length + g.arcs().abs.length > 0 : g.touch().entries.length > 0; }, mode, { timeout: 40000 });
     console.log(`  ✓ ${what}: sale lo primero`);
+    if (ex === 'squat') {
+      // la fiebre: la tormenta roja se cierra (el cielo, la niebla, la arena y lo dibujado) y, al acabar, todo vuelve a ser como era
+      const look = () => page.evaluate(() => {
+        let sc = window.__rx.game.arcs().root;
+        while (sc.parent) sc = sc.parent;
+        const o = (n) => sc.getObjectByName(n);
+        return { storm: !!o('tormenta')?.visible, k: window.__rx.STORM.k, fog: sc.fog.color.getHexString(), thick: +sc.fog.density.toFixed(4), sand: o('arena-floor-plane').material.color.getHexString(), hills: o('valley-mountains').material.color.getHexString() };
+      });
+      const before = await look();
+      await page.evaluate(() => { const a = window.__rx.game.arcs(); a.arx.fever = true; a.setFever(true); window.__rx.STORM.k = 0.9; });
+      await page.waitForFunction(() => window.__rx.STORM.k > 0.97, null, { timeout: 20000 });
+      const red = await look();
+      if (!red.storm || red.fog === before.fog || red.sand === before.sand || red.thick <= before.thick) throw new Error('la tormenta de la fiebre no se ve: ' + JSON.stringify({ before, red }));
+      await page.evaluate(() => { const a = window.__rx.game.arcs(); a.arx.fever = false; a.setFever(false); window.__rx.STORM.k = 0.05; });
+      await page.waitForFunction(() => window.__rx.STORM.k === 0, null, { timeout: 30000 });
+      await page.waitForTimeout(300);
+      const after = await look();
+      if (JSON.stringify({ ...after, k: 0 }) !== JSON.stringify({ ...before, k: 0 })) throw new Error('la tormenta de la fiebre ha dejado algo teñido: ' + JSON.stringify({ before, after }));
+      console.log(`  ✓ ${what}: la tormenta de la fiebre, y al acabar todo como estaba`);
+    }
     await page.evaluate(() => window.__rx.game.endRound(false, true));
     await until(`${what}: el resumen`, (s) => s.menu === 'summary' && s.phase === 'over', 20);
   }

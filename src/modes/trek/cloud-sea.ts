@@ -6,7 +6,7 @@
  * Como las nubes del cielo de Cómic (`comic-sky.scene-asset.ts`): una esfera que el sombreador lleva al infinito (sigue a la
  * cabeza y nunca se recorta) y que tapa todo lo demás de la escena. Sin contorno de tinta: va con la foto, que es realista.
  */
-import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry } from '@iwsdk/core';
+import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector4 } from '@iwsdk/core';
 
 const VERT = /* glsl */ `
 varying vec3 vDir;
@@ -20,6 +20,7 @@ const FRAG = /* glsl */ `
 uniform float uT;
 uniform vec3 uHaze;
 uniform vec2 uEdge;
+uniform vec4 uStorm; // (la niebla de la tormenta roja y cuánta hay)
 varying vec3 vDir;
 // (sin seno: en las Quest, sin(números grandes) pierde precisión)
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -38,6 +39,8 @@ void main() {
   // a lo lejos, la bruma (el color de la niebla del tramo)
   float far = smoothstep(-0.2, 0.0, h);
   col = mix(col, uHaze, far * 0.7);
+  // (en la tormenta roja, brasas entre nubes oscuras y, a lo lejos, su niebla)
+  col = mix(col, mix(vec3(0.13, 0.02, 0.025) + vec3(0.42, 0.07, 0.05) * top * (0.4 + 0.6 * side), uStorm.rgb, far), uStorm.a);
   // casi opacas bajo los pies; en el horizonte, bruma que deja ver las montañas de la foto
   // (la bruma, solo en la franja del horizonte: más abajo, el suelo de la foto se veía como una llanura tras las nubes)
   float a = smoothstep(uEdge.x, uEdge.y, h) * mix(0.85 + 0.15 * top, 1.0, smoothstep(-0.15, -0.4, h));
@@ -53,7 +56,7 @@ export class CloudSea {
   /** edge: dónde empiezan las nubes y dónde ya tapan del todo (la altura de la dirección de la mirada: 0, el horizonte; de
    * serie, la del risco; la cuerda del remo invertido, más arriba: tapan también la franja del prado de la foto). */
   constructor(edge: [number, number] = [0.015, -0.03]) {
-    this.mat = new ShaderMaterial({ uniforms: { uT: { value: 0 }, uHaze: { value: new Color(0xc8d6e4) }, uEdge: { value: edge } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, side: BackSide });
+    this.mat = new ShaderMaterial({ uniforms: { uT: { value: 0 }, uHaze: { value: new Color(0xc8d6e4) }, uEdge: { value: edge }, uStorm: { value: new Vector4() } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, side: BackSide });
     this.mesh = new Mesh(new SphereGeometry(1, 48, 24), this.mat);
     this.mesh.name = 'travesia-mar-de-nubes';
     // (justo detrás de la foto de fondo y de las nubes del cielo: lo demás de la escena, delante)
@@ -70,5 +73,9 @@ export class CloudSea {
     this.mat.uniforms.uT.value = t;
     // (la niebla del atardecer es naranja: tal cual, la franja del horizonte parecía tierra; aclarada, bruma)
     (this.mat.uniforms.uHaze.value as Color).setHex(haze).lerp(WHITE, 0.55);
+  }
+  /** La tormenta roja (src/env/storm.ts): su niebla (el color de la pantalla, 0 a 1) y cuánta hay. */
+  storm(fog: { r: number; g: number; b: number }, k: number): void {
+    (this.mat.uniforms.uStorm.value as Vector4).set(fog.r, fog.g, fog.b, k);
   }
 }
