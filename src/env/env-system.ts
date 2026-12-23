@@ -9,10 +9,10 @@ import type { DirectionalLight, Entity, HemisphereLight, Object3D } from '@iwsdk
 import { SND } from '../audio/sound.js';
 import { GateSystem } from '../combat/gates.js';
 import { setGateLook } from '../scene-assets/gate.scene-asset.js';
-import { gateLook } from './gate-look.js';
+import { gateLook, PLACE, type GatePlace } from './gate-look.js';
 import { ROPE_FOG, ROPE_HAZE } from '../modes/bars/rope.js';
 import { BarsSystem } from '../modes/bars/bars-system.js';
-import { num, str, on } from '../core/values.js';
+import { gateDist, num, str, on } from '../core/values.js';
 import { Scenery, type SceneKind } from './scenery.js';
 import { eventLook, lerpLook, skyLook, wavePlan, type SkyLook } from './sky-plan.js';
 import { Weather } from './weather.js';
@@ -261,6 +261,7 @@ export class EnvSystem extends createSystem({}) {
   private gateLook(place: string): void {
     if (place === this.lookOf) return;
     this.lookOf = place;
+    PLACE.now = place as GatePlace; // (y con él se visten los Arcos: src/modes/arcs/track-look.ts)
     setGateLook(gateLook(place));
   }
   private routeKey = '';
@@ -287,8 +288,10 @@ export class EnvSystem extends createSystem({}) {
     if (!(num('envVary') > 0)) this.seed = 0;
     this.wasPlaying = playing;
     // (de noche en el bosque de Barras, en el cañón de la cuerda del remo invertido o volando sobre el mapa, el entorno de serie se aparta)
-    const bs = this.world.getSystem(BarsSystem), night = bs?.nightForest ?? false, rope = bs?.ropeShown ?? false, want = night || rope || MAPVIEW.on || RIVERVIEW.on ? 'arena' : this.sceneryWanted(), D = num('depth') > 0 ? num('depth') : 11;
+    const bs = this.world.getSystem(BarsSystem), night = bs?.nightForest ?? false, rope = bs?.ropeShown ?? false, want = night || rope || MAPVIEW.on || RIVERVIEW.on ? 'arena' : this.sceneryWanted(), D = gateDist();
     this.gateLook(want);
+    // (las compuertas, a la distancia elegida: en plena ronda no se mueven)
+    if (!playing) this.world.getSystem(GateSystem)?.layout(D);
     if (want === 'arena') this.scenery.hide();
     else if (!this.scenery.show(want, D, !!this.panoWanted(), this.gateList(), this.seed)) this.scenery.hide();
     this.stepTravel(D);
@@ -297,6 +300,7 @@ export class EnvSystem extends createSystem({}) {
     // (en el río de los abdominales, sin el suelo de la arena ni el valle: las orillas y el agua; quedan las nubes)
     if (RIVERVIEW.on) for (const o of this.floor) o.visible = o === this.floor[2];
     else if (!night && !rope && !MAPVIEW.on && settings.mode !== 'trek') for (const o of this.floor) o.visible = !on && !(this.panoWanted() && o !== this.floor[0]); // (la Travesía los esconde ella)
+    this.scenery.lane(settings.mode === 'arcs' && settings.exercise !== 'abs', D, num('arcTiltW')); // (sin hierba en medio de la pasarela)
     this.scenery.lite(LITE.on); // (con un menú abierto en las gafas, sin el bosque: va más fluido)
     this.scenery.update(dt, time, head.p, (at, isl, night) => (night ? SND.owl(this.tmp.copy(at)) : isl ? SND.gull(this.tmp.copy(at)) : SND.bird(this.tmp.copy(at)))); // (en el cementerio, búhos)
     this.stepSky(dt, time, want);

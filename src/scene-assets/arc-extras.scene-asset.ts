@@ -1,15 +1,21 @@
 /**
- * Los obstáculos nuevos de los Arcos y el orbe (RepArena, src/71_arcs.js: ArcObs, MACE, ArcOrb): el láser (un rayo rojo de
- * pie con sus dos remates), las paredes que se cierran (rojas, con el canto verde: por ahí está el hueco), la maza (una viga
- * con dos postes, una cadena de eslabones y una bola de acero con doce pinchos) y el orbe dorado. Sin azar ni reloj: el juego
- * los mueve. Los materiales son de cada uno (la luz cambia con el peligro).
+ * Los obstáculos nuevos de los Arcos y el orbe (RepArena, src/71_arcs.js: ArcObs, MACE, ArcOrb), con lo del sitio (pedido del
+ * usuario: «mejora el realismo de los escenarios de Arcos»; antes, el láser y las paredes flotaban sin nada que los sujetara y la
+ * cadena de la maza eran aros sueltos):
+ *  - el láser: un rayo rojo de pie entre dos carros que corren por los raíles del dintel y del suelo de su marco;
+ *  - las paredes que se cierran: dos hojas rojas con franjas, casi opacas, que corren por los raíles de su marco, con el canto
+ *    del hueco en verde (por ahí se pasa), del grosor de una puerta;
+ *  - la maza: su pórtico con pies, y colgando de él, una cadena de eslabones enlazados y una bola de acero con doce pinchos;
+ *  - el orbe dorado.
+ * Los marcos son los de los arcos (arc.scene-asset.ts: madera, hierro o acero, según el sitio). Sin azar ni reloj: el juego los
+ * mueve. Los materiales de luz son de cada uno (cambia con el peligro) y se reutilizan: nada se crea en plena ronda.
  */
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, UnsignedByteType } from '@iwsdk/core';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RGBAFormat, ShaderMaterial, Sprite, SpriteMaterial, TorusGeometry, UnsignedByteType } from '@iwsdk/core';
 import type { Material } from '@iwsdk/core';
+import { feet, floorDecal, frameGeo, ownMaterial, stretch } from './arc.scene-asset.js';
+import { Pieces } from './lib/pieces.js';
 
-const steel = new MeshStandardMaterial({ color: 0x6d7280, roughness: 0.45, metalness: 0.6 });
-const dark = new MeshStandardMaterial({ color: 0x2a2d36, roughness: 0.6, metalness: 0.5 });
-const edgeMat = new MeshBasicMaterial({ color: 0x3cf0c6, toneMapped: false });
+const redGlow = new MeshBasicMaterial({ color: 0xff3a2a, toneMapped: false });
 
 // el resplandor del láser (RepArena: TX.beam): blanco, brillante en el centro y transparente hacia los extremos, para
 // teñirlo del color del material (rojo anaranjado)
@@ -21,94 +27,136 @@ function beamTex(): DataTexture {
     for (let k = 0; k < stops.length - 1; k++) if (t >= stops[k][0] && t <= stops[k + 1][0]) a = stops[k][1] + ((stops[k + 1][1] - stops[k][1]) * (t - stops[k][0])) / (stops[k + 1][0] - stops[k][0]);
     d.set([255, 255, 255, Math.round(255 * a)], i * 4);
   }
-  const t = new DataTexture(d, 1, n, RGBAFormat, UnsignedByteType);
+  const t = new DataTexture(d, n, 1, RGBAFormat, UnsignedByteType);
   t.magFilter = t.minFilter = LinearFilter;
   t.needsUpdate = true;
   return t;
 }
-
-// las franjas de peligro de las paredes (RepArena: WALL_TEX): rojo casi opaco con rayas oscuras en diagonal
-function wallTex(): DataTexture {
-  const n = 128, d = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const dark = (((x - (n - 1 - y)) % 64) + 64) % 64 < 32;
-      d.set(dark ? [25, 4, 10, 217] : [200, 20, 44, 209], (y * n + x) * 4);
-    }
-  const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.repeat.set(1.4 / 0.45, 2.3 / 0.45);
-  t.magFilter = t.minFilter = LinearFilter;
-  t.colorSpace = SRGBColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
+const BEAM = beamTex();
 
 const noInk = <T extends Mesh>(m: T): T => {
   m.userData.noInk = true;
   return m;
 };
+/** El marco de siempre con sus dos raíles (en el dintel y en el suelo), por los que corren el láser y las paredes. */
+function railFrame(H: number, name: string): Group {
+  const F = frameGeo(H), g = new Group(), rails = new Pieces();
+  for (const y of [0.028, H - 0.03]) rails.box(2.1, 0.034, 0.07, [0, y, 0], { part: 2 });
+  g.name = name;
+  g.add(new Mesh(F.frame, ownMaterial()), noInk(new Mesh(F.lights, redGlow)), new Mesh(rails.build(), ownMaterial()));
+  return g;
+}
 
-/** El láser: un rayo de pie de 2,5 m (su grupo se mueve en x). */
+/** El láser: un rayo de pie entre sus dos carros (su grupo se mueve en x) y su marco. */
 export interface LaserParts {
   grp: Group;
   beam: Group;
   mat: MeshBasicMaterial;
+  coreMat: MeshBasicMaterial;
+  floorMat: ShaderMaterial;
   own: Material[];
 }
-export function createLaser(): LaserParts {
-  const grp = new Group(), beam = new Group();
-  grp.name = 'laser';
-  const mat = new MeshBasicMaterial({ map: beamTex(), color: 0xff2a14, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, side: DoubleSide });
-  const core = noInk(new Mesh(new CylinderGeometry(0.012, 0.012, 2.5, 6), new MeshBasicMaterial({ color: 0xffd0d0, toneMapped: false })));
-  core.position.y = 1.25;
+export function createLaser(H = 2.55): LaserParts {
+  const grp = railFrame(H, 'laser'), beam = new Group(), y0 = 0.1, y1 = H - 0.1, len = y1 - y0;
+  const mat = new MeshBasicMaterial({ map: BEAM, color: 0xff2a14, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, side: DoubleSide }), coreMat = new MeshBasicMaterial({ color: 0xffd0d0, toneMapped: false });
+  const core = noInk(new Mesh(new CylinderGeometry(0.013, 0.013, len, 6), coreMat));
+  core.position.y = (y0 + y1) / 2;
   beam.add(core);
   for (let i = 0; i < 2; i++) {
-    const p = noInk(new Mesh(new PlaneGeometry(0.22, 2.5), mat));
-    p.position.y = 1.25;
+    const p = noInk(new Mesh(new PlaneGeometry(0.24, len), mat));
+    p.position.y = (y0 + y1) / 2;
     p.rotation.y = (i * Math.PI) / 2;
     beam.add(p);
   }
-  for (const y of [0.03, 2.5]) {
-    const e = new Mesh(new BoxGeometry(0.12, 0.06, 0.12), steel);
-    e.position.y = y;
-    beam.add(e);
+  // los dos carros, con sus ruedas y su emisor
+  const c = new Pieces();
+  for (const [y, s] of [[0.065, 1], [H - 0.065, -1]]) {
+    c.box(0.2, 0.05, 0.15, [0, y, 0], { part: 3, bevel: 0.01 });
+    c.cyl(s > 0 ? 0.025 : 0.05, s > 0 ? 0.05 : 0.025, 0.05, [0, y + s * 0.05, 0], { part: 2, seg: 10 });
+    for (const x of [-0.07, 0.07]) c.cyl(0.026, 0.026, 0.17, [x, y - s * 0.012, 0], { part: 2, seg: 8, rot: [Math.PI / 2, 0, 0] });
   }
-  grp.add(beam);
-  return { grp, beam, mat, own: [mat] };
+  beam.add(new Mesh(c.build(), ownMaterial()));
+  const floor = floorDecal(), floorMat = floor.material as ShaderMaterial;
+  floorMat.uniforms.uG.value = 0;
+  floorMat.uniforms.uP.value.w = 0.7;
+  grp.add(beam, floor);
+  return { grp, beam, mat, coreMat, floorMat, own: [mat, coreMat, floorMat] };
 }
 
-/** Las dos paredes (cada una en su grupo: se mueve en x e se inclina con `ang`). */
+/** Las paredes: rojas casi opacas con franjas (RepArena: WALL_TEX; regla del usuario) y el canto del hueco en verde. `uX`,
+ * dónde está el canto a ras de suelo; `uK`, lo que se inclina (m por m de alto); `uF`, hasta dónde llega el marco (lo que se
+ * mete en el poste no se ve); `uE`, el ancho del canto verde (0: sin); `uA`, lo que tapa. */
+function wallMaterial(edge: number, limit: number): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uX: { value: 0 }, uK: { value: 0 }, uF: { value: limit }, uE: { value: edge }, uA: { value: 0.9 } },
+    vertexShader: 'uniform float uX; uniform float uK; varying vec2 vQ; varying float vX; varying float vN; void main(){ vec3 p = position; vQ = p.xy; vN = abs(normal.x); p.x += uX - uK * p.y; vX = p.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+    fragmentShader: `uniform float uF; uniform float uE; uniform float uA; varying vec2 vQ; varying float vX; varying float vN;
+void main(){
+  if (abs(vX) > uF) discard;
+  float f = (vQ.x + vQ.y) / 0.32, w = max(fwidth(f), 1e-4), s = abs(fract(f) - 0.5) * 2.0, st = smoothstep(0.5 - w, 0.5 + w, s);
+  vec3 c = mix(vec3(0.098, 0.016, 0.04), vec3(0.82, 0.08, 0.17), st) * (0.86 + 0.2 * smoothstep(0.0, 2.4, vQ.y));
+  float e = min(vQ.y - 0.04, 2.47 - vQ.y);
+  c *= mix(0.45, 1.0, smoothstep(0.03, 0.05, e));
+  float a = 0.94 * uA, x = abs(vQ.x);
+  if (uE > 0.0) {
+    c += vec3(0.02, 0.3, 0.22) * exp(-max(0.0, x - uE) / 0.05);
+    float g = max(step(0.5, vN), 1.0 - smoothstep(uE, uE + max(fwidth(vQ.x), 0.002), x));
+    c = mix(c, vec3(0.24, 0.94, 0.78), g);
+    a = mix(a, 1.0, g);
+  }
+  gl_FragColor = vec4(c, a);
+}`,
+    transparent: true, depthWrite: false, toneMapped: false,
+  });
+}
+/** Las dos paredes (su material dice dónde está cada una: `uX`, `uK`) y su marco. */
 export interface WallsParts {
   grp: Group;
-  walls: [Group, Group];
-  mats: [MeshBasicMaterial, MeshBasicMaterial];
+  mats: [ShaderMaterial, ShaderMaterial];
+  floorMat: ShaderMaterial;
   own: Material[];
 }
-export function createWalls(): WallsParts {
-  const grp = new Group();
-  grp.name = 'walls';
-  const mk = (s: number): { g: Group; m: MeshBasicMaterial } => {
-    const g = new Group(), m = new MeshBasicMaterial({ map: wallTex(), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: DoubleSide });
-    const pl = noInk(new Mesh(new PlaneGeometry(1.4, 2.3), m));
-    pl.position.set(s * 0.7, 1.15, 0);
-    const edge = noInk(new Mesh(new BoxGeometry(0.07, 2.3, 0.07), edgeMat));
-    edge.position.set(0, 1.15, 0);
-    g.add(pl, edge);
-    grp.add(g);
-    return { g, m };
+const WALL_HW = 1.1, WALL_D = 0.05;
+export function createWalls(H = 2.55): WallsParts {
+  const grp = railFrame(H, 'walls'), dx = 1.1 * (WALL_HW - 1), limit = 1.1 * WALL_HW - 0.05;
+  for (const c of grp.children) stretch((c as Mesh).geometry, dx, 0, 99);
+  const mk = (s: number): ShaderMaterial => {
+    const m = wallMaterial(0.045, limit), g = new BoxGeometry(2.6, H - 0.12, WALL_D);
+    g.translate(s * 1.3, H / 2, 0);
+    const pl = noInk(new Mesh(g, m));
+    pl.frustumCulled = false; // (la mueve su sombreador)
+    grp.add(pl);
+    return m;
   };
-  const a = mk(-1), b = mk(1);
-  return { grp, walls: [a.g, b.g], mats: [a.m, b.m], own: [a.m, b.m] };
+  const a = mk(-1), b = mk(1), floor = floorDecal(), floorMat = floor.material as ShaderMaterial;
+  floorMat.uniforms.uW.value = 1.1 * WALL_HW;
+  floorMat.uniforms.uG.value = 0.12;
+  grp.add(floor);
+  return { grp, mats: [a, b], floorMat, own: [a, b, floorMat] };
+}
+/** Coloca las dos paredes: el canto de cada una a ras de suelo (x) y lo que se inclinan (rad). */
+export function setWalls(W: WallsParts, left: number, right: number, ang = 0): void {
+  W.mats[0].uniforms.uX.value = left;
+  W.mats[1].uniforms.uX.value = right;
+  W.mats[0].uniforms.uK.value = W.mats[1].uniforms.uK.value = Math.tan(ang);
+}
+/** Una base de la misma reja (sin canto verde) de w × h, con los pies en el suelo (la del oblicuo de los abdominales). */
+export function createSill(w: number, h: number): { mesh: Mesh; mat: ShaderMaterial } {
+  const mat = wallMaterial(0, 99), g = new PlaneGeometry(w, h);
+  g.translate(0, h / 2, 0);
+  return { mesh: noInk(new Mesh(g, mat)), mat };
 }
 
-/** La maza: la viga con sus postes y, colgando de `arm`, la cadena y la bola (`ball`) con su halo (`glow`). */
+/** La maza: el pórtico y, colgando de `arm`, la cadena y la bola (`ball`) con su halo (`glow`). */
 export interface MaceParts {
   grp: Group;
+  frame: BufferGeometry;
   arm: Group;
   ball: Group;
   glow: Sprite;
   glowMat: SpriteMaterial;
+  floorMat: ShaderMaterial;
+  L: number;
   own: Material[];
 }
 /** Un resplandor redondo que se difumina hacia fuera (RepArena: glowSprite): sin bordes, para que no se vea un plano. */
@@ -125,38 +173,61 @@ function roundGlowTex(): DataTexture {
   t.needsUpdate = true;
   return (GLOW_TEX = t);
 }
-export function createMace(piv: number, L: number): MaceParts {
-  const grp = new Group(), arm = new Group(), ball = new Group();
-  grp.name = 'mace';
-  const beam = new Mesh(new BoxGeometry(2.4, 0.12, 0.14), dark);
-  beam.position.y = piv + 0.06;
-  grp.add(beam);
-  for (const s of [-1, 1]) {
-    const post = new Mesh(new CylinderGeometry(0.05, 0.06, piv + 0.12, 10), dark);
-    post.position.set(s * 1.2, (piv + 0.12) / 2, 0);
-    grp.add(post);
-  }
-  arm.position.y = piv;
-  grp.add(arm);
-  const link = new TorusGeometry(0.035, 0.012, 6, 10);
-  for (let i = 0; i < 9; i++) {
-    const l = new Mesh(link, steel);
-    l.position.y = -(i + 0.5) * (L - 0.15) / 9;
-    l.rotation.y = i % 2 ? Math.PI / 2 : 0;
-    arm.add(l);
-  }
-  ball.position.y = -L;
-  arm.add(ball);
-  ball.add(new Mesh(new IcosahedronGeometry(0.16, 1), new MeshStandardMaterial({ color: 0x23202c, metalness: 0.8, roughness: 0.35, flatShading: true })));
-  const spikeMat = new MeshStandardMaterial({ color: 0xb8bcc6, metalness: 0.85, roughness: 0.3 });
+const MACE_PIV = 3.4, BALL = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.6, roughness: 0.35 });
+let ballGeo: BufferGeometry | null = null;
+/** La bola con sus doce pinchos, repartidos por la esfera (la espiral de Fibonacci: sin azar). Compartida. */
+function maceBall(): BufferGeometry {
+  if (ballGeo) return ballGeo;
+  const b = new Pieces(), core = new IcosahedronGeometry(0.16, 1).toNonIndexed();
+  core.computeVertexNormals(); // (cada cara, plana: acero forjado)
+  b.add(core, [0, 0, 0], { part: 0 });
   for (let i = 0; i < 12; i++) {
-    // doce pinchos repartidos por la esfera (la espiral de Fibonacci: sin azar)
-    const k = (i + 0.5) / 12, th = Math.acos(1 - 2 * k), ph = i * 2.399963, sp = new Mesh(new CylinderGeometry(0.0, 0.03, 0.14, 6), spikeMat);
-    sp.position.set(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)).multiplyScalar(0.2);
-    sp.lookAt(sp.position.clone().multiplyScalar(2));
-    sp.rotateX(Math.PI / 2);
-    ball.add(sp);
+    const k = (i + 0.5) / 12, th = Math.acos(1 - 2 * k), ph = i * 2.399963, n = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)] as const;
+    // (de pie sobre la bola, hacia fuera)
+    b.cyl(0, 0.034, 0.15, [n[0] * 0.21, n[1] * 0.21, n[2] * 0.21], { part: 1, seg: 6, rot: [Math.atan2(Math.hypot(n[0], n[2]), n[1]), 0, 0], yaw: Math.atan2(n[0], n[2]) });
   }
+  const g = b.build(), P = g.attributes.aPart, c = new Float32Array(P.count * 3), A = new Color(0x4a4658), B = new Color(0xcdd2dc);
+  for (let i = 0; i < P.count; i++) {
+    const q = P.getX(i) ? B : A;
+    c.set([q.r, q.g, q.b], i * 3);
+  }
+  g.setAttribute('color', new BufferAttribute(c, 3));
+  return (ballGeo = g);
+}
+const chains = new Map<number, BufferGeometry>();
+/** Una cadena de `len` m hacia abajo: eslabones alargados, cada uno metido en el anterior y girado un cuarto de vuelta. */
+function chain(len: number): BufferGeometry {
+  const key = Math.round(len * 100), have = chains.get(key);
+  if (have) return have;
+  const r = 0.03, t = 0.0105, k = 1.7, n = Math.max(2, Math.round(len / (2 * r * k - 2 * t))), step = len / n, b = new Pieces();
+  for (let i = 0; i < n; i++) {
+    const l = new TorusGeometry(r, t, 5, 9);
+    l.scale(1, (step + 2 * t) / (2 * r), 1);
+    l.computeVertexNormals();
+    b.add(l, [0, -(i + 0.5) * step, 0], { part: 2, yaw: i % 2 ? Math.PI / 2 : 0 });
+  }
+  const g = b.build();
+  chains.set(key, g);
+  return g;
+}
+export function createMace(piv: number, L: number): MaceParts {
+  const grp = new Group(), arm = new Group(), ball = new Group(), b = new Pieces();
+  grp.name = 'mace';
+  for (const s of [-1, 1]) {
+    b.box(0.1, MACE_PIV, 0.14, [s * 1.2, 0.05 + MACE_PIV / 2, 0], { part: 0, bevel: 0.012 });
+    b.box(0.128, 0.36, 0.168, [s * 1.2, 0.66, 0], { part: 3 });
+    b.box(0.05, 0.62, 0.07, [s * 0.99, MACE_PIV - 0.17, 0], { part: 1, rot: [0, 0, s * 0.785] });
+    feet(b, s * 1.2);
+  }
+  b.box(2.66, 0.15, 0.17, [0, MACE_PIV + 0.11, 0], { part: 1, bevel: 0.014 });
+  b.box(0.16, 0.1, 0.13, [0, MACE_PIV, 0], { part: 2, bevel: 0.012 });
+  const frame = b.build();
+  grp.add(new Mesh(frame, ownMaterial()));
+  arm.position.y = piv;
+  arm.add(new Mesh(chain(L - 0.15), ownMaterial()));
+  ball.position.y = -L;
+  ball.add(new Mesh(maceBall(), BALL));
+  arm.add(ball);
   // el resplandor rojo de la bola (con el peligro, más fuerte): redondo y difuminado, siempre de cara a ti (antes, un cuadrado
   // de color liso, que en las gafas se veía como un plano alrededor de la bola)
   const glowMat = new SpriteMaterial({ map: roundGlowTex(), color: 0xff2a14, transparent: true, opacity: 0.25, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
@@ -164,7 +235,19 @@ export function createMace(piv: number, L: number): MaceParts {
   glow.userData.noInk = true;
   glow.scale.setScalar(0.75);
   ball.add(glow);
-  return { grp, arm, ball, glow, glowMat, own: [glowMat] };
+  const floor = floorDecal(), floorMat = floor.material as ShaderMaterial;
+  floorMat.uniforms.uW.value = 1.2;
+  floorMat.uniforms.uG.value = 0;
+  floorMat.uniforms.uP.value.z = 0.5;
+  grp.add(arm, floor);
+  const M: MaceParts = { grp, frame, arm, ball, glow, glowMat, floorMat, L, own: [glowMat, floorMat] };
+  shapeMace(M, piv);
+  return M;
+}
+/** Le da su altura (lo alto del pórtico, de donde cuelga). */
+export function shapeMace(M: MaceParts, piv: number): void {
+  stretch(M.frame, 0, piv - MACE_PIV, 1.6);
+  M.arm.position.y = piv;
 }
 
 /** El orbe: un octaedro dorado con un núcleo claro y dos aros que giran. */

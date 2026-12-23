@@ -277,6 +277,16 @@ try {
     await page.evaluate(() => window.__rx.game.endRound(false, true));
     await until(`${what}: el resumen`, (s) => s.menu === 'summary' && s.phase === 'over', 20);
   }
+  // la tinta de los contornos (un material para todo el juego) sigue negra: el zombi, al ponerse su paleta, la repintaba y todos
+  // los contornos salían de colores
+  const ink = await page.evaluate(() => {
+    let sc = window.__rx.game.arcs().root, m = null;
+    while (sc.parent) sc = sc.parent;
+    sc.traverse((o) => { if (o.userData.isOutline && !m) m = o.material; });
+    return m && { color: m.color.getHexString(), map: !!m.map };
+  });
+  if (!ink || ink.color !== '1b1222' || ink.map) throw new Error('la tinta de los contornos ha cambiado: ' + JSON.stringify(ink));
+  console.log('  ✓ los contornos, con su tinta');
   // Barras: con la barra colocada, la ronda empieza pidiendo colgarse (nadie se cuelga: sin manos, se queda en la cuenta)
   await page.evaluate(() => {
     const e = window.__rx.game.bars().eq.xr.door;

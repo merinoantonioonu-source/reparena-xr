@@ -23,3 +23,7 @@ export const str = (key: string): string => String(settings[key] ?? '');
 
 /** ¿Está activado? (sí/no, o un número mayor que 0) */
 export const on = (key: string): boolean => !!settings[key] && settings[key] !== '0';
+
+/** A cuántos metros de ti están las compuertas («Distancia de las compuertas»; en Auto, 11 m; en RepArena, arenaDepth): de ahí
+ * salen los enemigos y los arcos. Como poco, a 5 m: más cerca no daría tiempo a nada. */
+export const gateDist = (): number => (num('depth') > 0 ? Math.max(5, num('depth')) : 11);

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mesh, Object3D } from '@iwsdk/core';
 import { createGate } from '../../src/scene-assets/gate.scene-asset.js';
-import { createArc } from '../../src/scene-assets/arc.scene-asset.js';
+import { createArc, shapeArc } from '../../src/scene-assets/arc.scene-asset.js';
 import { createComicValley } from '../../src/scene-assets/comic-valley.scene-asset.js';
 
 const meshes = (o: Object3D): Mesh[] => {
@@ -45,6 +45,12 @@ describe('el valle de cómic', () => {
 });
 
 describe('los arcos', () => {
+  // (la cortina va en metros en su propia malla: de dónde a dónde llega de alto)
+  const span = (a: ReturnType<typeof createArc>): [number, number] => {
+    const g = a.curtain.geometry;
+    g.computeBoundingBox();
+    return [a.curtain.position.y + g.boundingBox!.min.y, a.curtain.position.y + g.boundingBox!.max.y];
+  };
   it('el arco lleva la barra, la cortina y los rayitos que mueve el juego', () => {
     const a = createArc(1.4, 2.55, 0.2, false, 1.2);
     expect(a.bar.position.y).toBe(1.4);
@@ -52,12 +58,27 @@ describe('los arcos', () => {
     expect(a.lines).toHaveLength(2);
     expect(a.ends).toHaveLength(2);
     expect(a.saws).toHaveLength(0);
-    expect(a.curtain.position.y).toBeGreaterThan(1.4);
+    // (tapa de la barra —inclinada— para arriba, hasta el dintel)
+    const [y0, y1] = span(a);
+    expect(y0).toBeGreaterThan(1.4 - 1.2 * Math.tan(0.2) - 0.1);
+    expect(y0).toBeLessThan(1.4);
+    expect(y1).toBeGreaterThan(2.2);
   });
   it('la valla baja lleva tres sierras y la cortina hasta el suelo', () => {
     const a = createArc(0.14, 2.55, 0, true);
     expect(a.saws).toHaveLength(3);
-    expect(a.curtain.position.y).toBeLessThan(0.14);
+    const [y0, y1] = span(a);
+    expect(y0).toBeLessThan(0.06);
+    expect(y1).toBeLessThan(0.2);
+  });
+  it('se recoloca sin crear nada: el mismo arco sirve para otra altura, otra inclinación y otro ancho', () => {
+    const a = createArc(1.4, 2.55, 0.2), geos = meshes(a.grp).map((m) => m.geometry);
+    shapeArc(a, 0.9, -0.3, 1.2);
+    expect(meshes(a.grp).map((m) => m.geometry)).toEqual(geos); // (la tinta y el sombreado cuelgan de sus mallas)
+    expect(a.bar.position.y).toBe(0.9);
+    expect(a.bar.rotation.z).toBe(-0.3);
+    const b = createArc(0.9, 2.55, -0.3, false, 1.2), P = (m: Mesh): number[] => Array.from(m.geometry.attributes.position.array).map((v) => Math.round(v * 1e3) / 1e3);
+    expect(P(a.curtain)).toEqual(P(b.curtain));
   });
   it('es igual cada vez (determinista)', () => {
     const n = (o: Object3D) => meshes(o).map((m) => m.geometry.attributes.position.count);

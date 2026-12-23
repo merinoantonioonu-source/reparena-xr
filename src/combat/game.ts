@@ -90,7 +90,8 @@ import { curEx } from '../ui/fields.js';
 import { PLAY_MODES, playableEx } from '../core/playable.js';
 import { dv, onSettingsChange, nLives, nWaves, RAMP_CAP, rankIdx, rankName, setSetting, store, waveReps } from '../core/settings.js';
 import { EX_NAMES, EX_SHORT, MODE_NAMES } from '../core/catalog.js';
-import { num, on, settings, str } from '../core/values.js';
+import { gateDist, num, on, settings, str } from '../core/values.js';
+import { gateSpot } from '../env/gate-look.js';
 import { flyCardOf, type FlyCardIn } from '../ui/fly-card.js';
 import { mapWanted, paraWanted } from '../modes/trek/map/map-key.js';
 import { SND, soundState, unlockAudio } from '../audio/sound.js';
@@ -582,7 +583,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   /** Dónde va ahora el panel de indicaciones (null: no hay; ver src/ui/guide-spot.ts). */
   private guideAt(): GuideSpot | null {
-    return guideSpot(settings.mode, lyingEx() || VIEW.prone, str('board'), -11, this.guideS, settings.exercise, settings.mode === 'trek' ? (this.trek()?.wallAhead() ?? Infinity) : Infinity);
+    return guideSpot(settings.mode, lyingEx() || VIEW.prone, str('board'), -gateDist(), this.guideS, settings.exercise, settings.mode === 'trek' ? (this.trek()?.wallAhead() ?? Infinity) : Infinity);
   }
 
   private guideShow(text: string, color: string, secs: number): void {
@@ -915,7 +916,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     }
     // como en RepArena (src/30_env.js: layoutArena): a un lado, flotando, por delante (a unos 50° y 5 m), grande, justo por fuera de la compuerta de ese lado (no tapa lo que sale de ella), girado hacia ti y algo inclinado;
     // «Compuertas»: encima de la del centro, enorme, para leerlo de lejos
-    const side = mode === 'right' ? 1 : -1, D = 11, sp = 4.62, PW = 0.64; // (las compuertas, a 11 m y 4,62 m de lado; el panel mide 64 cm)
+    const side = mode === 'right' ? 1 : -1, D = gateDist(), sp = gateSpot(2, D).x, PW = 0.64; // (las compuertas, donde estén: de serie, a 11 m y 4,62 m de lado; el panel mide 64 cm)
     if (mode === 'gate') {
       const W = Math.min(4.2, Math.max(1.8, D * 0.36)) * 3, H = W * 0.445, yc = 4.75 + H / 2;
       o.position.set(0, yc, -D - 0.35);

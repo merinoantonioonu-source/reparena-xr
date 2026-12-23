@@ -343,8 +343,14 @@ const RIG_MAPS: Record<'ripper' | 'destroyer', RigMap> = {
   destroyer: { body: [['hips', 'pelvis'], ['spine', 'spine_01'], ['chest', 'spine_03'], ['head', 'Head']], limb: [['shL', 'upperarm_l', 'lowerarm_l'], ['elL', 'lowerarm_l', 'hand_l'], ['clawL', 'hand_l', 'middle_01_l'], ...UAL_LIMB.slice(6)], foot: UAL_FOOT, parent: { ...UAL_PARENT, head: 'chest', clawL: 'elL' }, hip0: 1.06, leg: 0.92 },
 };
 
-/** Las animaciones de la biblioteca, pasadas a un robot (RepArena: bakeRigClips). */
-function bakeRigClips(S: Object3D, anims: AnimationClip[], M: RigMap): AnimationClip[] {
+/** Los gestos de la mano derecha que el Destructor hace también con la izquierda, su garra (en el brazo derecho lleva el
+ * cañón): el mismo gesto en el espejo, con este añadido en el nombre. */
+export const LEFTY = '_Izq';
+const LEFTY_CLIPS = ['OverhandThrow'];
+const other = (b: string): string => (b.endsWith('_l') ? b.slice(0, -1) + 'r' : b.endsWith('_r') ? b.slice(0, -1) + 'l' : b);
+
+/** Las animaciones de la biblioteca, pasadas a un robot (RepArena: bakeRigClips); `lefty`, las que van también en el espejo. */
+function bakeRigClips(S: Object3D, anims: AnimationClip[], M: RigMap, lefty: string[] = []): AnimationClip[] {
   const get = (n: string): Object3D => S.getObjectByName(n) as Object3D, mx = new AnimationMixer(S), out: AnimationClip[] = [];
   const pos = (n: string): Vector3 => get(n).getWorldPosition(new Vector3()), wq = (n: string): Quaternion => get(n).getWorldQuaternion(new Quaternion());
   S.updateMatrixWorld(true);
@@ -352,8 +358,8 @@ function bakeRigClips(S: Object3D, anims: AnimationClip[], M: RigMap): Animation
   for (const [, b] of M.body) rest[b] = wq(b).invert();
   const pel0 = pos('pelvis'), k = M.leg / (pos('thigh_l').distanceTo(pos('calf_l')) + pos('calf_l').distanceTo(pos('foot_l')));
   const down = new Vector3(0, -1, 0), fwdZ = new Vector3(0, 0, 1), d = new Vector3(), ax = new Vector3(), sw = new Quaternion(), I = new Quaternion();
-  for (const clip of anims) {
-    const act = mx.clipAction(clip);
+  for (const [clip, flip] of [...anims.map((c) => [c, false] as const), ...anims.filter((c) => lefty.includes(c.name)).map((c) => [c, true] as const)]) {
+    const act = mx.clipAction(clip), side = (b: string): string => (flip ? other(b) : b), sx = flip ? -1 : 1;
     act.play();
     const n = Math.max(2, Math.ceil(clip.duration * 30) + 1), times: number[] = [], Q: Record<string, number[]> = {}, hp: number[] = [];
     for (let f = 0; f < n; f++) {
@@ -363,16 +369,21 @@ function bakeRigClips(S: Object3D, anims: AnimationClip[], M: RigMap): Animation
       S.updateMatrixWorld(true);
       times.push(t);
       const W: Record<string, Quaternion> = {}, par = (nb: string): Quaternion => (M.parent[nb] ? W[M.parent[nb] as string] : I);
-      for (const [nb, b] of M.body) W[nb] = wq(b).multiply(rest[b]); // giro respecto al reposo
+      for (const [nb, b] of M.body) {
+        const q = (W[nb] = wq(b).multiply(rest[b])); // giro respecto al reposo
+        if (flip) q.set(q.x, -q.y, -q.z, q.w);
+      }
       for (const [nb, a, b] of M.limb) {
         const pw = par(nb);
-        d.subVectors(pos(b), pos(a)).normalize();
+        d.subVectors(pos(side(b)), pos(side(a))).normalize();
+        d.x *= sx;
         ax.copy(down).applyQuaternion(pw);
         W[nb] = sw.setFromUnitVectors(ax, d).clone().multiply(pw);
       }
       for (const [nb, a, b] of M.foot) {
         const pw = par(nb);
-        d.subVectors(pos(b), pos(a));
+        d.subVectors(pos(side(b)), pos(side(a)));
+        d.x *= sx;
         d.y = Math.min(d.y, 0.3 * d.length());
         d.normalize();
         ax.copy(fwdZ).applyQuaternion(pw);
@@ -384,12 +395,12 @@ function bakeRigClips(S: Object3D, anims: AnimationClip[], M: RigMap): Animation
         (Q[nb] ??= []).push(l.x, l.y, l.z, l.w);
       }
       const pv = pos('pelvis').sub(pel0);
-      hp.push(pv.x * k, M.hip0 + pv.y * k, pv.z * k);
+      hp.push(pv.x * k * sx, M.hip0 + pv.y * k, pv.z * k);
     }
     act.stop();
     const tracks = Object.keys(Q).map((nb) => new QuaternionKeyframeTrack(nb + '.quaternion', times, Q[nb]));
     tracks.push(new VectorKeyframeTrack('hips.position', times, hp));
-    out.push(new AnimationClip(clip.name, clip.duration, tracks));
+    out.push(new AnimationClip(clip.name + (flip ? LEFTY : ''), clip.duration, tracks));
   }
   mx.stopAllAction();
   return out;
@@ -415,7 +426,7 @@ export function robotGltf(kind: RobotKind, lib: { scene: Object3D; animations: A
   const mk = kind === 'ripper' ? 'ripper' : 'destroyer';
   let cl = clips.get(mk);
   if (!cl) {
-    cl = bakeRigClips(lib.scene, lib.animations, RIG_MAPS[mk]);
+    cl = bakeRigClips(lib.scene, lib.animations, RIG_MAPS[mk], mk === 'destroyer' ? LEFTY_CLIPS : []);
     clips.set(mk, cl);
   }
   return { scene: rig.instance(mats()), animations: cl };
