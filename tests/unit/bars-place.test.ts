@@ -71,3 +71,49 @@ describe('colocar el aparato al colgarte', () => {
     expect(gripOk('door', 1.7, new Vector3(-0.3, 2.2, 0), new Vector3(0.3, 2.45, 0))).toBe(false); // (a distinta altura)
   });
 });
+
+// Hacia dónde queda «delante» en cada aparato (src/modes/bars/equip.ts: frontTurn): el marcador y el bosque de noche van con ello. Antes el
+// marcador se ponía respecto a la arena y, según cómo estuviera la barra en la habitación, podía quedar a tu espalda.
+import { eqWorld, frontTurn, type EqPose } from '../../src/modes/bars/equip.js';
+
+describe('tu «delante» en el aparato', () => {
+  const YAWS = [0, 0.7, -2.1, 3.05];
+  const pose = (yaw: number): EqPose => ({ x: 0.4, z: -0.9, yaw }) as EqPose;
+  /** El rumbo (−Z girado `yaw`) y su producto con una dirección del aparato (en sus ejes). */
+  const facing = (e: EqPose, turn: number, lx: number, lz: number): number => {
+    const a = e.yaw + turn, d = eqWorld({ x: 0, z: 0, yaw: e.yaw }, lx, 0, lz, new Vector3());
+    return -Math.sin(a) * d.x - Math.cos(a) * d.z;
+  };
+  for (const yaw of YAWS) {
+    const e = pose(yaw), at = (lx: number, lz: number): Vector3 => eqWorld(e, lx, 1.8, lz, new Vector3());
+    const dir = (lx: number, lz: number): Vector3 => eqWorld({ x: 0, z: 0, yaw }, lx, 0, lz, new Vector3());
+    it(`colgado de la barra, hacia el lado al que miras (barra a ${yaw} rad)`, () => {
+      expect(facing(e, frontTurn(e, 'door', false, at(0.1, 0.15), dir(0, -1)), 0, -1)).toBeCloseTo(1, 6);
+      expect(facing(e, frontTurn(e, 'door', false, at(0.1, -0.15), dir(0, 1)), 0, 1)).toBeCloseTo(1, 6);
+      // (justo debajo de la barra, lo dice la mirada, aunque mires algo de lado)
+      expect(facing(e, frontTurn(e, 'door', false, at(0, 0.01), dir(0.7, 0.7)), 0, 1)).toBeCloseTo(1, 6);
+      expect(facing(e, frontTurn(e, 'door', false, at(0, 0.01), dir(0.7, -0.7)), 0, -1)).toBeCloseTo(1, 6);
+      // (con la cabeza a un lado de la barra, girarla para mirar no lo cambia)
+      expect(facing(e, frontTurn(e, 'door', false, at(0, 0.15), dir(0.2, 1)), 0, -1)).toBeCloseTo(1, 6);
+    });
+    it(`bajo las dos paralelas, hacia los pies (a ${yaw} rad)`, () => {
+      expect(facing(e, frontTurn(e, 'dip', false, at(0, 0.3), dir(0.1, 1)), 0, -1)).toBeCloseTo(1, 6);
+      expect(facing(e, frontTurn(e, 'dip', false, at(0, -0.3), dir(0.1, -1)), 0, 1)).toBeCloseTo(1, 6);
+    });
+    it(`bajo una sola, cruzado: también hacia los pies (a ${yaw} rad)`, () => {
+      expect(facing(e, frontTurn(e, 'dip', true, at(0.3, 0), dir(1, 0.1)), -1, 0)).toBeCloseTo(1, 6);
+      expect(facing(e, frontTurn(e, 'dip', true, at(-0.3, 0), dir(-1, 0.1)), 1, 0)).toBeCloseTo(1, 6);
+    });
+  }
+  it('aún sin colgarte, según quedan las manos: la derecha, a tu derecha', () => {
+    // (como lo coloca place.ts: con la barra o con dos paralelas, de mano a mano va su X; con una sola, su Z)
+    const L = new Vector3(-0.3, 1, 0), R = new Vector3(0.3, 1, 0), dx = R.x - L.x, dz = R.z - L.z;
+    const two = pose(Math.atan2(-dz, dx)), one = pose(Math.atan2(dx, dz));
+    for (const [e, cross] of [[two, false], [one, true]] as const) {
+      const a = e.yaw + frontTurn(e, 'dip', cross, null, null);
+      expect(-Math.sin(a)).toBeCloseTo(0, 6); // (los pies, hacia −Z: con la derecha en +X y boca arriba)
+      expect(-Math.cos(a)).toBeCloseTo(-1, 6);
+    }
+    expect(frontTurn(two, 'door', false, null, null)).toBe(0);
+  });
+});

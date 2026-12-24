@@ -21,7 +21,7 @@ import { BUBBLE_SPLASH, createBubble, createDipBars, createDoorBar, type BarRigP
 import { BarDetector, powRgb } from './detect.js';
 import { ANCHOR_MAKE_T, ANCHOR_SAFE_T } from './anchor-guard.js';
 import { askRoomAnchor, ROOM, roomRisk, roomSafe } from './room-anchor.js';
-import { dipOne, EQ_KINDS, eqName, eqPose, equipAnchorFrame, equipFrame, equipRefReset, equipSessionStart, loadEquip, type Equip, type FloorPose } from './equip.js';
+import { dipOne, EQ_KINDS, eqName, eqPose, equipAnchorFrame, equipFrame, equipRefReset, equipSessionStart, frontTurn, loadEquip, type Equip, type FloorPose } from './equip.js';
 import { yawOf } from './env.js';
 import { diagEvent } from '../../core/diag.js';
 import type { BarEvent, BarsEnv, PlaceEnv } from './env.js';
@@ -202,8 +202,9 @@ export class BarsSystem extends createSystem({}) {
     this.root.add(this.line);
     this.hang = new HangScene(this.root, this.world.scene);
     // la arena de siempre (compuertas, suelo, valle y nubes), que de noche se esconde en el bosque (y en el cañón de la cuerda)
-    const arena = ['arena-floor', 'gate-left', 'gate-center', 'gate-right', 'comic-valley', 'comic-clouds'];
+    const arena = ['arena-floor', 'gate-left', 'gate-center', 'gate-right', 'comic-valley', 'comic-clouds', 'player-pad'];
     this.hang.arenaOf = () => arena.map((id) => this.world.getSceneEntity(id)?.object3D).filter((o): o is NonNullable<typeof o> => !!o);
+    this.hang.padOf = () => this.world.getSceneEntity('player-pad')?.object3D ?? null;
     this.ropeScene = new RopeScene(this.root, this.hang.arenaOf, () => (this.world.scene as unknown as { fog: { color: { getHex(): number } } | null }).fog?.color.getHex() ?? 0xc8d6e4);
     this.para = new ParaFlight(this.hang.arenaOf, this.root, () => this.world.scene as unknown as Scene, () => this.world.camera as PerspectiveCamera);
     this.trialsLook = new RopeTrialsLook(this.root, this.ropeScene.trackGroup);
@@ -225,6 +226,28 @@ export class BarsSystem extends createSystem({}) {
   /** ¿Es de noche en el bosque (colgado de la barra)? Entonces los entornos de día se apartan. */
   get nightForest(): boolean {
     return !!this.hang?.forestOn;
+  }
+  /** El aparato de este ejercicio, en el suelo: dónde está y hacia dónde miras en él (−Z: delante, colgado; los pies, tumbado). Devuelve
+   * null si no es Barras o aún no está colocado. */
+  front(out: FloorPose): FloorPose | null {
+    if (!this.on) return null;
+    const e = eqPose(this.eq, false, str('exercise') === 'row' ? 'dip' : 'door');
+    if (!e.set) return null;
+    out.x = e.x;
+    out.z = e.z;
+    out.yaw = e.yaw + this.turn;
+    return out;
+  }
+  /** Lo que gira tu «delante» respecto al aparato: al empezar, el de tus manos; colgado, cómo has quedado (se mira cada vez que te
+   * cuelgas y luego no cambia: girar la cabeza no mueve nada). */
+  private turn = 0;
+  private seeFront(hung: boolean): void {
+    const row = str('exercise') === 'row', e = eqPose(this.eq, false, row ? 'dip' : 'door'), h = this.tmp.set(0, row ? 1 : 0, row ? 0 : -1).applyQuaternion(head.q);
+    this.turn = frontTurn(e, row ? 'dip' : 'door', dipOne(str('dipBars')), hung ? head.p : null, hung ? h : null);
+  }
+  /** De dónde viene la luz de su luna (para EnvSystem). */
+  moonDir(out: Vector3): void {
+    this.hang.moonDir(out);
   }
 
   private get on(): boolean {
@@ -321,6 +344,7 @@ export class BarsSystem extends createSystem({}) {
     this.bar.toMount(0, false);
     this.mstate = 'mount';
     this.mountAgain();
+    this.seeFront(false);
     this.para.begin(paraWanted(), paraSky());
     this.env.lenient = this.para.on;
     this.env.noPower = this.para.on && !this.para.sky;
@@ -883,6 +907,7 @@ export class BarsSystem extends createSystem({}) {
       x: e.x,
       z: e.z,
       yaw: e.yaw,
+      face: e.yaw + this.turn,
       px: head.p.x,
       pz: head.p.z,
       paused: GAME.paused,
@@ -960,6 +985,7 @@ export class BarsSystem extends createSystem({}) {
         break;
       }
       case 'mounted':
+        this.seeFront(true);
         this.placeRope();
         this.para.mount(eqPose(this.eq, false, 'dip'), dipOne(str('dipBars')));
         if (ev.resume) {

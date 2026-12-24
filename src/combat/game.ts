@@ -31,6 +31,7 @@ import {
   Quaternion,
   Vector3,
   VisibilityState,
+  type Object3D,
 } from '@iwsdk/core';
 import { EnemySystem, type FoeTarget } from './enemies.js';
 import { GateSystem } from './gates.js';
@@ -923,6 +924,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       o.position.set(0, yc, -D - 0.35);
       o.rotation.set(Math.atan((yc - 1.6) / D) * 0.8, 0, 0, 'YXZ');
       o.scale.setScalar(W / PW);
+      if (playing && ex === 'hang') this.boardToBar(o); // (en el bosque de noche no hay compuertas)
       this.boardSpot(o.position, W / 2);
       return;
     }
@@ -933,7 +935,28 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     o.position.set(cx, yc, cz);
     o.rotation.set(Math.atan((yc - 1.6) / R) * 0.8, Math.atan2(-cx, -cz), 0, 'YXZ');
     o.scale.setScalar(W / PW);
+    if (playing) this.boardToBar(o);
     this.boardSpot(o.position, W / 2);
+  }
+
+  // En Barras, «delante» es hacia donde miras colgado: el mundo no se recoloca (el aparato está en tu habitación) y, según cómo esté
+  // puesto, el marcador podía quedarte a la espalda. Va con el aparato (y lo sigue si se mueve: `followBar`)
+  private boardToBar(o: Object3D): void {
+    const F = this.bars()?.front(this.barNow);
+    if (!F) return;
+    const c = Math.cos(F.yaw), s = Math.sin(F.yaw), { x, z } = o.position;
+    o.position.x = F.x + x * c + z * s;
+    o.position.z = F.z - x * s + z * c;
+    o.rotation.y += F.yaw;
+  }
+  private readonly barNow = { x: 0, z: 0, yaw: 0 };
+  private readonly barWas = { x: 0, z: 0, yaw: 0, on: false };
+  private followBar(): void {
+    const F = GAME.phase === 'playing' ? this.bars()?.front(this.barNow) : null, W = this.barWas;
+    if (!F ? !W.on : W.on && Math.hypot(F.x - W.x, F.z - W.z) < 0.25 && Math.abs(Math.atan2(Math.sin(F.yaw - W.yaw), Math.cos(F.yaw - W.yaw))) < 0.12) return;
+    W.on = !!F;
+    if (F) Object.assign(W, F);
+    this.placeBoard();
   }
 
   /** Dónde queda el marcador, para que los avisos de la vista no lo tapen. */
@@ -2203,6 +2226,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       return;
     }
     this.clock = time;
+    if (settings.mode === 'bars' || this.barWas.on) this.followBar();
     if (settings.mode === 'trek' || this.boardWorld !== 'forest') {
       // (en la Travesía, el marcador cambia de sitio al pasar al risco y al salir de él)
       const T = this.trek(), wk: WorldKey = T && settings.mode === 'trek' && GAME.phase === 'playing' ? WORLDS[T.runner.worldAt(T.runner.dist) % WORLDS.length].key : 'forest';

@@ -18,7 +18,7 @@ import { eventLook, lerpLook, skyLook, wavePlan, type Phase, type SkyLook, type 
 import { ARENA_DAY, arenaSky, lerpArena, newArenaSky } from './arena-sky.js';
 import { LAMP, lampFor, lampLight } from './lamps.js';
 import { RIVER_DAY, RIVER_SKY } from '../modes/arcs/river-water.js';
-import { finalLight, landDir, lerpLight, lightFor, newLight, NOON, photoLen, photoLight, setLight, shadeLen } from '../style/daylight.js';
+import { GROVE_LIGHT, finalLight, landDir, lerpLight, lightFor, newLight, NOON, photoLen, photoLight, setLight, shadeLen } from '../style/daylight.js';
 import { SHADE } from '../style/foot-shadow.js';
 import { GUST, stepGust, windFor } from '../style/wind.js';
 import { AROUND } from '../audio/ambience.js';
@@ -400,15 +400,15 @@ export class EnvSystem extends createSystem({}) {
   }
 
   /** La luz de la hora en todo lo dibujado (src/style/daylight.ts): el paisaje cambia del todo y las figuras se leen siempre bien.
-   * Con foto de fondo —también en la Travesía y en la cuerda—, la de la foto; sobre el mapa y en el bosque de noche de Barras (que
-   * trae la suya), la de siempre. Solo cambia uniformes (`COMIC.land`, `COMIC.fig`). */
+   * Con foto de fondo —también en la Travesía y en la cuerda—, la de la foto; sobre el mapa, la de siempre, y en el bosque de noche de
+   * Barras y del taichí, la de su luna. Solo cambia uniformes (`COMIC.land`, `COMIC.fig`). */
   private readonly light = newLight();
   private readonly lightTo = newLight();
   private readonly lightNow = newLight();
   private lightBy = '';
   private stepLight(k: number): void {
-    const own = MAPVIEW.on || !!this.world.getSystem(BarsSystem)?.nightForest, pano = own ? '' : this.panoWanted(), by = own ? 'own' : pano || 'hour';
-    if (own) setLight(this.lightTo, NOON);
+    const bars = this.world.getSystem(BarsSystem), grove = !!bars?.nightForest, own = MAPVIEW.on || grove, pano = own ? '' : this.panoWanted(), by = grove ? 'grove' : own ? 'own' : pano || 'hour';
+    if (own) setLight(this.lightTo, grove ? GROVE_LIGHT : NOON);
     else if (pano) photoLight(pano, this.wx, this.lightTo);
     else lightFor(this.phase, this.wx, this.lightTo);
     const f = by === this.lightBy ? k : 1; // (otra foto: su luz, con ella)
@@ -421,7 +421,8 @@ export class EnvSystem extends createSystem({}) {
     F.sun.value.setRGB(N.fig[0], N.fig[1], N.fig[2]);
     F.shadow.value.setRGB(N.figDark[0], N.figDark[1], N.figDark[2]);
     F.rim.value.setRGB(N.rim[0], N.rim[1], N.rim[2]);
-    landDir(own || pano ? 0 : this.sunYaw, A.dir.value);
+    if (grove) bars!.moonDir(A.dir.value);
+    else landDir(own || pano ? 0 : this.sunYaw, A.dir.value);
     // las sombras de contacto, hacia el otro lado del sol: al ocaso, largas; nublado, redondas
     SHADE.yaw = Math.atan2(-A.dir.value.x, -A.dir.value.z);
     const len = own ? 1 : pano ? photoLen(pano) : shadeLen(this.phase, this.wx);
@@ -603,9 +604,9 @@ export class EnvSystem extends createSystem({}) {
     if (!this.fog0) this.fog0 = { color: fog.color.clone(), density: fog.density };
     // (sobre el mapa, la niebla es su calima —la pone MapSystem— y en la Travesía, la de cada tramo —TrekSystem—: antes se pisaba aquí en
     // cada fotograma y las peñas y los árboles lejanos salían del rosa de la arena)
-    if (MAPVIEW.on || settings.mode === 'trek') return;
-    // (en la cuerda del remo invertido, la bruma de su foto: lo lejano se funde con ella)
     const bs = this.world.getSystem(BarsSystem);
+    if (MAPVIEW.on || settings.mode === 'trek' || bs?.nightForest) return; // (el bosque de noche, igual: su bruma es suya)
+    // (en la cuerda del remo invertido, la bruma de su foto: lo lejano se funde con ella)
     if (bs?.ropeShown) {
       fog.color.setHex(ROPE_HAZE[bs.ropePano] ?? ROPE_HAZE.aldea);
       fog.density = ROPE_FOG;

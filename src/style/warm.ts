@@ -18,11 +18,15 @@ import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from '@iwsdk/cor
 
 const W = { want: false, wait: 0, hooked: false, keep: null as Group | null, queue: [] as Object3D[], tex: [] as Texture[] };
 
-/** Las texturas de o, para subirlas al compilarlo. */
+/** Las texturas de o, para subirlas al compilarlo (también las que un sombreador propio lleva en sus uniformes). */
 function texOf(o: Object3D, out: Texture[]): void {
   o.traverse((c) => {
     const ms = (c as { material?: unknown }).material;
-    for (const m of (Array.isArray(ms) ? ms : ms ? [ms] : []) as Record<string, unknown>[]) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) out.push(m[k] as Texture);
+    for (const m of (Array.isArray(ms) ? ms : ms ? [ms] : []) as Record<string, unknown>[]) {
+      for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) out.push(m[k] as Texture);
+      const U = m.isShaderMaterial ? (m.uniforms as Record<string, { value: unknown }>) : null;
+      for (const k in U) if ((U[k]?.value as Texture | null)?.isTexture && !(U[k].value as { isRenderTargetTexture?: boolean }).isRenderTargetTexture) out.push(U[k].value as Texture);
+    }
   });
 }
 

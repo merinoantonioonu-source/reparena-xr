@@ -182,7 +182,7 @@ npm run build          # la versión publicable, en dist/
   - [x] **Los robots de Arcos y los voladores del río** (pedido del usuario a mitad del encargo) · Los robots caen del cielo,
     lanzan y se van de un salto; los voladores de los abdominales miran a tus ojos
   - [x] **PR D** · La hora, las sombras, el viento y el sonido, en todos los modos
-  - [ ] **PR E** · El bosque de noche de Barras (colgarse) y de Flow (taichí)
+  - [x] **PR E** · El bosque de noche de Barras (colgarse) y de Flow (taichí)
   - [ ] **PR F** · Toques, Flow y los ejercicios de suelo
   - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
 
@@ -429,14 +429,30 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
 
+- **El bosque de noche de Barras (colgarse) y del taichí, de nuevo** (PR E del encargo del 23/12/2026; `src/modes/bars/grove.ts`, puro,
+  `grove-look.ts` y `pit-look.ts`; lo une `hang-scene.ts`). Eran más de 500 cilindros y bolas sueltos sobre un suelo de un color.
+  - **El reparto** (`groveLayout(semilla, wide)`): el claro mira a −Z, con una abertura delante por la que se ve la luna y por la que
+    llegan las cintas del taichí. Lo alto, a 7 m o más (5,2 a tu espalda) y nunca delante del marcador; `wide`, con el marcador en
+    «Compuertas». La semilla 0, siempre el mismo; con «Entorno distinto», otra en cada ronda.
+  - **El suelo** (`groveGround`, `GroveMap`): una malla polar con dos corros en el centro que mueve el sombreador (la boca del remolino)
+    y un mapa de 192 × 192 con la luz de la luna ya calculada (no hay sombras de verdad). Se hace a trozos (`step`): de una vez, son 50 ms.
+  - **Sin tirones**: en el menú, un paso por fotograma; al empezar, el cambio con todo en negro; si no dio tiempo, se acaba mientras no se
+    ve; y, como al colgarse aparece en plena ronda, antes se pinta un par de fotogramas encogido en un punto (sube mallas y dibujos).
+    `warm.ts` sube ya también las texturas de los sombreadores propios (`texOf`).
+  - **La luz**: `GROVE_LIGHT` y `GROVE_DIR` (`daylight.ts`); la niebla, `GROVE_FOG` (con el bosque, `EnvSystem.arenaFog` no la toca).
+  - **El marcador de Barras va con el aparato** (`BarsSystem.front()`, `frontTurn` en `equip.ts`): antes se ponía respecto a la arena y,
+    según cómo estuviera la barra en la habitación, quedaba a la espalda. El aro turquesa de tu sitio se esconde colgado (flotaba sobre el
+    remolino), y también en la cuerda y en el parapente.
+  - Medido con el Chromium sin gafas, dibujos y triángulos por imagen, antes → ahora: colgado, 145-160 y 28 000 → 56-67 y 250 000-272 000;
+    taichí con sus cintas, 156-171 y 10 000 → 73 y 251 000 (el tope, el bosque de Combate de antes: 217 y 401 000). *Falta verlo en las gafas.*
+
 - **La hora, las sombras, el viento y el sonido, en todos los modos** (PR D del encargo del 23/12/2026). Lo que hay que saber para lo
   que venga después:
   - **La luz** (`src/style/daylight.ts`, puro): el cómic no hacía caso de las luces de la escena, así que de noche solo cambiaba el
     cielo. Ahora hay dos juegos de uniformes con el mismo sombreador: `COMIC.land` (los materiales con `asLand`, puesto **antes** de
     que el cómic los prepare) y `COMIC.fig` (todo lo demás). `EnvSystem.stepLight` los llena en cada fotograma: nada recompila.
     `finalLight` junta la hora con la tormenta roja (`COMIC.uTint`), el eclipse (`COMIC.uK`) y el relámpago. Con foto de fondo, la luz
-    de la foto (`photoLight`). El bosque de noche de Barras y el mapa llevan la de mediodía (`own`): **el PR E tiene que darle la suya
-    al bosque**. El cielo de la fortaleza, `arenaSky`.
+    de la foto (`photoLight`). El mapa lleva la de mediodía (`own`) y el bosque de noche de Barras, la suya (`GROVE_LIGHT`). El cielo de la fortaleza, `arenaSky`.
   - **Las sombras** (`src/style/foot-shadow.ts`): `foeShadow` y `bodyShadow`; no son sombras de verdad (la escena las tiene apagadas),
     son manchas que se piden en cada fotograma y se pintan de una vez. `SHADE.on` es el ajuste «Sombras».
   - **El viento** (`src/style/wind.ts`): `sway(material, cómo)`; el contorno de tinta se dobla con ello. Un material copiado pierde su

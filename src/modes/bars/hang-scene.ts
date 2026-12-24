@@ -1,17 +1,22 @@
 /**
- * Lo que hay debajo (y alrededor) de quien cuelga de la barra de puerta (RepArena: src/35_equip.js «charco con monstruos»,
- * src/36_vortex.js y src/32_forest.js): el charco oscuro con cinco tentáculos que se mecen y se lanzan a tus pies (y te agarran
- * si caes), el remolino que se abre al colgarte y se cierra según aguantas (si te sueltas, te engulle) y, colgado, el bosque de
- * noche (cielo con luna, árboles, niebla y luz de luna) que tapa la arena. Es solo lo que se ve y se oye: cuándo cuelga, cuánto
- * ha aguantado y si te soltaste lo dicen el detector y el sistema de Barras, que llaman aquí.
+ * Lo que hay debajo (y alrededor) de quien cuelga de la barra de puerta: el charco oscuro con cinco tentáculos que se mecen y se
+ * lanzan a tus pies (y te agarran si caes; el agua, src/modes/bars/pit-look.ts), el remolino que se abre al colgarte y se cierra
+ * según aguantas (si te sueltas, te engulle) y, colgado, el bosque de noche que tapa la arena (src/modes/bars/grove-look.ts; también
+ * es el sitio del taichí de Flow). Es solo lo que se ve y se oye: cuándo cuelga, cuánto ha aguantado y si te soltaste lo dicen el
+ * detector y el sistema de Barras, que llaman aquí.
  */
 import {
-  AdditiveBlending, AnimationMixer, AssetManager, BackSide, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, FogExp2, Float32BufferAttribute, Group, LinearFilter, LoopOnce,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RGBAFormat, RingGeometry, ShaderMaterial, SphereGeometry, UnsignedByteType, Vector3,
+  AdditiveBlending, AnimationMixer, AssetManager, BufferGeometry, CircleGeometry, Color, DoubleSide, FogExp2, Float32BufferAttribute, Group, LoopOnce, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3,
 } from '@iwsdk/core';
-import type { AnimationAction, AnimationClip, Material, Object3D, SkinnedMesh } from '@iwsdk/core';
+import type { AnimationAction, AnimationClip, Object3D, SkinnedMesh } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
+import { GAME, LITE, VIEW } from '../../core/state.js';
+import { on as setOn, str } from '../../core/values.js';
 import { haptic } from '../../input/hand-system.js';
+import { GROVE_DIR } from '../../style/daylight.js';
+import { FUNNEL, funnelY } from './grove.js';
+import { Grove, GROVE_FOG } from './grove-look.js';
+import { PIT, PitLook, tentAt } from './pit-look.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -24,29 +29,8 @@ const noInk = <T extends Object3D>(o: T): T => {
   return o;
 };
 
-/** Un círculo oscuro con el borde verdoso (el charco). */
-function poolTexture(): DataTexture {
-  const n = 128, d = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const r = Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2;
-    let c: [number, number, number, number];
-    if (r < 0.62) c = [0, 4, 3, 255];
-    else if (r < 0.88) c = [4, 20, 14, 250];
-    else if (r < 0.96) c = [30, 110, 70, 140];
-    else if (r < 1) c = [30, 110, 70, Math.round(140 * (1 - (r - 0.96) / 0.04))];
-    else c = [0, 0, 0, 0];
-    d.set(c, (y * n + x) * 4);
-  }
-  const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType);
-  t.magFilter = t.minFilter = LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
-
 // ---------------------------------------------------------------------------------------------- el remolino
-const VX_RMIN = 0.07, VX_D = 1.3, VX_R0 = 1.15;
-// el perfil del embudo (radio 1 en la boca): baja como un cono y se precipita en la garganta
-const funY = (r: number): number => -VX_D * ((1 - r) * 0.35 + (0.65 * (1 / Math.max(r, VX_RMIN) - 1)) / (1 / VX_RMIN - 1));
+const VX_RMIN = FUNNEL.rmin, VX_R0 = FUNNEL.r0, funY = funnelY;
 function funnelGeo(seg = 56, rings = 24): BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let j = 0; j <= rings; j++) {
@@ -67,7 +51,8 @@ function funnelGeo(seg = 56, rings = 24): BufferGeometry {
   g.setIndex(idx);
   return g;
 }
-// estrías magenta en espiral que giran y fluyen hacia dentro, más claras cuanto más hondo, hasta un núcleo blanco
+// estrías magenta en espiral que giran y fluyen hacia dentro, más claras cuanto más hondo, hasta un núcleo blanco; en la boca, la tierra
+// del borde, que se deshace hacia dentro
 const SWIRL = `
 float vxHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vxNoise(vec2 p, float P) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float i1 = mod(i.x + 1.0, P); i.x = mod(i.x, P);
@@ -91,62 +76,11 @@ void main() {
   c *= 0.75 + 0.55 * smoothstep(0.0, 0.9, d);
   c += vec3(0.95, 0.35, 0.65) * pow(d, 3.0) * 0.4;
   c = mix(c, vec3(1.0, 0.9, 0.96), smoothstep(0.72, 1.0, d) * 0.95);
-  c *= mix(0.35, 1.0, smoothstep(0.0, 0.1, d));
+  float bite = vxNoise(vec2(vUv.x * 40.0, vR * 9.0 - uTime * 0.25), 40.0);
+  c = mix(vec3(0.075, 0.056, 0.042) * (0.55 + 0.9 * bite), c, smoothstep(0.015, 0.16, d + 0.07 * (bite - 0.5)));
   gl_FragColor = vec4(c, 1.0);
 }`,
   });
-}
-
-// ---------------------------------------------------------------------------------------------- el bosque
-/** El cielo de la noche: verde oscuro abajo, azul casi negro arriba, una luna con halo entre jirones de nubes y estrellas. */
-function skyMaterial(): ShaderMaterial {
-  return new ShaderMaterial({
-    side: BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: { time: { value: 0 } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float time; varying vec3 vP;
-float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x), f.y); }
-void main(){
-  vec3 d = normalize(vP); float h = d.y;
-  vec3 c = mix(vec3(0.03,0.06,0.045), vec3(0.012,0.02,0.04), smoothstep(-0.05, 0.6, h));
-  vec3 m = normalize(vec3(-0.45, 0.42, -0.79)); float md = dot(d, m);
-  c += vec3(0.5,0.6,0.7) * pow(max(md, 0.0), 220.0) * 0.6 + vec3(0.12,0.17,0.22) * pow(max(md, 0.0), 14.0);
-  c = mix(c, vec3(0.9,0.95,1.0), smoothstep(0.9991, 0.9994, md));
-  vec2 uv = d.xz / (max(h, 0.0) + 0.3) * 2.0 + vec2(time * 0.006, 0.0);
-  float cl = smoothstep(0.45, 0.85, vnoise(uv) * 0.6 + vnoise(uv * 2.3) * 0.4);
-  c = mix(c, vec3(0.05,0.07,0.08) + vec3(0.15,0.18,0.2) * pow(max(md, 0.0), 6.0), cl * 0.75 * smoothstep(0.0, 0.2, h));
-  float st = step(0.9975, hash(floor(d.xz / (h + 0.4) * 160.0))) * smoothstep(0.15, 0.5, h) * (1.0 - cl);
-  c += vec3(0.6,0.65,0.8) * st * (0.5 + 0.5 * sin(time * 2.0 + hash(floor(d.zx * 90.0)) * 20.0));
-  gl_FragColor = vec4(c, 1.0);
-}`,
-  });
-}
-/** Un árbol: tronco que se estrecha, algo retorcido, y tres copas de hojas oscuras (o seco y desnudo). */
-function forestTree(grp: Group, mats: { bark: Material; leaf: Material[] }, x: number, z: number, h: number, r: number, dead: boolean): void {
-  const segs = 5;
-  let px = x, pz = z, py = 0;
-  const lean = [rand(-0.15, 0.15), rand(-0.15, 0.15)];
-  for (let i = 0; i < segs; i++) {
-    const nx = px + rand(-0.2, 0.2) + lean[0], nz = pz + rand(-0.2, 0.2) + lean[1], ny = py + h / segs;
-    const r0 = r * (1 - (i / segs) * 0.7), r1 = r * (1 - ((i + 1) / segs) * 0.7), len = Math.hypot(nx - px, ny - py, nz - pz);
-    const seg = noInk(new Mesh(new CylinderGeometry(r1, r0, len, 7), mats.bark));
-    seg.position.set((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2);
-    seg.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(nx - px, ny - py, nz - pz).normalize());
-    grp.add(seg);
-    px = nx;
-    py = ny;
-    pz = nz;
-  }
-  if (!dead) {
-    for (let j = 0; j < 3; j++) {
-      const s = noInk(new Mesh(new SphereGeometry(h * (0.16 + rnd() * 0.1), 9, 6), mats.leaf[Math.floor(rnd() * mats.leaf.length)]));
-      s.position.set(px + rand(-0.15, 0.15) * h, py + rand(-0.2, 0.05) * h, pz + rand(-0.15, 0.15) * h);
-      grp.add(s);
-    }
-  }
 }
 
 interface Tent {
@@ -168,20 +102,15 @@ const TENT_K = 0.062;
 /** Lo que se ve alrededor del que cuelga de la barra de puerta. */
 export class HangScene {
   private readonly pool = new Group();
-  private readonly forest = new Group();
+  private readonly pit = new PitLook();
+  private readonly grove = new Grove();
   private readonly vortex = new Group();
   private readonly vxBody = new Group();
   private readonly tents: Tent[] = [];
   private tentBuilt = false;
-  private poolRim!: MeshBasicMaterial;
-  private poolDisc!: Mesh;
   private readonly vxMat = vortexMaterial();
   private vxHalo!: MeshBasicMaterial;
   private vxCore!: Mesh;
-  private sky!: ShaderMaterial;
-  private forestBuilt = false;
-  private ground!: Mesh;
-  private groundR = 1.15;
   private R = 0;
   private engulfT = 0;
   private lungeT = 5;
@@ -194,25 +123,14 @@ export class HangScene {
   private readonly feet = new Vector3();
   /** Lo que se esconde mientras es de noche en el bosque (la arena de siempre). */
   private hidden: Object3D[] = [];
-  /** Cómo encontrar esos objetos (la escena los carga después de arrancar los sistemas). */
+  /** Cómo encontrar esos objetos (la escena los carga después de arrancar los sistemas) y, de ellos, el aro de tu sitio. */
   arenaOf: () => Object3D[] = () => [];
+  padOf: () => Object3D | null = () => null;
 
   constructor(private readonly root: Group, private readonly scene: { fog: unknown }) {
-    root.add(this.pool, this.forest, this.vortex);
-    this.pool.visible = this.forest.visible = this.vortex.visible = false;
-    // el charco
-    const tex = poolTexture();
-    this.poolDisc = noInk(new Mesh(new CircleGeometry(1, 48), new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })));
-    this.poolDisc.rotation.x = -Math.PI / 2;
-    this.poolDisc.position.y = 0.004;
-    this.poolDisc.renderOrder = 1;
-    this.pool.add(this.poolDisc);
-    this.poolRim = new MeshBasicMaterial({ color: 0x2cff9a, transparent: true, opacity: 0.5, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
-    const rim = noInk(new Mesh(new RingGeometry(0.96, 1.0, 64), this.poolRim));
-    rim.rotation.x = -Math.PI / 2;
-    rim.position.y = 0.006;
-    rim.userData.rim = true;
-    this.pool.add(rim);
+    root.add(this.pool, this.grove.root, this.vortex);
+    this.pool.visible = this.vortex.visible = false;
+    this.pool.add(this.pit.mesh);
     // el remolino
     this.vxBody.add(noInk(new Mesh(funnelGeo(), this.vxMat)));
     this.vxCore = noInk(new Mesh(new CircleGeometry(VX_RMIN, 24), new MeshBasicMaterial({ color: 0xfff0f8, toneMapped: false })));
@@ -229,51 +147,72 @@ export class HangScene {
 
   // ---------------------------------------------------------------- el bosque
 
-  private buildForest(): void {
-    if (this.forestBuilt) return;
-    this.forestBuilt = true;
-    const bark = new MeshStandardMaterial({ color: 0x3a2e26, roughness: 1, metalness: 0 });
-    const leaf = [0x0a1a0e, 0x07120c, 0x0d1c0e, 0x12180a].map((c) => new MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0 }));
-    this.sky = skyMaterial();
-    const sky = noInk(new Mesh(new SphereGeometry(85, 32, 16), this.sky));
-    sky.renderOrder = -10;
-    this.forest.add(sky);
-    // el suelo de musgo, con el hueco del remolino (el embudo se hunde bajo el suelo)
-    this.ground = new Mesh(new RingGeometry(1.15, 60, 64, 1), new MeshStandardMaterial({ color: 0x1b2614, roughness: 1, metalness: 0 }));
-    this.ground.rotation.x = -Math.PI / 2;
-    this.ground.position.y = -0.005;
-    this.ground.receiveShadow = true;
-    this.forest.add(this.ground);
-    // los árboles, en un anillo alrededor (sin ninguno en el hueco de delante)
-    const mats = { bark, leaf };
-    for (let i = 0; i < 70; i++) {
-      const a = rnd() * TAU, d = 3.4 + Math.pow(rnd(), 0.8) * 30;
-      if (Math.abs(Math.sin(a)) * d < 2.2 && Math.cos(a) * d < 0 && d < 5) continue;
-      forestTree(this.forest, mats, Math.cos(a) * d, Math.sin(a) * d, 6 + rnd() * 10, 0.18 + rnd() * 0.3, rnd() < 0.18);
-    }
-    // matorrales
-    for (let i = 0; i < 30; i++) {
-      const a = rnd() * TAU, d = 2.6 + rnd() * 14, b = noInk(new Mesh(new SphereGeometry(0.25 + rnd() * 0.4, 9, 6), leaf[Math.floor(rnd() * 4)]));
-      b.position.set(Math.cos(a) * d, 0.1, Math.sin(a) * d);
-      this.forest.add(b);
-    }
-  }
+  /** El bosque de la próxima ronda (su semilla: 0, siempre el mismo) y si el de ahora ya se ha jugado. */
+  private seed = 0;
+  private used = false;
+  /** ¿Está ya puesto en su sitio? (colgado, con la barra; no la sigue si apenas se mueve) */
+  private placed = false;
 
-  /** Entra o sale de la noche: esconde la arena, la niebla oscura y las luces de luna (RepArena: applyForest). */
-  private setForest(on: boolean): void {
+  /** Cada fotograma con el bosque a la vista o por venir (colgado o en el taichí): en el menú se hace, a trozos, el de la ronda siguiente
+   * —con «Entorno distinto en cada partida», otro cada vez— y se cambia al empezarla, con todo en negro. Si en el menú no dio tiempo,
+   * se acaba mientras no se ve (con la carátula del duelo o, para colgarse, hasta que te cuelgas). */
+  private stage(): void {
+    const playing = GAME.phase === 'playing';
+    if (!playing) {
+      if (!setOn('envVary')) this.seed = 0;
+      else if (!this.seed || this.used) this.seed = 1 + Math.floor(rnd() * 999983);
+      this.used = false;
+      this.late = true;
+    } else this.used = true;
+    const unseen = VIEW.duel || !this.forestOn;
+    if ((!playing || (this.late && unseen)) && this.grove.prepare(this.seed, str('board') === 'gate') && playing) {
+      this.grove.take();
+      this.late = false;
+      this.dip = 3;
+    }
+    // (colgado, aparece en plena ronda: antes se pinta un par de fotogramas encogido en un punto, y sus mallas y sus dibujos quedan
+    // ya subidos)
+    const early = this.dip > 0 && !this.forestOn;
+    if (this.dip > 0) this.dip--;
+    this.grove.root.scale.setScalar(early ? 1e-4 : 1);
+    this.grove.root.visible = early || this.forestOn;
+  }
+  /** ¿Falta poner el bosque de esta ronda? Y los fotogramas que quedan de pintarlo encogido. */
+  private late = false;
+  private dip = 0;
+
+  /** Entra o sale de la noche: esconde la arena (`pad`: también el aro de tu sitio) y pone la bruma del bosque; al salir, como estaba. */
+  private setForest(on: boolean, pad = false): void {
+    if (on && !this.forestOn && !this.grove.ready && !(GAME.phase === 'playing' && this.grove.ensure(this.seed, str('board') === 'gate'))) on = false; // (en el menú, cuando esté hecho)
     if (on === this.forestOn) return;
     this.forestOn = on;
+    this.placed = false;
     const sc = this.scene as unknown as { fog: FogExp2 | null; background: unknown };
     if (on) {
-      this.buildForest();
       if (sc.fog) this.savedFog = { color: sc.fog.color.clone(), density: sc.fog.density };
-      this.hidden = this.arenaOf();
+      this.hidden = this.arenaOf().filter((o) => pad || o !== this.padOf());
     } else if (sc.fog && this.savedFog) {
       sc.fog.color.copy(this.savedFog.color);
       sc.fog.density = this.savedFog.density;
     }
-    this.forest.visible = on;
+    this.grove.root.visible = on;
+    this.grove.root.scale.setScalar(1);
     for (const o of this.hidden) o.visible = !on;
+  }
+  /** La bruma del bosque y su paso: `dt`, lo que ha pasado (s); la boca del remolino (en la sala, m; `R` 0, cerrada). */
+  private stepForest(dt: number, how: keyof typeof GROVE_FOG, x = 0, z = 0, R = 0): void {
+    const fog = (this.scene as unknown as { fog: FogExp2 | null }).fog;
+    if (fog) {
+      fog.color.setHex(GROVE_FOG[how].c);
+      fog.density = GROVE_FOG[how].d;
+    }
+    this.grove.lite(LITE.on);
+    this.grove.step(dt, fog?.color ?? null, x, z, R);
+  }
+  /** De dónde viene la luz de la luna en la sala (el claro gira con la barra). */
+  moonDir(out: Vector3): void {
+    const y = this.grove.root.rotation.y, c = Math.cos(y), s = Math.sin(y);
+    out.set(GROVE_DIR[0] * c + GROVE_DIR[2] * s, GROVE_DIR[1], -GROVE_DIR[0] * s + GROVE_DIR[2] * c).normalize();
   }
   /**
    * El bosque de noche sin la barra (el taichí de Flow; pedido del usuario: «el bosque de barra colgado, algo nemoroso que
@@ -281,30 +220,16 @@ export class HangScene {
    * `z`). Lo llama el sistema de Barras por FlowSystem (fuera de Barras, su `update` no corre y no lo apaga).
    */
   calm(on: boolean, t: number, x: number, z: number): void {
+    if (on) this.stage();
     this.setForest(on);
     this.pool.visible = this.vortex.visible = false;
-    if (!on) return;
-    this.forest.position.set(x, 0, z);
-    this.sky.uniforms.time.value = t % 600;
-    if (this.groundR > 0.03) {
-      this.groundR = 0;
-      this.ground.geometry.dispose();
-      this.ground.geometry = new RingGeometry(0.001, 60, 64, 1);
-      this.ground.position.x = this.ground.position.z = 0;
-    }
-    const sc = this.scene as unknown as { fog: FogExp2 | null };
-    if (sc.fog) {
-      // (algo menos cerrada que colgado: se ven más árboles, más hondo)
-      sc.fog.color.setHex(0x0a1411);
-      sc.fog.density = 0.045;
-    }
+    const dt = t - this.calmT;
+    this.calmT = t;
+    if (!this.forestOn) return;
+    this.grove.place(x, z, 0);
+    this.stepForest(dt > 0 && dt < 0.25 ? dt : 0, 'calm');
   }
-
-  /** Los objetos de la arena que se esconden de noche (los pone el sistema de Barras: compuertas, valle, nubes). */
-  setArena(list: Object3D[]): void {
-    this.hidden = list;
-    for (const o of list) o.visible = !this.forestOn;
-  }
+  private calmT = 0;
 
   // ---------------------------------------------------------------- el charco y los tentáculos
 
@@ -313,7 +238,7 @@ export class HangScene {
     const probe = AssetManager.getGLTF('tentacle');
     if (!probe) return;
     this.tentBuilt = true;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < PIT.n; i++) {
       const g = AssetManager.getGLTF('tentacle');
       if (!g) continue;
       const root = new Group(), model = g.scene, mixer = new AnimationMixer(model), clips: Record<string, AnimationClip> = {};
@@ -328,7 +253,7 @@ export class HangScene {
       });
       root.add(model);
       const idle = clips.Idle ? mixer.clipAction(clips.Idle) : null;
-      const T: Tent = { root, mixer, idle, hit: null, hitT: 0, hitDur: 0, k: 0, ts: rand(0.8, 1.2), a: ((i + 0.3) / 5) * TAU, s: rand(0.8, 1.15), clips };
+      const T: Tent = { root, mixer, idle, hit: null, hitT: 0, hitDur: 0, k: 0, ts: rand(0.8, 1.2), a: tentAt(i), s: rand(0.8, 1.15), clips };
       if (idle) {
         idle.time = rand(0, clips.Idle.duration);
         idle.play();
@@ -379,21 +304,23 @@ export class HangScene {
 
   /**
    * `door`: la barra de puerta con el modo Barras en marcha; `hang`: colgado; `pit`: 'pool' o 'vortex' (colgado);
-   * `mounting`: colgándose; `playing`: oleada en marcha; `frac`: lo aguantado de la oleada (0 a 1); `pose`: dónde está la barra;
+   * `mounting`: colgándose; `playing`: oleada en marcha; `frac`: lo aguantado de la oleada (0 a 1); `x`, `z`, `yaw`: dónde está la
+   * barra; `face`: hacia dónde miras colgado;
    * `feet`: dónde pisas, en la barra. Devuelve si el remolino acaba de cerrarse del todo (para avisar).
    */
-  update(dt: number, t: number, s: { door: boolean; hang: boolean; pit: string; mounting: boolean; playing: boolean; frac: number; x: number; z: number; yaw: number; px: number; pz: number; paused: boolean }): void {
-    if (s.paused) return;
+  update(dt: number, t: number, s: { door: boolean; hang: boolean; pit: string; mounting: boolean; playing: boolean; frac: number; x: number; z: number; yaw: number; face: number; px: number; pz: number; paused: boolean }): void {
+    if (s.paused) {
+      if (this.forestOn) this.grove.lite(LITE.on); // (con el menú de la pausa abierto, sin árboles)
+      return;
+    }
     const vortexOn = s.door && s.hang && s.pit === 'vortex', poolOn = s.door && !vortexOn;
-    this.setForest(s.door && s.hang);
+    if (s.hang) this.stage();
+    this.setForest(s.door && s.hang, true); // (el aro de tu sitio, tampoco: tu sitio es la barra, y flotaba sobre el remolino)
+    // (el claro, alrededor de la barra y de cara a donde miras colgado; si solo se ajusta un poco, no se mueve)
     if (this.forestOn) {
-      this.forest.position.set(0, 0, 0); // (el taichí lo pone donde estás: colgado, en su sitio de siempre)
-      this.sky.uniforms.time.value = t % 600;
-      const sc = this.scene as unknown as { fog: FogExp2 | null };
-      if (sc.fog) {
-        sc.fog.color.setHex(0x0a1411);
-        sc.fog.density = 0.07;
-      }
+      const P = this.grove.root;
+      if (!this.placed || Math.hypot(s.x - P.position.x, s.z - P.position.z) > 0.6 || Math.abs(wrapAng(s.face - P.rotation.y)) > 0.44) this.grove.place(s.x, s.z, s.face);
+      this.placed = true;
     }
     // ---- el charco
     this.pool.visible = poolOn;
@@ -401,11 +328,7 @@ export class HangScene {
       this.ensureTentacles();
       this.pool.position.set(s.x, 0, s.z);
       this.pool.rotation.y = s.yaw;
-      this.poolDisc.scale.set(0.8, 0.8, 1);
-      this.pool.children.forEach((c) => {
-        if (c.userData.rim) c.scale.set(0.8, 0.8, 1);
-      });
-      this.poolRim.opacity = 0.35 + 0.2 * Math.sin(t * 2.3) + this.grabT * 0.3;
+      this.pit.step(t, 0.35 + 0.2 * Math.sin(t * 2.3) + this.grabT * 0.3, (this.scene as { fog: FogExp2 | null }).fog?.color ?? null);
       this.excite = Math.max(0, this.excite - dt);
       const ex = Math.min(1, this.excite / 3);
       if (s.playing || ex > 0) {
@@ -419,9 +342,9 @@ export class HangScene {
       // tus pies, en las coordenadas del charco
       const c = Math.cos(s.yaw), sn = Math.sin(s.yaw), dx = s.px - s.x, dz = s.pz - s.z;
       this.feet.set(dx * c - dz * sn, 0, dx * sn + dz * c);
-      this.tents.forEach((T, i) => {
-        const a = T.a;
-        T.root.position.set(Math.cos(a) * 0.8 * 0.92, 0, Math.sin(a) * 0.8 * 0.92);
+      for (const T of this.tents) {
+        const a = T.a, r = PIT.r * PIT.base;
+        T.root.position.set(Math.cos(a) * r, -PIT.sunk * T.root.scale.x, Math.sin(a) * r);
         if (T.hit) {
           T.hitT += dt * T.hit.timeScale;
           if (T.hitT >= T.hitDur - 0.15) {
@@ -441,8 +364,7 @@ export class HangScene {
         T.root.rotation.y = rest + wrapAng(Math.atan2(fx, fz) - rest) * k;
         T.root.scale.setScalar(base + (clamp(Math.hypot(fx, fz) / 8, base, base * 1.6) - base) * k);
         T.mixer.update(dt);
-        void i;
-      });
+      }
     }
     // ---- el remolino: abierto mientras te cuelgas; colgado, se cierra con lo que aguantas
     const target = !vortexOn ? 0 : s.mounting ? 1 : s.playing ? clamp(1 - s.frac, 0, 1) : 0, was = this.R;
@@ -463,14 +385,6 @@ export class HangScene {
       this.vxMat.uniforms.uSpin.value = 1.6 + (1 - this.R) * 2 + (this.engulfT > 0 ? 4 : 0);
       this.vxMat.uniforms.uFlow.value = 1.5 + (1 - this.R);
       this.vxHalo.opacity = 0.6 + 0.25 * Math.sin(t * 3.1);
-      // el suelo deja ver el embudo: su hueco sigue a la boca
-      if (this.ground && Math.abs(R - this.groundR) > 0.03) {
-        this.groundR = R;
-        this.ground.geometry.dispose();
-        this.ground.geometry = new RingGeometry(Math.max(0.02, R), 60, 64, 1);
-      }
-      this.ground.position.x = s.x;
-      this.ground.position.z = s.z;
       this.buzzT -= dt;
       if (s.playing && this.buzzT <= 0) {
         this.buzzT = 0.6;
@@ -478,13 +392,9 @@ export class HangScene {
         haptic('left', k, 40);
         haptic('right', k, 40);
       }
-    } else if (this.forestOn && this.groundR > 0.03) {
-      // (sin remolino: el suelo entero)
-      this.groundR = 0;
-      this.ground.geometry.dispose();
-      this.ground.geometry = new RingGeometry(0.001, 60, 64, 1);
-      this.ground.position.x = this.ground.position.z = 0;
     }
+    // (el suelo deja ver el embudo: su hueco sigue a la boca; sin remolino, entero)
+    if (this.forestOn) this.stepForest(dt, 'hang', s.x, s.z, this.vortex.visible ? VX_R0 * this.R : 0);
   }
 
   /** Quita todo (al acabar la ronda). */
