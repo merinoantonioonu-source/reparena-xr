@@ -129,6 +129,9 @@ function bankStrip(sd: number, z0: number, z1: number): BufferGeometry {
   return g;
 }
 
+/** Lo que en el kit viene gigante (un helecho de 9 m, una mata de 4), a su tamaño. */
+const LOW_K: Record<string, number> = { Fern_1: 0.42, Plant_1_Big: 0.42, Flower_3_Group: 0.4, Grass_Common_Tall: 0.7 };
+
 export class RiverScene {
   readonly root = new Group();
   /** Lo que corre: las orillas con su bosque (el agua corre por su dibujo). */
@@ -208,8 +211,8 @@ export class RiverScene {
       }
       for (let i = 0; i < 16; i++) {
         const sd = R2() < 0.5 ? -1 : 1, s = 0.5 + R2() * 0.5, z = at(-R2() * L);
-        const n = LOW[Math.floor(R2() * LOW.length)], out = 1 + R2() * 6;
-        list.push(put('nature', n, -z, sd * (bankX(z, sd) + out), RIVER.bank + bankY(z, sd, out) - 0.01 - 0.01 * out, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
+        const n = LOW[Math.floor(R2() * LOW.length)], out = 1 + R2() * 6, k = s * (LOW_K[n] ?? 1);
+        list.push(put('nature', n, -z, sd * (bankX(z, sd) + out), RIVER.bank + bankY(z, sd, out) - 0.01 - 0.01 * out, { ry: R2() * 6.28, sx: k, sy: k, sz: k }));
       }
       // (rocas en la orilla, medio en el agua: los rápidos)
       for (let i = 0; i < 5; i++) {

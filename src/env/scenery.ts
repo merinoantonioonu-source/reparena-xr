@@ -22,6 +22,7 @@ import { SHADE } from '../style/foot-shadow.js';
 import { sway, type Sway } from '../style/wind.js';
 import { stony } from '../style/rock-grain.js';
 import { grainOf, woody } from '../style/wood-grain.js';
+import { leafOf, leafTone, type LeafKind } from '../style/leaf-tone.js';
 import { modelTexture } from '../style/tex-upload.js';
 import { SKY_NIGHT_GLSL } from '../scene-assets/lib/sky-glsl.js';
 
@@ -41,6 +42,8 @@ const NAT_SWAY: Record<string, Sway> = { Bark_NormalTree: 'bark', Bark_DeadTree:
 /** Lo que se mece de otra forma que su material, por modelo: el arbusto con flores (sus hojas son las de los árboles), las palmeras y los
  * árboles del cementerio (comparten el material con el resto de su kit). */
 const NODE_SWAY = (kind: string, node: string): Sway | '' => (kind === 'nature' ? (node === 'Bush_Common_Flowers' ? 'bush' : '') : kind === 'island' ? (/^Palm/.test(node) ? 'palm' : '') : kind === 'cemetery' ? (/^tree_pine/.test(node) ? 'pine' : /^tree_/.test(node) ? 'dead' : '') : '');
+/** El tono de lo que tiene hojas (src/style/leaf-tone.ts). */
+const NAT_LEAF: Record<string, LeafKind> = { Leaves_NormalTree: 'crown', Leaves_Pine: 'crown', Leaves_TwistedTree: 'bush', Leaves: 'low', Grass: 'low', Flowers: 'petal' };
 const NAT_TEX: Record<string, [string, boolean?, boolean?]> = {
   Bark_NormalTree: ['bark_tree'], Bark_DeadTree: ['bark_dead'], Leaves_NormalTree: ['leaves_tree', true], Leaves_Pine: ['leaves_pine', true], Leaves_TwistedTree: ['leaves_bush', true],
   Leaves: ['leaves', true], Flowers: ['flowers', true], Grass: ['grass', false, true], Mushrooms: ['mushrooms'], Rocks: ['rocks'],
@@ -195,6 +198,8 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
       m.name = n;
       if (n !== 'Mushrooms') matte(m, n === 'Rocks' ? 0.1 : 0);
       if (NAT_SWAY[n]) sway(m, NAT_SWAY[n]);
+      if (NAT_LEAF[n]) leafTone(m, NAT_LEAF[n]);
+      if (n === 'Leaves_TwistedTree') m.color.setRGB(0.67, 8.2, 5.8); // (el arbusto rojo, de otoño: su textura es de un rojo de semáforo)
       mats[n] = asLand(m); // (paisaje: con la luz de la hora, src/style/daylight.ts)
     }
   }
@@ -216,6 +221,7 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
         if (kind !== 'food') asLand(mats[key]); // (las frutas y la comida se cogen: se leen siempre bien)
       }
       const w = NODE_SWAY(kind, node.name), wood = kind === 'island' && WOODEN.test(node.name);
+      if (kind === 'nature' && NAT_LEAF[key]) geo.setAttribute('aLeaf', new BufferAttribute(leafOf(geo.attributes.position.array, geo.index?.array), 4, true));
       if (wood) geo.setAttribute('aGrain', new BufferAttribute(grainOf(geo.attributes.position.array, geo.index?.array), 4));
       const F = FAR_MODELS[kind]?.[node.name]?.[parts.length];
       const own = (tag: string, of: () => Material): Material => (mats[`${key}:${tag}`] ??= of()); // (una copia por aspecto, compartida)
@@ -246,7 +252,10 @@ function copyOf(m: Material): Material {
   return c;
 }
 /** El mismo material, mecido por el viento de otra forma. */
-const swayCopy = (m: Material, w: Sway): Material => sway(copyOf(m), w);
+const swayCopy = (m: Material, w: Sway): Material => {
+  const c = sway(copyOf(m), w), k = m.userData.leaf as LeafKind | undefined;
+  return k ? leafTone(c as MeshStandardMaterial, k === 'crown' && w === 'bush' ? 'bush' : k) : c;
+};
 /** Las peñas del kit de la isla: llevan su grano (src/style/rock-grain.ts). */
 const ROCKY = /^(Cliff|Rock_)/;
 /** Lo de madera de ese kit: cada tabla, con su veta (src/style/wood-grain.ts). */

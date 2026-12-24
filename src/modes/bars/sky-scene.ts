@@ -22,7 +22,9 @@ import { on as isOn } from '../../core/values.js';
 import { kitParts } from '../../env/scenery.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
+import { matte } from '../../style/daylight.js';
 import { sway, type Sway } from '../../style/wind.js';
+import { leafTone, type LeafKind } from '../../style/leaf-tone.js';
 import { SERPENT_BOSS, SERPENT_SMALL, SerpentLook, type SerpentOpt } from './serpent-look.js';
 import { ISLE_SHADE, isleShades, PUFF_KINDS, puffCode } from './sky-shade.js';
 import { ISLE_BELLY, ISLE_BUSHES, ISLE_GROUND, ISLE_SLAB, ISLE_SLAB_Y, ISLE_TREES, PUFFS, SKY, SKY_KIND, SkyFight, SkyIsles, SkyPuffs, type SkyEv, type SkyIn, type SkyKind } from './sky-fight.js';
@@ -328,7 +330,7 @@ function isleColors(src: BufferGeometry, slab: boolean): BufferGeometry {
 }
 // el material de la roca de las islas (de colores por vértice y de cada isla), ya con el cómic
 function isleRock(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  const m = matte(new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })); // (sin brillos de plástico en la hierba)
   comicPatch(m);
   return m;
 }
@@ -344,6 +346,7 @@ function leafy(m: Material, done: Map<Material, Material>): Material {
     k.alphaToCoverage = true;
     k.defines = { ...sm.defines }; // (Three no copia ni esto ni el viento)
     if (sm.userData.sway) sway(k, sm.userData.sway as Sway);
+    if (sm.userData.leaf) leafTone(k, sm.userData.leaf as LeafKind);
     comicPatch(k);
     done.set(m, k);
     c = k;
@@ -458,14 +461,18 @@ export class SkyScene {
       this.batches.set(
         n,
         parts.map((p) => {
-          // (la roca de las islas, con sus colores: hierba arriba y roca cálida a capas; las hojas, sin clarearse de lejos)
-          const geo = isle ? isleColors(p.geo, n === ISLE_SLAB) : p.geo, mat = isle ? rock : leafy(p.mat, leaf);
+          // (la roca de las islas, con sus colores: hierba arriba y roca cálida a capas; las hojas, sin clarearse de lejos. Todo queda a
+          // 20 m o más: los modelos de lejos —menos la losa, donde se apoya lo que crece— y sin tinta, que ahí es más fina que un punto
+          // y parpadeaba: con ella pedía más que el bosque de Combate)
+          const src = n === ISLE_SLAB ? p.geo : (p.far ?? p.geo), geo = isle ? isleColors(src, n === ISLE_SLAB) : src, mat = isle ? rock : leafy(p.mat, leaf);
           const im = new InstancedMesh(geo, mat, cap);
+          im.userData.noInk = true;
           im.count = 0;
           im.frustumCulled = false;
           if (isle) for (let i = 0; i < cap; i++) im.setColorAt(i, this.tint.setRGB(1, 1, 1));
           this.frame.add(im);
           const w = new InstancedMesh(geo, mat, 1);
+          w.userData.noInk = true;
           if (isle) w.setColorAt(0, this.tint);
           warmKeep(w);
           return im;
