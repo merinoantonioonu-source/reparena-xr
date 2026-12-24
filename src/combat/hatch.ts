@@ -203,14 +203,16 @@ export class HatchFoe {
           this.mode = 'lunge';
           this.st = 0;
           this.lungeFrom.copy(this.pos);
-          this.lungeTo.set(lerp(this.pos.x, HL.x, 0.75), 0, lerp(this.pos.z, HL.z, 0.75));
+          // (hasta un palmo de tu cara; el jefe, que abulta más, algo antes: no se te mete dentro)
+          const far = Math.max(1e-3, Math.hypot(HL.x - this.pos.x, HL.z - this.pos.z)), to = Math.max(0, Math.min(0.75, 1 - (0.17 * s + 0.03) / far));
+          this.lungeTo.set(lerp(this.pos.x, HL.x, to), 0, lerp(this.pos.z, HL.z, to));
           this.evWhoosh = true;
         }
         break;
       case 'lunge': {
         const k = Math.min(1, this.st / 0.22);
         this.pos.lerpVectors(this.lungeFrom, this.lungeTo, k);
-        this.pos.y = Math.sin(k * Math.PI) * 0.12 + k * Math.max(0, HL.y - 0.25) * 0.7;
+        this.pos.y = Math.sin(k * Math.PI) * 0.12 + (k * Math.max(0, HL.y - 0.25) * 0.7) / Math.max(1, s * 0.7);
         if (k >= 1) {
           this.evBite = true;
           this.evHiss = s * 0.8;
