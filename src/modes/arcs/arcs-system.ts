@@ -204,6 +204,8 @@ export class ArcsSystem extends createSystem({}) {
   /** La gran cascada del jefe se ve venir de lejos (pedido del usuario: «no puede aparecer de repente de la nada»): dónde va
    * (z) y lo que corre el río (m/s). */
   private bigFallZ = 0;
+  /** Lo alto que queda la roca del jefe bajo sus pies (m). */
+  private bigFallTop = 0;
   private riverV = 0;
   /** Los indicadores de lo que hay que hacer, a tu izquierda (pedido del usuario). */
   private readonly hints = new AbsHintsLook();
@@ -1302,7 +1304,7 @@ export class ArcsSystem extends createSystem({}) {
     const target = head.p.z - ABOSS.dist, river = this.river.ready && RIVERVIEW.on;
     if (river && play && !this.bigFall && !this.absQueue.length && (!this.bossDone || J.on)) {
       this.bigFall = new Group();
-      this.river.bigFall(0, 0.35, this.bigFall);
+      this.bigFallTop = this.river.bigFall(0, 0.45, this.bigFall);
       this.bigFallZ = J.on ? target - 12 : head.p.z - 48;
       this.root.add(this.bigFall);
     }
@@ -1314,7 +1316,7 @@ export class ArcsSystem extends createSystem({}) {
       this.bigFall.position.z = this.bigFallZ;
       if (!river || this.bigFallZ > head.p.z + 14) this.dropBigFall();
     }
-    this.xlook.stepBoss(J, dt, head.p, this.absBody, this.bigFall && Math.abs(this.bigFallZ - target) < 0.3 ? 0.35 : 0);
+    this.xlook.stepBoss(J, dt, head.p, this.absBody, this.bigFall && Math.abs(this.bigFallZ - target) < 0.3 ? this.bigFallTop : 0);
   }
   private dropBigFall(): void {
     if (!this.bigFall) return;

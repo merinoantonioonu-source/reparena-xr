@@ -5,12 +5,12 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { bake, corners, curve, TYPE } from './malla.mjs';
 
 /** Los vértices de la escultura, con todo lo suyo en listas. num: nombre de hueso → número. */
-export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64 }) {
+export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64, keep = ['eye', 'lid', 'lidtop', 'nose'] }) {
   const { m } = S, N = m.normals(), B = bake(m, N, size, floor, S.kindOf ? (f) => ['limb', 'wing', 'web', 'claw', 'ear', 'brow', 'lidtop'].includes(S.kindOf.get(f.piece)) : null), K = curve(m, N);
   paint(S, N);
   m.F = m.F.filter((f) => f.type === TYPE.eye || !f.s.every((s) => B[s].hid)); // (lo que no se ve nunca, fuera)
   const { V, I } = corners(m, { crease, smoothType: (f) => f.type !== TYPE.metal && f.type !== TYPE.cloth }), n = V.length;
-  const o = { n, P: new Float32Array(3 * n), N: new Float32Array(3 * n), U: new Float32Array(2 * n), C: new Float32Array(4 * n), H: new Float32Array(4 * n), J: new Uint8Array(4 * n), W: new Float32Array(4 * n), I: new Uint32Array(I), T: new Uint8Array(n), L: new Uint8Array(n) }, fine = new Set(m.F.filter((f) => f.type === TYPE.eye || ['lid', 'lidtop'].includes(f.k) || ['lid', 'lidtop'].includes(S.kindOf?.get(f.piece))).flatMap((f) => f.s)); // (los ojos y los párpados, tal cual: al simplificar se comían)
+  const o = { n, P: new Float32Array(3 * n), N: new Float32Array(3 * n), U: new Float32Array(2 * n), C: new Float32Array(4 * n), H: new Float32Array(4 * n), J: new Uint8Array(4 * n), W: new Float32Array(4 * n), I: new Uint32Array(I), T: new Uint8Array(n), L: new Uint8Array(n), at: Uint32Array.from(V, (v) => v.s) }, fine = new Set(m.F.filter((f) => (f.type === TYPE.eye && keep.includes('eye')) || keep.includes(f.k) || keep.includes(S.kindOf?.get(f.piece))).flatMap((f) => f.s)); // (los ojos y los párpados, tal cual: al simplificar se comían)
   V.forEach((v, i) => {
     const s = v.s, b = B[s];
     o.P.set(m.P[s], 3 * i);
@@ -49,8 +49,71 @@ export async function simplify(o, tris, error, keepEyes = true) {
     list.forEach((v, k) => r.set(a.subarray(v * c, v * c + c), k * c));
     return r;
   };
-  return { n: list.length, P: pick(o.P, 3), N: pick(o.N, 3), U: pick(o.U, 2), C: pick(o.C, 4), H: pick(o.H, 4), J: pick(o.J, 4), W: pick(o.W, 4), I: J, err };
+  return { n: list.length, P: pick(o.P, 3), N: pick(o.N, 3), U: pick(o.U, 2), C: pick(o.C, 4), H: pick(o.H, 4), J: pick(o.J, 4), W: pick(o.W, 4), ...(o.X ? { X: pick(o.X, 4) } : {}), I: J, err };
 }
 
-/** La escribe en el GLB y devuelve su malla. */
-export const write = (O, o, material, fine = false) => ({ attributes: { POSITION: O.put(o.P, 'VEC3', 5126), NORMAL: O.put(o.N, 'VEC3', 5120, true), TEXCOORD_0: O.put(o.U, 'VEC2', 5126), COLOR_0: O.put(o.C, 'VEC4', fine ? 5123 : 5121, true), _HIDE: O.put(o.H, 'VEC4', 5121, true), JOINTS_0: O.put(o.J, 'VEC4', 5121), WEIGHTS_0: O.put(o.W, 'VEC4', 5121, true) }, indices: O.index(o.I, o.n), material });
+/** Las alas de la versión de lejos: con tan pocos triángulos, las dos caras de la membrana se cruzaban y por la de delante asomaba, en negro,
+ * la tinta de la de detrás. Donde quedan a menos de `T` una de otra, se separan (en el borde, donde se juntan, se quedan como están).
+ * Las garras (lo duro) no se tocan. wing: los números de los huesos de las alas. */
+export function apart(o, wing, T = 0.04) {
+  const own = new Uint8Array(o.n), at = new Int32Array(o.n), by = new Map(), P = o.P;
+  for (let i = 0; i < o.n; i++) {
+    let w = 0;
+    for (let q = 0; q < 4; q++) if (wing.has(o.J[4 * i + q])) w += o.W[4 * i + q];
+    own[i] = w > 0.5 && Math.round((o.H[4 * i + 3] * 255) / 32) !== TYPE.hard ? 1 : 0;
+    // (los que comparten sitio —la costura, el borde entre las dos caras— se mueven juntos)
+    const k = `${P[3 * i].toFixed(5)},${P[3 * i + 1].toFixed(5)},${P[3 * i + 2].toFixed(5)}`;
+    if (!by.has(k)) by.set(k, by.size);
+    at[i] = by.get(k);
+  }
+  const F = [];
+  for (let t = 0; t < o.I.length; t += 3) if (own[o.I[t]] && own[o.I[t + 1]] && own[o.I[t + 2]]) F.push([o.I[t], o.I[t + 1], o.I[t + 2]]);
+  const SPOTS = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]];
+  const v = (i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  let bad = 0;
+  for (let it = 0; it < 12; it++) {
+    const G = F.map((f) => {
+      const [a, b, c] = f.map(v), n = cross(sub(b, a), sub(c, a)), l = Math.hypot(...n) || 1;
+      return { f, a, e1: sub(b, a), e2: sub(c, a), b, c, n: n.map((x) => x / l), m: [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3), r: Math.max(Math.hypot(...sub(a, b)), Math.hypot(...sub(b, c)), Math.hypot(...sub(a, c))) };
+    });
+    const mv = new Float64Array(3 * by.size), nw = new Float64Array(by.size);
+    bad = 0;
+    for (const A of G) for (const S of SPOTS) {
+      const p = [0, 1, 2].map((k) => S[0] * A.a[k] + S[1] * A.b[k] + S[2] * A.c[k]);
+      let d = Infinity;
+      for (const B of G) {
+        if (dot(A.n, B.n) > -0.3 || Math.hypot(...sub(p, B.m)) > B.r + 0.15) continue;
+        // (dónde corta el otro lado la recta que sale de aquí hacia dentro: a cuánto queda; en negativo, se han cruzado)
+        const h = cross(A.n, B.e2), det = dot(B.e1, h);
+        if (Math.abs(det) < 1e-9) continue;
+        const s = sub(p, B.a), u = dot(s, h) / det;
+        if (u < -1e-4 || u > 1.0001) continue;
+        const q = cross(s, B.e1), w = dot(A.n, q) / det;
+        if (w < -1e-4 || u + w > 1.0001) continue;
+        const t = -dot(B.e2, q) / det;
+        if (Math.abs(t) < 0.15 && Math.abs(t) < Math.abs(d)) d = t;
+      }
+      if (d > T * 0.9) continue;
+      if (d < 0) bad++;
+      const k = (T - d) / 2;
+      A.f.forEach((i, j) => {
+        if (S[j] <= 0) return;
+        const g = at[i];
+        for (let c = 0; c < 3; c++) mv[3 * g + c] += S[j] * k * A.n[c];
+        nw[g] += S[j];
+      });
+    }
+    for (let i = 0; i < o.n; i++) if (own[i] && nw[at[i]] > 0) for (let c = 0; c < 3; c++) P[3 * i + c] += (0.8 * mv[3 * at[i] + c]) / nw[at[i]];
+  }
+  return bad;
+}
+
+/** El tinte que tiene ahora la escultura, en cada vértice de `o` (para llevar otro juego de colores: `X`). */
+export function tints(m, o) {
+  const X = new Float32Array(4 * o.n);
+  for (let i = 0; i < o.n; i++) X.set([...m.C[o.at[i]].map((x) => Math.max(0, Math.min(1, x * 0.4))), 1], 4 * i);
+  return X;
+}
+
+/** La escribe en el GLB y devuelve su malla (con sus otros colores, si los tiene, en `_ROJO`). */
+export const write = (O, o, material, fine = false) => ({ attributes: { ...(o.X ? { _ROJO: O.put(o.X, 'VEC4', 5123, true) } : {}), POSITION: O.put(o.P, 'VEC3', 5126), NORMAL: O.put(o.N, 'VEC3', 5120, true), TEXCOORD_0: O.put(o.U, 'VEC2', 5126), COLOR_0: O.put(o.C, 'VEC4', fine ? 5123 : 5121, true), _HIDE: O.put(o.H, 'VEC4', 5121, true), JOINTS_0: O.put(o.J, 'VEC4', 5121), WEIGHTS_0: O.put(o.W, 'VEC4', 5121, true) }, indices: O.index(o.I, o.n), material });

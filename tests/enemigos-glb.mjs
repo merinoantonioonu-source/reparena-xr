@@ -7,8 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { acc, image, mul, original, Out, readGlb, tr, trs } from './enemigos/glb.mjs';
 import { Matrix4 } from 'three';
-import { bundle, simplify, write } from './enemigos/fardo.mjs';
+import { apart, bundle, simplify, tints, write } from './enemigos/fardo.mjs';
 import { KIND, sculpt } from './enemigos/monstruitos.mjs';
+import { oriental, paintOriental, TINTS } from './enemigos/oriental.mjs';
 import { dye, paint, PAINT } from './enemigos/pinta.mjs';
 import { skinTexture } from './enemigos/piel.mjs';
 import { flatten } from './enemigos/plano.mjs';
@@ -63,6 +64,8 @@ for (const name of Object.keys(KIND)) if (wanted(name)) {
   const horny = new Set(S.m.F.filter((f) => (S.K.rings && S.kindOf.get(f.piece) === 'misc' && f.type === 1) || S.kindOf.get(f.piece) === 'spine').flatMap((f) => f.s));
   S.ringed = (s) => horny.has(s);
   const num = addBones(O, nd.skin, S.bones, ibm), full = bundle(S, num, { size: 1.5 * S.H, paint: (q, N) => paint(name, q, N) }), A = await simplify(full, 6200, 0.012), Z = await simplify(full, 1700, 0.06, false);
+  const wings = new Set(Object.keys(num).filter((n) => /^Wing/.test(n)).map((n) => num[n]));
+  if (wings.size) apart(Z, wings); // (la de cerca, con sus 6000 triángulos, no se cruza)
   // lo demás, como estaba: huesos, animaciones y la textura (más ligera)
   O.j.skins[nd.skin].inverseBindMatrices = O.put(ibm, 'MAT4', 5126, false, 0);
   for (const an of O.j.animations) for (const s of an.samplers) s.input = O.take(s.input), s.output = O.take(s.output);
@@ -150,6 +153,37 @@ if (wanted('armas')) {
   mkdirSync(DIR + 'piratas', { recursive: true });
   writeFileSync(DIR + 'piratas/armas.glb', O.bytes());
   sizes.push('armas\t' + Math.round(O.bytes().length / 1024) + ' KB');
+}
+// El dragón oriental: no parte de ningún modelo (tests/enemigos/oriental.mjs). Dos juegos de colores en la misma malla: verde jade y, para
+// el jefe, rojo y oro (`_ROJO`)
+if (wanted('oriental')) {
+  const S = oriental(), F = oriental(true), num = {}, ibm = [], nodes = [{ name: 'oriental', children: [] }];
+  S.bones.forEach((b, i) => {
+    const up = b.parent ? S.bones[num[b.parent]].at : [0, 0, 0];
+    num[b.name] = i;
+    nodes.push({ name: b.name, translation: b.at.map((x, c) => x - up[c]) });
+    (nodes[b.parent ? num[b.parent] + 1 : 0].children ??= []).push(i + 1);
+    ibm.push(...tr(-b.at[0], -b.at[1], -b.at[2]));
+  });
+  nodes[0].children.push(nodes.length, nodes.length + 1);
+  nodes.push({ name: 'cerca', mesh: 0, skin: 0 }, { name: 'lejos', mesh: 1, skin: 0 });
+  const O = new Out({ j: { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes, meshes: [], materials: [{ name: 'piel:oriental', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.9 } }] }, bin: Buffer.alloc(0) });
+  const make = (Q, keep) => {
+    const o = bundle(Q, num, { size: 1.1, floor: null, paint: (q, N) => paintOriental(q, N, TINTS.jade), ...(keep ? { keep } : {}) });
+    paintOriental(Q, Q.m.normals(), TINTS.rojo);
+    o.X = tints(Q.m, o);
+    return o;
+  }, full = make(S), A = await simplify(full, 10000, 0.03), Z = await simplify(make(F, ['eye', 'lid', 'lidtop', 'whisk', 'horn', 'tooth', 'claw']), 4800, 0.1);
+  O.j.skins = [{ joints: S.bones.map((_, i) => i + 1), inverseBindMatrices: O.put(ibm, 'MAT4', 5126, false, 0) }];
+  O.j.images = [{ name: 'blanco', mimeType: 'image/webp', bufferView: O.view(await sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } }).webp({ lossless: true }).toBuffer()) }];
+  O.j.samplers = [{ magFilter: 9729, minFilter: 9987 }];
+  O.j.textures = [{ sampler: 0, extensions: { EXT_texture_webp: { source: 0 } } }];
+  O.j.meshes = [{ name: 'oriental', primitives: [write(O, A, 0, true)] }, { name: 'oriental-lejos', primitives: [write(O, Z, 0, true)] }];
+  O.j.extensionsUsed = O.j.extensionsRequired = ['EXT_texture_webp', 'KHR_mesh_quantization'];
+  const out = O.bytes();
+  mkdirSync(DIR + 'monstruitos', { recursive: true });
+  writeFileSync(DIR + 'monstruitos/oriental.glb', out);
+  sizes.push(['oriental', `escultura ${full.I.length / 3}, cerca ${A.I.length / 3} (${A.n} v, ±${(A.err * 100).toFixed(1)}), lejos ${Z.I.length / 3} (${Z.n} v, ±${(Z.err * 100).toFixed(1)})`, Math.round(out.length / 1024) + ' KB', S.bones.length + ' huesos'].join('\t'));
 }
 if (wanted('piel')) {
   mkdirSync(DIR + 'tex', { recursive: true });

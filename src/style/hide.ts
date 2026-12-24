@@ -31,6 +31,8 @@ export interface HideLook {
   white: [number, number, number];
   /** Su modelo mira hacia −z (los que usan las animaciones de la biblioteca): su mirada y su peso, al revés (src/style/flesh.ts). */
   back?: boolean;
+  /** Escamas en filas que se tapan como tejas, dibujadas por sus coordenadas de textura (el dragón oriental): el color de su filo y cuánto. */
+  carp?: [number, number, number, number];
 }
 const RED: HideLook['blood'] = [0.9, 0.16, 0.08], GREEN: HideLook['blood'] = [0.45, 0.62, 0.1], VIOLET: HideLook['blood'] = [0.75, 0.12, 0.6];
 const L = (mix: HideLook['mix'], feel: HideLook['feel'], k: number, blood: HideLook['blood'], iris: HideLook['iris'], white: HideLook['white'] = [0.62, 0.5, 0.3]): HideLook => ({ mix, feel, k, blood, iris, white });
@@ -61,6 +63,9 @@ export const HIDES: Record<string, HideLook> = {
   skelminion: L([0.8, 0.1, 0.1, 0.0014], [4.6, 0.2, 26, 0.12], 0.708, RED, [0.35, 0.75, 1.0, 3], [0.004, 0.01, 0.03]),
   skelwarrior: L([0.8, 0.1, 0.1, 0.0014], [4.6, 0.2, 26, 0.12], 0.77, RED, [1.0, 0.3, 0.1, 3], [0.03, 0.004, 0.002]),
   skelmage: L([0.8, 0.1, 0.1, 0.0014], [4.6, 0.2, 26, 0.12], 0.75, RED, [0.7, 0.35, 1.0, 3], [0.02, 0.004, 0.03]),
+  // el dragón oriental (tests/enemigos/oriental.mjs): verde jade y, el jefe, rojo y oro
+  oriental: { ...L([0.5, 0.35, 0.15, 0.022], [1.6, 0.6, 24, 0.35], 1.6, RED, [1.0, 0.72, 0.05, 1], [0.5, 0.2, 0.05]), carp: [0.7, 0.85, 0.22, 1] },
+  orientalrojo: { ...L([0.5, 0.35, 0.15, 0.04], [0.9, 0.6, 24, 0.35], 3, RED, [1.0, 0.85, 0.12, 1], [0.5, 0.2, 0.05]), carp: [1.5, 0.8, 0.16, 1] },
   imp: { ...L([0.7, 0.3, 0, 0.001], [7, 0.5, 34, 0.7], 1, RED, [1.0, 0.7, 0.1, 1], [0.4, 0.2, 0.05]), back: true },
   puglin: { ...L([0.75, 0.25, 0, 0.0014], [6, 0.45, 30, 0.7], 1.15, RED, [1.0, 0.45, 0.05, 0], [0.4, 0.2, 0.1]), back: true },
 };
@@ -106,6 +111,7 @@ uniform vec4 uHideB;
 uniform vec3 uHideC;
 uniform vec4 uHideI;
 uniform vec3 uHideW;
+uniform vec4 uHideE;
 varying vec4 vHd;
 varying vec3 vHp;
 varying vec3 vHn;
@@ -118,6 +124,7 @@ const FRAG_COLOR = /* glsl */ `
   int hT = int(vHd.w * 7.97 + 0.5);
   float hH = 0.5, hAmp = 0.0, hGloss = 0.0, hPow = 24.0, hSss = 0.0;
   vec3 hGlow = vec3(0.0);
+  vec2 hQ = vMapUv * vec2(64.0, 256.0), hQw = fwidth(hQ);
   {
     vec3 hW = vHn * vHn;
     hW *= hW;
@@ -146,6 +153,35 @@ const FRAG_COLOR = /* glsl */ `
         hGloss = uHideB.y * (0.35 + 1.3 * hBig * hBig) * smoothstep(0.3, 0.95, hH);
         hPow = uHideB.z;
         hSss = uHideB.w;
+        if (uHideE.a > 0.0) {
+          // (escamas en filas, como tejas: cada una tapa el arranque de las de detrás; en la barriga, placas de lado a lado)
+          // (lo que no lleva escamas —el morro, los párpados, los dedos— tiene ahí un solo punto)
+          float hFar = uHideE.a * smoothstep(0.8, 0.3, max(hQw.x, hQw.y)) * step(1e-5, hQw.x + hQw.y), hS, hR = 0.0, hDk = 1.0, hRow = floor(hQ.y) - 1.0, hCol = 0.0;
+          if (vMapUv.x > 0.45) {
+            float f = fract(hQ.y);
+            hRow += 1.0;
+            hS = 0.2 + 0.7 * smoothstep(0.0, 0.85, f);
+            hDk = smoothstep(-0.05, 0.22, f) * mix(1.0, 0.72, smoothstep(0.9, 1.0, f));
+          } else {
+            float y = (hQ.y - hRow) / 1.9, cx = hQ.x + 0.5 * mod(hRow, 2.0), dx = fract(cx) - 0.5, e = length(vec2(dx * 2.0, (y - 0.35) / 0.65));
+            if (e > 1.0) {
+              hDk = smoothstep(0.95, 1.35, e);
+              hRow += 1.0;
+              y = (hQ.y - hRow) / 1.9;
+              cx = hQ.x + 0.5 * mod(hRow, 2.0);
+              dx = fract(cx) - 0.5;
+              e = length(vec2(dx * 2.0, max(0.0, y - 0.35) / 0.65));
+            }
+            hCol = floor(cx);
+            hS = (0.22 + 0.62 * y + 0.16 * exp(-64.0 * dx * dx)) * smoothstep(1.02, 0.88, e);
+            hR = smoothstep(0.6, 0.86, e) * smoothstep(0.3, 0.5, y);
+          }
+          float hOne = fract(sin(dot(vec2(hCol, hRow), vec2(12.99, 78.23))) * 4375.85);
+          hH = mix(hH, 0.92 * hS + 0.08 * h3.r, hFar);
+          hAmp *= mix(0.16, 1.0, hFar);
+          diffuseColor.rgb *= mix(0.92, (0.35 + 0.65 * hDk) * (0.82 + 0.36 * hOne), hFar);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uHideE.rgb * (0.18 + 1.1 * dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), mix(0.14, 0.62 * hR, hFar));
+        }
       } else if (hT == 1) {
         // (los cuernos: sus anillos de crecer, más juntos hacia la punta)
         float ring = vHd.z > 0.06 ? 0.5 + 0.5 * sin((vHd.z * 0.55 + vHd.z * vHd.z * 0.45) * 46.0 + 2.4 * hBig) : 0.5;
@@ -230,7 +266,7 @@ function ownOf(kind: string): Record<string, IUniform> | null {
   const K = HIDES[kind];
   if (!K) return null;
   let o = OWN.get(kind);
-  if (!o) OWN.set(kind, (o = { uHideT: HIDE_TEX, uHideS: { value: K.k }, uHideN: { value: 0 }, uHideA: { value: new Vector4(...K.mix) }, uHideB: { value: new Vector4(...K.feel) }, uHideC: { value: K.blood }, uHideI: { value: new Vector4(...K.iris) }, uHideW: { value: K.white } }));
+  if (!o) OWN.set(kind, (o = { uHideT: HIDE_TEX, uHideS: { value: K.k }, uHideN: { value: 0 }, uHideA: { value: new Vector4(...K.mix) }, uHideB: { value: new Vector4(...K.feel) }, uHideC: { value: K.blood }, uHideI: { value: new Vector4(...K.iris) }, uHideE: { value: new Vector4(...(K.carp ?? [0, 0, 0, 0])) }, uHideW: { value: K.white } }));
   return o;
 }
 export const isHide = (m: Material): boolean => m.name.startsWith('piel:');

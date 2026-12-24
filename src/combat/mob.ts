@@ -6,6 +6,7 @@
  * clavados en su última postura, como un muñeco.
  */
 import { AnimationMixer, AssetManager, LoopOnce, LoopRepeat, type AnimationAction, type AnimationClip, type Mesh, type Object3D, type Vector3 } from '@iwsdk/core';
+import { comicScan } from '../style/comic.js';
 import { fleshOf, type Act, type Flesh } from '../style/flesh.js';
 import { FLAP_HZ } from './flight.js';
 
@@ -40,6 +41,7 @@ export class Mob {
     this.mixer = new AnimationMixer(model);
     for (const c of clips) this.acts.set(c.name, this.mixer.clipAction(c));
     this.body = fleshOf(model);
+    comicScan(model, () => false); // (su piel y su contorno, ya: si no, el que sale recién hecho se veía un instante apagado y sin tinta)
   }
 
   /** ¿Está ya cargado su modelo? (sin copiarlo) */

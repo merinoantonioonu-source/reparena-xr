@@ -71,6 +71,7 @@ export default defineAssets({
   'foe-bat': foe('monstruitos/bat.glb', 'Murciélago'),
   'foe-cthulhu': foe('monstruitos/cthulhu.glb', 'Cthulhu'),
   'foe-dragon': foe('monstruitos/yellowdragon.glb', 'Dragón'),
+  'foe-oriental': foe('monstruitos/oriental.glb', 'Dragón oriental (modelado aquí: tests/enemigos/oriental.mjs)'),
   // el diablillo y el puglin (Bestiary), con las animaciones de la biblioteca (Universal Animation Library) y tres colores
   'foe-imp': foe('imp.glb', 'Diablillo'),
   // los esqueletos de KayKit (CC0): salen del suelo
