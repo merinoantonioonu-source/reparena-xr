@@ -158,7 +158,7 @@ export const flyFoes = (chosen: string[]): string[] => {
 
 // Los jefes: el mismo, más grande, más lento y pesado (RepArena: ROBOT_KIND, los «…boss»: 1,6-1,7 veces más grandes; el
 // capitán, 1,45, que ya es alto y tiene que caber por la compuerta; el Coloso, 1,5, y se planta más lejos: de cerca solo se le veía la barriga)
-const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 2.2], raptor: [1.7, 0.8, 2.9], captain: [1.45, 0.72, 1.8], robottitan: [1.5, 0.75, 2.4], robotheavy: [1.5, 0.75, 2.45], robot: [1.6, 0.75, 2] };
+const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 1.9], raptor: [1.7, 0.8, 2.9], captain: [1.45, 0.72, 1.8], robottitan: [1.5, 0.75, 2.4], robotheavy: [1.5, 0.75, 2.45], robot: [1.6, 0.75, 2] };
 const bossDefs: Record<string, FoeDef> = {};
 /** El jefe de esa clase (su fila de la tabla, a lo grande). El del lanzador es el diablillo (RepArena: impboss). */
 export function bossDef(k: string): FoeDef {

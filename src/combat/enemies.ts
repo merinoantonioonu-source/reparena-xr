@@ -77,9 +77,14 @@ export class FoeTarget implements LockTarget, PunchTarget {
     readonly top: number,
     /** Vuela (el puñetazo lo alcanza algo más lejos). */
     readonly flyer = false,
-    /** Lo que su cuerpo queda por delante de sus patas (m). */
-    private fore = 0,
+    /** Lo que su cuerpo queda por delante de sus patas (m), de pie; al echársete encima, más (`lean`). */
+    private readonly fore0 = 0,
   ) {}
+  private fore = this.fore0;
+  /** Se inclina hacia ti (f: cuánto queda ahora su cuerpo por delante de sus pies): los puños, los tajos y la diana, donde se le ve. */
+  lean(f: number, k: number): void {
+    this.fore += (Math.max(this.fore0, f) - this.fore) * k;
+  }
   get alive(): boolean {
     return !this.removed && this.entity.getValue(Foe, 'state') !== FoeState.Dead;
   }
@@ -115,6 +120,8 @@ interface FoeRuntime {
   stun: number;
   fade: Material[] | null;
   target: FoeTarget;
+  /** Lo que su cuerpo queda ahora por delante de sus pies (m; ver FoeTarget.lean). */
+  leanTo: number;
   /** De élite (src/combat/elite.ts): su rasgo ('' si no), los disparos que le quedan al escudo y su burbuja, lo que le falta
    * para parpadear (y lo que dura el parpadeo), y si es uno de los pequeños de uno que se dividió. */
   elite: Elite | '';
@@ -411,7 +418,7 @@ export class EnemySystem extends createSystem(
     const plan = gaitPlan(Math.hypot(sf.slot.x - x, sf.slot.z - z), dv('walkTime', GAME.ramp), d.speedF, d.heavy, travel, d.walk * STRIDE);
     const gait = new Gait(Gait.pick(str('move_' + d.grp)), plan, pace);
     if (import.meta.env.DEV) console.info(`rxdbg marcha ${kind}: ${gait.style}, ${plan.vWalk.toFixed(2)} m/s andando, ${plan.vMove.toFixed(2)} desplazándose, gestos ×${pace.toFixed(2)}`); // (para probar en el emulador)
-    const rt: FoeRuntime = { kind, def: d, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), blow: 'attack', smoke: 0 };
+    const rt: FoeRuntime = { kind, def: d, leanTo: 0, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), blow: 'attack', smoke: 0 };
     if (elite) {
       // su aro de color a los pies (y el escudo, su burbuja)
       const ring = new Mesh(this.eliteRing, this.eliteMat.get(elite)!);
@@ -452,8 +459,10 @@ export class EnemySystem extends createSystem(
   // hasta dónde puede adelantarse su cuerpo sin que su cara se te meta en la tuya (m; ver FACE): mira dónde tiene ahora la cabeza
   private room(rt: FoeRuntime, p: Vector3, toX: number, toZ: number, dist: number): number {
     const B = rt.body;
+    rt.leanTo = 0;
     if (!B?.head || dist > rt.def.stop + 1.6) return 9;
-    const h = B.head.getWorldPosition(this.tmp), along = ((h.x - p.x) * toX + (h.z - p.z) * toZ) / (dist || 1) - rt.model.position.z + B.snout * rt.def.k;
+    const h = B.head.getWorldPosition(this.tmp), ahead = ((h.x - p.x) * toX + (h.z - p.z) * toZ) / (dist || 1), along = ahead - rt.model.position.z + B.snout * rt.def.k;
+    rt.leanTo = (ahead + rt.model.position.z) / 2; // (entre las caderas y la cabeza)
     const S = Math.max(1, rt.def.h / 1.9); // (un jefe, con su cabezón, algo más lejos: que no te tape toda la vista)
     let lim = dist - along - FACE * S;
     // (y sus manos, cuando te pasan por delante de los ojos)
@@ -1027,6 +1036,7 @@ export class EnemySystem extends createSystem(
         const z = rt.model.position.z, to = Math.min(0, this.room(rt, p, toX, toZ, dist));
         rt.model.position.z = Math.abs(z - to) < 1e-3 ? to : z + (to - z) * Math.min(1, dt * 8);
       }
+      rt.target.lean(rt.leanTo, Math.min(1, dt * 12));
       if (rt.throwCD > 0) rt.throwCD -= dt;
       if (!playing) {
         this.anim(rt, 'idle'); // fuera de la partida: quietos (la física los frena)
