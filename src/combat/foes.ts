@@ -5,7 +5,7 @@
  * tests/unit/foes.test.ts.
  *
  * Los de las compuertas con modelo de Quaternius: zombis, velociraptor, piratas, monstruitos (PR 8a), y el diablillo, el
- * puglin y el lanzador (PR 8b; sus animaciones, las de la biblioteca pasadas a su esqueleto: src/combat/retarget.ts). Los
+ * puglin y el lanzador (sus gestos, los de la biblioteca a su medida, van en su modelo: tests/enemigos/biblioteca.mjs). Los
  * robots, geométricos como en RepArena (src/combat/robots.ts), vuelven (pedido del usuario).
  */
 import { Vector3 } from 'three';
@@ -57,8 +57,8 @@ export interface FoeDef {
   grp: string;
   /** El centro del cuerpo, en proporción a su altura (los monstruitos, su hueso del cuerpo a ras de suelo). */
   ctr: number;
-  /** Sus animaciones salen de la biblioteca (anims.glb, la Universal Animation Library), pasadas a su esqueleto. */
-  ual?: boolean;
+  /** Su modelo mira hacia −Z (los del Bestiary: el diablillo, el lanzador y el puglin). */
+  back?: boolean;
   /** Sus colores: uno de estos al azar (texturas del catálogo de recursos). */
   tex?: string[];
   /** Sin contorno de tinta en el cómic (el diablillo y el lanzador: con él no quedaban bien, lo pidió el usuario). */
@@ -118,10 +118,13 @@ FOE_DEF.zchubby.k = 1.1;
 FOE_DEF.zchubby.h = 1.8;
 FOE_DEF.zchubby.r = 0.45;
 
-// El diablillo y el puglin (Bestiary, de Quaternius): las animaciones de la biblioteca (RepArena: BEAST_CLIPS, BEAST_PUNCH)
+// El diablillo y el puglin (Bestiary, de Quaternius): los gestos de la biblioteca a su medida, guardados en su modelo
+// (tests/enemigos/biblioteca.mjs): agazapados, golpean con el arma que llevan —por encima, de revés y, con una vuelta y un salto, el
+// mazazo— y amenazan blandiéndola en alto
+const BEAST_CLIPS: FoeClips = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', attack: 'Golpe', attack2: 'Golpe2', smash: 'Mazazo', hit: 'Hit_Chest', death: 'Death01', dance: 'Dance_Loop', roll: 'Roll', taunt: 'Amenaza' };
+const { attack2: _a2, smash: _sm, ...THROW_CLIPS } = { ...BEAST_CLIPS, attack: 'OverhandThrow' }; // (el lanzador, solo tira)
+// las de la biblioteca (anims.glb), para los robots
 const UAL_CLIPS: FoeClips = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', attack: 'Punch_Cross', hit: 'Hit_Chest', death: 'Death01', dance: 'Dance_Loop', roll: 'Roll' };
-// (el diablillo amenaza con un hechizo; el puglin, bailando: RepArena, pickAnim)
-const IMP_CLIPS: FoeClips = { ...UAL_CLIPS, taunt: 'Spell_Simple_Shoot' };
 const texOf = (k: string): string[] => [1, 2, 3].map((v) => `foe-${k}-color${v}`);
 // los robots de RepArena (pedido del usuario: «vuelve a traer a los robots»): el Segador (el de siempre), el Destructor (el
 // pesado, una de cada tres) y el Coloso (el titán, su jefe); sus animaciones, las de la biblioteca pasadas a su esqueleto
@@ -130,10 +133,10 @@ Object.assign(FOE_DEF, {
   robot: robot('ripper', 2.15, 0.4, 1.15, 1, false),
   robotheavy: robot('destroyer', 2.0, 0.5, 1.3, 0.85, true),
   robottitan: robot('colossus', 2.0, 0.55, 1.5, 0.75, true),
-  imp: { asset: 'foe-imp', h: 1.68, k: 1, r: 0.4, stop: 1.2, speedF: 1, heavy: false, walk: 1.25, run: 2.9, minTs: 0.5, maxTs: 1.8, clips: IMP_CLIPS, atk: [0.15, 0.3], voice: 'imp', grp: 'beast', ctr: 0.62, ual: true, tex: texOf('imp'), noInk: true },
-  puglin: { asset: 'foe-puglin', h: 1.07, k: 1.15, r: 0.4, stop: 1.0, speedF: 1.25, heavy: false, walk: 0.92, run: 2.2, minTs: 0.5, maxTs: 1.8, clips: UAL_CLIPS, atk: [0.15, 0.3], voice: 'puglin', grp: 'beast', ctr: 0.6, ual: true, tex: texOf('puglin') },
+  imp: { asset: 'foe-imp', h: 1.68, k: 1, r: 0.4, stop: 1.2, speedF: 1, heavy: false, walk: 1.25, run: 2.9, minTs: 0.5, maxTs: 1.8, clips: BEAST_CLIPS, atk: [0.42, 0.56], voice: 'imp', grp: 'beast', ctr: 0.62, back: true, tex: texOf('imp'), noInk: true },
+  puglin: { asset: 'foe-puglin', h: 1.07, k: 1.15, r: 0.4, stop: 1.0, speedF: 1.25, heavy: false, walk: 0.92, run: 2.2, minTs: 0.5, maxTs: 1.8, clips: BEAST_CLIPS, atk: [0.42, 0.56], voice: 'puglin', grp: 'beast', ctr: 0.6, back: true, tex: texOf('puglin') },
   // el lanzador: un diablillo algo más pequeño que se queda lejos (a 4,2 m) y te tira piedras (RepArena: impthrow)
-  thrower: { asset: 'foe-imp', h: 1.6, k: 0.95, r: 0.38, stop: 4.2, speedF: 1, heavy: false, walk: 1.19, run: 2.75, minTs: 0.5, maxTs: 1.8, clips: { ...IMP_CLIPS, attack: 'OverhandThrow' }, atk: [0.25, 0.35], voice: 'imp', grp: 'beast', ctr: 0.62, ual: true, tex: texOf('imp'), thrower: true, noInk: true },
+  thrower: { asset: 'foe-imp', h: 1.6, k: 0.95, r: 0.38, stop: 4.2, speedF: 1, heavy: false, walk: 1.19, run: 2.75, minTs: 0.5, maxTs: 1.8, clips: THROW_CLIPS, atk: [0.25, 0.35], voice: 'imp', grp: 'beast', ctr: 0.62, back: true, tex: texOf('imp'), thrower: true, noInk: true },
 } satisfies Record<string, FoeDef>);
 
 // Los monstruitos que vuelan (Cute Animated Monsters): solo su vuelo, su mordisco, su golpe y su muerte; el tamaño, el de

@@ -13,7 +13,9 @@ import { oriental, paintOriental, TINTS } from './enemigos/oriental.mjs';
 import { dye, paint, PAINT } from './enemigos/pinta.mjs';
 import { skinTexture } from './enemigos/piel.mjs';
 import { flatten } from './enemigos/plano.mjs';
+import { fit, MOVES, store } from './enemigos/biblioteca.mjs';
 import { gestures } from './enemigos/gestos.mjs';
+import { Model } from './enemigos/roce.mjs';
 import { bakeColor, dress, DRESS, gather, paintDress, resize } from './enemigos/vestir.mjs';
 
 const require = createRequire(import.meta.url), sharp = require('sharp');
@@ -130,6 +132,7 @@ for (const name of Object.keys(DRESS)) if (wanted(name)) {
     mkdirSync(DIR + 'tex', { recursive: true });
     writeFileSync(DIR + f, await sharp(dye({ d: r.data, w: width, h: height }, D.dye).d, { raw: { width, height, channels: 3 } }).resize(512).jpeg({ quality: 88 }).toBuffer());
   }
+  if (MOVES[name]) store(O, fit(new Model(O.bytes()), readGlb(original(BASE, 'public/models/anims.glb')), MOVES[name])); // (los de la biblioteca, a su medida)
   const out = O.bytes(), to = DIR + D.file;
   mkdirSync(to.slice(0, to.lastIndexOf('/')), { recursive: true });
   writeFileSync(to, out);

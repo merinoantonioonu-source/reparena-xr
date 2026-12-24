@@ -56,6 +56,18 @@ class Spring {
   }
 }
 
+/** Hasta dónde se deja llevar lo que cuelga (rad en su primer hueso: hacia atrás o arriba, hacia delante o abajo, y a los lados): sin
+ * tope, al frenar en seco los tentáculos se metían en su propia boca y el rabo, en la espalda. */
+export const SWAY = {
+  tail: [0.16, 0.4, 0.22], // (el rabo)
+  neck: [0.4, 0.06, 0.3], // (las vértebras que le cuelgan a la calavera: hacia delante están las mandíbulas)
+  ear: [0.3, 0.3, 0.3],
+  ant: [0.6, 0.6, 0.6],
+  ten: [0.05, 0.5, 0.14], // (los tentáculos: hacia atrás está la barriga)
+} as const;
+/** Un tope blando: sigue a x y, cuanto más se acerca al tope, menos (nunca lo pasa). */
+export const ease = (x: number, up: number, down: number): number => (x > 0 ? (x * up) / (x + up) : (x * down) / (down - x));
+
 /** Los huesos de cada familia de modelos, por lo que son (nombres tal como los deja Three al cargarlos: sin puntos). */
 const RIG = {
   spine: [/^(Abdomen|spine|spine_01|Spine)$/, /^(Torso|chest|spine_02|Spine1|Torso)$/, /^(spine_03|Spine2|Shoulders)$/], neck: /^(Neck|neck_01)$/, head: /^(Head|head)$/,
@@ -123,7 +135,7 @@ export class Flesh {
   private readonly headJ: Joint | null;
   private readonly mouth: Joint | null;
   private readonly shutQ = new Quaternion();
-  private readonly chains: { j: Joint[]; soft: number; ph: number }[] = [];
+  private readonly chains: { j: Joint[]; soft: number; ph: number; sway: readonly [number, number, number]; skirt: number }[] = [];
   private readonly mob: boolean;
   /** 1 si su modelo mira a +z, −1 si a −z. */
   private readonly fz: number;
@@ -227,16 +239,16 @@ export class Flesh {
     this.span = spanOf(kind, small ?? big);
     if (this.mouth) this.shutQ.copy(this.mouth.b.quaternion).invert();
     for (const b of big.skeleton.bones) if (/^(Lid|Eyelid)/.test(b.name)) this.lids.push({ j: J(b.name)!, k: 1 });
-    const chain = (names: string[], soft: number): void => {
+    const chain = (names: string[], soft: number, sway: readonly [number, number, number], skirt = 0): void => {
       const j = names.map(J).filter((q): q is Joint => !!q);
-      if (j.length) this.chains.push({ j, soft, ph: this.chains.length * 1.7 });
+      if (j.length) this.chains.push({ j, soft, ph: this.chains.length * 1.7, sway, skirt });
     };
-    chain(['Tail1', 'Tail2', 'Tail3', 'Tail4', 'Tail5'], 1);
+    chain(['Tail1', 'Tail2', 'Tail3', 'Tail4', 'Tail5'], 1, kind === 'skull' ? SWAY.neck : SWAY.tail);
     for (const s of ['L', 'R']) {
-      chain(['Ear' + s], 0.9);
-      chain([`Ant${s}1`, `Ant${s}2`], 1.3);
+      chain(['Ear' + s], 0.9, SWAY.ear);
+      chain([`Ant${s}1`, `Ant${s}2`], 1.3, SWAY.ant);
     }
-    for (let i = 1; i <= 10; i++) chain([1, 2, 3].map((q) => `Ten${i}_${q}`), 1.1);
+    for (let i = 1; i <= 10; i++) chain([1, 2, 3].map((q) => `Ten${i}_${q}`), 1.1, SWAY.ten, 0.5);
     // (a qué altura tiene los ojos, para saber cuánto levantar la cabeza)
     root.updateMatrixWorld(true);
     this.eyeY = this.headJ ? root.worldToLocal(this.headJ.b.getWorldPosition(new Vector3())).y + (this.mob ? 0.35 : 0) : 1;
@@ -387,11 +399,13 @@ export class Flesh {
       if (this.mob) this.mouth.b.position.y -= 0.12 * o;
       this.spin(this.mouth.b, 0.3 * o, 0, 0);
     }
-    for (const { j, soft, ph } of this.chains) {
-      const n = j.length;
+    // (cayendo, los tentáculos se abren como una falda en vez de irse hacia atrás con lo demás)
+    const fall = clamp(-this.vel.y * 0.12, 0, 0.7);
+    for (const { j, soft, ph, sway, skirt } of this.chains) {
+      const n = j.length, x = ease(skirt ? this.lagX.x - fall * (1 + skirt) : this.lagX.x, sway[0], sway[1]), y = ease(this.lagY.x, sway[2], sway[2]);
       for (let i = 0; i < n; i++) {
         const k = (soft * (0.6 + 0.4 * i)) / Math.sqrt(n), w = dead ? 0 : 0.05 * Math.sin(t * (1.7 + ph * 0.13) - i * 0.9 + ph);
-        this.spin(j[i].b, this.lagX.x * k + w, this.lagY.x * k + w * 0.7, 0);
+        this.spin(j[i].b, x * k + w, y * k + w * 0.7, 0);
       }
     }
     // los párpados: parpadea de vez en cuando; al dolerle, los aprieta; muerto, a medio cerrar

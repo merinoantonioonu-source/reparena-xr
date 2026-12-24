@@ -26,7 +26,7 @@ describe('la tabla', () => {
     for (const [k, d] of Object.entries(FOE_DEF)) {
       // (los robots pesado y titán son del grupo «Robots»)
       expect((d.fly ? FOE_FLY : FOE_GATE).some((o) => o[0] === (d.robot ? 'robot' : k)), k).toBe(true);
-      const anims = animsOf(fileOf(d.ual || d.robot ? 'foe-anims' : d.asset)); // (el diablillo, el puglin y los robots: las de la biblioteca)
+      const anims = animsOf(fileOf(d.robot ? 'foe-anims' : d.asset)); // (los robots: las de la biblioteca)
       for (const [what, name] of Object.entries(d.clips)) if (name) expect(anims, `${k}: ${what} (${name})`).toContain(name);
       for (const need of ['idle', 'walk', 'attack'] as const) expect(d.clips[need], `${k}: ${need}`).toBeTruthy();
       expect(d.atk[0]).toBeLessThan(d.atk[1]);

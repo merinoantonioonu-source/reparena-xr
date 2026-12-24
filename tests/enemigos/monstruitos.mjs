@@ -158,6 +158,12 @@ export function sculpt(name, { P, UV, J, W, I }, tex, joints) {
     m.F = m.F.filter((q) => q.piece !== p.id || q.s.some((s) => m.P[s][2] - p.c[2] > -0.35 * r)); // (lo de atrás no se ve)
     for (const q of m.F) if (q.piece === p.id) q.uv = q.s.map((s) => uvOf(m.P[s]));
     for (const s of m.sitesOf(p.id)) m.P[s] = add(c, add(m.P[s], p.c, -1), k);
+    // (lo de abajo del globo, de piel: con la boca muy abierta la mejilla baja y asomaba bajo el párpado)
+    const ids = nid++, low = (q) => q.s.reduce((t, s) => t + m.P[s][1] - c[1], 0) / q.s.length < -0.62 * r * k;
+    m.clone(p.id, (q) => q, { piece: ids, type: skin });
+    m.F = m.F.filter((q) => (q.piece === p.id ? !low(q) : q.piece !== ids || low(q)));
+    for (const q of m.F) if (q.piece === ids) q.uv = q.uv.map(() => [...uvSkin]);
+    kindOf.set(ids, 'lidtop');
     return { id: p.id, c0: p.c, c, r: r * k, r0: r, sd, k };
   });
   const nearEye = (q, w = [1, 1, 1]) => eyes.reduce((a, z) => (len(add(z.c0, q, -1).map((x, i) => x * w[i])) < len(add(a.c0, q, -1).map((x, i) => x * w[i])) ? z : a));
@@ -210,21 +216,55 @@ export function sculpt(name, { P, UV, J, W, I }, tex, joints) {
   }
   for (const p of of('misc')) if (p.c[2] > 0.45 && Math.abs(p.c[0]) < 0.25) for (const s of m.sitesOf(p.id)) m.P[s] = warp(m.P[s]); // (la nariz y la perilla van con el morro)
   // las dos filas de dientes, a lo largo de cada labio
-  const rimP = lip.map((s) => m.P[s]).map((p) => ({ a: Math.atan2(p[0], p[2]), y: p[1], r: Math.hypot(p[0], p[2]) })), amax = rimP.length ? Math.max(...rimP.map((q) => Math.abs(q.a))) : 0, my = rimP.length ? rimP.reduce((t, q) => t + q.y, 0) / rimP.length : 0;
+  const rimP = lip.map((s) => [s, m.P[s]]).map(([s, p]) => ({ s, a: Math.atan2(p[0], p[2]), y: p[1], r: Math.hypot(p[0], p[2]) })), amax = rimP.length ? Math.max(...rimP.map((q) => Math.abs(q.a))) : 0, my = rimP.length ? rimP.reduce((t, q) => t + q.y, 0) / rimP.length : 0;
   if (hole) {
     m.F = m.F.filter((f) => kindOf.get(f.piece) !== 'tooth');
+    // (el borde de cada labio, por ángulos: su altura, lo lejos que está y cuánto baja con la mandíbula)
+    const MJ = jn('Mouth'), HJ = jn('Head');
     const edge = (a, up) => {
-      let y = 0, r = 0, w = 0;
+      let y = 0, r = 0, j = 0, w = 0;
       for (const q of rimP) if (up ? q.y > my + 0.005 : q.y < my - 0.005) {
         const k = Math.exp(-(((q.a - a) / 0.08) ** 2)) + 1e-6;
-        y += q.y * k, r += q.r * k, w += k;
+        y += q.y * k, r += q.r * k, j += (m.B[q.s].get(MJ) ?? 0) * k, w += k;
       }
-      return { y: y / w, r: r / w };
+      return { y: y / w, r: r / w, j: j / w };
     }, [nu, nd, tk] = K.teeth;
+    const jaw = (s, w) => {
+      const b = m.B[s], w0 = b.get(MJ) ?? 0, k = w0 < 0.999 ? (1 - w) / (1 - w0) : 0, n = new Map([...b].filter(([q]) => q !== MJ).map(([q, x]) => [q, x * k]));
+      if (!k && w < 1) n.set(HJ, 1 - w);
+      n.set(MJ, w);
+      m.B[s] = n;
+    };
+    // la barbilla y el suelo de la boca bajan con su trozo de labio: si no, al abrirla asomaban por debajo la encía y las raíces de los
+    // dientes. Justo bajo el labio, tanto como él; de ahí a la panza, cada vez menos (sin hacer pliegues)
+    const low = Math.min(...bodyS.map((s) => m.P[s][1])), rims = lip.map((s) => [s, m.P[s]]).filter(([, p]) => p[1] < my - 0.005).map(([s, p]) => [s, edge(Math.atan2(p[0], p[2]), false).j]), todo = [];
+    for (const s of bodyS) {
+      const p = m.P[s], a = Math.atan2(p[0], p[2]), u = Math.abs(a) / amax;
+      if (p[2] < 0.05 || u > 1.7 || lipSet.has(s)) continue;
+      const e = edge(clamp(a, -amax, amax), false), d = e.y - p[1], w0 = m.B[s].get(MJ) ?? 0;
+      if (wetS.has(s)) p[1] < my && todo.push([s, e.j * smooth(0.05, 0.3, p[2])]);
+      else if (d > 0) todo.push([s, Math.max(w0, e.j * (1 - smooth(1, 1.7, u)) * (1 - clamp((d - 0.08) / Math.max(0.1, e.y - 0.08 - low))))]);
+    }
+    for (const [s, w] of rims) jaw(s, w);
+    for (const [s, w] of todo) jaw(s, w);
+    // (el techo de la boca, por delante de las cuencas: si no, al abrirla se veía dentro la parte de atrás de los ojos)
+    for (const s of bodyS) if (wetS.has(s) && !lipSet.has(s)) for (const e of eyes) {
+      const v = add(m.P[s], e.c, -1), l = len(v) || 1, r = 1.3 * e.r;
+      if (l < r) m.P[s] = add(e.c, [v[0] / l, v[1] / l, v[2] / l], r);
+    }
+    // (la lengua, recogida entre los dientes)
+    for (const p of of('tongue')) {
+      const S = m.sitesOf(p.id), ty = S.reduce((t, s) => t + m.P[s][1], 0) / S.length, y0 = edge(0, false).y;
+      for (const s of S) {
+        const q = m.P[s], a = clamp(Math.atan2(q[0], q[2]), -0.7 * amax, 0.7 * amax), e = edge(a, false), r = Math.min(Math.hypot(q[0], q[2]), e.r - 0.1), u = a / (0.7 * amax);
+        m.P[s] = [r * Math.sin(a), Math.max(y0 + clamp(q[1] - ty, -0.03, 0.03) + 0.045 * (1 - u * u) - 0.01, e.y - 0.025), r * Math.cos(a)]; // (un lomo, apoyado en el suelo de la boca)
+        jaw(s, e.j * smooth(0.05, 0.3, q[2]));
+      }
+    }
     for (const [n, up] of [[nu, true], [nd, false]]) for (let i = 0; i < n; i++) {
       const u = ((i + 0.5) / n) * 2 - 1, a = u * amax * (up ? 0.9 : 0.84) + (R() - 0.5) * 0.04, e = edge(a, up), sg = up ? -1 : 1, fang = up ? Math.abs(Math.abs(u) - 0.5) < 0.9 / n : Math.abs(Math.abs(u) - 0.72) < 0.9 / n;
-      const h = mh * tk * (fang ? 1.05 : 0.6) * (0.78 + 0.44 * R()) * (1 - 0.3 * u * u), r = ((amax * e.r * 0.9) / n) * (fang ? 0.72 : 0.6) * (0.85 + 0.3 * R()), Q = e.r - 0.035, id = nid++;
-      claw(m, { at: [Q * Math.sin(a), e.y - sg * 0.03, Q * Math.cos(a)], dir: [Math.sin(a) * 0.12 + (R() - 0.5) * 0.3, sg, Math.cos(a) * 0.16], len: h + 0.03, r, bend: [0, 0, -1], curl: 0.16, bone: one(up ? 'Head' : 'Mouth'), piece: id, type: hard, uv: uvBone, along, seg: 5 });
+      const h = mh * tk * (fang ? 1.05 : 0.6) * (0.78 + 0.44 * R()) * (1 - 0.3 * u * u), r = ((amax * e.r * 0.9) / n) * (fang ? 0.72 : 0.6) * (0.85 + 0.3 * R()), Q = e.r - (up ? 0.03 : 0.042) - 0.85 * r, id = nid++; // (la raíz, en la encía, por detrás del labio)
+      claw(m, { at: [Q * Math.sin(a), e.y - sg * (up ? 0.012 : 0), Q * Math.cos(a)], dir: [Math.sin(a) * 0.12 + (R() - 0.5) * 0.3, sg, Math.cos(a) * 0.16], len: h + 0.02, r, bend: [0, 0, -1], curl: 0.16, bone: new Map([[HJ, 1 - e.j], [MJ, e.j]]), piece: id, type: hard, uv: uvBone, along, seg: 5 });
       kindOf.set(id, 'tooth');
     }
   }
@@ -249,7 +289,7 @@ export function sculpt(name, { P, UV, J, W, I }, tex, joints) {
     // los labios y las arrugas que salen de la boca
     if (hole) {
       const a = Math.atan2(p[0], p[2]) / amax, b = (p[1] - my) / mh, r = Math.hypot(a, b);
-      if (p[2] > 0 && r < 2.6) d += 0.045 * Math.exp(-(((r - 1.14) / 0.2) ** 2)) - 0.035 * Math.exp(-(((r - 1.52) / 0.15) ** 2)) + 0.024 * Math.exp(-(((r - 1.85) / 0.2) ** 2)) * (0.6 + 0.4 * Math.sin(Math.atan2(b, a) * 9));
+      if (p[2] > 0 && r < 2.6) d += 0.045 * Math.exp(-(((r - 1.14) / 0.2) ** 2)) - 0.035 * Math.exp(-(((r - 1.52) / 0.15) ** 2)) * (b < 0 ? 0.3 : 1) + 0.024 * Math.exp(-(((r - 1.85) / 0.2) ** 2)) * (0.6 + 0.4 * Math.sin(Math.atan2(b, a) * 9));
     }
     if (lipSet.has(s)) d = 0.03;
     d += RELIEF[K.relief]?.(p, n, y, m, s) ?? 0;

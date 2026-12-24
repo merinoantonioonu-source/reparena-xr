@@ -46,7 +46,6 @@ import { Foe, FoeState, Obstacle } from './components.js';
 import { bossDef, devFoe, FOE_DEF, foeSlot, type FoeDef, type FoeClips, type SlotFoe } from './foes.js';
 import { LifeBeads } from './life.js';
 import { Rocks } from './rocks.js';
-import { retarget } from './retarget.js';
 import { throwK } from './foes.js';
 import { dv, rankIdx } from '../core/settings.js';
 import { num, str } from '../core/values.js';
@@ -219,7 +218,6 @@ export class EnemySystem extends createSystem(
   /** Las piedras del lanzador. */
   readonly rocks = new Rocks();
   // las animaciones de la biblioteca ya pasadas al esqueleto de cada modelo, y un material por cada color
-  private ualClips = new Map<string, Map<string, AnimationClip>>();
   private texMats = new Map<string, MeshStandardMaterial>();
   private warmed = new Set<string>();
   private hand = new Vector3();
@@ -304,27 +302,13 @@ export class EnemySystem extends createSystem(
   ready(kind: string): boolean {
     const d = FOE_DEF[kind];
     if (d?.robot) return !!AssetManager.getGLTF('foe-anims'); // (los robots: hechos en código, con las animaciones de la biblioteca)
-    return !!d && !!AssetManager.getGLTF(d.asset) && (!d.ual || !!AssetManager.getGLTF('foe-anims'));
+    return !!d && !!AssetManager.getGLTF(d.asset);
   }
 
   /** Su modelo: el cargado o, los robots, uno hecho en código (src/combat/robots.ts; cada vez, una copia con su esqueleto). */
   private gltfOf(d: FoeDef): { scene: Object3D; animations: AnimationClip[] } | null {
     if (d.robot) return robotGltf(d.robot, AssetManager.getGLTF('foe-anims') ?? null);
     return AssetManager.getGLTF(d.asset) ?? null;
-  }
-
-  // las animaciones de la biblioteca para un modelo (las mismas para todos los de ese modelo: se pasan una vez)
-  private ualFor(asset: string, model: Object3D): Map<string, AnimationClip> | null {
-    let m = this.ualClips.get(asset);
-    if (m) return m;
-    const U = AssetManager.getGLTF('foe-anims'), up = U?.scene.getObjectByName('pelvis')?.position.z, mp = model.getObjectByName('pelvis')?.position.z;
-    if (!U || !up || !mp) return null;
-    const has = new Set<string>();
-    model.traverse((o) => has.add(o.name));
-    m = new Map();
-    for (const c of U.animations) m.set(c.name, retarget(c, up, mp, has));
-    this.ualClips.set(asset, m);
-    return m;
   }
 
   // uno de sus colores (el material de cada color, uno solo para todos los que lo llevan)
@@ -343,9 +327,8 @@ export class EnemySystem extends createSystem(
   private model(d: FoeDef, model: Object3D, tex = -1): Object3D {
     model.scale.setScalar(d.k);
     model.position.y = -d.h / 2; // los pies, en la base de la cápsula
-    // con las animaciones de la biblioteca (diablillo, lanzador y puglin), el modelo mira hacia −Z: media vuelta para que mire
-    // hacia donde va (RepArena: model.rotation.y = π; sin ella, andaban de espaldas)
-    model.rotation.y = d.ual ? Math.PI : 0;
+    // (el diablillo, el lanzador y el puglin miran hacia −Z: media vuelta para que anden hacia donde van y no de espaldas)
+    model.rotation.y = d.back ? Math.PI : 0;
     const tint = d.tex ? this.texMat(d.tex[tex >= 0 ? tex % d.tex.length : Math.floor(Math.random() * d.tex.length)], d.asset.slice(4)) : null;
     model.traverse((o) => {
       const m = o as Mesh;
@@ -413,9 +396,8 @@ export class EnemySystem extends createSystem(
     root.quaternion.setFromAxisAngle(this.up.set(0, 1, 0), yaw);
     const mixer = new AnimationMixer(model);
     const actions = new Map<keyof FoeClips, AnimationAction>();
-    const ual = d.ual ? this.ualFor(d.asset, model) : null;
     for (const [k, name] of Object.entries(d.clips) as [keyof FoeClips, string][]) {
-      const clip = name && (ual ? ual.get(name) : gltf.animations.find((c) => c.name === name));
+      const clip = name && gltf.animations.find((c) => c.name === name);
       if (clip) actions.set(k, mixer.clipAction(clip));
     }
     const e = this.world.createTransformEntity(root);
