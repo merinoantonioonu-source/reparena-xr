@@ -16,6 +16,7 @@ import { gateDist, num, str, on } from '../core/values.js';
 import { Scenery, type SceneKind } from './scenery.js';
 import { eventLook, lerpLook, skyLook, wavePlan, type Phase, type SkyLook, type Weather as SkyWeather } from './sky-plan.js';
 import { ARENA_DAY, arenaSky, lerpArena, newArenaSky } from './arena-sky.js';
+import { LAMP, lampFor, lampLight } from './lamps.js';
 import { RIVER_DAY, RIVER_SKY } from '../modes/arcs/river-water.js';
 import { finalLight, landDir, lerpLight, lightFor, newLight, NOON, photoLen, photoLight, setLight, shadeLen } from '../style/daylight.js';
 import { SHADE } from '../style/foot-shadow.js';
@@ -226,6 +227,12 @@ export class EnvSystem extends createSystem({}) {
   }
 
   /** ¿Se ve un entorno de día (bosque o isla)? */
+  /** Para las pruebas: la hora, el tiempo, la luz del paisaje y la de las figuras (0 a 1), si ya se ha asentado, el reloj del viento y
+   * dónde se cree el sonido que estás. */
+  air(): { hour: Phase; sky: SkyWeather; land: number; fig: number; calm: boolean; wind: number; at: string } {
+    const lum = (c: readonly number[]): number => +(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]).toFixed(3), L = this.light, T = this.lightTo;
+    return { hour: this.phase, sky: this.wx, land: lum(this.lightNow.land), fig: lum(this.lightNow.fig), calm: L.land[0] === T.land[0] && L.night === T.night, wind: GUST.uT.value, at: AROUND.at };
+  }
   get sceneryOn(): boolean {
     return this.scenery.visible;
   }
@@ -410,6 +417,7 @@ export class EnvSystem extends createSystem({}) {
     const N = finalLight(this.light, STORM.k, this.eclK, this.flash, this.lightNow), A = COMIC.land, F = COMIC.fig;
     A.sun.value.setRGB(N.land[0], N.land[1], N.land[2]);
     A.shadow.value.setRGB(N.landDark[0], N.landDark[1], N.landDark[2]);
+    A.sat.value = N.sat;
     F.sun.value.setRGB(N.fig[0], N.fig[1], N.fig[2]);
     F.shadow.value.setRGB(N.figDark[0], N.figDark[1], N.figDark[2]);
     F.rim.value.setRGB(N.rim[0], N.rim[1], N.rim[2]);
@@ -418,6 +426,9 @@ export class EnvSystem extends createSystem({}) {
     SHADE.yaw = Math.atan2(-A.dir.value.x, -A.dir.value.z);
     const len = own ? 1 : pano ? photoLen(pano) : shadeLen(this.phase, this.wx);
     SHADE.len += (len - SHADE.len) * f;
+    // los faroles, las velas y las ventanas, cuando oscurece
+    const lamp = own || pano ? 0 : Math.max(lampFor(this.phase, this.wx), this.eclK);
+    lampLight(LAMP.uK.value + (lamp - LAMP.uK.value) * f, (this.world.scene.fog as { density?: number } | null)?.density ?? 0);
   }
   /** Hacia dónde sale el sol (rad; cada partida, otro con la semilla: el mismo que en `Scenery`). */
   private get sunYaw(): number {

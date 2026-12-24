@@ -139,6 +139,15 @@ try {
   await page.keyboard.press('Enter');
   await until('EMPEZAR: empieza la ronda y se quita el menú', (s) => s.phase === 'playing' && s.wave <= 1 && s.menu === 'none', 15);
   await until('sale el primer enemigo, con sus cuentas de vida encima', (s) => s.foes.length > 0 && s.life > 0, 90);
+  // las sombras: una bajo cada enemigo, y «Sombras» las quita
+  const shades = () => page.evaluate(() => { let o = window.__rx.game.root ?? window.__rx.game.world.scene; while (o.parent) o = o.parent; const m = o.getObjectByName('sombras-de-contacto'); return m.visible ? m.count : 0; });
+  const lit = await shades();
+  await page.evaluate(() => window.__rx.setSetting('shadows', 0));
+  await page.waitForTimeout(500);
+  const unlit = await shades();
+  await page.evaluate(() => window.__rx.setSetting('shadows', 1));
+  if (!(lit >= 1) || unlit) throw new Error(`las sombras de los enemigos: ${lit} con «Sombras» y ${unlit} sin ella`);
+  console.log(`  ✓ las sombras: ${lit} bajo los enemigos, y el ajuste las quita`);
   await page.keyboard.down('ArrowDown');
   await until('al bajar, la bola carga el disparo', (s) => s.charge >= 1 && s.ballOn, 30);
   await until('aguantando abajo, la carga sube a ×2', (s) => s.charge >= 2, 60);
@@ -264,7 +273,28 @@ try {
     await page.evaluate((e) => window.__rx.setSetting('scenery', e), k);
     await page.waitForFunction(() => window.__rx.sceneryOn(), null, { timeout: 60000 });
     console.log(`  ✓ entorno de día: ${k === 'nature' ? 'el bosque' : 'la isla pirata'}`);
+    // cada sitio suena a lo que es: el fondo de la fortaleza se funde con el suyo
+    const bed = k === 'nature' ? 'ambiente-naturaleza' : 'ambiente-isla';
+    await until(`suena a lo que es (${bed}), y no a la fortaleza`, (s) => s.sound.beds[bed] > 0 && !s.sound.beds['ambiente-arena'], 30);
   }
+  // la hora: en la oleada 4 es de noche. El paisaje se oscurece de verdad, los enemigos se leen casi igual, cantan los grillos y, en
+  // pausa, el viento se para
+  await page.evaluate(() => { const rx = window.__rx; rx.setSetting('envVary', 0); rx.setSetting('cbTravel', 0); rx.setSetting('scenery', 'nature'); rx.setSetting('lives', 0); });
+  await until('otra vez en el bosque (el sitio se cambia en el menú)', (s) => s.air.at === 'nature', 30);
+  await page.evaluate(() => window.__rx.HOOKS.startRound());
+  const noon = await until('el bosque a mediodía', (s) => s.phase === 'playing' && s.wave === 1 && s.air.at === 'nature' && s.air.hour === 'dia' && s.air.calm, 60);
+  await page.evaluate(() => { window.__rx.GAME.wave = 4; });
+  const night = await until('de noche en la oleada 4, con sus grillos', (s) => s.air.hour === 'noche' && s.air.calm && s.sound.beds['ambiente-bosque'] > 0, 60);
+  if (!(night.air.land < 0.4 * noon.air.land && night.air.fig > 0.75 * noon.air.fig)) throw new Error('de noche, el paisaje no se oscurece o los enemigos no se leen: ' + JSON.stringify({ noon: noon.air, night: night.air }));
+  await shot('10-noche');
+  await page.evaluate(() => window.__rx.HOOKS.pause());
+  const w0 = await until('en pausa', (s) => s.menu !== 'none', 10);
+  await page.waitForTimeout(700);
+  const w1 = await snap();
+  if (w1.air.wind !== w0.air.wind || w0.air.wind === night.air.wind) throw new Error('el viento no se para en pausa (o no soplaba): ' + JSON.stringify([night.air.wind, w0.air.wind, w1.air.wind]));
+  console.log('  ✓ la hora se nota en lo dibujado, los enemigos se leen y el viento se para en pausa');
+  await page.evaluate(() => window.__rx.game.endRound(false, true));
+  await until('de noche en el bosque: el resumen', (s) => s.menu === 'summary' && s.phase === 'over', 20);
   await page.evaluate(() => window.__rx.setSetting('scenery', 'arena'));
   await page.waitForFunction(() => !window.__rx.sceneryOn(), null, { timeout: 10000 });
   // los otros modos: una ronda corta de Arcos y otra de Toques (sin manos: nadie toca, pero todo sale, se ve y se juzga)
@@ -285,6 +315,13 @@ try {
       }, null, { timeout: 60000 }).then((h) => h.jsonValue());
       if (bugs.some((b) => b.off > 6 || b.x < 0)) throw new Error('los voladores del río no te miran, o quedan tras el panel: ' + JSON.stringify(bugs));
       console.log(`  ✓ ${what}: los voladores miran a tus ojos`);
+      // el río: su bosque, su sonido y nada de la fortaleza a la vista (ni sus compuertas)
+      const river = await page.evaluate(() => {
+        const rx = window.__rx, see = (id) => !!rx.game.world.getSceneEntity(id)?.object3D?.visible;
+        return { fort: ['gate-left', 'gate-center', 'gate-right', 'arena-floor', 'comic-valley', 'comic-clouds'].filter(see), at: rx.snapshot().air.at, hint: rx.game.arcs().hints.root.visible };
+      });
+      if (river.fort.length || river.at !== 'river') throw new Error('en el río se ve algo de la fortaleza, o no suena a río: ' + JSON.stringify(river));
+      console.log(`  ✓ ${what}: el río, con su bosque y sin nada de la fortaleza`);
     }
     if (ex === 'squat') {
       // las cuchillas las lanza un robot que cae del cielo justo antes, la suelta y se va de un salto; luego no queda ninguno
@@ -345,6 +382,7 @@ try {
     }
     await page.evaluate(() => window.__rx.game.endRound(false, true));
     await until(`${what}: el resumen`, (s) => s.menu === 'summary' && s.phase === 'over', 20);
+    if (ex === 'abs' && (await page.evaluate(() => window.__rx.game.arcs().hints.root.visible))) throw new Error('el panel de indicaciones del río se queda puesto al acabar');
   }
   // la tinta de los contornos (un material para todo el juego) sigue negra: el zombi, al ponerse su paleta, la repintaba y todos
   // los contornos salían de colores

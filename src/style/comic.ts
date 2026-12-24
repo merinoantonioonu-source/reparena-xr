@@ -30,8 +30,10 @@ interface ComicLight {
   shadow: { value: Color };
   rim: { value: Color };
   dir: { value: Vector3 };
+  /** Lo vivos que van los colores (1,3, como siempre; a la luz de la luna, apagados). */
+  sat: { value: number };
 }
-const comicLight = (): ComicLight => ({ sun: { value: new Color(1, 1, 1) }, shadow: { value: new Color().setRGB(0.6, 0.56, 0.86) }, rim: { value: new Color(0, 0, 0) }, dir: { value: new Vector3(-0.45, 0.8, 0.4).normalize() } });
+const comicLight = (): ComicLight => ({ sun: { value: new Color(1, 1, 1) }, shadow: { value: new Color().setRGB(0.6, 0.56, 0.86) }, rim: { value: new Color(0, 0, 0) }, dir: { value: new Vector3(-0.45, 0.8, 0.4).normalize() }, sat: { value: 1.3 } });
 
 export const COMIC = {
   mats: new Set<MeshStandardMaterial>(),
@@ -65,7 +67,7 @@ const COMIC_LIGHT = `
 	#else
 		float cLit = smoothstep( 0.0, 0.035, cD );
 	#endif
-	vec3 cBase = diffuseColor.rgb; float cLum = dot( cBase, vec3( 0.299, 0.587, 0.114 ) ); cBase = max( mix( vec3( cLum ), cBase, 1.3 ), 0.0 );
+	vec3 cBase = diffuseColor.rgb; float cLum = dot( cBase, vec3( 0.299, 0.587, 0.114 ) ); cBase = max( mix( vec3( cLum ), cBase, uComicSat ), 0.0 );
 	vec3 cCol = cBase * mix( uComicShadow, uComicSun, cLit ) * ( 0.9 + 0.13 * clamp( cD, 0.0, 1.0 ) );
 	#ifdef COMIC_CHAR
 		float cRim = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
@@ -91,13 +93,13 @@ export function comicFragment(src: string, soft: boolean, char: boolean): string
   if (soft) f = '#define COMIC_SOFT\n' + f;
   else if (char) f = '#define COMIC_CHAR\n' + f;
   for (const inc of ['lights_physical_fragment', 'lights_fragment_begin', 'lights_fragment_maps', 'lights_fragment_end', 'aomap_fragment']) f = f.replace(`#include <${inc}>`, '');
-  return 'uniform vec3 uComicL;\nuniform float uComicK;\nuniform vec3 uComicSun;\nuniform vec3 uComicShadow;\n' + (char && !soft ? 'uniform vec3 uComicRim;\n' : '') + 'uniform vec4 uComicTint;\n' + f.replace(COMIC_OUT, COMIC_LIGHT);
+  return 'uniform vec3 uComicL;\nuniform float uComicK;\nuniform float uComicSat;\nuniform vec3 uComicSun;\nuniform vec3 uComicShadow;\n' + (char && !soft ? 'uniform vec3 uComicRim;\n' : '') + 'uniform vec4 uComicTint;\n' + f.replace(COMIC_OUT, COMIC_LIGHT);
 }
 function comicShader(sh: { fragmentShader: string; uniforms: Record<string, unknown> }, soft: boolean, char: boolean, land: boolean): void {
   const f = comicFragment(sh.fragmentShader, soft, char);
   if (!f) return;
   const L = land ? COMIC.land : COMIC.fig;
-  Object.assign(sh.uniforms, { uComicL: L.dir, uComicK: COMIC.uK, uComicSun: L.sun, uComicShadow: L.shadow, uComicRim: L.rim, uComicTint: COMIC.uTint });
+  Object.assign(sh.uniforms, { uComicL: L.dir, uComicK: COMIC.uK, uComicSat: L.sat, uComicSun: L.sun, uComicShadow: L.shadow, uComicRim: L.rim, uComicTint: COMIC.uTint });
   sh.fragmentShader = f;
 }
 

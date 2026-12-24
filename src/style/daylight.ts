@@ -24,9 +24,14 @@ export interface Daylight {
   rim: RGB;
   /** Cuánto es de noche (0 a 1): las luciérnagas, los búhos, los faroles. */
   night: number;
+  /** Lo vivos que van los colores del paisaje: de día, 1,3 (el cómic); a la luz de la luna o de una tormenta, apagados (la hierba y las
+   * calabazas chillaban en plena noche). Las figuras, siempre igual. */
+  sat: number;
 }
 
-const D = (land: RGB, landDark: RGB, fig: RGB, figDark: RGB, rim: RGB = [0, 0, 0], night = 0): Daylight => ({ land, landDark, fig, figDark, rim, night });
+/** Lo vivos que son los colores del cómic. */
+const SAT = 1.3;
+const D = (land: RGB, landDark: RGB, fig: RGB, figDark: RGB, rim: RGB = [0, 0, 0], night = 0, sat = SAT): Daylight => ({ land, landDark, fig, figDark, rim, night, sat });
 
 /** El mediodía: como se veía todo antes de que hubiera horas (la sombra, violácea). */
 export const NOON: Daylight = D([1, 1, 1], [0.6, 0.56, 0.86], [1, 1, 1], [0.6, 0.56, 0.86]);
@@ -36,18 +41,18 @@ const HOURS: Record<Phase, Daylight> = {
   dia: NOON,
   tarde: D([1.07, 0.97, 0.79], [0.56, 0.5, 0.74], [1.04, 0.99, 0.89], [0.59, 0.54, 0.8]),
   ocaso: D([1.04, 0.73, 0.55], [0.38, 0.32, 0.55], [1.06, 0.9, 0.78], [0.58, 0.49, 0.74], [0.08, 0.04, 0.03], 0.15),
-  noche: D([0.17, 0.27, 0.54], [0.07, 0.1, 0.27], [0.8, 0.9, 1.1], [0.42, 0.47, 0.8], [0.055, 0.1, 0.21], 1),
+  noche: D([0.17, 0.27, 0.54], [0.07, 0.1, 0.27], [0.8, 0.9, 1.1], [0.42, 0.47, 0.8], [0.055, 0.1, 0.21], 1, 0.72),
   alba: D([1.02, 0.83, 0.72], [0.46, 0.43, 0.68], [1.04, 0.94, 0.87], [0.58, 0.54, 0.82], [0.04, 0.03, 0.04], 0.1),
 };
 
 /** Lo que cambia el tiempo: por cuánto se multiplica el paisaje y cuánto se parecen la luz y la sombra (nublado, no hay sol que
- * corte; 0: como despejado). Las figuras lo notan un tercio. */
-const SKIES: Record<Weather, { k: RGB; flat: number }> = {
-  claro: { k: [1, 1, 1], flat: 0 },
-  niebla: { k: [0.9, 0.93, 0.97], flat: 0.45 },
-  lluvia: { k: [0.68, 0.74, 0.82], flat: 0.5 },
-  nieve: { k: [0.9, 0.95, 1.03], flat: 0.35 },
-  tormenta: { k: [0.42, 0.48, 0.6], flat: 0.55 },
+ * corta; 0: como despejado). Las figuras lo notan un tercio. */
+const SKIES: Record<Weather, { k: RGB; flat: number; dull: number }> = {
+  claro: { k: [1, 1, 1], flat: 0, dull: 0 },
+  niebla: { k: [0.9, 0.93, 0.97], flat: 0.45, dull: 0.2 },
+  lluvia: { k: [0.68, 0.74, 0.82], flat: 0.5, dull: 0.2 },
+  nieve: { k: [0.9, 0.95, 1.03], flat: 0.35, dull: 0.15 },
+  tormenta: { k: [0.42, 0.48, 0.6], flat: 0.55, dull: 0.35 },
 };
 
 /** Con un fondo realista, la foto manda: lo dibujado, con la luz de cada una (el césped de delante casa con el suyo). */
@@ -67,6 +72,7 @@ const SETS = ['land', 'landDark', 'fig', 'figDark', 'rim'] as const;
 export function setLight(out: Daylight, a: Daylight): Daylight {
   for (const s of SETS) for (let i = 0; i < 3; i++) out[s][i] = a[s][i];
   out.night = a.night;
+  out.sat = a.sat;
   return out;
 }
 /** Una luz nueva (la del mediodía). */
@@ -75,6 +81,7 @@ export const newLight = (): Daylight => setLight(D([0, 0, 0], [0, 0, 0], [0, 0, 
 /** Lo que hace el tiempo con la luz `out` (`by`: cuánto se nota, 0 a 1). */
 function weathered(out: Daylight, weather: Weather, by: number): Daylight {
   const S = SKIES[weather];
+  out.sat *= 1 - S.dull * by;
   for (let i = 0; i < 3; i++) {
     const k = 1 + (S.k[i] - 1) * by, f = 1 + (S.k[i] - 1) * by * 0.33;
     out.land[i] *= k;
@@ -100,11 +107,12 @@ export function photoLight(pano: string, weather: Weather, out: Daylight = newLi
 
 /** Acerca `cur` a `to` (k de 0 a 1 de lo que falta). */
 export function lerpLight(cur: Daylight, to: Daylight, k: number): Daylight {
-  let far = Math.abs(to.night - cur.night);
+  let far = Math.max(Math.abs(to.night - cur.night), Math.abs(to.sat - cur.sat));
   for (const s of SETS) for (let i = 0; i < 3; i++) far = Math.max(far, Math.abs(to[s][i] - cur[s][i]));
   if (far < 0.002) return setLight(cur, to); // (a menos de lo que se distingue, ya ha llegado: así deja de cambiar)
   for (const s of SETS) for (let i = 0; i < 3; i++) cur[s][i] += (to[s][i] - cur[s][i]) * k;
   cur.night += (to.night - cur.night) * k;
+  cur.sat += (to.sat - cur.sat) * k;
   return cur;
 }
 

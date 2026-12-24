@@ -17,6 +17,7 @@ import { warmKeep } from '../style/warm.js';
 import { blobR, blobTexture, groundLook } from '../modes/trek/ground-look.js';
 import { onTrack, trackSize } from '../modes/arcs/track-look.js';
 import { gateDecoPuts } from './gate-look.js';
+import { asWindow, lampMesh, lampSpots } from './lamps.js';
 import { asLand, matte } from '../style/daylight.js';
 import { SHADE } from '../style/foot-shadow.js';
 import { sway, type Sway } from '../style/wind.js';
@@ -219,6 +220,7 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
         // mate, como pintado (sin brillos de metal)
         mats[key] = kind !== 'nature' ? new MeshStandardMaterial({ map: src.map || null, color: src.color, roughness: 0.95, metalness: 0, vertexColors: !!m.geometry.attributes.color }) : src;
         if (kind !== 'food') asLand(mats[key]); // (las frutas y la comida se cogen: se leen siempre bien)
+        if (key === 'Window') asWindow(mats[key] as MeshStandardMaterial); // (se encienden al anochecer)
       }
       const w = NODE_SWAY(kind, node.name), wood = kind === 'island' && WOODEN.test(node.name);
       if (kind === 'nature' && NAT_LEAF[key]) geo.setAttribute('aLeaf', new BufferAttribute(leafOf(geo.attributes.position.array, geo.index?.array), 4, true));
@@ -227,7 +229,7 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
       const own = (tag: string, of: () => Material): Material => (mats[`${key}:${tag}`] ??= of()); // (una copia por aspecto, compartida)
       const mat = w ? own(w, () => swayCopy(mats[key], w))
         : kind === 'island' && ROCKY.test(node.name) ? own('roca', () => stony(matte(copyOf(mats[key]) as MeshStandardMaterial)))
-          : wood ? own('madera', () => woody(matte(copyOf(mats[key]) as MeshStandardMaterial, 0.08))) : mats[key];
+          : wood && key !== 'Window' ? own('madera', () => woody(matte(copyOf(mats[key]) as MeshStandardMaterial, 0.08))) : mats[key];
       parts.push({ ...(F ? { far: farGeo(geo, F) } : {}), geo, mat });
     });
     out[node.name] = parts;
@@ -304,6 +306,7 @@ export class Scenery {
     this.root.visible = false;
     // (compilados en el menú: con el viaje por portales, la isla o el risco pueden salir por primera vez en plena ronda)
     warmKeep(this.sea.mesh());
+    warmKeep(lampMesh([{ x: 0, y: 0, z: 0, s: 1, kind: 0 }])!);
     warmKeep(this.clouds.copy());
   }
 
@@ -362,7 +365,12 @@ export class Scenery {
   // ---------------------------------------------------------------- poner y quitar
   /** Tira un entorno montado (sus instancias y su suelo; los modelos y sus materiales, compartidos, se quedan). */
   private drop(b: Built): void {
-    for (const c of [...b.plants.children]) (c as InstancedMesh).dispose?.();
+    for (const c of [...b.plants.children] as InstancedMesh[]) {
+      c.dispose?.();
+      if (!c.userData.own) continue;
+      c.geometry.dispose(); // (la de las sombras y la de las luces son de este entorno)
+      if (c.userData.own === 'mat') (c.material as Material).dispose();
+    }
     this.root.remove(b.plants, b.ground);
     b.ground.geometry.dispose();
     const gm = b.ground.material as MeshStandardMaterial;
@@ -544,8 +552,12 @@ export class Scenery {
       im.frustumCulled = false;
       im.renderOrder = -1;
       im.userData.noInk = true;
+      im.userData.own = 'mat';
       plants.add(im);
     }
+    // los faroles, las velas y las calabazas talladas: su luz
+    const lamps = lampMesh(lampSpots(puts));
+    if (lamps) plants.add(lamps);
   }
 
   /** El suelo de cada sitio (hierba, arena o roca; en el risco y la isla del cielo, hasta el borde, y más allá el vacío) y, en
