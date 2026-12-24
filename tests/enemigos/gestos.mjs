@@ -266,19 +266,21 @@ function walkers(P, G) {
     tail(t, 0.12, TAU / Tr, -0.25 + 0.2 * sin(a));
   }];
 
-  // el zarpazo de la derecha: se echa atrás con el brazo en alto (0 a 0,42), lo descarga adelantando el cuerpo (a 0,56) y se recoge
+  // el zarpazo de la derecha: se echa atrás con el brazo en alto (0 a 0,42), te salta encima con la garra por delante (a 0,56) y cae con
+  // todo su peso. La cara, siempre hacia la tuya (con la cabeza gacha solo se le veía la coronilla)
   const slash = (t) => {
     const back = curve(t, 0, 0, 0.34, 1, 0.42, 1, 0.55, 0, 0.95, 0), hit = curve(t, 0.42, 0, 0.55, 1, 0.68, 0.92, 0.95, 0);
-    P.whole({ y: 0.05 * back - 0.05 * hit, z: -0.12 * back + 0.27 * hit, rx: -0.2 * back + 0.3 * hit, ry: -0.42 * back + 0.5 * hit, rz: 0.06 * back - 0.08 * hit, k: 0.05 * back - 0.05 * hit });
-    P.bend(-0.18 * back + 0.12 * hit, -0.2 * back + 0.16 * hit, 0);
+    const leap = curve(t, 0.4, 0, 0.5, 1, 0.63, 0) * (1 - 0.6 * w), land = curve(t, 0.58, 0, 0.67, 1, 0.88, 0);
+    P.whole({ y: -0.05 * back + 0.34 * leap - 0.1 * land, z: -0.12 * back + 0.27 * hit, rx: -0.2 * back - 0.06 * hit + 0.1 * land, ry: -0.42 * back + 0.42 * hit, rz: 0.06 * back - 0.1 * hit, k: -0.04 * back + 0.09 * leap - 0.08 * land });
+    P.bend(-0.18 * back - 0.2 * hit, -0.2 * back + 0.1 * hit, 0);
     P.jaw(curve(t, 0, 0.15, 0.36, 1, 0.5, 1.05, 0.58, -0.25, 0.8, 0.1, 0.95, 0.12));
     if (F) {
-      P.foot('L', [F[0] * 1.05, F[1] + 0.12 * curve(t, 0.36, 0, 0.45, 1, 0.54, 0), F[2] + curve(t, 0, 0, 0.36, 0.02, 0.53, 0.32, 0.72, 0.3, 0.95, 0)], 0);
-      P.foot('R', [-F[0] * 1.1, F[1], F[2] - 0.12 * Math.max(back, hit)], 0.35 * hit, -0.25 * back);
+      P.foot('L', [F[0] * 1.05, F[1] + 0.12 * curve(t, 0.36, 0, 0.45, 1, 0.54, 0) + 0.3 * leap, F[2] + curve(t, 0, 0, 0.36, 0.02, 0.53, 0.32, 0.72, 0.3, 0.95, 0)], 0);
+      P.foot('R', [-F[0] * 1.1, F[1] + 0.24 * leap, F[2] - 0.12 * Math.max(back, hit)], 0.35 * hit + 0.4 * leap, -0.25 * back);
     }
     hands((sd, r, k) => {
       if (sd === 'R') {
-        const at = curve(t, 0, r, 0.34, [0.86 - 0.12 * k, 1.5 - 0.35 * k, -0.3], 0.42, [0.8 - 0.1 * k, 1.56 - 0.35 * k, -0.34], 0.49, [0.66, 1.16 - 0.2 * k, 0.72], 0.56, [-0.12, 0.56, 0.98], 0.68, [-0.4, 0.4, 0.62], 0.95, r);
+        const at = curve(t, 0, r, 0.34, [0.86 - 0.12 * k, 1.5 - 0.35 * k, -0.3], 0.42, [0.8 - 0.1 * k, 1.56 - 0.35 * k, -0.34], 0.49, [0.7, 1.5 - 0.2 * k, 0.72], 0.56, [-0.1, 0.74, 1.02], 0.68, [-0.42, 0.44, 0.62], 0.95, r);
         return { at, h: curve(t, 0, [0, 0, 0], 0.34, [-0.8, 0, 0.2], 0.42, [-0.95, 0, 0.2], 0.55, [0.75, 0, 0], 0.7, [0.5, 0, 0], 0.95, [0, 0, 0]), pole: [0.85, 0.3, -0.5] };
       }
       return { at: curve(t, 0, r, 0.36, [r[0] * 0.8, r[1] + 0.45, r[2] + 0.34], 0.56, [r[0] * 1.1, r[1] + 0.3, r[2] - 0.35], 0.95, r), h: curve(t, 0, [0, 0, 0], 0.36, [-0.6, 0, 0], 0.95, [0, 0, 0]) };
@@ -291,8 +293,8 @@ function walkers(P, G) {
   // el mazazo: los dos brazos por encima de la cabeza y abajo, con todo el cuerpo
   C.Smash = [1.05, 26, (t) => {
     const up = curve(t, 0, 0, 0.38, 1, 0.44, 1, 0.56, 0, 1.05, 0), dn = curve(t, 0.44, 0, 0.56, 1, 0.74, 0.95, 1.05, 0);
-    P.whole({ y: 0.12 * up - 0.12 * dn, z: -0.1 * up + 0.24 * dn, rx: -0.34 * up + 0.5 * dn, k: 0.1 * up - 0.1 * dn });
-    P.bend(-0.26 * up + 0.16 * dn);
+    P.whole({ y: 0.14 * up - 0.12 * dn, z: -0.1 * up + 0.26 * dn, rx: -0.34 * up + 0.26 * dn, k: 0.1 * up - 0.1 * dn });
+    P.bend(-0.26 * up - 0.46 * dn); // (descarga con el cuerpo, pero sin quitarte los ojos de encima)
     P.jaw(curve(t, 0, 0.15, 0.38, 1.1, 0.54, 1.1, 0.64, 0.3, 1.05, 0.12));
     if (F) ['L', 'R'].forEach((sd) => P.foot(sd, big(sd, [F[0] * 1.12, F[1] + 0.05 * up, F[2] + 0.1 * dn]), 0.4 * up, sd === 'L' ? 0.2 : -0.2));
     hands((sd, r, k) => ({ at: curve(t, 0, r, 0.38, [0.5 + 0.1 * k, 1.78 - 0.4 * k, -0.12], 0.44, [0.46 + 0.1 * k, 1.8 - 0.4 * k, -0.18], 0.5, [0.42, 1.35 - 0.3 * k, 0.8], 0.56, [0.3, 0.24, 0.92], 0.76, [0.32, 0.22, 0.9], 1.05, r), h: curve(t, 0, [0, 0, 0], 0.38, [-0.9, 0, 0], 0.56, [0.6, 0, 0], 1.05, [0, 0, 0]), pole: [0.9, 0.35, -0.35] }));
@@ -379,7 +381,7 @@ function skulls(P, G) {
   C.Run = [G.run, 30, (t) => hover(t, G.run, { rx: 0.34, jaw: 0.75, chat: (TAU * 4) / G.run, d: 0.1 })];
   const bite = (t) => {
     const back = curve(t, 0, 0, 0.36, 1, 0.42, 1, 0.55, 0, 0.95, 0), hit = curve(t, 0.42, 0, 0.55, 1, 0.68, 0.8, 0.95, 0);
-    P.whole({ y: 0.3 + 0.2 * back - 0.02 * hit, z: -0.26 * back + 0.42 * hit, rx: -0.5 * back + 0.3 * hit, rz: 0.12 * back - 0.1 * hit, py: 0.7 });
+    P.whole({ y: 0.3 - 0.06 * back + 0.42 * hit, z: -0.3 * back + 0.44 * hit, rx: -0.42 * back - 0.3 * hit, rz: 0.12 * back - 0.16 * hit, py: 0.7 }); // (te sube a la cara a dentelladas)
     jaw(curve(t, 0, 0.1, 0.36, 1.25, 0.52, 1.35, 0.57, -0.05, 0.64, 0.35, 0.7, 0, 0.95, 0.1));
     tail(t, 14, 0.3, 0.6 * back - 0.5 * hit + 0.4);
   };
@@ -444,7 +446,8 @@ function crabs(P, G) {
   C.Run = [G.run, 28, go(G.run, 1.35)];
   const snap = (t) => {
     const back = curve(t, 0, 0, 0.36, 1, 0.42, 1, 0.55, 0, 0.95, 0), hit = curve(t, 0.42, 0, 0.55, 1, 0.68, 0.85, 0.95, 0);
-    P.whole({ y: 0.1 * back, z: -0.16 * back + 0.34 * hit, rx: -0.34 * back + 0.2 * hit, k: 0.04 * back });
+    const leap = curve(t, 0.4, 0, 0.51, 1, 0.66, 0);
+    P.whole({ y: -0.03 * back + 0.42 * leap, z: -0.16 * back + 0.34 * hit, rx: -0.34 * back - 0.2 * hit, k: -0.04 * back + 0.06 * leap });
     P.jaw(curve(t, 0, 0.12, 0.36, 0.95, 0.52, 1, 0.58, -0.2, 0.95, 0.12));
     scuttle(t * 30, 0.4 * hit);
     P.turn('PinchL', -1.0 * back + 0.5 * hit, -0.7 * hit, 0.6 * back);

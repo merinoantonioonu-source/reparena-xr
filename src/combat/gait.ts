@@ -30,8 +30,9 @@ export interface GaitPlan {
  * (s); speedF: lo rápido que es su clase; travel: «velocidad al desplazarse» (1 = la justa para llegar a tiempo). */
 export function gaitPlan(D: number, W: number, speedF: number, heavy: boolean, travel: number): GaitPlan {
   const T = Math.max(2, W / speedF - (W >= 10 ? 1.2 : 0));
-  const chargeD = Math.min(3.2, D * 0.4);
-  let vRun = clamp((2.2 * D) / T, 1.0, 3.2) * (heavy ? 0.85 : 1);
+  // (acechan despacio y embisten de lejos y a toda carrera: en total tardan lo mismo)
+  const chargeD = Math.min(3.8, D * 0.42);
+  let vRun = clamp((3 * D) / T, 1.5, 3.8) * (heavy ? 0.85 : 1);
   const walkV = (): number => Math.max(0.05, (D - chargeD) / Math.max(T * 0.4, T - chargeD / vRun));
   let vWalk = walkV();
   vRun = Math.max(vRun, Math.min(5, vWalk * travel * 1.2));

@@ -6,7 +6,7 @@ import { bake, corners, curve, TYPE } from './malla.mjs';
 
 /** Los vértices de la escultura, con todo lo suyo en listas. num: nombre de hueso → número. */
 export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64 }) {
-  const { m } = S, N = m.normals(), B = bake(m, N, size, floor, S.kindOf ? (f) => ['limb', 'wing', 'web', 'claw', 'ear'].includes(S.kindOf.get(f.piece)) : null), K = curve(m, N);
+  const { m } = S, N = m.normals(), B = bake(m, N, size, floor, S.kindOf ? (f) => ['limb', 'wing', 'web', 'claw', 'ear', 'brow', 'lidtop'].includes(S.kindOf.get(f.piece)) : null), K = curve(m, N);
   paint(S, N);
   m.F = m.F.filter((f) => f.type === TYPE.eye || !f.s.every((s) => B[s].hid)); // (lo que no se ve nunca, fuera)
   const { V, I } = corners(m, { crease, smoothType: (f) => f.type !== TYPE.metal && f.type !== TYPE.cloth }), n = V.length;

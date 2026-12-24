@@ -24,6 +24,10 @@ export interface FoeClips {
   /** La de amenazar (si no, la de bailar) y la voltereta de las esquivas (si la tiene). */
   taunt?: string;
   roll?: string;
+  /** Otros golpes, si los tiene: el mismo con el otro brazo (`attack2`) y el mazazo a dos manos (`smash`, el de los pesados y los
+   * jefes). Empiezan y llegan a la vez que el suyo de siempre. */
+  attack2?: string;
+  smash?: string;
 }
 
 export interface FoeDef {
@@ -78,12 +82,13 @@ const PIRATE_CLIPS: FoeClips = { idle: 'Idle', walk: 'Walk', run: 'Run', attack:
 const SKEL_CLIPS: FoeClips = { idle: 'Idle', walk: 'Walking_D_Skeletons', run: 'Running_A', attack: '1H_Melee_Attack_Chop', hit: 'Hit_A', death: 'Death_C_Skeletons', dance: 'Cheer', taunt: 'Taunt' };
 // (sus modelos miden 2,59 de alto con el arma: a su tamaño, unos 1,8 m)
 const skel = (asset: string, h: number, attack = SKEL_CLIPS.attack): FoeDef => ({ asset, h, k: h / 2.4, r: 0.4, stop: 1.15, speedF: 0.95, heavy: false, walk: 0.75, run: 2.6, minTs: 0.5, maxTs: 2.2, clips: { ...SKEL_CLIPS, attack }, atk: [0.2, 0.4], voice: 'skeleton', grp: 'zombie', ctr: 0.55, rise: 'Spawn_Ground_Skeletons' });
-const CUTE_CLIPS: FoeClips = { idle: 'Idle', walk: 'Walk', run: 'Walk', attack: 'Bite_Front', hit: 'HitRecieve', death: 'Death', dance: 'Jump' };
+// los monstruitos, esculpidos y con gestos nuevos (tests/enemigos-glb.mjs): galopan sobre los nudillos, dan zarpazos y mazazos, y rugen
+const CUTE_CLIPS: FoeClips = { idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', attack2: 'Attack2', smash: 'Smash', hit: 'HitRecieve', death: 'Death', dance: 'Jump', taunt: 'Roar' };
 
 const zombie2 = (asset: string, h: number, voice: string): FoeDef => ({ asset, h, k: 1, r: 0.4, stop: 1.1, speedF: 0.9, heavy: false, walk: 0.6, run: 2.4, minTs: 0.5, maxTs: 2.2, clips: ZOMBIE2_CLIPS, atk: [0.25, 0.45], voice, grp: 'zombie', ctr: 0.62 });
 const pirate = (asset: string, h: number, voice: string): FoeDef => ({ asset, h, k: 1, r: 0.4, stop: 1.1, speedF: 1, heavy: false, walk: 0.7, run: 2.6, minTs: 0.5, maxTs: 2.2, clips: PIRATE_CLIPS, atk: [0.15, 0.32], voice, grp: 'pirate', ctr: 0.62 });
 // los monstruitos: [alto del modelo, metros que miden al andar]
-const cute = (asset: string, nat: number, h: number, voice: string): FoeDef => ({ asset, h, k: h / nat, r: 0.4, stop: 1.1, speedF: 1, heavy: false, walk: 0.7, run: 2.2, minTs: 0.7, maxTs: 2.4, clips: CUTE_CLIPS, atk: [0.12, 0.28], voice, grp: 'cute', ctr: 0.5 });
+const cute = (asset: string, nat: number, h: number, voice: string): FoeDef => ({ asset, h, k: h / nat, r: 0.4, stop: 1.1, speedF: 1, heavy: false, walk: (1.1 * h) / nat, run: (3.4 * h) / nat, minTs: 0.7, maxTs: 2.4, clips: CUTE_CLIPS, atk: [0.42, 0.56], voice, grp: 'cute', ctr: 0.5 });
 
 /** Los de las compuertas que ya están (RepArena: BEAST_DEF y ROBOT_KIND, con sus mismos números). */
 export const FOE_DEF: Record<string, FoeDef> = {

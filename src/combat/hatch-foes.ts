@@ -23,6 +23,8 @@ import { haptic } from '../input/hand-system.js';
 import { diagEvent } from '../core/diag.js';
 import { foeShadow } from '../style/foot-shadow.js';
 import { PAL, vfx } from '../style/vfx.js';
+import { fleshOf, type Flesh } from '../style/flesh.js';
+import { fadeCopy } from '../style/comic.js';
 
 const SIDES: Side[] = ['left', 'right'];
 
@@ -50,6 +52,8 @@ interface HatchRt {
   cur: string;
   target: FoeTarget;
   fade: Material[] | null;
+  /** Su cuerpo vivo (src/style/flesh.ts). */
+  flesh: Flesh | null;
 }
 
 interface Trap {
@@ -189,7 +193,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     for (const c of gltf.animations) acts.set(c.name, mixer.clipAction(c));
     const e = this.world.createTransformEntity(root);
     const target = new FoeTarget(e, root, foe.radius, 0.1 * s, hp, 0.27 * s);
-    const rt: HatchRt = { beast, foe, maxHp: hp, str: devFoe('h:' + beast).str, model, mixer, acts, cur: '', target, fade: null };
+    const rt: HatchRt = { beast, foe, maxHp: hp, str: devFoe('h:' + beast).str, model, mixer, acts, cur: '', target, fade: null, flesh: fleshOf(model) };
     root.userData.hatch = rt;
     this.enemies.targets.push(target);
     e.addComponent(Foe, { hp, speed: foe.avg, state: FoeState.Walk, timer: 0, side: 1, radius: foe.radius });
@@ -209,9 +213,11 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     SND.squish(at);
     const alive = rt.foe.hit(dmg, perfect, Math.max(1, Math.min(4, pow)), this.HL, dir, knock);
     e.setValue(Foe, 'hp', Math.max(0, rt.foe.hp));
+    rt.flesh?.hit(dir, pow, at);
     if (alive) return;
     e.setValue(Foe, 'state', FoeState.Dead);
     e.setValue(Foe, 'timer', 0);
+    if (rt.flesh) rt.flesh.act = 'dead';
     HOOKS.sparks(at, rt.foe.boss ? 30 : 22, ICHOR);
     if (rt.foe.boss) SND.explosion(at, false);
     HOOKS.foeDown('h' + rt.beast, rt.foe.boss, rt.target);
@@ -284,8 +290,9 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   // su animación (RepArena: HatchBeast.pose)
   private anim(rt: HatchRt): void {
     const f = rt.foe, m = f.mode, moving = f.vel.lengthSq() > 0;
-    const want = m === 'dying' ? 'Death' : m === 'lunge' ? 'Bite_Front' : m === 'threat' ? 'Jump' : moving || m === 'emerge' ? 'Walk' : 'Idle';
-    const once = want === 'Death' || want === 'Bite_Front', ts = want === 'Walk' ? (m === 'recoil' ? -1.7 : 1.7) : want === 'Bite_Front' ? 2.2 : 1;
+    // (corretean a la carrera, amenazan rugiendo y se lanzan con todo)
+    const want = m === 'dying' ? 'Death' : m === 'lunge' ? 'Bite_Front' : m === 'threat' ? 'Roar' : m === 'recoil' ? 'Walk' : moving || m === 'emerge' ? 'Run' : 'Idle';
+    const once = want === 'Death' || want === 'Bite_Front', ts = want === 'Walk' ? -1.7 : want === 'Run' ? 1.5 : want === 'Bite_Front' ? 1.6 : want === 'Roar' ? 1.7 : 1;
     const a = rt.acts.get(want);
     if (!a) return;
     a.timeScale = ts;
@@ -337,12 +344,13 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
       const sl = this.enemies?.slowOf(rt.target) ?? 1; // (escarcha y calma)
       rt.mixer.update(dt * sl);
       if (e.getValue(Foe, 'state') === FoeState.Dead) {
-        // muerto: se queda panza arriba un momento, se encoge y desaparece
+        // muerto: se queda panza arriba un momento y se deshace en pavesas
         const timer = (e.getValue(Foe, 'timer') ?? 0) + dt;
         e.setValue(Foe, 'timer', timer);
         this.anim(rt);
         const k = timer < 1.4 ? 1 : Math.max(0, 1 - (timer - 1.4) / 0.5);
-        o.scale.setScalar(rt.foe.s * Math.max(0.001, k));
+        if (k < 1 && !rt.fade) rt.fade = fadeCopy(o); // (se deshace en pavesas: sin compilar nada nuevo)
+        if (rt.fade) for (const mt of rt.fade) mt.opacity = k;
         if (rt.foe.pos.y > 0) rt.foe.pos.y = Math.max(0, rt.foe.pos.y - dt * 2);
         o.position.y = rt.foe.pos.y;
         foeShadow(o.position.x, o.position.z, rt.foe.radius * 1.5, rt.foe.pos.y, k);
@@ -357,6 +365,13 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
         HOOKS.sparks(rt.target.center(this.p), 10, 0xffd166);
         haptic(sd, 0.8, 70);
         diagEvent(`manotazo ${sd}`);
+      }
+      if (rt.flesh) {
+        const hurt = 1 - Math.max(0, f.hp) / rt.maxHp, hot = f.mode === 'threat' || f.mode === 'lunge';
+        rt.flesh.wounds = hurt;
+        rt.flesh.rage = hot ? 1 : 0.5 * hurt;
+        rt.flesh.act = f.mode === 'threat' ? 'windup' : f.mode === 'lunge' ? 'strike' : '';
+        rt.flesh.glow = f.mode === 'emerge' ? 1.6 : 0.35; // (en lo hondo del pozo, solo los ojos)
       }
       if (f.evHiss) SND.hiss(rt.target.center(this.p), f.evHiss, HATCH_BEAST[rt.beast].voice);
       if (f.evSkitter) SND.skitter(rt.target.center(this.p), f.s);

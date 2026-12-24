@@ -122,6 +122,8 @@ export class Flight {
   t = 0;
   retreat = 0;
   radius: number;
+  /** Lo que le falta por volver de donde se lanzó a morder (m). */
+  private readonly lunge = new Vector3();
   bank = 0;
   windT = 0;
   /** Lo que huye de más tras parar su mordisco (lo pone la guardia: PR 9). */
@@ -168,6 +170,12 @@ export class Flight {
     this.last.copy(start);
     this.gateOut = true;
     return this;
+  }
+
+  /** Hasta dónde llega al morder (m, de tus ojos a su centro): te cierra las fauces delante de la cara, sin meterse nunca dentro de la vista
+   * (se veía por dentro). */
+  get biteAt(): number {
+    return this.radius * 1.15 + (this.tiny ? 0.05 : 0.16);
   }
 
   /** Lo que tarda la compuerta en dejarle salir (RepArena: openT). */
@@ -249,9 +257,9 @@ export class Flight {
     if (this.windT > 0) {
       // echarse atrás y lanzarse hacia tu cara
       const to = _a.subVectors(HL, this.pos), d = to.length(), w = this.windT, s = push ? 0.42 : 1;
-      const k = w < 0.45 ? -0.1 * s * smooth(w / 0.45) : -0.1 * s + (Math.max(0, d - 0.12 * s) + 0.1 * s) * smooth(Math.min(1, (w - 0.45) / 0.25));
-      if (d > 1e-3) this.pos.addScaledVector(to, k / d);
-    }
+      const k = w < 0.45 ? -0.1 * s * smooth(w / 0.45) : -0.1 * s + (Math.max(0, d - this.biteAt) + 0.1 * s) * smooth(Math.min(1, (w - 0.45) / 0.25));
+      if (d > 1e-3) this.pos.add(this.lunge.copy(to).multiplyScalar(k / d));
+    } else this.unlunge(dt);
     const lim = HL.z - FRONT_MIN - (push ? 0.05 : 0.15); // (tampoco se van detrás de ti)
     if (this.pos.z > lim) this.pos.z = lim;
     if (!push && !this.windT) {
@@ -315,12 +323,18 @@ export class Flight {
     this.pos.y = Math.max(HL.y + SKY.floor, this.pos.y);
     if (this.windT > 0) {
       const to2 = _c.subVectors(HL, this.pos), d2 = to2.length(), w = this.windT;
-      const k = w < 0.45 ? -0.1 * smooth(w / 0.45) : -0.1 + (Math.max(0, d2 - 0.12) + 0.1) * smooth(Math.min(1, (w - 0.45) / 0.25));
-      if (d2 > 1e-3) this.pos.addScaledVector(to2, k / d2);
-    }
+      const k = w < 0.45 ? -0.1 * smooth(w / 0.45) : -0.1 + (Math.max(0, d2 - this.biteAt) + 0.1) * smooth(Math.min(1, (w - 0.45) / 0.25));
+      if (d2 > 1e-3) this.pos.add(this.lunge.copy(to2).multiplyScalar(k / d2));
+    } else this.unlunge(dt);
     if (!this.windT && this.retreat <= 0 && this.pushV.lengthSq() < 0.01 && this.t > dt * 1.5) this.turnCap(HL, dt);
     const lat = (this.pos.x - this.last.x) / Math.max(dt, 1e-3);
     this.bank += (clamp(-lat * 0.25, -0.7, 0.7) - this.bank) * Math.min(1, dt * 5);
+  }
+
+  // Tras morder (o si lo paran), se despega de tu cara y vuelve a su sitio de un tirón, pero volando: antes saltaba atrás de golpe
+  private unlunge(dt: number): void {
+    if (this.lunge.lengthSq() < 1e-6) return;
+    this.pos.add(this.lunge.multiplyScalar(Math.exp(-dt * 8)));
   }
 
   // El desvío del vuelo suave: un objetivo que se mueve sin parar (dos vaivenes por eje, de frecuencias que no casan) y un

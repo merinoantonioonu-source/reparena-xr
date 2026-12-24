@@ -69,6 +69,8 @@ export class Flesh {
   rage = 0;
   wounds = 0;
   act: Act = '';
+  /** Lo que le brillan los ojos (0,35 de serie; más de 1, encendidos en la oscuridad). */
+  glow = 0.35;
   readonly ground = new Vector3();
   /** No mira a nadie (muerto, o si quien lo mueve lo lleva a su aire). */
   blind = false;
@@ -284,7 +286,7 @@ export class Flesh {
     root.worldToLocal(_w.copy(head));
     const hz = Math.hypot(_w.x, _w.z), far = Math.abs(Math.atan2(_w.x, _w.z)) > 2, see = !this.blind && !dead && !far;
     const wy = see ? Math.atan2(_w.x, _w.z) : 0, wx = see ? -Math.atan2(_w.y - this.eyeY, Math.max(0.3, hz)) : 0;
-    const lim = this.act === 'strike' ? 0.25 : 0.75, ty = clamp(wy, -lim, lim), tx = clamp(wx, -0.5, 0.35) * (this.mob ? 0.75 : 1);
+    const lim = this.act === 'strike' ? 0.25 : 0.75, ty = clamp(wy, -lim, lim), tx = clamp(wx, -0.75, 0.35) * (this.mob ? 0.75 : 1);
     this.yaw.step(ty * 0.8, 9, 0.62, dt);
     this.pitch.step(tx, 9, 0.62, dt);
     // el peso: arranca echado adelante, frena echado atrás, y se vence hacia dentro en las curvas
@@ -324,7 +326,7 @@ export class Flesh {
       this.blinkT = 1.6 + Math.random() * 3.6;
     }
     this.blink = this.hurt > 0 ? 1 : Math.max(0, this.blink - dt * 7);
-    const shut = dead ? 0.62 : clamp(this.blink * 1.15 + 0.16 * this.rage_ - 0.1 * ro, -0.15, 1);
+    const shut = dead ? 0.62 : clamp(this.blink * 1.15 + 0.16 * this.rage_ - 0.1 * ro - (this.act === 'strike' ? 0.2 : 0), -0.15, 1); // (al lanzarse, los ojos de par en par)
     for (const { j } of this.lids) this.spin(j.b, shut * 0.95, 0, 0);
     for (const j of this.joints) j.end();
     // los ojos: lo que a la cabeza le falta por girar, y pequeños saltos de aquí allá
@@ -349,7 +351,7 @@ export class Flesh {
     e[3] = dead ? 1 : 0;
     e[4] = this.gaze.x;
     e[5] = this.gaze.y;
-    e[6] = dead ? 0.02 : 0.35;
+    e[6] = dead ? 0.02 : this.glow;
     e[7] = this.id;
     e[8] = this.scar.x;
     e[9] = this.scar.y;
@@ -361,6 +363,7 @@ export class Flesh {
   reset(): void {
     this.rage = this.wounds = this.rage_ = this.wounds_ = this.burn = this.hurt = this.roarT = 0;
     this.act = '';
+    this.glow = 0.35;
     this.blind = false;
     this.pos.x = NaN;
     this.scar.set(0, -9, 0);

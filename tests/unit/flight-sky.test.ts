@@ -71,7 +71,8 @@ describe('los voladores que bajan del cielo', () => {
       if (bite >= 0 && t > bite + 2.4) break;
     }
     expect(bite).toBeGreaterThan(0);
-    expect(minD).toBeLessThan(0.4); // (llega a tu cara)
+    expect(minD).toBeLessThan(0.5); // (llega a tu cara…
+    expect(minD).toBeGreaterThan(f.radius + 0.12); // … y cierra las fauces delante, sin meterse nunca dentro de la vista)
     expect(upAfter).toBeGreaterThan(SKY.hover[1]); // (y se aleja hacia arriba)
   });
 

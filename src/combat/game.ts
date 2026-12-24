@@ -2324,6 +2324,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
           this.queue.shift();
           this.spawnT = this.gap * (0.8 + Math.random() * 0.4);
         }
+        this.enemies.last = GAME.wave > 0 && !this.queue.length && coming === 0 && this.enemies.aliveCount() === 1; // (el último en pie se enfurece)
         if (!this.queue.length && coming === 0 && this.enemies.aliveCount() === 0 && !this.enemies.rocks.flying()) this.waveCleared();
       }
     }

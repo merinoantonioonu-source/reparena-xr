@@ -8,7 +8,9 @@
  */
 import { fadeCopy } from '../style/comic.js';
 import { foeShadow } from '../style/foot-shadow.js';
-import { AnimationAction, AnimationMixer, AssetManager, createSystem, DoubleSide, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
+import { fleshOf, type Flesh } from '../style/flesh.js';
+import { PAL, vfx } from '../style/vfx.js';
+import { AnimationAction, AnimationMixer, AssetManager, createSystem, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState } from './components.js';
 import { FLAP_HZ, Flight, type FlyEnv, type FlyGate } from './flight.js';
 import { devFoe, FOE_DEF } from './foes.js';
@@ -34,6 +36,9 @@ interface FlyRt {
   /** Muerto: el empujón que le toca al caer (cuando la física ya tiene su cuerpo) y el desvanecerse. */
   launch: Vector3 | null;
   fade: Material[] | null;
+  /** Su cuerpo vivo (src/style/flesh.ts) y el humo que va dejando al caer (s). */
+  flesh: Flesh | null;
+  smoke: number;
 }
 
 const ICHOR = 0x525c0f; // (la baba de los bichos de RepArena: fx.ichor)
@@ -48,7 +53,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
   private az = new Vector3();
   private m4 = new Matrix4();
   private manip = { force: [0, 0, 0] as [number, number, number], linearVelocity: [0, 0, 0] as [number, number, number], angularVelocity: [0, 0, 0] as [number, number, number] };
-  private wingMats = new Set<Material>();
+  private readonly wound = new Vector3();
 
   // (los blancos y las cuentas de vida son los de todos los enemigos: los lleva su sistema, que se registra antes)
   init(): void {
@@ -88,12 +93,6 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     model.traverse((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
-      // las alas se ven por los dos lados (RepArena: DoubleSide); el material es el del modelo, el mismo para todos los suyos
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (!this.wingMats.has(mat)) {
-        this.wingMats.add(mat);
-        mat.side = DoubleSide;
-        mat.needsUpdate = true;
-      }
       m.castShadow = true;
       if ((o as SkinnedMesh).isSkinnedMesh) m.frustumCulled = false;
     });
@@ -111,7 +110,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const e = this.world.createTransformEntity(root);
     const str = devFoe('f:' + kind).str;
     const target = new FoeTarget(e, root, flight.radius, 0, hp, (0.34 * flight.K.scale + 0.12) * (tiny ? 0.42 : 1), true);
-    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound('zumbido-dron', 0.55, 130 / 135), target, launch: null, fade: null };
+    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound('zumbido-dron', 0.55, 130 / 135), target, launch: null, fade: null, flesh: fleshOf(model), smoke: 0 };
     root.userData.fly = rt;
     this.enemies.targets.push(target);
     e.addComponent(Flyer, { kind });
@@ -127,6 +126,10 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const knock = (num('knockback') >= 0 ? num('knockback') : 100) / 100;
     const alive = rt.flight.hit(dmg, perfect, Math.max(1, Math.min(4, pow)), GAME.head, dir, knock);
     e.setValue(Foe, 'hp', Math.max(0, rt.flight.hp)); // (el campo no admite negativos)
+    // (la quemadura, donde da el rayo: del lado de donde viene)
+    const f = rt.flight, at = this.wound.set(f.pos.x - dir.x * f.radius * 0.8, f.pos.y + (Math.random() - 0.5) * f.radius, f.pos.z - dir.z * f.radius * 0.8);
+    rt.flesh?.hit(dir, pow, at);
+    if (rt.flesh) vfx().puffs(at, 2, 0.06, 0.9, PAL.smoke, 0.12, 0.3, 3.2, 0.4);
     if (alive) return;
     this.kill(e, rt, dir, pow);
   }
@@ -142,6 +145,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const c = this.p.copy(rt.flight.pos), big = !!rt.flight.K.boss;
     e.setValue(Foe, 'state', FoeState.Dead);
     e.setValue(Foe, 'timer', 0);
+    if (rt.flesh) rt.flesh.act = 'dead';
     rt.buzz?.stop();
     rt.buzz = null;
     HOOKS.sparks(c, big ? 30 : 18, ICHOR);
@@ -217,7 +221,19 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       }
       const f = rt.flight;
       f.step(dt * sl, env);
-      if (f.evRoar) SND.roar(f.pos, VOICE_PITCH[rt.kind] ?? 1.4, rt.kind);
+      if (f.evRoar) {
+        SND.roar(f.pos, VOICE_PITCH[rt.kind] ?? 1.4, rt.kind);
+        rt.flesh?.roar(0.5);
+      }
+      if (rt.flesh) {
+        // (su genio: al echarse atrás se le encienden los ojos y bate las alas más deprisa; herido, ya no se calma)
+        const hurt = 1 - Math.max(0, f.hp) / rt.maxHp, L = rt.flesh;
+        L.wounds = hurt;
+        L.rage = Math.max(0.55 * hurt, f.windT > 0 ? 1 : 0);
+        L.act = f.windT > 0 ? (f.windT < 0.45 ? 'windup' : 'strike') : '';
+        L.glow = f.gateOut || f.sky || f.tiny ? 0.35 : 1.6; // (en lo oscuro de la compuerta, los ojos encendidos)
+      }
+      if (rt.fly) rt.fly.timeScale = (FLAP_HZ[rt.kind] ?? 3) * (rt.fly.getClip().duration || 1.125) * (f.windT > 0 ? 1.5 : 1);
       if (f.evWhoosh) SND.whoosh(f.pos);
       if (f.evBite) HOOKS.playerHit(rt.str);
       // de cara a ti (a medias en altura), alabeado al virar y balanceándose un poco
@@ -269,6 +285,11 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       m.angularVelocity[2] = -rt.launch.x * 4;
       e.addComponent(PhysicsManipulation, m);
       rt.launch = null;
+    }
+    // (cae dejando humo)
+    if (rt.flesh && timer < 1.1 && (rt.smoke += dt) > 0.05) {
+      rt.smoke = 0;
+      vfx().puffs(o.position, 1, 0.1 * o.scale.x, 0.9, PAL.smoke, 0.08, 0.2, 2.8, 0.4);
     }
     if (timer > 3.2 && !rt.fade) {
       rt.fade = fadeCopy(o); // (sin compilar nada nuevo: precompilado antes de la ronda)
