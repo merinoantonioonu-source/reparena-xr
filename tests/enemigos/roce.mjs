@@ -26,7 +26,10 @@ const LIMBS = [
   [/^(Left|Right)(Shoulder|Arm|ForeArm|Hand\w*)$/, (m) => ['brazo' + m[1][0], !/^(Sh|Arm)/.test(m[2])]],
   [/^(Left|Right)(UpLeg|Leg|Foot|Toe\w*)$/, (m) => ['pata' + m[1][0], !/^Up/.test(m[2])]],
   [/^(sh|el|ha|claw|gun)([LR])$/, (m) => ['brazo' + m[2], m[1] !== 'sh']], // (los robots)
-  [/^(th|kn|an)([LR])$/, (m) => ['pata' + m[2], m[1] !== 'th']],
+  [/^d([LR])\d$/, (m) => ['brazo' + m[1], true]],
+  [/^(th|kn|an|to)([LR])$/, (m) => ['pata' + m[2], m[1] !== 'th']],
+  [/^bic([LR]?)[ab]$/, (m) => ['brazo' + (m[1] || 'L'), false]],
+  [/^(?:fem|tib|rod)([LR])[ab]$/, (m) => ['pata' + m[1], false]],
   [/^Front(Leg|UpLeg|LowLeg|Foot)\.?([LR])$/, (m) => ['brazo' + m[2], /^(Low|Foot)/.test(m[1])]],
   [/^Back(Leg|UpLeg|LowLeg|Foot)\.?([LR])$/, (m) => ['pata' + m[2], /^(Low|Foot)/.test(m[1])]],
 ];
@@ -136,9 +139,9 @@ export class Model {
 const DIRS = [];
 for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (Math.abs(x) + Math.abs(y) + Math.abs(z) !== 2 && (x || y || z)) DIRS.push(new Vector3(x + 0.013, y + 0.027, z - 0.019).normalize());
 
-/** Los puntos de cada miembro y el cuerpo con el que se comparan. */
+/** Los puntos de cada miembro y el cuerpo con el que se comparan. vs: qué cuenta como cuerpo (de serie, lo que no es ningún miembro). */
 export class Rub {
-  constructor(M, per = 70) {
+  constructor(M, per = 70, vs = (limb) => !limb) {
     this.M = M;
     const top = new Int16Array(M.n), L = M.names.map(limbOf);
     for (let v = 0; v < M.n; v++) {
@@ -168,7 +171,7 @@ export class Rub {
       this.limbs.set(k, got);
     }
     const body = [];
-    for (let t = 0; t < M.I.length; t += 3) if (!L[top[M.I[t]]] && !L[top[M.I[t + 1]]] && !L[top[M.I[t + 2]]]) body.push(M.I[t], M.I[t + 1], M.I[t + 2]);
+    for (let t = 0; t < M.I.length; t += 3) if ([0, 1, 2].every((c) => vs(L[top[M.I[t + c]]]?.[0]))) body.push(M.I[t], M.I[t + 1], M.I[t + 2]);
     this.geo = new BufferGeometry();
     this.geo.setAttribute('position', new BufferAttribute(M.out, 3));
     this.geo.setIndex(body);
@@ -207,8 +210,10 @@ export class Rub {
 }
 
 /** Lo peor de cada gesto y miembro (descontando lo que ya va dentro en reposo). */
-export function rub(M, clips = [...M.clips.keys()], { n = 16, touch, per } = {}) {
-  const R = new Rub(M, per), rest = R.look(), out = [];
+export function rub(M, clips = [...M.clips.keys()], { n = 16, touch, per, vs, only } = {}) {
+  const R = new Rub(M, per, vs), out = [];
+  if (only) for (const k of [...R.limbs.keys()]) if (!only.includes(k)) R.limbs.delete(k);
+  const rest = R.look();
   for (const c of clips) {
     const T = M.clips.get(c).T, worst = new Map();
     for (let i = 0; i <= n; i++) {

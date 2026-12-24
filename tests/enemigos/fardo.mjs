@@ -9,7 +9,7 @@ export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64, keep
   const { m } = S, N = m.normals(), B = bake(m, N, size, floor, S.kindOf ? (f) => ['limb', 'wing', 'web', 'claw', 'ear', 'brow', 'lidtop'].includes(S.kindOf.get(f.piece)) : null), K = curve(m, N);
   paint(S, N);
   m.F = m.F.filter((f) => f.type === TYPE.eye || !f.s.every((s) => B[s].hid)); // (lo que no se ve nunca, fuera)
-  const { V, I } = corners(m, { crease, smoothType: (f) => f.type !== TYPE.metal && f.type !== TYPE.cloth }), n = V.length;
+  const { V, I } = corners(m, { crease, split: !!S.sheet, smoothType: (f) => f.type !== TYPE.metal && f.type !== TYPE.cloth }), n = V.length;
   const o = { n, P: new Float32Array(3 * n), N: new Float32Array(3 * n), U: new Float32Array(2 * n), C: new Float32Array(4 * n), H: new Float32Array(4 * n), J: new Uint8Array(4 * n), W: new Float32Array(4 * n), I: new Uint32Array(I), T: new Uint8Array(n), L: new Uint8Array(n), at: Uint32Array.from(V, (v) => v.s) }, fine = new Set(m.F.filter((f) => (f.type === TYPE.eye && keep.includes('eye')) || keep.includes(f.k) || keep.includes(S.kindOf?.get(f.piece))).flatMap((f) => f.s)); // (los ojos y los párpados, tal cual: al simplificar se comían)
   V.forEach((v, i) => {
     const s = v.s, b = B[s];
@@ -17,8 +17,9 @@ export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64, keep
     o.N.set(v.n, 3 * i);
     o.U.set(v.uv, 2 * i);
     o.C.set([...m.C[s].map((x, c) => Math.max(0, Math.min(1, x * 0.4 * (v.col ? v.col[c] : 1)))), 1], 4 * i); // (los tintes, hasta 2,5: el sombreador los devuelve a su sitio)
-    // (en lo duro, en vez del grosor: por dónde va de la raíz a la punta, para los anillos de los cuernos; 0, sin anillos)
-    const z = v.type === TYPE.hard ? (S.ringed?.(s) ? 0.08 + 0.92 * (S.along.get(s) ?? 0) : 0) : b.thick;
+    // (en lo duro, en vez del grosor: por dónde va de la raíz a la punta, para los anillos de los cuernos; 0, sin anillos. Y en la chapa de los
+    // robots —`sheet`—, de qué metal es: chapa.mjs)
+    const z = v.type === TYPE.hard ? (S.ringed?.(s) ? 0.08 + 0.92 * (S.along.get(s) ?? 0) : 0) : S.sheet && v.type === TYPE.metal ? v.k : b.thick;
     o.H.set([b.ao, Math.max(0, Math.min(1, 0.5 + 0.9 * K[s])), z, (v.type * 32) / 255], 4 * i);
     o.T[i] = v.type;
     o.L[i] = fine.has(s) ? 1 : 0;

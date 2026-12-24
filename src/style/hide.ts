@@ -33,6 +33,8 @@ export interface HideLook {
   back?: boolean;
   /** Escamas en filas que se tapan como tejas, dibujadas por sus coordenadas de textura (el dragón oriental): el color de su filo y cuánto. */
   carp?: [number, number, number, number];
+  /** Es una máquina: su metal es chapa pintada (lo gastada que está, de 0 a 1), no respira ni parpadea y mira a golpes de motor. */
+  machine?: number;
 }
 const RED: HideLook['blood'] = [0.9, 0.16, 0.08], GREEN: HideLook['blood'] = [0.45, 0.62, 0.1], VIOLET: HideLook['blood'] = [0.75, 0.12, 0.6];
 const L = (mix: HideLook['mix'], feel: HideLook['feel'], k: number, blood: HideLook['blood'], iris: HideLook['iris'], white: HideLook['white'] = [0.62, 0.5, 0.3]): HideLook => ({ mix, feel, k, blood, iris, white });
@@ -68,6 +70,10 @@ export const HIDES: Record<string, HideLook> = {
   orientalrojo: { ...L([0.5, 0.35, 0.15, 0.04], [0.9, 0.6, 24, 0.35], 3, RED, [1.0, 0.85, 0.12, 1], [0.5, 0.2, 0.05]), carp: [1.5, 0.8, 0.16, 1] },
   imp: { ...L([0.7, 0.3, 0, 0.001], [7, 0.5, 34, 0.7], 1, RED, [1.0, 0.7, 0.1, 1], [0.4, 0.2, 0.05]), back: true },
   puglin: { ...L([0.75, 0.25, 0, 0.0014], [6, 0.45, 30, 0.7], 1.15, RED, [1.0, 0.45, 0.05, 0], [0.4, 0.2, 0.1]), back: true },
+  // los robots (tests/enemigos/robots.mjs): chapa pintada, con lo gastada que está
+  segador: { ...L([1, 0, 0, 0.001], [3.1, 0.5, 40, 0], 1, RED, [1, 0.2, 0.05, 3]), machine: 0.72 },
+  destructor: { ...L([1, 0, 0, 0.001], [2.7, 0.5, 40, 0], 1, RED, [1, 0.2, 0.05, 3]), machine: 0.62 },
+  coloso: { ...L([1, 0, 0, 0.001], [2.5, 0.5, 40, 0], 1, RED, [1, 0.2, 0.05, 3]), machine: 0.55 },
 };
 
 /** La textura de la piel (la pone src/style/flesh-system.ts cuando el catálogo la ha cargado). */
@@ -122,7 +128,7 @@ flat varying vec4 vScar;
 // (tras el color de la textura y el tinte: el dibujo de la piel —su altura, hH—, lo que brilla y, si es un ojo, el ojo)
 const FRAG_COLOR = /* glsl */ `
   int hT = int(vHd.w * 7.97 + 0.5);
-  float hH = 0.5, hAmp = 0.0, hGloss = 0.0, hPow = 24.0, hSss = 0.0;
+  float hH = 0.5, hAmp = 0.0, hGloss = 0.0, hPow = 24.0, hSss = 0.0, hMet = 0.0;
   vec3 hGlow = vec3(0.0);
   vec2 hQ = vMapUv * vec2(64.0, 256.0), hQw = fwidth(hQ);
   {
@@ -202,6 +208,57 @@ const FRAG_COLOR = /* glsl */ `
         hH = 0.35 * h3.r + 0.4 * h3.b + 0.25 * (0.5 + 0.5 * mix(c.x * c.y, c.z * c.y, step(hW.z, hW.x)));
         hAmp = 0.0022;
         hGloss = 0.04;
+      } else if (hT == 4 && uHideE.a < 0.0) {
+        // la chapa de los robots (de qué metal es, en vHd.z: 0 acero, 1 hierro, 2 cromo, 3 aviso, 4 pintura; y a cuánto está del canto
+        // de su chapa, en las coordenadas de textura: tests/enemigos/chapa.mjs)
+        int hK = int(vHd.z * 4.0 + 0.5);
+        vec2 hP = fract(vMapUv) - 0.004, hZ = floor(vMapUv) * 0.01, hEd = min(hP, hZ - hP);
+        float hD = max(0.0, min(hZ.x > 0.985 ? 1.0 : hEd.x, hZ.y > 0.985 ? 1.0 : hEd.y)), hWear = -uHideE.a + 0.5 * vMood.y;
+        float hDrip = texture2D(uHideT, vec2((hU.x + hU.z) * 0.8, hU.y * 0.13) + 0.27).b;
+        // (dos juegos de rayones cruzados: manchas y arañazos, sin el dibujo de escamas de la piel)
+        float hN1 = texture2D(uHideT, (hU.xy + hU.zz) * 0.83 + 0.11).b, hN2 = texture2D(uHideT, (hU.yz - hU.xx) * 1.37 + 0.43).b, hN = 0.5 * (hN1 + hN2), hFn = 0.5 * (h3.b + texture2D(uHideT, (hU.zx + hU.yy) * 3.1).b);
+        vec3 hSteel = vec3(0.4, 0.41, 0.44) * (0.55 + 0.6 * h3.b), hRust = mix(vec3(0.1, 0.027, 0.008), vec3(0.3, 0.095, 0.022), hFn * hN1 * 1.6);
+        float hGr = smoothstep(0.7, 0.22, vHd.x), hRv = 0.0, hRo = 0.0;
+        if (hZ.x > 0.125 && hZ.x < 0.985 && hZ.y > 0.125 && hZ.y < 0.97 && hK != 2) {
+          // (los remaches, en fila a dos dedos del canto)
+          vec2 hS = hZ - 0.036, hC = max(floor(hS / 0.062), 1.0), hG = hS / hC, hQ1 = clamp(floor((hP - 0.018) / hG + 0.5), vec2(0.0), hC) * hG + 0.018, hQ2 = mix(vec2(0.018), hZ - 0.018, step(hZ * 0.5, hP));
+          float r = min(length(vec2(hP.x - hQ1.x, hP.y - hQ2.y)), length(vec2(hP.x - hQ2.x, hP.y - hQ1.y)));
+          hRv = smoothstep(0.0075, 0.0025, r);
+          hRo = smoothstep(0.0125, 0.0075, r) * smoothstep(0.005, 0.0075, r);
+        }
+        hAmp = 0.0016;
+        if (hK >= 3) {
+          vec3 paint = diffuseColor.rgb;
+          if (hK == 3) paint = mix(paint, vec3(0.012), smoothstep(-0.12, 0.12, sin((vHp.x + vHp.y + vHp.z) * 78.0)));
+          // (por dónde ha saltado: los cantos, los remaches y manchas sueltas; alrededor, el óxido que se la come)
+          float e = exp(-hD * 105.0) * (0.45 + 0.9 * hBig) + 0.45 * hRv, s = 0.6 * e + 0.62 * hN + 0.3 * hFn + 0.3 * hBig + 0.6 * (hWear - 0.6) - 0.42;
+          float bare = smoothstep(0.46, 0.52, s), rim = smoothstep(0.36, 0.46, s) * (1.0 - bare), run = smoothstep(0.55, 0.85, hDrip) * smoothstep(0.3, 0.75, hBig) * (0.35 + 0.65 * hGr);
+          paint *= (0.74 + 0.3 * h3.r + 0.14 * hN1) * mix(0.72, 1.06, smoothstep(0.1, 0.8, hBig));
+          paint = mix(paint, hRust, clamp(0.85 * rim + 0.6 * run, 0.0, 1.0));
+          diffuseColor.rgb = mix(paint, mix(hSteel, hRust, smoothstep(0.55, 0.25, hN2) * 0.8), bare);
+          hH = 0.92 - 0.5 * bare - 0.12 * rim;
+          hGloss = mix(0.55 - 0.35 * run, 0.7, bare);
+          hPow = mix(56.0, 36.0, bare);
+          hMet = mix(0.1, 0.42, bare) * (1.0 - 0.7 * run);
+        } else if (hK == 1) {
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.6 * h3.r), hSteel * 0.7, 0.75 * exp(-hD * 160.0) * smoothstep(0.3, 0.6, hN2));
+          diffuseColor.rgb = mix(diffuseColor.rgb, hRust * 0.55, smoothstep(0.5, 0.85, hDrip * 0.6 + hBig * 0.5) * 0.6);
+          hH = 0.6 + 0.35 * h3.r;
+          hGloss = 0.42;
+          hPow = 18.0;
+          hMet = 0.16;
+        } else {
+          float ru = hK == 2 ? 0.0 : smoothstep(0.6, 0.84, 0.42 * hBig + 0.5 * hN + 0.22 * hFn + 0.3 * hGr + 0.35 * (hWear - 0.6));
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.62 + 0.62 * h3.b) + 0.1 * exp(-hD * 140.0), hRust, 0.8 * ru);
+          hH = 0.95 - 0.3 * smoothstep(0.62, 0.85, h3.b) - 0.25 * ru * h3.r;
+          hGloss = hK == 2 ? 1.7 : 1.0 - 0.8 * ru;
+          hPow = hK == 2 ? 150.0 : 40.0;
+          hMet = (hK == 2 ? 0.92 : 0.6) * (1.0 - 0.85 * ru);
+        }
+        // (la grasa y el polvo, en los huecos y alrededor de cada remache)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.014, 0.011), clamp(0.72 * hGr * (0.5 + 0.7 * hBig) + 0.55 * hRo, 0.0, 0.85));
+        hH += 0.35 * hRv - 0.12 * hRo;
+        hMet *= 1.0 - 0.75 * hGr;
       } else if (hT == 4) {
         hH = 1.0 - 0.7 * smoothstep(0.62, 0.8, h3.b) - 0.3 * smoothstep(0.35, 0.1, h3.r) * hBig;
         hAmp = 0.0006;
@@ -212,7 +269,10 @@ const FRAG_COLOR = /* glsl */ `
         hAmp = 0.005;
         hGloss = 0.14 * smoothstep(0.35, 0.9, hH);
         hPow = 18.0;
-      } else hGlow = diffuseColor.rgb * (0.7 + 0.5 * vLook.z);
+      } else {
+        hGlow = diffuseColor.rgb * (vMood.w > 0.5 ? 0.012 : 0.6 + 0.6 * vLook.z + 0.5 * vMood.x); // (muerto, se apaga)
+        diffuseColor.rgb = vec3(0.01);
+      }
       diffuseColor.rgb *= mix(1.0, 0.5 + 0.86 * hH, hT == 1 || hT == 4 ? 0.6 : 0.9) * (0.86 + 0.28 * hBig);
       // herida: la carne quemada por los rayos, negra y agrietada, con las grietas al rojo recién hechas
       // (y el último, un boquete de verdad donde dio: carbón en el centro y el borde levantado, en brasas hasta que se enfría)
@@ -242,6 +302,7 @@ const FRAG_BUMP = /* glsl */ `
     vec2 hG = clamp(vec2(dFdx(hH), dFdy(hH)) * hAmp, -0.01, 0.01);
     normal = normalize(abs(hD) * normal - sign(hD) * (hG.x * r1 + hG.y * r2) + 1e-9);
   }
+  if (hT == 7) hGlow = hGlow * (0.5 + 0.6 * hH) + length(hGlow) * vec3(0.2, 0.13, 0.06) * pow(clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 6.0); // (una luz: el corazón, casi blanco)
   totalEmissiveRadiance += hGlow;
 `;
 /** La luz de una piel (la parte de `COMIC_LIGHT` de los modelos esculpidos): el sol con el corte blando del cómic, y la sombra, con el
@@ -257,6 +318,12 @@ export const HIDE_LIGHT = /* glsl */ `
 	float hSp = pow( clamp( dot( normal, hHv ), 0.0, 1.0 ), hPow ) * ( 0.2 + 0.8 * cLit ) * hSun, hFr = pow( 1.0 - hNv, 4.0 ) * ( 0.35 + 0.65 * hSky ) * hAo;
 	vec3 hTone = hT == 4 ? cBase * 1.7 + 0.15 : vec3( 1.0 );
 	cCol += hGloss * ( uComicSun * hTone * hSp * 0.8 + ( uComicShadow * 0.3 + uComicSun * 0.16 ) * hTone * hFr );
+	if ( hMet > 0.0 ) {
+		// (el metal es lo que refleja: el cielo claro por arriba, la raya del horizonte y el suelo oscuro)
+		float hRy = dot( reflect( - hV, normal ), hUp );
+		vec3 hEnv = mix( uComicShadow * vec3( 0.34, 0.27, 0.21 ), mix( uComicSun * vec3( 1.12, 1.06, 0.98 ), uComicShadow * vec3( 0.8, 0.92, 1.08 ), smoothstep( 0.05, 0.75, hRy ) ), smoothstep( -0.14, 0.05, hRy ) );
+		cCol = mix( cCol, ( cBase * 1.75 + 0.03 ) * hEnv * mix( 0.45, 1.0, hAo ), hMet ) + hMet * uComicSun * ( cBase + 0.2 ) * hSp * hGloss * 0.6;
+	}
 	if ( hT == 5 ) cCol += vec3( 0.75 ) * smoothstep( 0.985, 0.996, dot( reflect( - hV, normal ), normalize( vec3( -0.32, 0.52, 0.8 ) ) ) );
 `;
 
@@ -266,7 +333,7 @@ function ownOf(kind: string): Record<string, IUniform> | null {
   const K = HIDES[kind];
   if (!K) return null;
   let o = OWN.get(kind);
-  if (!o) OWN.set(kind, (o = { uHideT: HIDE_TEX, uHideS: { value: K.k }, uHideN: { value: 0 }, uHideA: { value: new Vector4(...K.mix) }, uHideB: { value: new Vector4(...K.feel) }, uHideC: { value: K.blood }, uHideI: { value: new Vector4(...K.iris) }, uHideE: { value: new Vector4(...(K.carp ?? [0, 0, 0, 0])) }, uHideW: { value: K.white } }));
+  if (!o) OWN.set(kind, (o = { uHideT: HIDE_TEX, uHideS: { value: K.k }, uHideN: { value: 0 }, uHideA: { value: new Vector4(...K.mix) }, uHideB: { value: new Vector4(...K.feel) }, uHideC: { value: K.blood }, uHideI: { value: new Vector4(...K.iris) }, uHideE: { value: new Vector4(...(K.carp ?? [0, 0, 0, K.machine ? -K.machine : 0])) }, uHideW: { value: K.white } }));
   return o;
 }
 export const isHide = (m: Material): boolean => m.name.startsWith('piel:');

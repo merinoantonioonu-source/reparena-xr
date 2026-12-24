@@ -6,7 +6,7 @@
  *
  * Los de las compuertas con modelo de Quaternius: zombis, velociraptor, piratas, monstruitos (PR 8a), y el diablillo, el
  * puglin y el lanzador (sus gestos, los de la biblioteca a su medida, van en su modelo: tests/enemigos/biblioteca.mjs). Los
- * robots, geométricos como en RepArena (src/combat/robots.ts), vuelven (pedido del usuario).
+ * robots (el Segador, el Destructor y el Coloso) se modelan aquí mismo, pieza a pieza (tests/enemigos/robots.mjs).
  */
 import { Vector3 } from 'three';
 import { DEV, DEV_FACTORY } from '../core/dev-state.js';
@@ -69,8 +69,8 @@ export interface FoeDef {
   fly?: boolean;
   /** El jefe de la ronda (bossDef). */
   boss?: boolean;
-  /** Un robot de RepArena (geométrico, hecho en código: src/combat/robots.ts), con las animaciones de la biblioteca. */
-  robot?: 'ripper' | 'destroyer' | 'colossus';
+  /** Una máquina (los robots): los disparos le sacan chispas y suenan a chapa y, herida, echa humo. */
+  machine?: boolean;
   /** Sale del suelo (los esqueletos de KayKit): su animación de salir; aparece delante, sin compuerta, y no se mueve hasta
    * acabarla. */
   rise?: string;
@@ -123,16 +123,15 @@ FOE_DEF.zchubby.r = 0.45;
 // mazazo— y amenazan blandiéndola en alto
 const BEAST_CLIPS: FoeClips = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', attack: 'Golpe', attack2: 'Golpe2', smash: 'Mazazo', hit: 'Hit_Chest', death: 'Death01', dance: 'Dance_Loop', roll: 'Roll', taunt: 'Amenaza' };
 const { attack2: _a2, smash: _sm, ...THROW_CLIPS } = { ...BEAST_CLIPS, attack: 'OverhandThrow' }; // (el lanzador, solo tira)
-// las de la biblioteca (anims.glb), para los robots
-const UAL_CLIPS: FoeClips = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', attack: 'Punch_Cross', hit: 'Hit_Chest', death: 'Death01', dance: 'Dance_Loop', roll: 'Roll' };
 const texOf = (k: string): string[] => [1, 2, 3].map((v) => `foe-${k}-color${v}`);
-// los robots de RepArena (pedido del usuario: «vuelve a traer a los robots»): el Segador (el de siempre), el Destructor (el
-// pesado, una de cada tres) y el Coloso (el titán, su jefe); sus animaciones, las de la biblioteca pasadas a su esqueleto
-const robot = (kind: 'ripper' | 'destroyer' | 'colossus', h: number, r: number, stop: number, speedF: number, heavy: boolean): FoeDef => ({ asset: 'robot:' + kind, robot: kind, h, k: 1, r, stop, speedF, heavy, walk: 1.15, run: 2.6, minTs: 0.5, maxTs: 1.8, clips: UAL_CLIPS, atk: [0.15, 0.3], voice: 'robot', grp: 'robot', ctr: 0.6 });
+// los robots (pedido del usuario: «vuelve a traer a los robots»): el Segador (el de siempre: un esqueleto de hierro encogido como un
+// depredador), el Destructor (el pesado, una de cada tres) y el Coloso (el titán, su jefe). Sus gestos son de máquina
+// (tests/enemigos/robots-gestos.mjs) y se llaman como los del diablillo
+const robot = (name: string, o: Pick<FoeDef, 'h' | 'r' | 'stop' | 'fore' | 'speedF' | 'heavy' | 'walk' | 'run'>): FoeDef => ({ ...o, asset: 'foe-' + name, k: 1, minTs: 0.5, maxTs: 1.8, clips: BEAST_CLIPS, atk: [0.42, 0.56], voice: 'robot', grp: 'robot', ctr: 0.64, machine: true });
 Object.assign(FOE_DEF, {
-  robot: robot('ripper', 2.15, 0.4, 1.15, 1, false),
-  robotheavy: robot('destroyer', 2.0, 0.5, 1.3, 0.85, true),
-  robottitan: robot('colossus', 2.0, 0.55, 1.5, 0.75, true),
+  robot: robot('segador', { h: 1.95, r: 0.4, stop: 1.5, fore: 0.3, speedF: 1, heavy: false, walk: 1.2, run: 3.5 }),
+  robotheavy: robot('destructor', { h: 2.0, r: 0.5, stop: 1.5, fore: 0.15, speedF: 0.85, heavy: true, walk: 0.94, run: 2.2 }),
+  robottitan: robot('coloso', { h: 2.0, r: 0.55, stop: 1.6, fore: 0.15, speedF: 0.75, heavy: true, walk: 0.94, run: 2.2 }),
   imp: { asset: 'foe-imp', h: 1.68, k: 1, r: 0.4, stop: 1.2, speedF: 1, heavy: false, walk: 1.25, run: 2.9, minTs: 0.5, maxTs: 1.8, clips: BEAST_CLIPS, atk: [0.42, 0.56], voice: 'imp', grp: 'beast', ctr: 0.62, back: true, tex: texOf('imp'), noInk: true },
   puglin: { asset: 'foe-puglin', h: 1.07, k: 1.15, r: 0.4, stop: 1.0, speedF: 1.25, heavy: false, walk: 0.92, run: 2.2, minTs: 0.5, maxTs: 1.8, clips: BEAST_CLIPS, atk: [0.42, 0.56], voice: 'puglin', grp: 'beast', ctr: 0.6, back: true, tex: texOf('puglin') },
   // el lanzador: un diablillo algo más pequeño que se queda lejos (a 4,2 m) y te tira piedras (RepArena: impthrow)
@@ -158,8 +157,8 @@ export const flyFoes = (chosen: string[]): string[] => {
 };
 
 // Los jefes: el mismo, más grande, más lento y pesado (RepArena: ROBOT_KIND, los «…boss»: 1,6-1,7 veces más grandes; el
-// capitán, 1,45, que ya es alto y tiene que caber por la compuerta)
-const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 2.2], raptor: [1.7, 0.8, 2.9], captain: [1.45, 0.72, 1.8] };
+// capitán, 1,45, que ya es alto y tiene que caber por la compuerta; el Coloso, 1,5, y se planta más lejos: de cerca solo se le veía la barriga)
+const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 2.2], raptor: [1.7, 0.8, 2.9], captain: [1.45, 0.72, 1.8], robottitan: [1.5, 0.75, 2.4] };
 const bossDefs: Record<string, FoeDef> = {};
 /** El jefe de esa clase (su fila de la tabla, a lo grande). El del lanzador es el diablillo (RepArena: impboss). */
 export function bossDef(k: string): FoeDef {
@@ -169,7 +168,7 @@ export function bossDef(k: string): FoeDef {
   return (bossDefs[k] = { ...d, k: d.k * sc, h: d.h * sc, r: d.r * sc, ...(d.fore ? { fore: d.fore * sc } : null), walk: d.walk * sc, run: d.run * sc, speedF, stop, heavy: true, boss: true });
 }
 
-/** ¿Ya se puede sacar? (los robots, geométricos, también: pedido del usuario, que los había aplazado en el PR 8b) */
+/** ¿Ya se puede sacar? */
 export const foeReady = (k: string): boolean => !!FOE_DEF[k];
 
 /** Su nombre (el de Rivales). */

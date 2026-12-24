@@ -1,7 +1,8 @@
 // Ningún enemigo se atraviesa a sí mismo (pedido del usuario: «en una captura veo que el brazo sale de la boca, como si atravesara su
 // cuerpo, lo cual es antinatural»): en cada gesto que usa el juego, qué parte de un brazo, una pata, el rabo, un tentáculo o el arma
 // queda encerrada en el propio cuerpo (en la carne o en el hueco de la boca). Lo mide tests/enemigos/roce.mjs, que también se puede
-// lanzar a mano para ver el detalle; si esto falla, el gesto se corrige donde se hornea (tests/enemigos/gestos.mjs y biblioteca.mjs).
+// lanzar a mano para ver el detalle; si esto falla, el gesto se corrige donde se hornea (tests/enemigos/gestos.mjs, biblioteca.mjs y
+// robots-gestos.mjs).
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error (herramienta del taller, sin tipos)
@@ -24,7 +25,7 @@ describe('ningún miembro atraviesa el propio cuerpo', () => {
   it.each(['alien', 'alien_tall', 'cyclops', 'demon', 'greendemon', 'yeti', 'mushroom', 'crab', 'skull', 'bat', 'bee', 'cthulhu', 'yellowdragon'])('el monstruito %s', (n) => {
     expect(say(worst('monstruitos/' + n).filter((h) => h.k > 0.15))).toEqual([]);
   }, 30000);
-  it.each(['piratas/capitan', 'piratas/esqueleto', 'piratas/mako', 'piratas/sharky', 'raptor', 'zombie', 'zombie_basic', 'zombie_chubby', 'imp', 'puglin'])('%s', (n) => {
+  it.each(['piratas/capitan', 'piratas/esqueleto', 'piratas/mako', 'piratas/sharky', 'raptor', 'zombie', 'zombie_basic', 'zombie_chubby', 'imp', 'puglin', 'robots/segador', 'robots/destructor', 'robots/coloso'])('%s', (n) => {
     expect(say(worst(n).filter((h) => h.k > 0.2))).toEqual([]);
   }, 30000);
   it('y el medidor sí lo ve cuando pasa: con el brazo doblado hacia dentro, el cíclope da la alarma', () => {

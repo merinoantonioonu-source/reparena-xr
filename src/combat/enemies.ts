@@ -7,7 +7,6 @@
  * fuerza en vidas (la de la tabla del desarrollador); luego retroceden un poco. Un disparo los hace retroceder; el último
  * los lanza por el aire dando vueltas y caen al suelo como un cuerpo suelto. Encima, sus cuentas de vida (src/combat/life.ts).
  */
-import { robotGltf } from './robots.js';
 import { modelTexture } from '../style/tex-upload.js';
 import { bodyShadow, foeShadow } from '../style/foot-shadow.js';
 import { fleshOf, type Flesh } from '../style/flesh.js';
@@ -20,7 +19,6 @@ import {
   MeshBasicMaterial,
   RingGeometry,
   SphereGeometry,
-  AnimationClip,
   MeshStandardMaterial,
   AnimationMixer,
   AssetManager,
@@ -146,6 +144,8 @@ interface FoeRuntime {
   feint: Feint;
   foot: Footfall;
   blow: 'attack' | 'attack2' | 'smash';
+  /** Una máquina herida: lo que le falta para la siguiente bocanada de humo (s). */
+  smoke: number;
 }
 
 const STAGGER = 0.8; // segundos que se queda encajando el golpe
@@ -171,11 +171,13 @@ interface Corpse {
   /** Su sombra: lo grueso del cuerpo (m) y sus huesos (sin los dedos: por dónde queda tendido). */
   r: number;
   bones: Object3D[];
+  /** Una máquina: cae como un montón de chatarra. */
+  scrap: boolean;
   landed: boolean;
   t: number;
   fade: Material[] | null;
 }
-const FINGER = /thumb|index|middle|ring|pinky|finger|^estado$/i; // (ni el hueso de su estado, que no está en ningún sitio: flesh.ts)
+const FINGER = /thumb|index|middle|ring|pinky|finger|^d[LR]\d$|^Luz|[ab]$|^estado$/i; // (ni el hueso de su estado, que no está en ningún sitio: flesh.ts)
 // el golpe (RepArena: windup 0,75 s, strike 0,18 s y lo que recoge, 0,5 s; luego retrocede de espaldas)
 const WINDUP = 0.75, STRIKE = 0.18, RECOVER = 0.5, BACK_V = 0.9;
 /** Lo que dura la amenaza (s, a su ritmo) y lo que se lanza el cuerpo en el golpe (m; con arma, menos: nunca se mete en tu cara). */
@@ -286,7 +288,7 @@ export class EnemySystem extends createSystem(
       const g = new Group();
       g.name = 'caido';
       this.world.createTransformEntity(g);
-      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, r: 0.4, bones: [], landed: false, t: 0, fade: null });
+      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, r: 0.4, bones: [], scrap: false, landed: false, t: 0, fade: null });
     }
   }
 
@@ -301,14 +303,7 @@ export class EnemySystem extends createSystem(
   /** ¿Está ya cargado su modelo? (los que no son los de siempre, IWSDK los carga después de arrancar) */
   ready(kind: string): boolean {
     const d = FOE_DEF[kind];
-    if (d?.robot) return !!AssetManager.getGLTF('foe-anims'); // (los robots: hechos en código, con las animaciones de la biblioteca)
     return !!d && !!AssetManager.getGLTF(d.asset);
-  }
-
-  /** Su modelo: el cargado o, los robots, uno hecho en código (src/combat/robots.ts; cada vez, una copia con su esqueleto). */
-  private gltfOf(d: FoeDef): { scene: Object3D; animations: AnimationClip[] } | null {
-    if (d.robot) return robotGltf(d.robot, AssetManager.getGLTF('foe-anims') ?? null);
-    return AssetManager.getGLTF(d.asset) ?? null;
   }
 
   // uno de sus colores (el material de cada color, uno solo para todos los que lo llevan)
@@ -361,14 +356,14 @@ export class EnemySystem extends createSystem(
         const key = d.asset + '#' + (d.tex ? d.tex[t] : '');
         if (this.warmed.has(key)) continue;
         this.warmed.add(key);
-        const gl = this.gltfOf(d);
+        const gl = AssetManager.getGLTF(d.asset);
         if (!gl) continue;
         const a = this.model(d, gl.scene, t);
         comicScan(a, () => false);
         warmKeep(a);
         if (t === 0) {
           // (desvanecido, uno basta: los colores no cambian el sombreador; otra copia, que la de antes se queda como está)
-          const g2 = this.gltfOf(d);
+          const g2 = AssetManager.getGLTF(d.asset);
           if (!g2) return true;
           const b = this.model(d, g2.scene, t);
           comicScan(b, () => false);
@@ -385,7 +380,7 @@ export class EnemySystem extends createSystem(
   spawn(kind: string, x: number, z: number, hp: number, boss = false, elite: Elite | '' = '', mini = false): FoeTarget | null {
     if (boss) elite = '';
     const d = FOE_DEF[kind] && (boss ? bossDef(kind) : this.eliteDef(kind, mini ? 'mini' : elite));
-    const gltf = d && this.gltfOf(d);
+    const gltf = d && AssetManager.getGLTF(d.asset);
     if (!d || !gltf) return null;
     const root = new Group();
     root.name = `enemigo-${kind}`;
@@ -412,7 +407,7 @@ export class EnemySystem extends createSystem(
     const plan = gaitPlan(Math.hypot(sf.slot.x - x, sf.slot.z - z), dv('walkTime', GAME.ramp), d.speedF, d.heavy, travel);
     const gait = new Gait(Gait.pick(str('move_' + d.grp)), plan, pace);
     if (import.meta.env.DEV) console.info(`rxdbg marcha ${kind}: ${gait.style}, ${plan.vWalk.toFixed(2)} m/s andando, ${plan.vMove.toFixed(2)} desplazándose, gestos ×${pace.toFixed(2)}`); // (para probar en el emulador)
-    const rt: FoeRuntime = { kind, def: d, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), blow: 'attack' };
+    const rt: FoeRuntime = { kind, def: d, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), blow: 'attack', smoke: 0 };
     if (elite) {
       // su aro de color a los pies (y el escudo, su burbuja)
       const ring = new Mesh(this.eliteRing, this.eliteMat.get(elite)!);
@@ -587,7 +582,16 @@ export class EnemySystem extends createSystem(
     e.setValue(Foe, 'state', FoeState.Dead);
     e.setValue(Foe, 'timer', 0);
     roar(e.object3D!.position, rt.def.voice, 0.8);
-    SND.squish(e.object3D!.position);
+    if (rt.def.machine) {
+      // (revienta por dentro: fuego, humo y chapas que saltan)
+      const at = this.tmp.copy(e.object3D!.position), k = rt.def.h / 2;
+      at.y += rt.def.h * (rt.def.ctr - 0.5);
+      HOOKS.sparks(at, 34, 0xffc27a);
+      vfx().flames(at, 6, 0.16 * k, 0.45, PAL.fire, 0.35, 0.7);
+      vfx().puffs(at, 7, 0.2 * k, 1.7, PAL.smoke, 0.4, 0.8, 3, 0.55);
+      vfx().bits(at, 14, 0.05 * k, 4.4, 1.2, PAL.debris);
+      SND.metalHit(at, true);
+    } else SND.squish(e.object3D!.position);
     HOOKS.foeDown(rt.kind, !!rt.def.boss, rt.target);
     // el que se divide: al caer, salen dos pequeños a sus lados (en el siguiente fotograma)
     if (rt.elite === 'split' && !rt.mini) {
@@ -606,6 +610,22 @@ export class EnemySystem extends createSystem(
     rt.temper.provoke(0.65);
     rt.body?.hit(dir, power, at);
     if (rt.body) vfx().puffs(at, 3, 0.07, 1, PAL.smoke, 0.14, 0.35, 3.4, 0.42);
+    if (d.machine) {
+      HOOKS.sparks(at, 8 + 4 * power, 0xffb45a);
+      SND.metalHit(at);
+    }
+  }
+
+  // el humo de una máquina: de la chepa, negro y más seguido cuanto peor va; las que tienen chimeneas, además, un bufido en cada paso
+  private fumes(p: Vector3, rt: FoeRuntime, life: number, dt: number): void {
+    if (life > 0.7 || (rt.smoke -= dt) > 0) return;
+    rt.smoke = 0.12 + 0.45 * life + 0.12 * Math.random();
+    const k = rt.def.h / 2;
+    vfx().puffs(this.wound.set(p.x - 0.2 * k * Math.sin(rt.yaw), p.y + 0.42 * k, p.z - 0.2 * k * Math.cos(rt.yaw)), 1, (0.08 + 0.07 * (1 - life)) * k, 1.6, PAL.smoke, 0.12, 1, 3.4, 0.45);
+  }
+  private stacks(p: Vector3, rt: FoeRuntime): void {
+    const k = rt.def.h / 2, c = Math.cos(rt.yaw), s = Math.sin(rt.yaw);
+    for (const x of [-0.18, 0.18]) vfx().puffs(this.wound.set(p.x + (x * c - 0.22 * s) * k, p.y + 1.12 * k, p.z + (-x * s - 0.22 * c) * k), 1, 0.06 * k, 0.8, PAL.smoke, 0.08, 1.3, 3, 0.4);
   }
 
   // cae uno: los que lo tienen cerca se revuelven, furiosos (y alguno le ruge)
@@ -657,6 +677,7 @@ export class EnemySystem extends createSystem(
     const death = rt.actions.get('death');
     C.anim = !!death;
     C.r = d.r;
+    C.scrap = !!d.machine;
     C.bones.length = 0;
     for (const b of (rt.model.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined)?.skeleton.bones ?? []) if (!FINGER.test(b.name)) C.bones.push(b);
     if (death) {
@@ -706,6 +727,7 @@ export class EnemySystem extends createSystem(
           C.landed = true;
           C.vel.y = 0;
           vfx().puffs(this.wound.copy(g.position).setY(0.06), 6, 0.16 * C.r * 2, 0.9, PAL.dust, 0.5, 0.12, 3, 0.4); // (el golpe del cuerpo contra el suelo)
+          if (C.scrap) SND.metalHit(g.position, true);
         }
       } else {
         // en el suelo: se arrastra un poco y se para
@@ -940,7 +962,9 @@ export class EnemySystem extends createSystem(
         else if (rt.foot.step(step!.time / step!.getClip().duration) && (rt.current === 'run' || rt.def.heavy)) {
           this.dust(o.position, rt.def, rt.def.heavy ? 1 : 0.8);
           if (rt.def.heavy) SND.step(o.position, true);
+          if (rt.def.machine && rt.def.heavy) this.stacks(o.position, rt);
         }
+        if (rt.def.machine) this.fumes(o.position, rt, life, dt);
       }
       // sus gestos (amenazar, preparar y dar el golpe, retroceder, encajar) van a su ritmo (RepArena: pace, gd)
       const was = e.getValue(Foe, 'timer') ?? 0, timer = was + (state === FoeState.Walk || state === FoeState.Dead ? dt : dt * rt.pace) * (state === FoeState.Dead ? 1 : sl);

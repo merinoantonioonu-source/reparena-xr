@@ -228,7 +228,7 @@ export const norm = (a) => {
 };
 
 /** Las caras de cada sitio partidas donde hay arista viva: las esquinas de cada vértice que se pinta (posición, dibujo y normal). */
-export function corners(m, { crease = 62, smoothType = null } = {}) {
+export function corners(m, { crease = 62, smoothType = null, split = false } = {}) {
   const cs = Math.cos((crease * Math.PI) / 180), at = m.P.map(() => []);
   const fn = m.F.map((f) => faceN(m.P, f.s)), un = fn.map(norm);
   m.F.forEach((f, i) => f.s.forEach((s) => at[s].push(i)));
@@ -236,11 +236,11 @@ export function corners(m, { crease = 62, smoothType = null } = {}) {
   m.F.forEach((f, i) => f.s.forEach((s, q) => {
     const n = [0, 0, 0], soft = smoothType?.(f);
     for (const k of at[s]) if (m.F[k].type === f.type || soft) if (soft || un[k][0] * un[i][0] + un[k][1] * un[i][1] + un[k][2] * un[i][2] > cs) for (let c = 0; c < 3; c++) n[c] += fn[k][c];
-    const u = norm(n), id = `${s}|${f.type}|${Math.round(f.uv[q][0] * 4096)},${Math.round(f.uv[q][1] * 4096)}|${u.map((x) => Math.round(x * 40)).join()}|${f.col ? f.col[q].map((x) => Math.round(x * 90)).join() : ''}`;
+    const u = norm(n), id = `${s}|${f.type}|${Math.round(f.uv[q][0] * 4096)},${Math.round(f.uv[q][1] * 4096)}|${u.map((x) => Math.round(x * 40)).join()}|${f.col ? f.col[q].map((x) => Math.round(x * 90)).join() : ''}${split ? '|' + f.k : ''}`;
     let v = keyOf.get(id);
     if (v === undefined) {
       keyOf.set(id, (v = V.length));
-      V.push({ s, uv: f.uv[q], n: u, type: f.type, col: f.col?.[q] });
+      V.push({ s, uv: f.uv[q], n: u, type: f.type, col: f.col?.[q], k: f.k });
     }
     I.push(v);
   }));

@@ -1,8 +1,8 @@
-// Los gestos de la biblioteca (public/models/anims.glb, de Quaternius) a la medida de un cuerpo que no es el de una persona: están hechos
+// Los gestos de la biblioteca (Universal Animation Library, de Quaternius: el archivo, en el historial, BASE) a la medida de un cuerpo que no es el de una persona: están hechos
 // para alguien delgado, y al puglin, que es todo cabeza y barriga, el brazo le pasaba por dentro al dar un golpe (pedido del usuario: «el
 // brazo sale de la boca, como si atravesara su cuerpo, lo cual es antinatural»). Cada fotograma se busca la postura más parecida en que
-// los brazos, y el arma que llevan, van por fuera; y se guarda en el propio modelo, con el nombre que se diga: el juego la usa en vez de
-// la de la biblioteca (EnemySystem.ualFor).
+// los brazos, y el arma que llevan, van por fuera; y se guarda en el propio modelo, con el nombre que se diga (los que usa su fila de
+// la tabla, src/combat/foes.ts).
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { acc } from './glb.mjs';
 import { limbOf, Model } from './roce.mjs';

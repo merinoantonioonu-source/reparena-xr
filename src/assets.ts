@@ -79,7 +79,10 @@ export default defineAssets({
   'foe-skelwarrior': foe('kaykit/esqueleto_warrior.glb', 'Esqueleto guerrero'),
   'foe-skelmage': foe('kaykit/esqueleto_mage.glb', 'Esqueleto mago'),
   'foe-puglin': foe('puglin.glb', 'Puglin'),
-  'foe-anims': foe('anims.glb', 'Animaciones de la biblioteca (los robots)'),
+  // los robots, modelados aquí (tests/enemigos/robots.mjs), con sus gestos de máquina
+  'foe-segador': foe('robots/segador.glb', 'El Segador'),
+  'foe-destructor': foe('robots/destructor.glb', 'El Destructor (también lanza las cuchillas de Arcos)'),
+  'foe-coloso': foe('robots/coloso.glb', 'El Coloso (el titán)'),
   ...Object.fromEntries(['imp', 'puglin'].flatMap((k) => [1, 2, 3].map((v) => [`foe-${k}-color${v}`, { url: publicAssetUrl(`models/tex/${k}_color${v}.jpg`), type: AssetType.Texture, name: `${k === 'imp' ? 'Diablillo' : 'Puglin'}: color ${v}`, priority: 'background' as const }]))),
   'board-panel': uikitml('board.uikitml', 'Marcador'),
   'warn-floor': uikitml('warn.uikitml', 'Aviso en el suelo'),

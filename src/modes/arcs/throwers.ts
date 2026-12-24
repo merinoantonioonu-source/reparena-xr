@@ -4,14 +4,13 @@
  * hombro, se agachan y saltan hasta perderse en el cielo. Lo pidió el usuario: antes esperaban a los lados y, por el paisaje,
  * corrían de espaldas. Cuándo hace cada cosa, src/modes/arcs/thrower-drop.ts; a qué hora sale cada cuchilla, ArcsSystem.
  *
- * Son unos pocos, hechos en el menú, que se turnan: en la ronda no se crea nada. La biblioteca de animaciones no trae caer ni
- * saltar: esas posturas se hacen aquí (`robotPose`) y se mezclan con sus gestos de siempre. Por el paisaje, el suelo corre hacia
- * ti y ellos con él, plantados en la hierba: caen más lejos, lo que haga falta para lanzar desde su sitio.
+ * Son unos pocos, hechos en el menú, que se turnan: en la ronda no se crea nada. Sus posturas de caer, amortiguar, agacharse y
+ * saltar van en su modelo con los demás gestos (tests/enemigos/robots-gestos.mjs) y aquí se mezclan. Por el paisaje, el suelo
+ * corre hacia ti y ellos con él, plantados en la hierba: caen más lejos, lo que haga falta para lanzar desde su sitio.
  */
 import { AnimationMixer, AssetManager, BufferAttribute, DoubleSide, LoopOnce, Mesh, MeshBasicMaterial, BufferGeometry, Quaternion, Vector3 } from '@iwsdk/core';
 import type { AnimationAction, Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
-import { LEFTY, robotGltf, robotPose, type RobotPose } from '../../combat/robots.js';
 import { comicScan } from '../../style/comic.js';
 import { footShadow } from '../../style/foot-shadow.js';
 import { PAL, vfx } from '../../style/vfx.js';
@@ -26,18 +25,6 @@ const N = 3, SIZE = 1.1, YAW = 0.35;
 const GRIP = new Vector3(0, -0.2, 0.26);
 /** Por el paisaje, lo que se aparta de ti y hacia fuera al saltar (m/s: el suelo lo traía hacia ti). */
 const AWAY = { z: 2.6, x: 1.4 };
-
-/** Las posturas que la biblioteca no trae ([x, y, z] de cada hueso, en rad: x, hacia delante; z, el brazo izquierdo hacia fuera). */
-const POSES: Record<'fall' | 'land' | 'crouch' | 'leap', RobotPose> = {
-  // cayendo: una rodilla recogida, la otra pierna por delante del suelo, los brazos abiertos y arriba
-  fall: { hip: 0, footL: [0.26, 0.4, 0.5], footR: [-0.16, 0.14, 0.7], bones: { hips: [0.12, 0, 0], spine: [0.1, 0, 0], chest: [0.08, 0, 0], head: [0.25, 0, 0], shL: [-0.5, 0, 2.1], elL: [-0.5, 0, 0.3], clawL: [0, 0, 0], shR: [-0.2, 0, -1.5], elR: [-0.3, 0, 0] } },
-  // al caer: hondo, un pie delante y el otro detrás, el cañón al suelo y la cuchilla atrás, lista
-  land: { hip: 0.5, footL: [0.3, 0, 0], footR: [-0.34, 0.1, 0.75], bones: { hips: [0.35, 0, 0], spine: [0.3, 0, 0], chest: [0.2, 0.2, 0], head: [-0.6, 0, 0], shL: [0.9, 0, 0.9], elL: [-0.5, 0, 0], clawL: [0, 0, 0], shR: [-0.75, 0, -0.25], elR: [-0.1, 0, 0] } },
-  // agachado para saltar: los pies juntos y los brazos atrás
-  crouch: { hip: 0.42, footL: [0.04, 0, 0], footR: [-0.04, 0, 0], bones: { hips: [0.4, 0, 0], spine: [0.25, 0, 0], chest: [0.15, 0, 0], head: [-0.75, 0, 0], shL: [1.1, 0, 0.35], elL: [-0.3, 0, 0], clawL: [0, 0, 0], shR: [1.1, 0, -0.35], elR: [-0.3, 0, 0] } },
-  // saltando: estirado, una rodilla arriba, los pies en punta y los brazos abajo y atrás
-  leap: { hip: 0, footL: [0.2, 0.34, 0.7], footR: [-0.14, 0.03, 1], bones: { hips: [-0.05, 0, 0], spine: [-0.08, 0, 0], chest: [-0.1, 0, 0], head: [-0.45, 0, 0], shL: [0.55, 0, 0.45], elL: [-0.15, 0, 0], clawL: [0, 0, 0], shR: [0.55, 0, -0.45], elR: [-0.15, 0, 0] } },
-};
 
 /** Las rayas de velocidad que deja al caer y al saltar: tiras finas que se apagan hacia arriba (hacia atrás). */
 function streakGeometry(): BufferGeometry {
@@ -99,19 +86,17 @@ export class Throwers {
   /** Hace el siguiente que falte (uno por llamada: en el menú, sin parar la imagen); ¿están todos? */
   build(): boolean {
     if (this.list.length >= N) return true;
-    const lib = AssetManager.getGLTF('foe-anims') ?? null;
-    if (!lib || !bladesReady()) return false;
-    const g = robotGltf('destroyer', lib);
+    const g = bladesReady() ? AssetManager.getGLTF('foe-destructor') : null;
     if (!g) return false;
     stockBladeLooks(2);
     const root = g.scene, mixer = new AnimationMixer(root), clip = (n: string): AnimationAction | null => {
       const c = g.animations.find((x) => x.name === n);
       return c ? mixer.clipAction(c) : null;
     };
-    const idle = clip('Idle_Loop'), toss = clip('OverhandThrow' + LEFTY); // (con la garra: en el otro brazo lleva el cañón)
+    const idle = clip('Idle_Loop'), toss = clip('OverhandThrow_Izq'), fall = clip('caer'), land = clip('amortiguar'), crouch = clip('agacharse'), leap = clip('saltar'); // (lanza con la garra: en el otro brazo lleva el cañón)
     const hand = root.getObjectByName('clawL');
-    if (!idle || !toss || !hand) return false;
-    const acts = { idle, toss, fall: mixer.clipAction(robotPose('caer', POSES.fall)), land: mixer.clipAction(robotPose('amortiguar', POSES.land)), crouch: mixer.clipAction(robotPose('agacharse', POSES.crouch)), leap: mixer.clipAction(robotPose('saltar', POSES.leap)) };
+    if (!idle || !toss || !fall || !land || !crouch || !leap || !hand) return false;
+    const acts = { idle, toss, fall, land, crouch, leap };
     toss.setLoop(LoopOnce, 1);
     toss.clampWhenFinished = true;
     for (const k in acts) acts[k as keyof typeof acts].play().setEffectiveWeight(0);

@@ -5,6 +5,8 @@
  *  - pesan: se inclinan al arrancar, al frenar y al girar; lo que cuelga (orejas, antenas, rabo, tentáculos) va detrás, con su muelle;
  *  - respiran, más deprisa cuanto más furiosos; parpadean; y, con rabia, tiemblan y entornan los ojos, que se encienden;
  *  - encajan: el disparo les echa el cuerpo hacia donde iba, les cierra los ojos y les deja la carne quemada justo donde les dio;
+ *  - los robots, en vez de respirar, vibran con su motor; giran la cabeza a velocidad fija y se paran en seco; y sus luces, que se avivan
+ *    con la rabia, parpadean al recibir y al apagarse;
  *  - de cerca se ve su versión entera y, de lejos, la ligera (los que más cerca están, `NEAR_MAX`).
  *
  * Se engancha solo: el cómic (src/style/comic.ts), al preparar un modelo esculpido (`piel:…`), llama a `embody`. Lo que cambia de uno a
@@ -12,7 +14,7 @@
  * se compila ni se copia en plena partida. Quien los mueve puede decirles cosas (`fleshOf(modelo)`): `rage`, `roar`, `hit`…; sin decirles
  * nada, lo demás funciona igual. Aquí no hay nada de IWSDK: el sistema que los hace vivir es src/style/flesh-system.ts.
  */
-import { Bone, MathUtils, Matrix4, Quaternion, Skeleton, Vector3 } from 'three';
+import { AdditiveBlending, Bone, MathUtils, Matrix4, Quaternion, Skeleton, Vector3 } from 'three';
 import type { Material, Mesh, Object3D, SkinnedMesh } from 'three';
 import { HIDES, hideBones } from './hide.js';
 
@@ -54,6 +56,16 @@ class Spring {
     this.x += this.v * dt;
     return this.x;
   }
+  /** Un motor (los robots): quieto hasta que se le desvía `gap`; entonces, a velocidad fija hasta dar con ello, y se para en seco. */
+  drive(to: number, speed: number, gap: number, dt: number): number {
+    const d = to - this.x, s = speed * dt;
+    if (Math.abs(d) > gap) this.v = 1;
+    if (this.v) {
+      if (Math.abs(d) <= s) this.v = 0;
+      this.x = Math.abs(d) <= s ? to : this.x + Math.sign(d) * s;
+    }
+    return this.x;
+  }
 }
 
 /** Hasta dónde se deja llevar lo que cuelga (rad en su primer hueso: hacia atrás o arriba, hacia delante o abajo, y a los lados): sin
@@ -70,7 +82,7 @@ export const ease = (x: number, up: number, down: number): number => (x > 0 ? (x
 
 /** Los huesos de cada familia de modelos, por lo que son (nombres tal como los deja Three al cargarlos: sin puntos). */
 const RIG = {
-  spine: [/^(Abdomen|spine|spine_01|Spine)$/, /^(Torso|chest|spine_02|Spine1|Torso)$/, /^(spine_03|Spine2|Shoulders)$/], neck: /^(Neck|neck_01)$/, head: /^(Head|head)$/,
+  spine: [/^(Abdomen|spine|spine_01|Spine)$/, /^(Torso|chest|spine_02|Spine1|Torso)$/, /^(spine_03|Spine2|Shoulders)$/], neck: /^(Neck|neck|neck_01)$/, head: /^(Head|head)$/,
 };
 
 /** Lo grande que es cada especie (m, en su modelo: lo más largo de su caja). */
@@ -137,9 +149,13 @@ export class Flesh {
   private readonly shutQ = new Quaternion();
   private readonly chains: { j: Joint[]; soft: number; ph: number; sway: readonly [number, number, number]; skirt: number }[] = [];
   private readonly mob: boolean;
+  /** Una máquina (los robots) y los huesos de los halos de sus luces; lo que lleva apagándose (s). */
+  private readonly machine: boolean;
+  private readonly lamps: Bone[] = [];
+  private off = 0;
   /** 1 si su modelo mira a +z, −1 si a −z. */
   private readonly fz: number;
-  private readonly eyeY: number;
+  private eyeY: number;
   private readonly id = Math.random();
   // lo que se mueve: la mirada, el peso, los muelles, el golpe
   private readonly yaw = new Spring();
@@ -207,6 +223,8 @@ export class Flesh {
       return j;
     }, find = (re: RegExp): string => big.skeleton.bones.find((b) => re.test(b.name))?.name ?? '';
     this.mob = big.skeleton.bones.some((b) => b.name === 'Head2');
+    this.machine = HIDES[kind]?.machine !== undefined;
+    for (const b of big.skeleton.bones) if (/^Luz\d/.test(b.name)) this.lamps.push(b);
     if (this.mob) {
       // los monstruitos: su cabeza es medio cuerpo, repartida en tres huesos
       for (const [n, k] of [['Head', 0.5], ['Head2', 0.3], ['Head3', 0.2]] as const) {
@@ -231,7 +249,7 @@ export class Flesh {
       for (const q of this.bend) q.k /= s;
     }
     this.head = this.headJ?.b ?? null;
-    for (const re of [/^(HandL|Middle1L|hand_l)$/, /^(HandR|Middle1R|hand_r)$/]) {
+    for (const re of [/^(HandL|Middle1L|hand_l|haL|clawL)$/, /^(HandR|Middle1R|hand_r|haR|gunR)$/]) {
       const b = big.skeleton.bones.find((x) => re.test(x.name));
       if (b) this.palms.push(b);
     }
@@ -367,6 +385,7 @@ export class Flesh {
     this.rage_ += (clamp(Math.max(this.rage, ro, this.act === 'strike' || this.act === 'windup' ? 0.85 : 0), 0, 1) * (dead ? 0 : 1) - this.rage_) * Math.min(1, dt * (dead ? 2.5 : 7));
     this.wounds_ += (this.wounds - this.wounds_) * Math.min(1, dt * 6);
     // la mirada: de la cabeza a tus ojos (en los ejes del modelo)
+    if (this.machine && this.headJ) this.eyeY = root.worldToLocal(this.headJ.b.getWorldPosition(_w)).y; // (el Segador va encogido: sus ojos, donde los lleve)
     root.worldToLocal(_w.copy(head));
     _w.x *= this.fz;
     _w.z *= this.fz;
@@ -374,19 +393,29 @@ export class Flesh {
     // (mareado, la cabeza y los ojos le dan vueltas)
     const dz = this.act === 'dizzy', wy = dz ? 0.6 * Math.sin(t * 2.7) : see ? Math.atan2(_w.x, _w.z) : 0, wx = dz ? 0.35 * Math.cos(t * 2.7) : see ? -Math.atan2(_w.y - this.eyeY, Math.max(0.3, hz)) : 0;
     const lim = this.act === 'strike' ? 0.25 : 0.75, ty = clamp(wy, -lim, lim), tx = clamp(wx, -0.75, 0.35) * (this.mob ? 0.75 : 1);
-    this.yaw.step(ty * 0.8, 9, 0.62, dt);
-    this.pitch.step(tx, 9, 0.62, dt);
+    const iron = this.machine, stiff = iron ? 0.5 : 1;
+    if (iron) {
+      this.yaw.drive(ty, 2.6, 0.09, dt);
+      this.pitch.drive(tx, 2, 0.07, dt);
+    } else {
+      this.yaw.step(ty * 0.8, 9, 0.62, dt);
+      this.pitch.step(tx, 9, 0.62, dt);
+    }
     // el peso: arranca echado adelante, frena echado atrás, y se vence hacia dentro en las curvas
-    this.leanX.step(dead ? 0 : clamp(az * 0.035 + vz * 0.03, -0.3, 0.32), 8, 0.6, dt);
-    this.leanZ.step(dead ? 0 : clamp(-ax * 0.03 - this.turn * Math.abs(vz) * 0.05, -0.28, 0.28), 8, 0.6, dt);
-    this.hitX.step(0, 15, 0.34, dt);
-    this.hitZ.step(0, 15, 0.34, dt);
-    this.hitY.step(0, 13, 0.4, dt);
+    this.leanX.step(dead ? 0 : stiff * clamp(az * 0.035 + vz * 0.03, -0.3, 0.32), 8, 0.6, dt);
+    this.leanZ.step(dead ? 0 : stiff * clamp(-ax * 0.03 - this.turn * Math.abs(vz) * 0.05, -0.28, 0.28), 8, 0.6, dt);
+    // (la chapa, más tiesa: un temblor corto y rápido)
+    const hw = iron ? 26 : 15, hq = iron ? 0.2 : 0.34;
+    this.hitX.step(0, hw, hq, dt);
+    this.hitZ.step(0, hw, hq, dt);
+    this.hitY.step(0, hw * 0.87, hq * 1.18, dt);
     // lo que cuelga va detrás del cuerpo
     this.lagX.step(clamp(-az * 0.05 - this.vel.y * 0.12 - this.hitX.v * 0.05, -0.9, 0.9), 11, 0.26, dt);
     this.lagY.step(clamp(ax * 0.05 - this.turn * 0.16 - this.hitY.v * 0.05, -0.9, 0.9), 11, 0.26, dt);
     // la respiración y el temblor de la rabia
-    const fr = 0.32 + 0.75 * this.rage_ + 0.35 * this.wounds_, br = dead ? 0 : Math.sin(t * fr * TAU) * (0.018 + 0.016 * this.rage_ + 0.02 * this.wounds_), sh = this.rage_ * this.rage_ * (0.006 + 0.014 * ro) * Math.sin(t * 67 + this.id * 9);
+    const fr = 0.32 + 0.75 * this.rage_ + 0.35 * this.wounds_, br = dead || iron ? 0 : Math.sin(t * fr * TAU) * (0.018 + 0.016 * this.rage_ + 0.02 * this.wounds_);
+    // (la máquina no respira: el motor la hace vibrar, y herida, a tirones)
+    const sh = iron ? (dead ? 0 : (0.0022 + 0.004 * this.rage_ + 0.012 * ro + 0.01 * this.wounds_ * Math.max(0, Math.sin(t * 5.3 + this.id * 20) - 0.6)) * Math.sin(t * 118 + this.id * 9)) : this.rage_ * this.rage_ * (0.006 + 0.014 * ro) * Math.sin(t * 67 + this.id * 9);
     for (const j of this.joints) j.begin();
     const rx = this.leanX.x + this.hitX.x + br + sh, rz = this.leanZ.x + this.hitZ.x + sh * 0.7, ry = this.hitY.x;
     for (const { j, k } of this.bend) this.spin(j.b, rx * k * 0.8 + this.pitch.x * k, ry * k + this.yaw.x * k, rz * k * 0.8);
@@ -429,6 +458,18 @@ export class Flesh {
     this.gaze.x += (gx - this.gaze.x) * ge;
     this.gaze.y += (gy - this.gaze.y) * ge;
     this.write();
+    if (iron) this.light(dt, dead, ro);
+  }
+
+  // las luces de una máquina: se avivan con la rabia, fallan al recibir (y a ratos, muy herida) y, al morir, parpadean y se apagan
+  private light(dt: number, dead: boolean, ro: number): void {
+    this.off = dead ? this.off + dt : 0;
+    const t = this.t, w = Math.sin(t * 61 + this.id * 40) * Math.sin(t * 23.7), bad = this.burn > 0.35 || (this.wounds_ > 0.6 && Math.sin(t * 1.9 + this.id * 9) > 0.75), on = dead ? this.off < 0.75 && w > 0.1 + this.off * 0.5 : !bad || w > -0.12;
+    const e = this.data.matrixWorld.elements;
+    if (!on) e[6] *= 0.15;
+    if (dead) e[3] = on ? 0 : 1;
+    const k = on ? (0.72 + 0.4 * this.rage_ + 0.5 * ro) * (this.glow > 1 ? 1.3 : 1) : 0.001;
+    for (const b of this.lamps) b.scale.setScalar(k);
   }
 
   // lo que lee el sombreador (src/style/hide.ts), en el hueso de su estado
@@ -450,7 +491,7 @@ export class Flesh {
 
   /** Lo que ha cambiado de golpe (sale de una reserva y se vuelve a usar): como nuevo. */
   reset(): void {
-    this.rage = this.wounds = this.rage_ = this.wounds_ = this.burn = this.hurt = this.roarT = 0;
+    this.rage = this.wounds = this.rage_ = this.wounds_ = this.burn = this.hurt = this.roarT = this.off = 0;
     this.act = '';
     this.glow = 0.35;
     this.blind = false;
@@ -480,7 +521,15 @@ export function embody(mesh: Mesh): Flesh | null {
   if (have) return have;
   const kids = root.children as SkinnedMesh[], big = kids.find((c) => c.name.startsWith('cerca')) ?? sm, small = kids.find((c) => c.name.startsWith('lejos')) ?? null, kind = mat.name.slice(5);
   if (!HIDES[kind]) return null;
-  const f = new Flesh(root, big, small, kind);
+  const f = new Flesh(root, big, small, kind), halo = kids.find((c) => c.name.startsWith('halo'));
+  if (halo) {
+    // (los halos de sus luces: con el mismo esqueleto, y suman luz encima de lo que haya detrás)
+    const h = halo.material as Material;
+    h.blending = AdditiveBlending;
+    h.depthWrite = false;
+    halo.skeleton = big.skeleton;
+    halo.userData.noInk = true;
+  }
   hideBones(mat, big.skeleton.bones.length - 1);
   ALL.set(root, f);
   LIVE.add(f);

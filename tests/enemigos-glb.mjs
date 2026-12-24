@@ -16,6 +16,8 @@ import { flatten } from './enemigos/plano.mjs';
 import { fit, MOVES, store } from './enemigos/biblioteca.mjs';
 import { gestures } from './enemigos/gestos.mjs';
 import { Model } from './enemigos/roce.mjs';
+import { machines } from './enemigos/robots-gestos.mjs';
+import { destroyer, ripper, soil } from './enemigos/robots.mjs';
 import { bakeColor, dress, DRESS, gather, paintDress, resize } from './enemigos/vestir.mjs';
 
 const require = createRequire(import.meta.url), sharp = require('sharp');
@@ -187,6 +189,52 @@ if (wanted('oriental')) {
   mkdirSync(DIR + 'monstruitos', { recursive: true });
   writeFileSync(DIR + 'monstruitos/oriental.glb', out);
   sizes.push(['oriental', `escultura ${full.I.length / 3}, cerca ${A.I.length / 3} (${A.n} v, ±${(A.err * 100).toFixed(1)}), lejos ${Z.I.length / 3} (${Z.n} v, ±${(Z.err * 100).toFixed(1)})`, Math.round(out.length / 1024) + ' KB', S.bones.length + ' huesos'].join('\t'));
+}
+// Los robots (tests/enemigos/robots.mjs): como el dragón oriental, sin modelo de partida; en el archivo, además, sus luces (`halo`) y sus gestos
+for (const [name, make] of [['segador', ripper], ['destructor', (far) => destroyer(false, far)], ['coloso', (far) => destroyer(true, far)]]) if (wanted(name)) {
+  const S = make(), F = make(true), num = {}, ibm = [], nodes = [{ name, children: [] }];
+  for (const q of [S, F]) q.sheet = true, soil(q, name);
+  S.bones.forEach((b, i) => {
+    num[b.name] = i;
+    nodes.push({ name: b.name, translation: b.off });
+    (nodes[b.parent ? num[b.parent] + 1 : 0].children ??= []).push(i + 1);
+    ibm.push(...tr(-b.at[0], -b.at[1], -b.at[2]));
+  });
+  nodes[0].children.push(nodes.length, nodes.length + 1, nodes.length + 2);
+  nodes.push({ name: 'cerca', mesh: 0, skin: 0 }, { name: 'lejos', mesh: 1, skin: 0 }, { name: 'halo', mesh: 2, skin: 0 });
+  const O = new Out({ j: { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes, meshes: [] }, bin: Buffer.alloc(0) });
+  const [full, low] = [S, F].map((q) => bundle(q, num, { size: 1.1, floor: null, crease: 50, keep: ['lamp'], paint: () => {} })), A = await simplify(full, 7000, 0.006), Z = await simplify(low, 1700, 0.03, false);
+  O.j.skins = [{ joints: S.bones.map((_, i) => i + 1), inverseBindMatrices: O.put(ibm, 'MAT4', 5126, false, 0) }];
+  // las luces: tres planos cruzados en cada una, con un resplandor redondo
+  const H = { P: [], U: [], C: [], J: [], W: [], I: [] };
+  for (const { bone, size, color } of S.lit) for (const [u, v] of [[[1, 0, 0], [0, 1, 0]], [[0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, 1]]]) {
+    const n = H.P.length / 3, at = S.at[bone];
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) H.P.push(...at.map((c, q) => c + (size / 2) * (u[q] * x + v[q] * y))), H.U.push((x + 1) / 2, (1 - y) / 2), H.C.push(...color, 1), H.J.push(num[bone], 0, 0, 0), H.W.push(1, 0, 0, 0);
+    H.I.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const N = 64, px = Buffer.alloc(N * N * 4, 255);
+  for (let i = 0; i < N * N; i++) {
+    const r = Math.hypot(((i % N) + 0.5) / N - 0.5, (Math.floor(i / N) + 0.5) / N - 0.5) * 2, k = Math.max(0, 1 - r);
+    px[4 * i + 3] = 255 * Math.min(1, 0.16 * k + 0.5 * k ** 3 + 0.5 * k ** 9);
+  }
+  O.j.images = [
+    { name: 'blanco', mimeType: 'image/webp', bufferView: O.view(await sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } }).webp({ lossless: true }).toBuffer()) },
+    { name: 'halo', mimeType: 'image/webp', bufferView: O.view(await sharp(px, { raw: { width: N, height: N, channels: 4 } }).webp({ lossless: true }).toBuffer()) },
+  ];
+  O.j.samplers = [{ magFilter: 9729, minFilter: 9987 }];
+  O.j.textures = [0, 1].map((source) => ({ sampler: 0, extensions: { EXT_texture_webp: { source } } }));
+  O.j.materials = [
+    { name: 'piel:' + name, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.9 } },
+    { name: 'halo', pbrMetallicRoughness: { baseColorTexture: { index: 1 }, metallicFactor: 0, roughnessFactor: 1 }, alphaMode: 'BLEND', doubleSided: true, extensions: { KHR_materials_unlit: {} } },
+  ];
+  O.j.meshes = [{ name, primitives: [write(O, A, 0, true)] }, { name: `${name}-lejos`, primitives: [write(O, Z, 0, true)] }, { name: 'halo', primitives: [{ attributes: { POSITION: O.put(H.P, 'VEC3', 5126), TEXCOORD_0: O.put(H.U, 'VEC2', 5126), COLOR_0: O.put(H.C, 'VEC4', 5123, true), JOINTS_0: O.put(H.J, 'VEC4', 5121), WEIGHTS_0: O.put(H.W, 'VEC4', 5121, true) }, indices: O.index(H.I, H.P.length / 3), material: 1 }] }];
+  O.j.extensionsRequired = ['EXT_texture_webp', 'KHR_mesh_quantization'];
+  O.j.extensionsUsed = [...O.j.extensionsRequired, 'KHR_materials_unlit'];
+  store(O, machines(name, S));
+  const out = O.bytes();
+  mkdirSync(DIR + 'robots', { recursive: true });
+  writeFileSync(DIR + `robots/${name}.glb`, out);
+  sizes.push([name, `cerca ${full.I.length / 3} tri → ${A.I.length / 3} (${A.n} v, ±${(A.err * 1000).toFixed(1)} mm), lejos ${low.I.length / 3} → ${Z.I.length / 3} (${Z.n} v, ±${(Z.err * 1000).toFixed(1)} mm)`, Math.round(out.length / 1024) + ' KB', S.bones.length + ' huesos'].join('\t'));
 }
 if (wanted('piel')) {
   mkdirSync(DIR + 'tex', { recursive: true });
