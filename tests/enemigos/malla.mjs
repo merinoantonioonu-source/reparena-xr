@@ -11,7 +11,7 @@ export class Mesh {
     this.P = []; // sitios: [x, y, z]
     this.B = []; // sus huesos: Map(nº de hueso → peso)
     this.C = []; // su tinte [r, g, b] (1 = como la textura)
-    this.F = []; // triángulos: { s: [a, b, c], uv: [[u, v] × 3], piece, type }
+    this.F = []; // triángulos: { s: [a, b, c], uv: [[u, v] × 3], piece, type } (y `k`, qué parte es, en los que se visten: vestir.mjs)
   }
   /** Añade una malla del GLB (soldando los vértices que están en el mismo sitio). */
   static from(P, UV, J, W, I, weld = 2e3) {
@@ -79,7 +79,7 @@ export class Mesh {
         }
         return at.get(q);
       });
-      add.push({ s: flip ? [s[0], s[2], s[1]] : s, uv: flip ? [f.uv[0], f.uv[2], f.uv[1]].map((u) => [...u]) : f.uv.map((u) => [...u]), piece: piece ?? f.piece, type: type ?? f.type });
+      add.push({ s: flip ? [s[0], s[2], s[1]] : s, uv: flip ? [f.uv[0], f.uv[2], f.uv[1]].map((u) => [...u]) : f.uv.map((u) => [...u]), piece: piece ?? f.piece, type: type ?? f.type, k: f.k });
     }
     this.F.push(...add);
     return [...at.values()];
@@ -139,7 +139,7 @@ export class Mesh {
     }
     const mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], F = [];
     for (const f of sel) {
-      const m = [0, 1, 2].map((q) => E.get(key(f.s[q], f.s[(q + 1) % 3])).s), u = [0, 1, 2].map((q) => mid(f.uv[q], f.uv[(q + 1) % 3])), k = { piece: f.piece, type: f.type };
+      const m = [0, 1, 2].map((q) => E.get(key(f.s[q], f.s[(q + 1) % 3])).s), u = [0, 1, 2].map((q) => mid(f.uv[q], f.uv[(q + 1) % 3])), k = { piece: f.piece, type: f.type, k: f.k };
       F.push({ s: [f.s[0], m[0], m[2]], uv: [f.uv[0], u[0], u[2]], ...k }, { s: [m[0], f.s[1], m[1]], uv: [u[0], f.uv[1], u[1]], ...k }, { s: [m[2], m[1], f.s[2]], uv: [u[2], u[1], f.uv[2]], ...k }, { s: [m[0], m[1], m[2]], uv: [u[0], u[1], u[2]], ...k });
     }
     this.F = [...rest, ...F];
@@ -236,11 +236,11 @@ export function corners(m, { crease = 62, smoothType = null } = {}) {
   m.F.forEach((f, i) => f.s.forEach((s, q) => {
     const n = [0, 0, 0], soft = smoothType?.(f);
     for (const k of at[s]) if (m.F[k].type === f.type || soft) if (soft || un[k][0] * un[i][0] + un[k][1] * un[i][1] + un[k][2] * un[i][2] > cs) for (let c = 0; c < 3; c++) n[c] += fn[k][c];
-    const u = norm(n), id = `${s}|${f.type}|${Math.round(f.uv[q][0] * 4096)},${Math.round(f.uv[q][1] * 4096)}|${u.map((x) => Math.round(x * 40)).join()}`;
+    const u = norm(n), id = `${s}|${f.type}|${Math.round(f.uv[q][0] * 4096)},${Math.round(f.uv[q][1] * 4096)}|${u.map((x) => Math.round(x * 40)).join()}|${f.col ? f.col[q].map((x) => Math.round(x * 90)).join() : ''}`;
     let v = keyOf.get(id);
     if (v === undefined) {
       keyOf.set(id, (v = V.length));
-      V.push({ s, uv: f.uv[q], n: u, type: f.type });
+      V.push({ s, uv: f.uv[q], n: u, type: f.type, col: f.col?.[q] });
     }
     I.push(v);
   }));

@@ -6,12 +6,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { acc, image, mul, original, Out, readGlb, tr, trs } from './enemigos/glb.mjs';
+import { Matrix4 } from 'three';
 import { bundle, simplify, write } from './enemigos/fardo.mjs';
 import { KIND, sculpt } from './enemigos/monstruitos.mjs';
 import { dye, paint, PAINT } from './enemigos/pinta.mjs';
 import { skinTexture } from './enemigos/piel.mjs';
 import { flatten } from './enemigos/plano.mjs';
 import { gestures } from './enemigos/gestos.mjs';
+import { bakeColor, dress, DRESS, gather, paintDress, resize } from './enemigos/vestir.mjs';
 
 const require = createRequire(import.meta.url), sharp = require('sharp');
 const BASE = '3d3f471', DIR = process.env.OUT ?? 'public/models/', want = process.argv.slice(2);
@@ -81,6 +83,48 @@ for (const name of Object.keys(KIND)) if (wanted(name)) {
   mkdirSync(DIR + 'monstruitos', { recursive: true });
   writeFileSync(DIR + `monstruitos/${name}.glb`, out);
   sizes.push([name, `${raw.I.length / 3} tri → escultura ${full.I.length / 3}, cerca ${A.I.length / 3} (${A.n} v, ±${(A.err * 100).toFixed(1)}), lejos ${Z.I.length / 3} (${Z.n} v, ±${(Z.err * 100).toFixed(1)})`, Math.round(out.length / 1024) + ' KB', S.bones.map((b) => b.name).join(' ')].join('\t'));
+}
+// Los demás: ya eran personajes enteros; se funden en una malla y se visten (tests/enemigos/vestir.mjs), con sus mismas animaciones.
+for (const name of Object.keys(DRESS)) if (wanted(name)) {
+  const D = DRESS[name], G = readGlb(original(BASE, 'public/models/' + D.file)), O = new Out(G), j = G.j, img = D.palette ? await D.palette(sharp, (f) => original(BASE, f)) : await image(G, sharp), tex = sampler(img);
+  tex.flat = D.flat ?? (() => [0.5, 0.5]);
+  const S = gather(G, { k: D.k, tex, parts: D.parts, skip: D.skip });
+  if (D.head) resize(S, G, ...D.head);
+  const Q = dress(name, S, tex), up = new Matrix4().makeScale(D.k, D.k, D.k), ibm = S.ibm.flatMap((m) => m.clone().multiply(up).toArray());
+  if (!D.tex) Q.base = bakeColor(Q.m, sampler(D.dye ? dye(img, D.dye) : img));
+  const before = Q.m.F.length, num = addBones(O, S.skin, Q.bones.map((b) => ({ ...b, at: b.at.map((x) => x / D.k) })), ibm), full = bundle(Q, num, { size: 1.1, paint: (q, N) => paintDress(name, q, N), crease: 58 });
+  const A = await simplify(full, D.tris[0], 0.008), Z = await simplify(full, D.tris[1], 0.05, false);
+  for (const o of [A, Z]) for (let i = 0; i < o.P.length; i++) o.P[i] /= D.k;
+  O.j.skins = [{ ...O.j.skins[S.skin], inverseBindMatrices: O.put(ibm, 'MAT4', 5126, false, 0) }];
+  const small = new Map(S.moved ?? []);
+  for (const [n, k] of small) if (O.j.nodes[n].translation) O.j.nodes[n].translation = O.j.nodes[n].translation.map((x) => x * k);
+  for (const an of O.j.animations ?? []) an.samplers.forEach((s, i) => {
+    const ch = an.channels.find((c) => c.sampler === i), k = ch && ch.target.path === 'translation' ? small.get(ch.target.node) : 0;
+    s.input = O.take(s.input);
+    s.output = k ? O.put(acc(G, s.output).map((x) => x * k), 'VEC3', 5126, false, 0) : O.take(s.output);
+  });
+  // (con el color en cada punto, su textura es un cuadro blanco; los que cambian de colores en el juego —D.tex—, la suya)
+  const px = D.tex ? sharp(img.d, { raw: { width: img.w, height: img.h, channels: 3 } }).resize(256) : sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } });
+  O.j.images = [{ name, mimeType: 'image/webp', bufferView: O.view(await px.webp({ quality: 92, lossless: !D.tex }).toBuffer()) }];
+  O.j.samplers = [{ magFilter: 9729, minFilter: 9987 }];
+  O.j.textures = [{ sampler: 0, extensions: { EXT_texture_webp: { source: 0 } } }];
+  O.j.materials = [{ name: 'piel:' + name, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.9 } }];
+  // (fuera las mallas de antes: cuelgan las dos nuevas, de cerca y de lejos)
+  const gone = new Set(O.j.nodes.map((n, i) => (n.mesh !== undefined ? i : -1)).filter((i) => i >= 0));
+  for (const i of gone) delete O.j.nodes[i].mesh, delete O.j.nodes[i].skin;
+  for (const n of O.j.nodes) if (n.children) {
+    n.children = n.children.filter((c) => !gone.has(c) || O.j.nodes[c].children?.length);
+    if (!n.children.length) delete n.children;
+  }
+  O.j.meshes = [{ name, primitives: [write(O, A, 0, !D.tex)] }, { name: `${name}-lejos`, primitives: [write(O, Z, 0, !D.tex)] }];
+  O.j.nodes.push({ name: 'cerca', mesh: 0, skin: 0 }, { name: 'lejos', mesh: 1, skin: 0 });
+  O.j.scenes[0].nodes = [...O.j.scenes[0].nodes.filter((c) => !gone.has(c)), O.j.nodes.length - 2, O.j.nodes.length - 1];
+  O.j.extensionsUsed = [...new Set([...(j.extensionsUsed ?? []), 'EXT_texture_webp', 'KHR_mesh_quantization'])];
+  O.j.extensionsRequired = ['EXT_texture_webp', 'KHR_mesh_quantization'];
+  const out = O.bytes(), to = DIR + D.file;
+  mkdirSync(to.slice(0, to.lastIndexOf('/')), { recursive: true });
+  writeFileSync(to, out);
+  sizes.push([name, `${before} tri → cerca ${A.I.length / 3} (${A.n} v, ±${(A.err * 1000).toFixed(1)} mm), lejos ${Z.I.length / 3} (${Z.n} v, ±${(Z.err * 1000).toFixed(1)} mm)`, Math.round(out.length / 1024) + ' KB', Q.bones.map((b) => b.name).join(' ')].join('\t'));
 }
 if (wanted('piel')) {
   mkdirSync(DIR + 'tex', { recursive: true });

@@ -16,7 +16,7 @@ export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64 }) {
     o.P.set(m.P[s], 3 * i);
     o.N.set(v.n, 3 * i);
     o.U.set(v.uv, 2 * i);
-    o.C.set([...m.C[s].map((x) => Math.max(0, Math.min(1, x * 0.4))), 1], 4 * i); // (los tintes, hasta 2,5: el sombreador los devuelve a su sitio)
+    o.C.set([...m.C[s].map((x, c) => Math.max(0, Math.min(1, x * 0.4 * (v.col ? v.col[c] : 1)))), 1], 4 * i); // (los tintes, hasta 2,5: el sombreador los devuelve a su sitio)
     // (en lo duro, en vez del grosor: por dónde va de la raíz a la punta, para los anillos de los cuernos; 0, sin anillos)
     const z = v.type === TYPE.hard ? (S.ringed?.(s) ? 0.08 + 0.92 * (S.along.get(s) ?? 0) : 0) : b.thick;
     o.H.set([b.ao, Math.max(0, Math.min(1, 0.5 + 0.9 * K[s])), z, (v.type * 32) / 255], 4 * i);
@@ -52,4 +52,4 @@ export async function simplify(o, tris, error, keepEyes = true) {
 }
 
 /** La escribe en el GLB y devuelve su malla. */
-export const write = (O, o, material) => ({ attributes: { POSITION: O.put(o.P, 'VEC3', 5126), NORMAL: O.put(o.N, 'VEC3', 5120, true), TEXCOORD_0: O.put(o.U, 'VEC2', 5126), COLOR_0: O.put(o.C, 'VEC4', 5121, true), _HIDE: O.put(o.H, 'VEC4', 5121, true), JOINTS_0: O.put(o.J, 'VEC4', 5121), WEIGHTS_0: O.put(o.W, 'VEC4', 5121, true) }, indices: O.index(o.I, o.n), material });
+export const write = (O, o, material, fine = false) => ({ attributes: { POSITION: O.put(o.P, 'VEC3', 5126), NORMAL: O.put(o.N, 'VEC3', 5120, true), TEXCOORD_0: O.put(o.U, 'VEC2', 5126), COLOR_0: O.put(o.C, 'VEC4', fine ? 5123 : 5121, true), _HIDE: O.put(o.H, 'VEC4', 5121, true), JOINTS_0: O.put(o.J, 'VEC4', 5121), WEIGHTS_0: O.put(o.W, 'VEC4', 5121, true) }, indices: O.index(o.I, o.n), material });
