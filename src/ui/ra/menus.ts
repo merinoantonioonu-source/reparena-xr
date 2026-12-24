@@ -424,7 +424,7 @@ export function pauseMenu(): void {
   const m = openMenu(
     [
       { t: 'title', text: 'PAUSA' },
-      { t: 'text', text: `${GAME.reps} repeticiones · ${GAME.kills} ${bars ? 'reventados' : 'enemigos'} · ${GAME.score} puntos` },
+      { t: 'text', text: `${GAME.reps} ${GAME.reps === 1 ? 'repetición' : 'repeticiones'} · ${GAME.kills} ${(bars ? 'reventado' : 'enemigo') + (GAME.kills === 1 ? '' : 's')} · ${GAME.score} puntos` },
       { t: 'btns', items: [{ label: 'Continuar', style: 'primary', onPress: () => HOOKS.resume(true) }], h: 0.08 },
       ...(P.perks ? [{ t: 'text' as const, text: P.perks, color: '#ffd166' }] : []),
       ...(P.warns ? [{ t: 'text' as const, text: P.warns, color: '#ff8a3d' }] : []),

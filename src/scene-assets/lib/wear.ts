@@ -3,7 +3,8 @@
  * desgaste: tablas con su veta y sus juntas, vigas, sillares de piedra, hierro, barrotes o franjas de peligro, dibujado en el
  * sombreador sobre un `MeshStandardMaterial` (el cómic le pone encima su luz, su sombra y su tinta). Solo uniformes: cambiar de
  * sitio (también al cruzar un portal) no recompila nada.
- *  - `wear`: lo quieto (las compuertas): el dibujo, en el marco de la pieza; las manchas y el barro, en el mundo.
+ *  - `wearParts`: lo quieto (las compuertas y las trampillas, lib/site.ts): el dibujo, en el marco de la pieza; las manchas y el
+ *    barro, en el mundo; y todas las partes en una sola malla.
  *  - `wearOwn`: lo que se mueve (los arcos y las farolas, hechos con `Pieces`): todo en su propio marco (no se desliza por
  *    encima al avanzar), con la veta a lo largo de cada pieza (sus `uv`) y hasta cuatro materiales por malla (`aPart`).
  */
@@ -72,18 +73,23 @@ const WEAR_BODY = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, uGateDirt * (0.85 + 0.3 * gwNoise(vec2(h * 6.0, y * 6.0))), dirt * 0.8 * gk);
   }`;
 
-/** Lo quieto: el material `m` con el desgaste (`k`: lo que se nota) y, si el sitio lo viste, el dibujo de `skin` (color
- * lineal y `GATE_PAT`; con 0, su propio color). */
-export function wear(m: MeshStandardMaterial, k: number, skin: Vector4): MeshStandardMaterial {
-  const U = { uGateDirt: WEAR.dirt, uGateWear: WEAR.wear, uGateK: { value: k }, uGateSkin: { value: skin } };
+/** Lo quieto: cada punto lleva de qué parte es (`aPart`: la viste `skins`, el color lineal y `GATE_PAT` de cada una) y su color de serie
+ * con lo que se le nota el desgaste (`aBase`; en negativo, con franjas de peligro), que es lo que se ve si el sitio no la viste (0). */
+export function wearParts(m: MeshStandardMaterial, skins: Vector4[]): MeshStandardMaterial {
+  const U = { uGateDirt: WEAR.dirt, uGateWear: WEAR.wear, uGateK: { value: 1 }, uGateSkin: { value: skins } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec3 vGw, vGl, vGn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vGl = position;\n  vGn = objectNormal;');
-    sh.fragmentShader = 'uniform vec4 uGateSkin;\n' + WEAR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-  // (el material del sitio: en la fortaleza, ninguno —las de siempre—)
-  if (uGateSkin.a > 0.5) diffuseColor.rgb = gateSkin(uGateSkin, vGl, vGn);${WEAR_BODY}`);
+    sh.vertexShader = `attribute float aPart;\nattribute vec4 aBase;\nuniform vec4 uGateSkin[${skins.length}];\nvarying vec3 vGw, vGl, vGn;\nvarying vec4 vGs;\nvarying float vGk;\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vGl = position;
+  vGn = objectNormal;
+  vGk = abs(aBase.a);
+  vGs = uGateSkin[int(aPart + 0.5)];
+  if (vGs.a < 0.5) vGs = vec4(aBase.rgb, aBase.a < 0.0 ? 6.0 : 0.0);`);
+    sh.fragmentShader = 'varying vec4 vGs;\nvarying float vGk;\n' + WEAR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  diffuseColor.rgb = vGs.a > 0.5 ? gateSkin(vGs, vGl, vGn) : vGs.rgb;${WEAR_BODY.replace('uGateK', 'vGk')}`);
   };
-  m.customProgramCacheKey = () => 'gate-wear';
+  m.customProgramCacheKey = () => 'site-wear';
   return m;
 }
 

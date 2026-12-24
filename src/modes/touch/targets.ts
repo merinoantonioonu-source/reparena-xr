@@ -54,6 +54,28 @@ export const HAND_MOVES = ['punch', 'reach', 'tap', 'knee', 'side', 'twist', 'lo
 export const CUT_MOVES = ['cutLow', 'cutFwd', 'cutSide', 'cutHigh'];
 export const SWORD_CUTS: Record<string, string[]> = { slam: ['cutLow', 'cutSide', 'cutFwd', 'cutHigh'], squat: ['cutLow', 'cutSide'], lunge: ['cutFwd', 'cutLow', 'cutSide'], jump: ['cutHigh', 'cutSide'] };
 export const CUT_POSE: Record<string, string> = { cutLow: '¡Agáchate para cortarlo!', cutFwd: '¡Da un paso adelante!', cutSide: '¡Inclínate hacia ese lado!', cutHigh: '¡Salta para cortarlo!' };
+/** Lo que se dice al fallar cada uno: cómo se hace (con lo que se ve: el aro, el diamante, el botón del suelo). `out`, se salió del aro aguantando. */
+export function missText(move: string, hand: Side, out = false): string {
+  if (out) return '¡Aguanta dentro del aro!';
+  const con = `con la ${HAND_NAME[hand]}`;
+  switch (move) {
+    case 'squat': case 'duck': return '¡Agáchate hasta el aro!';
+    case 'lunge': case 'lfwd': return '¡Paso adelante y abajo!';
+    case 'lside': return '¡Paso al lado, hasta el aro!';
+    case 'jump': return '¡Salta hasta el aro!';
+    case 'push': return '¡Baja la cabeza al aro!';
+    case 'plank': return '¡Mete la cabeza en el aro!';
+    case 'crunch': return '¡Sube hasta el aro!';
+    case 'low': return `¡Agáchate y toca ${con}!`;
+    case 'floor': return `¡Golpea el suelo ${con}!`;
+    case 'reach': return `¡Estírate ${con}!`;
+    case 'knee': return `¡Sube y toca ${con}!`;
+    case 'side': return `¡Inclínate y toca ${con}!`;
+    case 'twist': return `¡Cruza ${con}!`;
+    case 'cutLow': case 'cutFwd': case 'cutSide': case 'cutHigh': return '¡Corta el bloque con la espada!';
+    default: return `¡Toca el diamante ${con}!`;
+  }
+}
 /** Radio de toque del diamante (más el grosor de los dedos). */
 export const GEM_R = 0.15;
 /** Puntos de cada mano que pueden tocar: puntas, nudillos y muñeca (con mando, el mando y su punta). */
@@ -569,8 +591,7 @@ export class TouchTarget implements MoveSpec {
     this.popT = 0;
     this.dir.copy(this.pos).sub(this.from).normalize();
     const st = this.tch.env.state;
-    const text = this.hold ? '¡Has salido de la ameba!' : this.part === 'head' ? '¡Mete la cabeza en la ameba!' : this.part === 'cut' ? '¡Corta el bloque con la espada!' : `¡Toca el diamante con la ${HAND_NAME[this.hand]}!`;
-    this.tch.ev.push({ type: 'miss', t: this, hurt: st === 'play' || st === 'rest', text });
+    this.tch.ev.push({ type: 'miss', t: this, hurt: st === 'play' || st === 'rest', text: missText(this.move, this.hand, this.hold > 0 && this.held > 0) });
   }
 
   dispose(): void {

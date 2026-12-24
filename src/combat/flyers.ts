@@ -212,7 +212,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       rt.mixer.update(dt * sl);
       if (e.getValue(Foe, 'state') === FoeState.Dead) {
         this.dead(e, o, rt, dt);
-        foeShadow(o.position.x, o.position.z, 0.34, o.position.y, rt.fade?.length ? rt.fade[0].opacity : 1);
+        foeShadow(o.position.x, o.position.z, 0.42 * o.scale.x, o.position.y, rt.fade?.length ? rt.fade[0].opacity : 1);
         continue;
       }
       const f = rt.flight;
@@ -249,7 +249,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
         }
       }
       rt.buzz?.set(f.pos);
-      if (!f.sky) foeShadow(f.pos.x, f.pos.z, 0.4, f.pos.y); // (su sombra en el suelo: más tenue cuanto más alto; dice a qué distancia está)
+      if (!f.sky) foeShadow(f.pos.x, f.pos.z, 0.42 * o.scale.x, f.pos.y); // (su sombra en el suelo, a su tamaño: más tenue cuanto más alto; dice a qué distancia está)
       // si sale volando muy lejos (un empujón), se quita
       if (Math.abs(f.pos.x) > 40 || Math.abs(f.pos.z) > 40) this.remove(e);
     }

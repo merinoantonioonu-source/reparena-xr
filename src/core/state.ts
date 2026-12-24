@@ -63,6 +63,19 @@ export interface CenterInfo {
   bar: number;
 }
 
+/** Dónde está un panel que los avisos no deben tapar: su centro, el radio que lo rodea (m) y, de su centro, hacia su derecha y hacia
+ * arriba, medio ancho y medio alto (los llena `rectOf`, src/ui/view.ts). */
+export interface PanelSpot {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  u: Vector3;
+  v: Vector3;
+  on: boolean;
+}
+const panelSpot = (): PanelSpot => ({ x: 0, y: 0, z: 0, r: 0, u: new Vector3(), v: new Vector3(), on: false });
+
 /** Los avisos de la vista (src/ui/view-panels.ts): lo que dice el del centro (null: no se ve) y si se ve la carátula del
  * duelo (mientras, la ronda espera: no se calibra ni empieza nada). */
 export const VIEW = {
@@ -73,14 +86,16 @@ export const VIEW = {
   prone: false,
   /** Dónde está el marcador (en la arena) y su radio (m): los avisos de la vista se apartan de él (no lo tapan). Lo pone la
    * partida al colocarlo. */
-  board: { x: 0, y: 0, z: 0, r: 0, on: false },
+  board: panelSpot(),
   /** El aviso dorado de los logros y el panel entre oleadas (o tramos), mientras se ven: los demás avisos de la vista se
    * apartan de ellos (pedido del usuario: los avisos se solapaban). Los pone la partida. */
-  trophy: { x: 0, y: 0, z: 0, r: 0, on: false },
-  intro: { x: 0, y: 0, z: 0, r: 0, on: false },
+  trophy: panelSpot(),
+  intro: panelSpot(),
+  /** Lo que llega en Toques (dónde está y su radio, m; los `comingN` primeros): los avisos no lo tapan. Lo pone TouchSystem. */
+  coming: [] as { p: Vector3; r: number }[],
+  comingN: 0,
 };
 
-/** Avisos entre sistemas (los pone el sistema del juego al arrancar). */
 /** Con un menú abierto en las gafas, la escena se aligera (idea 4 elegida por el usuario): sin los árboles, rocas y plantas del
  * entorno ni los enemigos, para que el menú vaya fluido al mover la cabeza. Lo pone `RaMenuSystem`. */
 export const LITE = { on: false };
@@ -140,9 +155,11 @@ export const TRAVEL = { on: false, route: [] as string[], per: 2, leg: 0, want: 
  * empezar cada oleada; lo leen EnvSystem (el cielo) y WaveEventSystem (meteoritos y orbes). */
 export const WAVE_EV = { kind: '' as string, t: 0 };
 
+/** Avisos entre sistemas (los pone el sistema del juego al arrancar). */
 export const HOOKS = {
-  /** Un enemigo te ha dado (str: las vidas que quita, su fuerza). */
-  playerHit: (_str?: number, _silent?: boolean): void => {},
+  /** Un enemigo te ha dado (str: las vidas que quita, su fuerza); `soft`: no te ha dado nadie, se te ha escapado (los de Toques): cuesta lo
+   * mismo, pero sin el rojo ni la voz del golpe. */
+  playerHit: (_str?: number, _silent?: boolean, _soft?: boolean): void => {},
   /** Una vida de más (el corazón del combate en el cielo): ¿había sitio? (con las vidas llenas o infinitas, no). */
   lifeUp: (): boolean => false,
   /** Ha caído uno (kind: el que es; boss: el jefe). */

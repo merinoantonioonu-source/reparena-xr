@@ -255,6 +255,17 @@ describe('superman', () => {
   it('subir el tronco y aguantar 2 s, cinco veces, cuenta cinco', () => {
     expect(play('superman', [{ s: 1.5 }, ...times(5, UPHOLD)], o).reps.length).toBe(5);
   });
+  it('bajando de una repetición buena no dice «Sube un poco más» (lo decía tras cada una); de un intento corto, sí', () => {
+    const more = (all: Ev[]): number => msgs(all, 'say').filter((m) => /Sube un poco más/.test(m)).length;
+    for (const over of [{}, { supGuard: true }]) {
+      const r = play('superman', [{ s: 1.5 }, ...times(3, UPHOLD)], { ...o, over });
+      expect(r.reps.length).toBe(3);
+      expect(more(r.all)).toBe(0);
+    }
+    const short = play('superman', [{ s: 1.5 }, ...UPHOLD, { y: 0.26, s: 0.6 }, { y: 0.2, s: 0.6 }, { s: 1 }], { ...o, over: { supGuard: true } });
+    expect(short.reps.length).toBe(1);
+    expect(more(short.all)).toBe(1);
+  });
   it('sin aguantar arriba no cuenta (y avisa)', () => {
     const r = play('superman', [{ s: 1.5 }, { y: 0.35, s: 0.6 }, { s: 0.6 }, { y: 0.2, s: 0.6 }, { s: 1.5 }], o);
     expect(r.reps.length).toBe(0);

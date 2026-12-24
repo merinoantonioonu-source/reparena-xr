@@ -9,7 +9,7 @@
  * El marco: tú donde calibraste, mirando a −Z (a donde miran las compuertas, que en Flow no están: llega todo de campo
  * abierto, como en Supernatural).
  */
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Sprite, SpriteMaterial, Vector3, VisibilityState, createSystem, type Object3D } from '@iwsdk/core';
+import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, NormalBlending, Quaternion, ShaderMaterial, Sprite, SpriteMaterial, Vector3, VisibilityState, createSystem, type Object3D } from '@iwsdk/core';
 import { FD } from '../../ui/canvas-kit.js';
 import { SND } from '../../audio/sound.js';
 import { diagEvent } from '../../core/diag.js';
@@ -55,7 +55,7 @@ export class FlowSystem extends createSystem({}) {
   private readonly busy = new Map<number, OrbLook>();
   private readonly tris: { g: Group; light: MeshBasicMaterial; sheet: MeshBasicMaterial; id: number; shape: string }[] = [];
   /** Los fogonazos de los golpes: un aro de luz que se abre (uno por golpe, reutilizados). */
-  private readonly flashes: { m: Mesh; t: number; big: boolean }[] = [];
+  private readonly flashes: { m: Mesh; t: number; big: boolean; lost: boolean }[] = [];
   private flashI = 0;
   private readonly bats: { g: Group; core: ShaderMaterial }[] = [];
   private readonly shards = new Shards();
@@ -147,7 +147,7 @@ export class FlowSystem extends createSystem({}) {
     for (let i = 0; i < 6; i++) {
       const m = makeFlash();
       this.root.add(m);
-      this.flashes.push({ m, t: 9, big: false });
+      this.flashes.push({ m, t: 9, big: false, lost: false });
     }
     for (let h = 0; h < 2; h++) {
       const B = makeBat(h, BAT.len, BAT.base);
@@ -502,11 +502,14 @@ export class FlowSystem extends createSystem({}) {
     T.sheet.opacity = 0.06 + 0.06 * Math.max(0, 1 - Math.abs(z) / 3);
   }
 
-  // el fogonazo del golpe: un aro de luz del color de la diana que se abre deprisa y se apaga
-  private flash(at: Vector3, col: number, big: boolean): void {
+  // el fogonazo del golpe: un aro de luz del color de la diana que se abre deprisa y se apaga (`lost`, la que se escapa: al
+  // revés, un aro apagado que se cierra donde había que darle)
+  private flash(at: Vector3, col: number, big: boolean, lost = false): void {
     const F = this.flashes[this.flashI++ % this.flashes.length];
     F.t = 0;
     F.big = big;
+    F.lost = lost;
+    (F.m.material as MeshBasicMaterial).blending = lost ? NormalBlending : AdditiveBlending; // (sin sumar luz: no deslumbra)
     F.m.position.copy(at);
     (F.m.material as MeshBasicMaterial).color.setHex(col);
     F.m.visible = true;
@@ -516,12 +519,17 @@ export class FlowSystem extends createSystem({}) {
     for (const F of this.flashes) {
       if (!F.m.visible) continue;
       F.t += dt;
-      const life = F.big ? 0.45 : 0.3, k = F.t / life;
+      const life = F.lost ? 0.38 : F.big ? 0.45 : 0.3, k = F.t / life;
       if (k >= 1) {
         F.m.visible = false;
         continue;
       }
       F.m.quaternion.copy(head.q);
+      if (F.lost) {
+        F.m.scale.setScalar(0.34 * (1 - k * k) + 0.04);
+        (F.m.material as MeshBasicMaterial).opacity = Math.min(1, k * 8) * (1 - k * k) * 0.75;
+        continue;
+      }
       F.m.scale.setScalar((F.big ? 0.35 : 0.22) + (F.big ? 1.6 : 0.9) * Math.sqrt(k));
       (F.m.material as MeshBasicMaterial).opacity = (1 - k) * (F.big ? 1 : 0.85);
     }
@@ -597,6 +605,11 @@ export class FlowSystem extends createSystem({}) {
       if (this.told.power++ < 3) HOOKS.say('¡Más fuerte! Golpe amplio', '#ffd166', 1.4, true);
     } else if (e.k === 'miss') {
       GAME.combo = 0;
+      // se nota que se ha escapado (antes, nada): silba al pasar, un aro apagado se cierra donde había que darle y el marcador lo dice
+      this.toRoom(n.u, n.y, BAT.hitZ + 0.3, this.w);
+      SND.lost(this.w);
+      this.flash(this.w, 0xe07a35, false, true);
+      HOOKS.say('Se escapó', '#ffa033', 0.9, false);
       // (para afinar con las gafas: lo cerca que pasó su bastón; sin verlo, «sin bastón»)
       if (this.missLog++ < 40) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} perdida · ${Number.isFinite(n.near) ? `el bastón pasó a ${Math.round(n.near * 100)} cm de su borde` : 'sin bastón a la vista'}`);
     } else if (e.k === 'wrong') {

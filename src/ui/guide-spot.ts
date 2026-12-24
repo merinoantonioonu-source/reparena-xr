@@ -9,8 +9,8 @@
  *  - tumbado, en plancha o boca arriba: null (el aviso breve de la vista, que ya sale en el suelo bajo la cara o en el techo);
  *  - con la vista en las manos o en el suelo (los curls, la elevación frontal, los antebrazos, el swing y el peso muerto):
  *    null, el aviso breve, justo bajo la mirada (en el panel alto había que apartar la vista de la pesa; docs/ERGONOMIA.md);
- *  - sentado (los fondos en silla): encima de la compuerta, pero más bajo (a unos 14° sobre los ojos sentados, tapando solo
- *    el dintel y la baliza, no la boca).
+ *  - sentado (los fondos en silla): más bajo, a unos 14° sobre los ojos sentados, y por delante de la compuerta (detrás de ella, el
+ *    dintel y la baliza lo cortaban): tapa solo eso, no la boca.
  * Lógica pura (sin IWSDK).
  */
 
@@ -30,6 +30,8 @@ export const GUIDE_W = 6, GUIDE_H = 1.4;
 const GATE_D = 11, BEACON_TOP = 4.45, EYE = 1.6;
 /** Sentado: tus ojos y lo alto de la boca de la compuerta (m; el panel, por encima). */
 const SEAT_EYE = 1.1, GATE_MOUTH = 3.15;
+/** Lo que asoma la compuerta hacia ti desde su plano (m: el dintel llega a 0,93). */
+const GATE_FRONT = 1.1;
 /** Los ejercicios con la vista en la pesa o en el suelo: sus indicaciones, al aviso breve. */
 export const GUIDE_TOAST_EX = ['curl', 'curl2', 'fraise', 'twist', 'swing', 'dlrow'];
 /** Los que se hacen sentados. */
@@ -56,10 +58,12 @@ export function guideSpot(mode: string, lying: boolean, board: string, gateZ = -
   if (mode !== 'combat' && mode !== 'touch' && mode !== 'arcs') return null;
   if (board === 'gate') return null;
   const seat = SEATED_EX.includes(ex), d = Math.abs(gateZ) + 0.2, y = seat ? GATE_MOUTH + GUIDE_H / 2 + 0.15 : BEACON_TOP + GUIDE_H / 2 + 0.15;
+  // (sentado, el mismo sitio a la vista, acercado por la línea de tus ojos hasta quedar delante del dintel: se ve igual de grande)
+  const eye = seat ? SEAT_EYE : EYE, k = seat ? (Math.abs(gateZ) - GATE_FRONT) / d : 1;
   out.x = 0;
-  out.y = y;
-  out.z = -d;
-  out.rx = Math.atan((y - (seat ? SEAT_EYE : EYE)) / d) * 0.8;
-  out.w = GUIDE_W;
+  out.y = eye + (y - eye) * k;
+  out.z = -d * k;
+  out.rx = Math.atan((y - eye) / d) * 0.8;
+  out.w = GUIDE_W * k;
   return out;
 }

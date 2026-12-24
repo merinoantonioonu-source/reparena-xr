@@ -319,7 +319,7 @@ try {
     await page.evaluate(([m, e]) => { const set = window.__rx.setSetting; set('mode', m); set('exercise', e); set('toFail', 0); set('lives', 0); window.__rx.HOOKS.startRound(); }, [mode, ex]);
     // (los abdominales, en el río: sin tarjeta gráfica, su agua y su bosque hacen el juego más lento; más margen)
     await until(`${what}: empieza la oleada 1`, (s) => s.mode === mode && s.phase === 'playing' && s.wave >= 1, ex === 'abs' ? 90 : 30);
-    await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length + g.arcs().abs.length > 0 : g.touch().entries.length > 0; }, mode, { timeout: 40000 });
+    await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length + g.arcs().abs.length > 0 : g.touch().look.live.length > 0; }, mode, { timeout: 40000 });
     console.log(`  ✓ ${what}: sale lo primero`);
     if (ex === 'abs') {
       // los voladores del río: miran a tus ojos (tumbado estás más bajo que ellos) y no se ponen tras el panel de la izquierda

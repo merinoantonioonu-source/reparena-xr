@@ -22,9 +22,12 @@ interface GateRt {
   doorL: Object3D | null;
   doorR: Object3D | null;
   spin: Object3D | null;
-  beams: ShaderMaterial[];
+  /** Los haces (con su material propio); apagados, no se pintan. */
+  beams: Mesh[];
   /** Las manchas de luz del suelo (una por haz) y lo que gira con ellas. */
-  spots: MeshBasicMaterial[];
+  spots: Mesh[];
+  /** Los velos de oscuridad del túnel: solo hacen falta con las puertas abiertas. */
+  veil: Object3D | null;
   floor: Object3D | null;
   body: MeshBasicMaterial | null;
   doors: Entity[];
@@ -81,19 +84,17 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
     const root = e.object3D;
     if (!root || this.rt.has(e)) return;
     root.updateMatrixWorld(true);
-    const beams: ShaderMaterial[] = [], spots: MeshBasicMaterial[] = [];
+    const beams: Mesh[] = [], spots: Mesh[] = [];
     let body: MeshBasicMaterial | null = null;
     root.traverse((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
       if (o.name === 'beacon-beam') {
-        const mat = (m.material as ShaderMaterial).clone();
-        m.material = mat;
-        beams.push(mat);
+        m.material = (m.material as ShaderMaterial).clone();
+        beams.push(m);
       } else if (o.name === 'beacon-spot') {
-        const mat = (m.material as MeshBasicMaterial).clone();
-        m.material = mat;
-        spots.push(mat);
+        m.material = (m.material as MeshBasicMaterial).clone();
+        spots.push(m);
       } else if (o.name === 'beacon-body') {
         body = (m.material as MeshBasicMaterial).clone();
         m.material = body;
@@ -106,7 +107,7 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
       solids.push(s);
     }
     for (const sx of [-1, 1]) doors.push(this.collider(root, sx * DOOR.x, DOOR.y, DOOR.z, 0, [DOOR.w, DOOR.h, DOOR.d], PhysicsState.Kinematic));
-    this.rt.set(e, { root, doorL: root.getObjectByName('door-left') ?? null, doorR: root.getObjectByName('door-right') ?? null, spin: root.getObjectByName('beacon-spin') ?? null, beams, spots, floor: root.getObjectByName('beacon-floor') ?? null, body, doors, solids, lastOpen: -1, was: false, wait: 0 });
+    this.rt.set(e, { root, doorL: root.getObjectByName('door-left') ?? null, doorR: root.getObjectByName('door-right') ?? null, spin: root.getObjectByName('beacon-spin') ?? null, beams, spots, floor: root.getObjectByName('beacon-floor') ?? null, veil: root.getObjectByName('frame-tunnel-veil') ?? null, body, doors, solids, lastOpen: -1, was: false, wait: 0 });
   }
 
   // un cuerpo de física (una caja) en (x, y, z) del marco de la compuerta
@@ -271,17 +272,22 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
       if (r.spin && on) r.spin.rotation.y += dt * SPIN;
       const th = r.spin?.rotation.y ?? 0;
       if (r.floor) r.floor.rotation.y = th;
-      for (const m of r.beams) {
-        m.uniforms.uA.value = on ? 0.7 * this.siren : 0;
-        m.uniforms.uT.value = time;
-        (m.uniforms.uColor.value as Color).copy(GATE_LIGHT);
+      if (r.veil) r.veil.visible = open > 0.002;
+      for (const b of r.beams) {
+        const U = (b.material as ShaderMaterial).uniforms;
+        b.visible = on && this.siren > 0.01;
+        U.uA.value = on ? 0.7 * this.siren : 0;
+        U.uT.value = time;
+        (U.uColor.value as Color).copy(GATE_LIGHT);
       }
       // (cada haz, hacia delante —hacia ti— cuanto más mira a +z de la compuerta: su mancha, encendida en proporción)
       let glare = 0;
       for (let i = 0; i < r.spots.length; i++) {
         const a = th + i * Math.PI, fwd = Math.max(0, -Math.sin(a));
-        r.spots[i].opacity = on ? fwd * this.siren : 0;
-        r.spots[i].color.copy(GATE_LIGHT);
+        const s = r.spots[i], m = s.material as MeshBasicMaterial;
+        m.opacity = on ? fwd * this.siren : 0;
+        m.color.copy(GATE_LIGHT);
+        s.visible = m.opacity > 0.004;
         glare = Math.max(glare, Math.pow(fwd, 24));
       }
       // (la lámpara, del color de la luz del sitio —roja en la fortaleza, de farol en la madera, verdosa en el cementerio—:
