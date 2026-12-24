@@ -9,14 +9,15 @@
  */
 import { AssetManager, Group, Vector3, type Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
-import { FOE_DEF } from '../../combat/foes.js';
 import { Mob } from '../../combat/mob.js';
 import { Winged, type Air } from '../../combat/winged.js';
 import { GAME, HOOKS, LITE } from '../../core/state.js';
 import { foeShadow } from '../../style/foot-shadow.js';
 import { PAL, vfx } from '../../style/vfx.js';
 import { warmKeep } from '../../style/warm.js';
+import { DOCK_W, GROUND_Y, SEA_Y } from './plat/pieces.js';
 import type { Runner } from './plat/runner.js';
+import type { FloorStyle } from './plat/worlds.js';
 import { ASIDE_U, BOSS_HP, BOSS_Z, BOSSES, type BossShot, CRAB_U, FIRE_WIND, FOE_WALK, FORK_U, type Piece, type PlatPos, QUAKE_WIND, SPIT_WIND } from './plat/types.js';
 
 /** Los enemigos: su fila en el catálogo, lo que mide su modelo (m, a escala 1), lo alto que se ven (m: la seta, por la rodilla, para
@@ -43,6 +44,8 @@ const LOOKS = Object.keys(FOE_LOOK) as Look[];
 export const lookOf = (p: Piece): Look | null =>
   p.k === 'dive' ? (p.n >= 2 ? (p.n === 2 ? 'sharky' : 'mako') : p.n % 2 ? 'bat' : 'bee') : p.k === 'side' && p.n === 1 ? 'skeleton' : p.k === 'fire' && p.n ? 'dragon' : p.k in FOE_LOOK ? (p.k as Look) : null;
 
+/** Lo que avanzan sus gestos de andar y de correr a su velocidad (m/s, a escala 1): los monstruitos y los piratas (como en Combate). */
+const GAIT = { walk: 1.1, run: 3.4 }, GAIT_PIRATE = { walk: 0.7, run: 2.6 };
 /** Los que vuelan. */
 const FLY: readonly Look[] = ['bee', 'bat', 'dragon'];
 /** Los que esperan a un lado hasta que llegas (no andan) y los que vienen de pie por el centro. */
@@ -70,9 +73,10 @@ interface FoeRig {
   /** Lo que hace: venir o esperar (según la pieza), morder (te ha dado, o el esquivado, al aire), lanzar o chafarse. */
   act: 'live' | 'bite' | 'miss' | 'die' | 'spit';
   t: number;
-  /** Apartado a un lado tras morder (m) y hacia dónde. */
+  /** Apartado a un lado tras morder (m) y hacia dónde; lo que lleva saltando fuera de la pasarela (s; −1, en ella). */
   off: number;
   dir: number;
+  drop: number;
   /** Lo que le falta para llegar a ti (m) y a qué paso se acerca (m/s); lo que anda él (m/s) y lo que le queda por andar. */
   d: number;
   v: number;
@@ -116,6 +120,8 @@ export interface FoeHost {
   eye(): Vector3;
   /** Lo que sube el suelo en `s` y un punto del recorrido, en la arena. */
   gy(s: number): number;
+  /** Cómo es el suelo en `s` (la pasarela sobre la hierba, el risco, las islas o el muelle sobre el mar). */
+  floorAt(s: number): FloorStyle;
   world3(at: PlatPos, out: Vector3): Vector3;
 }
 
@@ -160,7 +166,7 @@ export class TrekFoes {
       root.name = `travesia-${kind}-${i}`;
       root.visible = false;
       this.H.root.add(root);
-      this.rigs.push({ kind, root, m, W, p: null, act: 'live', t: 0, off: 0, dir: 1, d: 99, v: 0, own: 0, walk: 0, seen: false, struck: false, yaw: 0, dustT: 0, hop: 0 });
+      this.rigs.push({ kind, root, m, W, p: null, act: 'live', t: 0, off: 0, dir: 1, drop: -1, d: 99, v: 0, own: 0, walk: 0, seen: false, struck: false, yaw: 0, dustT: 0, hop: 0 });
     }
     warmKeep(AssetManager.getGLTF(L.asset)!.scene);
     // (las piezas que salieron antes de tener los modelos)
@@ -172,7 +178,7 @@ export class TrekFoes {
     if (this.rigOf.has(p.id)) return;
     const kind = lookOf(p), r = this.rigs.find((x) => x.kind === kind && !x.p);
     if (!r) return;
-    Object.assign(r, { p, act: 'live', t: 0, off: 0, d: p.at + p.walk - this.H.runner.dist, v: 0, own: 0, walk: p.walk, seen: false, struck: false, yaw: NaN, dustT: 0, hop: 0 });
+    Object.assign(r, { p, act: 'live', t: 0, off: 0, drop: -1, d: p.at + p.walk - this.H.runner.dist, v: 0, own: 0, walk: p.walk, seen: false, struck: false, yaw: NaN, dustT: 0, hop: 0 });
     r.dir = p.k === 'side' ? p.side || 1 : p.id % 2 ? 1 : -1;
     r.root.visible = true;
     r.root.scale.set(1, 1, 1);
@@ -274,8 +280,10 @@ export class TrekFoes {
   private stepFlyer(r: FoeRig, p: Piece, dt: number, eta: number, eye: Vector3, lite: boolean): void {
     const R = this.H.runner, W = r.W!, hover = r.kind === 'dragon', c = this.H.calibRef();
     // (en picado: baja desde lo alto mientras se acerca, hasta la altura de tu cabeza al llegar; pasado, sigue de largo hacia arriba y se
-    // pierde. En plancha llega rasante todo el camino: bajando desde lo alto no se le veía con la cabeza hacia el suelo)
-    let y = hover ? 1.35 + 0.22 * Math.sin(this.clock * 2.3 + p.id) : c - 0.1 + (R.prone ? 0.3 : 1.6) * Math.min(1, p.walk / FOE_WALK), u = (hover ? p.side * ASIDE_U : 0) + p.lane * FORK_U - R.uShift;
+    // pierde. En plancha, con la cabeza hacia el suelo, no se veía lo que viene por arriba: llega a ras de las tablas y, en el último metro,
+    // te salta a la cara; el que se queda a un lado, también más bajo)
+    const near = clamp(1 - (r.d - 0.5) / 1.3, 0, 1);
+    let y = hover ? (R.prone ? 0.5 : 1.35) + 0.22 * Math.sin(this.clock * 2.3 + p.id) : R.prone ? 0.32 + (c - 0.42) * near * near * (3 - 2 * near) : c - 0.1 + 1.6 * Math.min(1, p.walk / FOE_WALK), u = (hover ? p.side * ASIDE_U : 0) + p.lane * FORK_U - R.uShift;
     let st: Air = hover ? (r.act === 'spit' && r.t < FIRE_WIND ? 'wind' : 'hold') : p.woke ? (eta < 0.75 ? 'strike' : 'in') : 'hold';
     if (!hover) {
       if (p.judged) {
@@ -317,7 +325,7 @@ export class TrekFoes {
   private stepWalker(r: FoeRig, p: Piece, dt: number, eta: number, eye: Vector3, lite: boolean, going: boolean): void {
     const R = this.H.runner, m = r.m!, L = FOE_LOOK[r.kind], aside = ASIDE.includes(r.kind), tall = TALL.includes(r.kind), pirate = tall || r.kind === 'skeleton', B = m.body;
     const runs = p.woke && p.walk > 0 && going && r.act === 'live', s0 = p.at + p.walk;
-    // tras morderte se aparta a un lado (fuera de la pasarela: nunca lo atraviesas); el cíclope y el demonio ya están a un lado (el
+    // tras morderte se aparta a un lado y salta de la pasarela (nunca lo atraviesas); el cíclope y el demonio ya están a un lado (el
     // tiburón pirata, que llega por el centro, también se aparta tras su tajo, te dé o no)
     if (!aside && r.act !== 'die' && (r.act === 'bite' || (r.act === 'live' && p.ok === false) || (tall && p.judged))) r.off = Math.min(1.7, r.off + dt * (tall ? 4.2 : 3));
     const u = (p.k === 'side' ? p.side * CRAB_U : aside ? p.side * ASIDE_U : 0) + r.dir * r.off + p.lane * FORK_U - R.uShift;
@@ -325,8 +333,25 @@ export class TrekFoes {
     // se apartan
     const near = tall ? FACE_TALL : R.prone && p.k !== 'side' && !aside ? FACE_LOW : 0, hold = near > 0 ? Math.max(0, near - (s0 - R.dist)) * clamp(1 - r.off / 0.9, 0, 1) : 0, s = s0 + (r.act === 'die' ? 0 : hold);
     R.tk.bend(s, u, this.bp);
-    const g = this.H.gy(s);
-    let y = 0, tilt = 0, k = 1, sy = 1;
+    const g = this.H.gy(s), floor = this.H.floorAt(s);
+    // (los de un lado, en el risco: la losa, a sus lados, queda algo más baja)
+    let y = aside && floor === 'cliff' ? -0.08 : 0, tilt = 0, k = 1, sy = 1;
+    // fuera de las tablas (el risco es más ancho): un brinco y abajo, a la hierba, al mar o al vacío
+    if (floor !== 'cliff' && !aside && r.act !== 'die' && Math.abs(u + R.uShift - p.lane * FORK_U) > DOCK_W / 2 + 0.05) {
+      if (r.drop < 0) r.drop = 0;
+      r.drop += dt;
+      const low = floor === 'dock' ? GROUND_Y : floor === 'coast' ? SEA_Y - 0.4 : -9, y0 = 2.1 * r.drop - 4.9 * r.drop * r.drop;
+      y = Math.max(low, y0);
+      if (floor !== 'dock' && y0 <= low) {
+        if (floor === 'coast' && !lite) {
+          this.H.world3({ s, u: u + R.uShift, y: SEA_Y + 0.1 }, this.at);
+          vfx().puffs(this.at, 7, 0.2, 0.8, PAL.frost, 0.8, 1.8, 2.2, 0.7);
+          SND.splash(this.at);
+        }
+        this.free(r);
+        return;
+      }
+    }
     if (r.kind === 'skull' && p.woke && !p.judged && going) {
       // la calavera, a botes: se encoge al caer, salta y castañetea
       const f = (this.clock * 1.9 + p.id * 0.37) % 1;
@@ -364,8 +389,8 @@ export class TrekFoes {
     // su paso: corriendo, a la velocidad a la que de verdad avanza (sin patinar)
     if (r.act !== 'die') {
       if (runs && r.kind !== 'skull') {
-        const D = FOE_DEF[L.def], q = L.h / L.nat / D.k, run = r.own > 0.55 * D.run * q;
-        m.go(run ? 'Run' : 'Walk', clamp(r.own / ((run ? D.run : D.walk) * q), 0.6, 2.6));
+        const q = L.h / L.nat, G = pirate ? GAIT_PIRATE : GAIT, run = r.own > 0.55 * G.run * q;
+        m.go(run ? 'Run' : 'Walk', clamp(r.own / ((run ? G.run : G.walk) * q), 0.6, 2.6));
         r.dustT += dt;
         if (r.dustT > DUST_T && r.own > 0.4) {
           r.dustT = 0;
@@ -518,7 +543,9 @@ export class TrekFoes {
       if (b.dieT >= 0) {
         b.dieT += dt;
         const k = Math.max(0, 1 - Math.max(0, b.dieT - BOSS_FADE) / 0.3);
-        if (k < 1 && b.dieT - dt <= BOSS_FADE) V.puffs(this.H.world3({ s, u: 0, y: 0.5 }, this.at), 16, 0.55, 1.5, PAL.smoke, 0.9, 0.9, 2.2, 0.75); // (se esfuma)
+        // (se esfuma: el humo sale de todo su cuerpo, no de un punto)
+        if (k < 1 && b.dieT - dt <= BOSS_FADE)
+          for (let i = 0; i < 7; i++) V.puffs(this.H.world3({ s: s + 0.75 * Math.sin(i * 2.4), u: 0.6 * Math.cos(i * 2.4), y: 0.15 + 0.13 * i }, this.at), 3, 0.3, 1.3, i % 2 ? PAL.smoke : PAL.dust, 0.6, 0.8, 2.3, 0.5);
         b.root.scale.setScalar(Math.max(0.01, k));
         if (k <= 0) {
           HOOKS.sparks(this.H.world3({ s, u: 0, y: 0.8 }, this.at), 24, 0xe8e4dc);

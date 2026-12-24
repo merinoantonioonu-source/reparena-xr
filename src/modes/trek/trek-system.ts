@@ -51,7 +51,7 @@ import { TREK_BIOMES, TREK_CH } from './path.js';
 import { DAY_GHOST, daySeed, dayGhost, scapeFor, tramoSeed } from './plat/daily.js';
 import { trekFavor } from './plat/course.js';
 import { MoveLog } from '../../core/adapt.js';
-import { scapeSeed, setScape, SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
+import { asidePuts, scapeSeed, setScape, SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
 import { tramoBiome, tramoDeco, worldEnd, worldStart, WORLDS, type FloorStyle } from './plat/worlds.js';
 import { Runner, TREASURE_KEYS, tramoLen, type PlatEnd } from './plat/runner.js';
 import { PAW_U, RING_R, UPDRAFT_W, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos } from './plat/types.js';
@@ -406,6 +406,7 @@ export class TrekSystem extends createSystem({}) {
       eye: () => this.eyeAt.set(head.p.x, head.p.y - this.root.position.y, head.p.z),
       gy: (s) => this.gy(s),
       world3: (at, out) => this.world3(at, out),
+      floorAt: (s) => this.floorAt(s),
     });
     // el césped de debajo de la pasarela: su dibujo corre y gira con el mundo (no patina bajo lo apoyado)
     this.groundTex = groundTexture('nature');
@@ -1037,7 +1038,11 @@ export class TrekSystem extends createSystem({}) {
         // (volando sobre el recorrido, el cofre no se ve: se pasa el portal y sus premios salen delante de ti)
         if (e.p.k === 'chest' && R.flyGate) this.looks.set(e.p.id, []);
         else if (e.p.k === 'boss') this.foes.takeBoss(e.p);
-        else if (lookOf(e.p)) this.foes.take(e.p);
+        else if (lookOf(e.p)) {
+          this.foes.take(e.p);
+          // (los que esperan a un lado de la pasarela, en su apartadero de tablas: el césped queda más abajo)
+          if ((e.p.k === 'quake' || (e.p.k === 'fire' && !e.p.n)) && this.floorAt(e.p.at) === 'dock') this.looks.set(e.p.id, asidePuts(e.p, []));
+        }
         else this.looks.set(e.p.id, piecePuts(e.p, this.calibRef, []));
         break;
       case 'hide': {
