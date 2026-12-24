@@ -138,6 +138,8 @@ export class Flesh {
   private lip = 0;
   /** Sus manos (la izquierda y la derecha), si las tiene. */
   private readonly palms: Object3D[] = [];
+  /** Las manos (y los codos de las máquinas), para no metértelas en los ojos al pegar (src/combat/enemies.ts: room). */
+  readonly arms: Object3D[] = [];
   private readonly data: Bone;
   private readonly joints: Joint[] = [];
   private readonly by = new Map<string, Joint>();
@@ -253,6 +255,8 @@ export class Flesh {
       const b = big.skeleton.bones.find((x) => re.test(x.name));
       if (b) this.palms.push(b);
     }
+    // (lo que puede pasarte por delante de la cara al pegar: sus manos y, en las máquinas, los codos, que abultan)
+    for (const b of big.skeleton.bones) if (/^(Hand[LR]|Middle1[LR]|hand_[lr]|(Left|Right)HandIndex[23]|handslot[lr]|ha[LR]|clawL|gunR|el[LR])$/.test(b.name)) this.arms.push(b);
     this.snout = snoutOf(kind, small ?? big, this.fz);
     this.span = spanOf(kind, small ?? big);
     if (this.mouth) this.shutQ.copy(this.mouth.b.quaternion).invert();

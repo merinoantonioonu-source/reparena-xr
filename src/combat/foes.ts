@@ -92,7 +92,7 @@ const cute = (asset: string, nat: number, h: number, voice: string): FoeDef => (
 
 /** Los de las compuertas que ya están (RepArena: BEAST_DEF y ROBOT_KIND, con sus mismos números). */
 export const FOE_DEF: Record<string, FoeDef> = {
-  zombie: { asset: 'foe-zombie', h: 1.8, k: 0.27, r: 0.4, stop: 1.45, speedF: 0.9, heavy: false, walk: 0.35, run: 2.4, minTs: 0.5, maxTs: 2.6, clips: { idle: 'Zombie|ZombieIdle', walk: 'Zombie|ZombieWalk', run: 'Zombie|ZombieRun', attack: 'Zombie|ZombieBite', hit: '', death: '', dance: 'Zombie|ZombieIdle', taunt: 'Zombie|ZombieIdle' }, atk: [1.0, 2.5], voice: 'zombie', grp: 'zombie', ctr: 0.62 },
+  zombie: { asset: 'foe-zombie', h: 1.8, k: 0.27, r: 0.4, stop: 1.57, speedF: 0.9, heavy: false, walk: 0.35, run: 2.4, minTs: 0.5, maxTs: 2.6, clips: { idle: 'Zombie|ZombieIdle', walk: 'Zombie|ZombieWalk', run: 'Zombie|ZombieRun', attack: 'Zombie|ZombieBite', hit: '', death: '', dance: 'Zombie|ZombieIdle', taunt: 'Zombie|ZombieIdle' }, atk: [1.0, 2.5], voice: 'zombie', grp: 'zombie', ctr: 0.62 },
   zgreen: zombie2('zombie-basic', 1.36, 'zgreen'),
   zchubby: zombie2('zombie-chubby', 1.64, 'zchubby'),
   raptor: { asset: 'foe-raptor', h: 1.4, k: 0.3, r: 0.5, stop: 2, fore: 0.6, speedF: 1.2, heavy: false, walk: 1.3, run: 4.3, minTs: 0.6, maxTs: 2.2, clips: { idle: 'Armature|Velociraptor_Idle', walk: 'Armature|Velociraptor_Walk', run: 'Armature|Velociraptor_Run', attack: 'Armature|Velociraptor_Attack', hit: '', death: 'Armature|Velociraptor_Death', dance: 'Armature|Velociraptor_Idle', taunt: 'Armature|Velociraptor_Idle' }, atk: [0.21, 0.42], voice: 'raptor', grp: 'dino', ctr: 0.55 },
@@ -109,7 +109,7 @@ export const FOE_DEF: Record<string, FoeDef> = {
   alientall: cute('foe-alientall', 2.11, 1.35, 'alientall'),
   skelminion: skel('foe-skelminion', 1.7),
   skelwarrior: skel('foe-skelwarrior', 1.85),
-  skelmage: skel('foe-skelmage', 1.8, 'Spellcast_Shoot'),
+  skelmage: { ...skel('foe-skelmage', 1.8, 'Spellcast_Shoot'), stop: 1.45 }, // (su bastón llega más lejos)
 };
 // (el zombi verde y el gordo, algo más grandes que en RepArena, como en el prototipo: que se vean bien de lejos)
 FOE_DEF.zgreen.k = 1.2;
@@ -158,7 +158,7 @@ export const flyFoes = (chosen: string[]): string[] => {
 
 // Los jefes: el mismo, más grande, más lento y pesado (RepArena: ROBOT_KIND, los «…boss»: 1,6-1,7 veces más grandes; el
 // capitán, 1,45, que ya es alto y tiene que caber por la compuerta; el Coloso, 1,5, y se planta más lejos: de cerca solo se le veía la barriga)
-const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 2.2], raptor: [1.7, 0.8, 2.9], captain: [1.45, 0.72, 1.8], robottitan: [1.5, 0.75, 2.4] };
+const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 2.2], raptor: [1.7, 0.8, 2.9], captain: [1.45, 0.72, 1.8], robottitan: [1.5, 0.75, 2.4], robotheavy: [1.5, 0.75, 2.45], robot: [1.6, 0.75, 2] };
 const bossDefs: Record<string, FoeDef> = {};
 /** El jefe de esa clase (su fila de la tabla, a lo grande). El del lanzador es el diablillo (RepArena: impboss). */
 export function bossDef(k: string): FoeDef {

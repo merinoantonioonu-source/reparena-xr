@@ -186,6 +186,8 @@ const TAUNT = 1.1, LUNGE = 0.2, LUNGE_ARMED = 0.1;
 const STRIDE = 0.72, GRIP = 0.15, DAMP = 0.2;
 /** Su cara nunca se te acerca a menos de esto (m): al morder se te planta delante de los ojos, pero no se mete en ellos. */
 const FACE = 0.42;
+/** Ni sus manos (o los codos de una máquina), al pasarte por delante de los ojos en un golpe. */
+const PALM = 0.36;
 
 const wrap = (a: number): number => {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -452,7 +454,14 @@ export class EnemySystem extends createSystem(
     const B = rt.body;
     if (!B?.head || dist > rt.def.stop + 1.6) return 9;
     const h = B.head.getWorldPosition(this.tmp), along = ((h.x - p.x) * toX + (h.z - p.z) * toZ) / (dist || 1) - rt.model.position.z + B.snout * rt.def.k;
-    return Math.max(-1.2, dist - along - FACE);
+    const S = Math.max(1, rt.def.h / 1.9); // (un jefe, con su cabezón, algo más lejos: que no te tape toda la vista)
+    let lim = dist - along - FACE * S;
+    // (y sus manos, cuando te pasan por delante de los ojos)
+    for (const b of B.arms) {
+      const w = b.getWorldPosition(this.tmp), dx = w.x - p.x, dz = w.z - p.z, off = Math.hypot((dx * toZ - dz * toX) / (dist || 1), w.y - GAME.head.y) / S;
+      if (off < 0.8) lim = Math.min(lim, dist - (dx * toX + dz * toZ) / (dist || 1) + rt.model.position.z - PALM * S + 1.6 * Math.max(0, off - 0.3));
+    }
+    return Math.max(-1.2, lim);
   }
 
   /** Su fila de la tabla según su rasgo: el gigante, más grande, lento y pesado; el rápido, más veloz; los pequeños del que se
