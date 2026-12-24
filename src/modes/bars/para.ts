@@ -18,6 +18,8 @@
  *
  * Lógica pura (sin IWSDK), con pruebas en `tests/unit/para.test.ts`.
  */
+import type { Vector3 } from 'three';
+
 export const PARA = {
   /** El impulso de cada remo (y lo que suma de más el perfecto) y lo que tarda en perderse (s). */
   lift: 1,
@@ -149,6 +151,12 @@ export function gazeDeg(fy: number, fh: number): number {
   if (fy <= 0) return 0;
   if (fh <= 0) return 90;
   return (Math.atan2(fy, fh) * 180) / Math.PI;
+}
+/** Pone en `out` la dirección que queda a `deg` grados del suelo, entre los pies (`fwd`, 0) y el techo (`up`; como mucho, 84): lo que
+ * se te planta delante de la cara colgado, o te viene de cara, va por donde miras, no a plomo desde el techo. */
+export function gazeAxis(out: Vector3, fwd: Vector3, up: Vector3, deg: number): Vector3 {
+  const a = (Math.min(84, Math.max(0, deg)) * Math.PI) / 180;
+  return out.copy(fwd).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
 }
 /** La inclinación que se pone con «Ajustar a mi mirada»: la mirada, de 5 en 5 y entre 0 y 90. */
 export const tiltOfGaze = (deg: number): number => Math.min(90, Math.max(0, Math.round(deg / 5) * 5));

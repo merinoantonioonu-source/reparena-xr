@@ -14,7 +14,7 @@ import { BOSS, type BossState, type RopeBoss } from './rope-boss.js';
 import type { LookFrame } from './rope-trials-look.js';
 
 /** Dónde se queda (respecto a tu cabeza: hacia donde subes y hacia arriba, m) y su tamaño. */
-const HOVER = { fwd: 2.5, up: 7 }, DIZZY = { fwd: 0.6, up: 2.8 }, SCALE = 3.2; // (casi encima: tumbado mirando arriba, a la vista)
+const HOVER = { fwd: 2.5, up: 7 }, DIZZY = { fwd: 1.05, up: 2.7 }, SCALE = 3.2; // (por encima del cable, que sube hacia los pies, y a la vista)
 
 export class RopeBossLook {
   readonly root = new Group();

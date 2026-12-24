@@ -29,7 +29,7 @@ import type { BarEvent, BarsEnv, PlaceEnv } from './env.js';
 import { GRIP, GripFix, Placer, PLACE_HOLD, type PlaceEvent } from './place.js';
 import { BarField, HeadTarget, hangSecs, TGT } from './targets.js';
 import { ROPE, RopeCourse, RopeRun } from './rope.js';
-import { PARA } from './para.js';
+import { gazeAxis, gazeDeg, PARA } from './para.js';
 import { ROPE_WORLDS, worldPano } from './rope-worlds.js';
 import { buildTrials, RopeTrials, shooterOf, TRIAL_FAIL, TRIAL_PASS, trialKey, type Trial, type TrialEnv } from './rope-trials.js';
 import { RopeTrialsLook, type LookFrame } from './rope-trials-look.js';
@@ -133,7 +133,9 @@ export class BarsSystem extends createSystem({}) {
    * derecha a la derecha; al colgarte, lo que se vea. Y la muñeca de cada una, en el marco de la cuerda. */
   private handSide: [Hand, Hand] = [hands.left, hands.right];
   private readonly wristLoc = new Vector3();
-  private readonly lookF: LookFrame = { head: new Vector3(), up: new Vector3(0, 1, 0), fwd: new Vector3(), right: new Vector3() };
+  private readonly lookF: LookFrame = { head: new Vector3(), up: new Vector3(0, 1, 0), fwd: new Vector3(), right: new Vector3(), eye: new Vector3(0, 0.64, -0.77) };
+  /** Lo que sueles mirar por encima del suelo, colgado (grados, suavizado): colgado no se mira al techo. */
+  private ropeGaze = 40;
   /** Tu cabeza al colgarte, en el marco de la cuerda (lo de a un lado se mide desde ahí; las frutas, a su altura arriba). */
   private readonly headAt0 = new Vector3();
   private readonly headLoc = new Vector3();
@@ -805,6 +807,11 @@ export class BarsSystem extends createSystem({}) {
     F.head.copy(head.p);
     F.fwd.set(-Math.sin(ry), 0, -Math.cos(ry));
     F.right.set(Math.cos(ry), 0, -Math.sin(ry));
+    if (playing && dt > 0) {
+      this.v1.set(0, 0, -1).applyQuaternion(head.q);
+      this.ropeGaze += (Math.max(20, gazeDeg(this.v1.y, this.v1.dot(F.fwd))) - this.ropeGaze) * (1 - Math.exp(-dt / PARA.gazeTau));
+    }
+    gazeAxis(F.eye, F.fwd, F.up, this.ropeGaze);
     this.fruitAt.set(this.headAt0.x, this.bar.ref + E.req + 0.03 - frame.position.y, this.headAt0.z);
     this.trialsLook.update(dt, this.ropeScene.visible, this.trialLive, F, R.course, this.ropeScene.laneList, this.ropeScene.laneHeight, this.fruitAt, this.clock);
     this.foesLook.update(dt, this.ropeScene.visible, this.trialLive, F, R.course, R.s, this.ropeScene.laneList, this.ropeScene.laneHeight, this.bar.ref, E.req, R.turbo, this.clock);

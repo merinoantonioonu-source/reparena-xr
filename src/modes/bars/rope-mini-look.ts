@@ -39,6 +39,8 @@ export class RopeMiniLook {
   private hitsSeen = -1;
   private last: RopeBoss | null = null;
   private starT = 0;
+  /** Lo que se encorva hacia ti (rad). */
+  private bow = 0;
   private readonly v = new Vector3();
   private readonly a = new Vector3();
   private readonly aim = new Vector3();
@@ -99,6 +101,10 @@ export class RopeMiniLook {
     M.g.updateMatrixWorld();
     const p = M.g.getWorldPosition(this.v);
     M.g.lookAt(this.a.set(F.head.x, p.y, F.head.z));
+    // (encorvado hacia ti, agazapado sobre el cable: derecho, desde abajo solo se le veía la barriga; al armar el golpe se yergue)
+    const bow = B.st === 'intro' && k < LAND ? 0 : B.st === 'wind' ? 0.12 : B.st === 'dizzy' || B.st === 'down' ? 0.2 : 0.42;
+    this.bow += (bow - this.bow) * Math.min(1, dt * (B.st === 'fly' ? 16 : 5));
+    M.g.rotateX(this.bow);
     if (B.st === 'dizzy') {
       M.g.rotateZ(Math.sin(k * 3) * 0.18);
       M.g.rotateX(Math.sin(k * 2.1) * 0.08);

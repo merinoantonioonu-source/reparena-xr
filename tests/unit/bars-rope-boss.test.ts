@@ -75,6 +75,18 @@ describe('el dragón', () => {
   });
 });
 
+describe('derrotado', () => {
+  it('su reloj sigue aunque no se esté jugando: cae del cable y deja sitio al siguiente (se quedaba congelado para siempre)', () => {
+    const { B } = fight(good);
+    expect(B.st).toBe('down');
+    expect(B.blocking).toBe(false);
+    const t0 = B.t;
+    for (let t = 0; t < 4; t += DT) B.step(DT, env({ playing: t < 1 }));
+    expect(B.st).toBe('down');
+    expect(B.t - t0).toBeGreaterThan(3.9);
+  });
+});
+
 describe('un jefe en cada zona', () => {
   it('en una ronda larga: el demonio, el cíclope y el yeti, por orden y separados, y el dragón al final', () => {
     const L = new RopeCourse(Array(8).fill(15 * ROPE.perRep), 4), B = ropeBosses(L);

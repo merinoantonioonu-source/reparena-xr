@@ -280,9 +280,10 @@ export class RopeFoesLook {
     if (!E) return false;
     const come = TRIAL.come.bee, gone = T.t - (T.endT ?? T.t), done = T.st === 'done';
     if (done && gone > 1.1) return false;
-    // (delante de tu cara: amaga con picarte cada segundo, encogiéndose antes, y cada vez más de cerca)
+    // (delante de tu cara, donde miras —colgado no se mira al techo—: amaga con picarte cada segundo, encogiéndose antes, y cada vez
+    // más de cerca)
     const w = T.t - come, beat = (w * 1.05) % 1, threat = done || w < 0.3 ? 0 : beat < 0.3 ? -Math.sin((beat / 0.3) * Math.PI) * 0.5 : beat < 0.55 ? Math.sin(((beat - 0.3) / 0.25) * Math.PI) : 0;
-    const p = this.v.copy(F.head).addScaledVector(F.up, 0.53 + Math.sin(t * 5) * 0.03 - threat * 0.09).addScaledVector(F.right, Math.sin(t * 3.3) * 0.08);
+    const p = this.v.copy(F.head).addScaledVector(F.eye, 0.62 - threat * 0.11).addScaledVector(F.up, Math.sin(t * 5) * 0.03).addScaledVector(F.right, Math.sin(t * 3.3) * 0.08);
     if (!done && T.t < come) {
       const u = 1 - T.t / come;
       p.addScaledVector(F.fwd, u * 6).addScaledVector(F.up, u * 2);

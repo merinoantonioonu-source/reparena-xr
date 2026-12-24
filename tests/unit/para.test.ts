@@ -1,6 +1,7 @@
 /** El parapente del remo invertido: cada remo, un impulso que se pierde; irte a un lado vira; aguantar arriba frena. */
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { DropWatch, gazeDeg, tiltOfGaze, PARA, ParaPilot, THERMAL, Thermals, type ParaIn } from '../../src/modes/bars/para.js';
+import { DropWatch, gazeAxis, gazeDeg, tiltOfGaze, PARA, ParaPilot, THERMAL, Thermals, type ParaIn } from '../../src/modes/bars/para.js';
 import { CITIES, MAP, MapFlight, type MapIn } from '../../src/modes/trek/map/map-route.js';
 
 const DT = 1 / 72;
@@ -249,6 +250,17 @@ describe('el parapente: la inclinación del mapa y tu mirada', () => {
     expect(gazeDeg(...d(-20))).toBe(0);
     expect(gazeDeg(...d(90))).toBeCloseTo(90, 5);
     expect(gazeDeg(...d(120))).toBe(90);
+  });
+  it('lo que se te planta delante de la cara va por donde miras: de los pies al techo, nunca a plomo encima', () => {
+    const fwd = new Vector3(0, 0, -1), up = new Vector3(0, 1, 0), out = new Vector3();
+    for (const g of [20, 40, 63]) {
+      gazeAxis(out, fwd, up, g);
+      expect(out.length()).toBeCloseTo(1, 6);
+      expect(gazeDeg(out.dot(up), out.dot(fwd))).toBeCloseTo(g, 5);
+    }
+    gazeAxis(out, fwd, up, 90);
+    expect(out.dot(fwd)).toBeGreaterThan(0.1);
+    expect(gazeAxis(out, fwd, up, -10).y).toBeCloseTo(0, 6);
   });
   it('«Ajustar a mi mirada» pone los grados de 5 en 5, entre 0 y 90', () => {
     expect(tiltOfGaze(31.8)).toBe(30);

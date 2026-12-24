@@ -11,9 +11,11 @@ import { AdditiveBlending, BoxGeometry, CylinderGeometry, Group, InstancedMesh, 
 import { SND } from '../../audio/sound.js';
 import { Mob } from '../../combat/mob.js';
 import { kitParts } from '../../env/scenery.js';
+import { PAL, vfx } from '../../style/vfx.js';
 import { warmKeep } from '../../style/warm.js';
 import { TRIAL, type Trial } from './rope-trials.js';
 import type { RopeCourse } from './rope.js';
+import { gazeAxis, gazeDeg } from './para.js';
 
 const BEES = 3, STREAKS = 26, FRUIT_KINDS = ['Apple', 'Orange', 'Cherries', 'Strawberry'] as const, FRUIT_POOL = 2;
 const EYE_GONE = 0.12, EYE_FADE = 0.45; // (lo que se coge con la cabeza se encoge al llegar a los ojos: docs/REGLAS.md)
@@ -31,6 +33,8 @@ export interface LookFrame {
   up: Vector3;
   fwd: Vector3;
   right: Vector3;
+  /** Hacia dónde sueles mirar colgado (entre los pies y el techo): lo que se te planta delante de la cara va ahí (`gazeAxis`). */
+  eye: Vector3;
 }
 
 export class RopeTrialsLook {
@@ -53,6 +57,11 @@ export class RopeTrialsLook {
   private readonly sc = new Vector3();
   /** Adónde apunta la piedra que cae: donde estaba tu cabeza al empezar a caer (si te apartas, pasa a tu lado). */
   private readonly aim = new Vector3();
+  /** Su estela: cuándo soltó la última bocanada (s) y las que lleva. */
+  private dustT = -1;
+  private crumb = 0;
+  /** De dónde viene la piedra (hacia arriba y por delante). */
+  private readonly from = new Vector3(0, 1, 0);
   private aimId = -1;
 
   constructor(parent: Object3D, private readonly track: Object3D) {
@@ -205,20 +214,28 @@ export class RopeTrialsLook {
     return true;
   }
 
-  // la piedra: cae desde muy alto, cada vez más deprisa, hacia donde estaba tu cara al empezar; si te apartaste, sigue cayendo
+  // la piedra: cae desde muy alto y por delante, cada vez más deprisa, hacia donde estaba tu cara al empezar; si te apartaste, sigue cayendo
   // a tu lado; si te da, revienta (lo pone la partida: chispas) y no se ve más. Al llegar a los ojos se encoge, como las chispas
   private fall(T: Trial, F: LookFrame, t: number): boolean {
     const come = TRIAL.come.rock, R = this.rock!;
     if (T.id !== this.aimId) {
       this.aimId = T.id;
       this.aim.copy(F.head);
+      // (por encima de donde miras, a la vista: a plomo desde el techo no se la veía venir)
+      gazeAxis(this.from, F.fwd, F.up, gazeDeg(F.eye.dot(F.up), F.eye.dot(F.fwd)) + 24);
     }
     if (T.t > come + 0.8 || (T.st === 'done' && T.ok === false)) return false;
     const k = Math.min(1, T.t / come), drop = 12 * (1 - k * k);
-    R.position.copy(this.aim).addScaledVector(F.up, 0.05 + drop - (T.t > come ? (T.t - come) * 7 : 0));
+    R.position.copy(this.aim).addScaledVector(F.up, 0.05).addScaledVector(this.from, drop - (T.t > come ? (T.t - come) * 7 : 0));
     R.rotation.set(t * 3, t * 2, 0);
     const d = R.position.distanceTo(F.head), e = d < EYE_GONE ? 0 : d < EYE_FADE ? (d - EYE_GONE) / (EYE_FADE - EYE_GONE) : 1;
-    R.scale.setScalar(0.14 * e);
+    R.scale.setScalar(0.19 * e);
+    // (de lejos apenas se veía: la señala la estela de polvo y tierra que va soltando)
+    if (T.t < come && Math.abs(t - this.dustT) > 0.06) {
+      this.dustT = t;
+      vfx().puffs(R.position, 1, 0.22, 0.6, PAL.dust, 0.15, 0.1, 2.2, 0.5);
+      if (++this.crumb % 3 === 0) vfx().bits(R.position, 1, 0.04, 0.7, 0.7, PAL.debris);
+    }
     return e > 0;
   }
 
