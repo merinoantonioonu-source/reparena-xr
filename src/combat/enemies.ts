@@ -323,12 +323,13 @@ export class EnemySystem extends createSystem(
   }
 
   // uno de sus colores (el material de cada color, uno solo para todos los que lo llevan)
-  private texMat(id: string): MeshStandardMaterial | null {
+  // (`piel:…`: el cómic sabe por su nombre de quién es la piel, src/style/hide.ts)
+  private texMat(id: string, kind: string): MeshStandardMaterial | null {
     let m = this.texMats.get(id);
     if (m) return m;
     const t = AssetManager.getTexture(id);
     if (!t) return null;
-    m = new MeshStandardMaterial({ map: modelTexture(t), roughness: 0.85, metalness: 0 });
+    m = new MeshStandardMaterial({ name: 'piel:' + kind, map: modelTexture(t), roughness: 0.9, metalness: 0, vertexColors: true });
     this.texMats.set(id, m);
     return m;
   }
@@ -340,13 +341,10 @@ export class EnemySystem extends createSystem(
     // con las animaciones de la biblioteca (diablillo, lanzador y puglin), el modelo mira hacia −Z: media vuelta para que mire
     // hacia donde va (RepArena: model.rotation.y = π; sin ella, andaban de espaldas)
     model.rotation.y = d.ual ? Math.PI : 0;
-    const palette = d.palette ? AssetManager.getTexture(d.palette) : null;
-    if (palette) modelTexture(palette, true); // (el zombi de 2017: sus colores, de una paleta pequeña, sin suavizar)
-    const tint = d.tex ? this.texMat(d.tex[tex >= 0 ? tex % d.tex.length : Math.floor(Math.random() * d.tex.length)]) : null;
+    const tint = d.tex ? this.texMat(d.tex[tex >= 0 ? tex % d.tex.length : Math.floor(Math.random() * d.tex.length)], d.asset.slice(4)) : null;
     model.traverse((o) => {
       const m = o as Mesh;
-      // (los contornos no se tocan: su material de tinta es uno para todo el juego; al repintarlo con la paleta del zombi, todos
-      // los contornos salían de colores en vez de negros)
+      // (los contornos no se tocan: su material de tinta es uno para todo el juego)
       if (m.isMesh && !m.userData.isOutline) {
         if (tint) m.material = tint;
         m.castShadow = true;
@@ -354,14 +352,6 @@ export class EnemySystem extends createSystem(
         if (d.noInk) m.userData.noInk = true; // (sin contorno de tinta: diablillo y lanzador)
         // (animado, se sale de su caja de reposo: sin esto, desaparecía a ratos por el borde de la vista)
         if ((o as SkinnedMesh).isSkinnedMesh) m.frustumCulled = false;
-        if (palette) {
-          const mat = m.material as MeshStandardMaterial;
-          if (mat.map !== palette) {
-            mat.map = palette;
-            mat.color?.set(0xffffff);
-            mat.needsUpdate = true;
-          }
-        }
       }
     });
     return model;

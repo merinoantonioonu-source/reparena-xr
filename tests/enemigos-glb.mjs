@@ -88,7 +88,7 @@ for (const name of Object.keys(KIND)) if (wanted(name)) {
 for (const name of Object.keys(DRESS)) if (wanted(name)) {
   const D = DRESS[name], G = readGlb(original(BASE, 'public/models/' + D.file)), O = new Out(G), j = G.j, img = D.palette ? await D.palette(sharp, (f) => original(BASE, f)) : await image(G, sharp), tex = sampler(img);
   tex.flat = D.flat ?? (() => [0.5, 0.5]);
-  const S = gather(G, { k: D.k, tex, parts: D.parts, skip: D.skip });
+  const S = gather(G, { k: D.k, tex, parts: D.parts, skip: D.skip, turn: D.turn, weld: D.weld });
   if (D.head) resize(S, G, ...D.head);
   const Q = dress(name, S, tex), up = new Matrix4().makeScale(D.k, D.k, D.k), ibm = S.ibm.flatMap((m) => m.clone().multiply(up).toArray());
   if (!D.tex) Q.base = bakeColor(Q.m, sampler(D.dye ? dye(img, D.dye) : img));
@@ -104,7 +104,7 @@ for (const name of Object.keys(DRESS)) if (wanted(name)) {
     s.output = k ? O.put(acc(G, s.output).map((x) => x * k), 'VEC3', 5126, false, 0) : O.take(s.output);
   });
   // (con el color en cada punto, su textura es un cuadro blanco; los que cambian de colores en el juego —D.tex—, la suya)
-  const px = D.tex ? sharp(img.d, { raw: { width: img.w, height: img.h, channels: 3 } }).resize(256) : sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } });
+  const px = D.tex ? sharp(dye(img, D.dye).d, { raw: { width: img.w, height: img.h, channels: 3 } }).resize(256) : sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } });
   O.j.images = [{ name, mimeType: 'image/webp', bufferView: O.view(await px.webp({ quality: 92, lossless: !D.tex }).toBuffer()) }];
   O.j.samplers = [{ magFilter: 9729, minFilter: 9987 }];
   O.j.textures = [{ sampler: 0, extensions: { EXT_texture_webp: { source: 0 } } }];
@@ -121,10 +121,35 @@ for (const name of Object.keys(DRESS)) if (wanted(name)) {
   O.j.scenes[0].nodes = [...O.j.scenes[0].nodes.filter((c) => !gone.has(c)), O.j.nodes.length - 2, O.j.nodes.length - 1];
   O.j.extensionsUsed = [...new Set([...(j.extensionsUsed ?? []), 'EXT_texture_webp', 'KHR_mesh_quantization'])];
   O.j.extensionsRequired = ['EXT_texture_webp', 'KHR_mesh_quantization'];
+  // (y sus otros colores, con el mismo tinte y a la mitad de tamaño)
+  if (D.tex) for (let i = 1; i <= 3; i++) {
+    const f = `tex/${D.art}_color${i}.jpg`, r = await sharp(original(BASE, 'public/models/' + f)).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { width, height } = r.info;
+    mkdirSync(DIR + 'tex', { recursive: true });
+    writeFileSync(DIR + f, await sharp(dye({ d: r.data, w: width, h: height }, D.dye).d, { raw: { width, height, channels: 3 } }).resize(512).jpeg({ quality: 88 }).toBuffer());
+  }
   const out = O.bytes(), to = DIR + D.file;
   mkdirSync(to.slice(0, to.lastIndexOf('/')), { recursive: true });
   writeFileSync(to, out);
   sizes.push([name, `${before} tri → cerca ${A.I.length / 3} (${A.n} v, ±${(A.err * 1000).toFixed(1)} mm), lejos ${Z.I.length / 3} (${Z.n} v, ±${(Z.err * 1000).toFixed(1)} mm)`, Math.round(out.length / 1024) + ' KB', Q.bones.map((b) => b.name).join(' ')].join('\t'));
+}
+// Las armas sueltas que usan las cuchillas de Arcos (src/modes/arcs/blade-look.ts): en los piratas van ya fundidas con el cuerpo.
+if (wanted('armas')) {
+  const parts = [['piratas/capitan.glb', 'Weapon_Cutlass'], ['piratas/sharky.glb', 'Weapon_Sword_2']].map(([f, n]) => [readGlb(original(BASE, 'public/models/' + f)), n]), O = new Out({ j: { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0, 1] }], nodes: [], meshes: [], materials: [{ name: 'armas', pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.7 } }] }, bin: null }), lin = (x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+  for (const [G, name] of parts) {
+    // (cada una traía su muestrario de colores: el suyo, en cada vértice)
+    const nd = G.j.nodes.find((n) => n.name === name), pr = G.j.meshes[nd.mesh].primitives, V = { P: [], N: [], C: [], I: [] }, tex = sampler(await image(G, sharp));
+    for (const q of pr) {
+      const at = V.P.length / 3, U = acc(G, q.attributes.TEXCOORD_0);
+      V.P.push(...acc(G, q.attributes.POSITION)), V.N.push(...acc(G, q.attributes.NORMAL));
+      for (let i = 0; i < U.length; i += 2) V.C.push(...tex([U[i], U[i + 1]]).map((x) => lin(x / 255)), 1);
+      V.I.push(...[...acc(G, q.indices)].map((i) => i + at));
+    }
+    O.j.meshes.push({ name, primitives: [{ attributes: { POSITION: O.put(V.P, 'VEC3', 5126), NORMAL: O.put(V.N, 'VEC3', 5126), COLOR_0: O.put(V.C, 'VEC4', 5123, true) }, indices: O.index(V.I, V.P.length / 3), material: 0 }] });
+    O.j.nodes.push({ name, mesh: O.j.meshes.length - 1 });
+  }
+  mkdirSync(DIR + 'piratas', { recursive: true });
+  writeFileSync(DIR + 'piratas/armas.glb', O.bytes());
+  sizes.push('armas\t' + Math.round(O.bytes().length / 1024) + ' KB');
 }
 if (wanted('piel')) {
   mkdirSync(DIR + 'tex', { recursive: true });

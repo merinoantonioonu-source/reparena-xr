@@ -10,7 +10,7 @@ export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64 }) {
   paint(S, N);
   m.F = m.F.filter((f) => f.type === TYPE.eye || !f.s.every((s) => B[s].hid)); // (lo que no se ve nunca, fuera)
   const { V, I } = corners(m, { crease, smoothType: (f) => f.type !== TYPE.metal && f.type !== TYPE.cloth }), n = V.length;
-  const o = { n, P: new Float32Array(3 * n), N: new Float32Array(3 * n), U: new Float32Array(2 * n), C: new Float32Array(4 * n), H: new Float32Array(4 * n), J: new Uint8Array(4 * n), W: new Float32Array(4 * n), I: new Uint32Array(I), T: new Uint8Array(n) };
+  const o = { n, P: new Float32Array(3 * n), N: new Float32Array(3 * n), U: new Float32Array(2 * n), C: new Float32Array(4 * n), H: new Float32Array(4 * n), J: new Uint8Array(4 * n), W: new Float32Array(4 * n), I: new Uint32Array(I), T: new Uint8Array(n), L: new Uint8Array(n) }, fine = new Set(m.F.filter((f) => f.type === TYPE.eye || ['lid', 'lidtop'].includes(f.k) || ['lid', 'lidtop'].includes(S.kindOf?.get(f.piece))).flatMap((f) => f.s)); // (los ojos y los párpados, tal cual: al simplificar se comían)
   V.forEach((v, i) => {
     const s = v.s, b = B[s];
     o.P.set(m.P[s], 3 * i);
@@ -21,6 +21,7 @@ export function bundle(S, num, { size = 1.5, floor = 0, paint, crease = 64 }) {
     const z = v.type === TYPE.hard ? (S.ringed?.(s) ? 0.08 + 0.92 * (S.along.get(s) ?? 0) : 0) : b.thick;
     o.H.set([b.ao, Math.max(0, Math.min(1, 0.5 + 0.9 * K[s])), z, (v.type * 32) / 255], 4 * i);
     o.T[i] = v.type;
+    o.L[i] = fine.has(s) ? 1 : 0;
     const w = [...m.B[s]].map(([k, x]) => [typeof k === 'string' ? num[k] : k, x]).filter((q) => q[1] > 0.004).sort((a, z) => z[1] - a[1]).slice(0, 4), t = w.reduce((a, z) => a + z[1], 0) || 1, q8 = [0, 1, 2, 3].map((q) => Math.round(((w[q]?.[1] ?? 0) / t) * 255));
     q8[0] += 255 - q8[0] - q8[1] - q8[2] - q8[3]; // (los pesos, en 255: que sumen justo)
     for (let q = 0; q < 4; q++) o.J[4 * i + q] = w[q]?.[0] ?? 0, o.W[4 * i + q] = q8[q] / 255;
@@ -34,7 +35,7 @@ export async function simplify(o, tris, error, keepEyes = true) {
   const A = new Float32Array(o.n * 9), lock = new Uint8Array(o.n);
   for (let i = 0; i < o.n; i++) {
     A.set([o.N[3 * i], o.N[3 * i + 1], o.N[3 * i + 2], o.C[4 * i], o.C[4 * i + 1], o.C[4 * i + 2], o.H[4 * i], o.U[2 * i], o.U[2 * i + 1]], 9 * i);
-    lock[i] = keepEyes && o.T[i] === TYPE.eye ? 1 : 0;
+    lock[i] = keepEyes && o.L[i] ? 1 : 0;
   }
   const [I, err] = MeshoptSimplifier.simplifyWithAttributes(o.I, o.P, 3, A, 9, [0.35, 0.35, 0.35, 0.5, 0.5, 0.5, 0.35, 0.6, 0.6], lock, Math.min(Math.floor(tris) * 3, o.I.length), error, ['ErrorAbsolute']);
   // (solo los vértices que se usan)

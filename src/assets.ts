@@ -49,12 +49,12 @@ export default defineAssets({
   'foe-zombie': foe('zombie.glb', 'Zombi'),
   // la piel de los enemigos esculpidos: poros, escamas y fibras, una para todos (src/style/hide.ts)
   'foe-hide': { url: publicAssetUrl('models/tex/piel.webp'), type: AssetType.Texture, name: 'La piel de los enemigos (poros, escamas y fibras)', priority: 'background' as const },
-  'foe-zombie-palette': { url: publicAssetUrl('models/tex/zombie.png'), type: AssetType.Texture, name: 'Zombi: su paleta de colores', priority: 'background' as const },
   'foe-raptor': foe('raptor.glb', 'Velociraptor'),
   'foe-skeleton': foe('piratas/esqueleto.glb', 'Esqueleto pirata'),
   'foe-captain': foe('piratas/capitan.glb', 'Capitán Barbarroja'),
   'foe-sharky': foe('piratas/sharky.glb', 'Tiburón'),
   'foe-mako': foe('piratas/mako.glb', 'Tiburón gris'),
+  'pirate-arms': foe('piratas/armas.glb', 'El sable y la espada de los piratas (cuchillas de Arcos)'),
   'foe-demon': foe('monstruitos/demon.glb', 'Demonio'),
   'foe-greendemon': foe('monstruitos/greendemon.glb', 'Demonio verde'),
   'foe-cyclops': foe('monstruitos/cyclops.glb', 'Cíclope'),

@@ -53,8 +53,6 @@ export interface FoeDef {
   /** Su voz (VOICE, src/audio/catalog.ts) y su clase (Ajustes → Cada enemigo). */
   voice: string;
   grp: string;
-  /** Su paleta de colores aparte (el zombi de 2017), en el catálogo de recursos. */
-  palette?: string;
   /** El centro del cuerpo, en proporción a su altura (los monstruitos, su hueso del cuerpo a ras de suelo). */
   ctr: number;
   /** Sus animaciones salen de la biblioteca (anims.glb, la Universal Animation Library), pasadas a su esqueleto. */
@@ -92,7 +90,7 @@ const cute = (asset: string, nat: number, h: number, voice: string): FoeDef => (
 
 /** Los de las compuertas que ya están (RepArena: BEAST_DEF y ROBOT_KIND, con sus mismos números). */
 export const FOE_DEF: Record<string, FoeDef> = {
-  zombie: { asset: 'foe-zombie', h: 1.8, k: 0.27, r: 0.4, stop: 1.05, speedF: 0.9, heavy: false, walk: 0.35, run: 2.4, minTs: 0.5, maxTs: 2.6, clips: { idle: 'Zombie|ZombieIdle', walk: 'Zombie|ZombieWalk', run: 'Zombie|ZombieRun', attack: 'Zombie|ZombieBite', hit: '', death: '', dance: 'Zombie|ZombieIdle', taunt: 'Zombie|ZombieIdle' }, atk: [1.0, 2.5], voice: 'zombie', grp: 'zombie', palette: 'foe-zombie-palette', ctr: 0.62 },
+  zombie: { asset: 'foe-zombie', h: 1.8, k: 0.27, r: 0.4, stop: 1.05, speedF: 0.9, heavy: false, walk: 0.35, run: 2.4, minTs: 0.5, maxTs: 2.6, clips: { idle: 'Zombie|ZombieIdle', walk: 'Zombie|ZombieWalk', run: 'Zombie|ZombieRun', attack: 'Zombie|ZombieBite', hit: '', death: '', dance: 'Zombie|ZombieIdle', taunt: 'Zombie|ZombieIdle' }, atk: [1.0, 2.5], voice: 'zombie', grp: 'zombie', ctr: 0.62 },
   zgreen: zombie2('zombie-basic', 1.36, 'zgreen'),
   zchubby: zombie2('zombie-chubby', 1.64, 'zchubby'),
   raptor: { asset: 'foe-raptor', h: 1.4, k: 0.3, r: 0.5, stop: 1.45, speedF: 1.2, heavy: false, walk: 1.3, run: 4.3, minTs: 0.6, maxTs: 2.2, clips: { idle: 'Armature|Velociraptor_Idle', walk: 'Armature|Velociraptor_Walk', run: 'Armature|Velociraptor_Run', attack: 'Armature|Velociraptor_Attack', hit: '', death: 'Armature|Velociraptor_Death', dance: 'Armature|Velociraptor_Idle', taunt: 'Armature|Velociraptor_Idle' }, atk: [0.21, 0.42], voice: 'raptor', grp: 'dino', ctr: 0.55 },

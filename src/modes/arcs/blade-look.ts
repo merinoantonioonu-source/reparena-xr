@@ -14,8 +14,8 @@ import { BLADE_R, type BladeKind } from './blades.js';
 
 /** De dónde sale cada hoja: el recurso del catálogo y el nodo de su modelo. */
 const SRC: Record<BladeKind, [string, string]> = {
-  spin: ['foe-captain', 'Weapon_Cutlass'],
-  wheel: ['foe-sharky', 'Weapon_Sword_2'],
+  spin: ['pirate-arms', 'Weapon_Cutlass'],
+  wheel: ['pirate-arms', 'Weapon_Sword_2'],
   sweep: ['island-kit', 'Anchor'],
 };
 

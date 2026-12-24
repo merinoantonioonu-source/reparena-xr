@@ -58,7 +58,7 @@ class Spring {
 
 /** Los huesos de cada familia de modelos, por lo que son (nombres tal como los deja Three al cargarlos: sin puntos). */
 const RIG = {
-  hips: /^(hips|pelvis|Hips|Body)$/, spine: [/^(Abdomen|spine|spine_01|Spine|Hips)$/, /^(Torso|chest|spine_02|Spine1|Torso)$/, /^(spine_03|Spine2|Shoulders)$/], neck: /^(Neck|neck_01)$/, head: /^(Head|head)$/,
+  spine: [/^(Abdomen|spine|spine_01|Spine)$/, /^(Torso|chest|spine_02|Spine1|Torso)$/, /^(spine_03|Spine2|Shoulders)$/], neck: /^(Neck|neck_01)$/, head: /^(Head|head)$/,
 };
 
 export type Act = '' | 'run' | 'windup' | 'strike' | 'roar' | 'stagger' | 'dead';
@@ -90,6 +90,8 @@ export class Flesh {
   private readonly shutQ = new Quaternion();
   private readonly chains: { j: Joint[]; soft: number; ph: number }[] = [];
   private readonly mob: boolean;
+  /** 1 si su modelo mira a +z, −1 si a −z. */
+  private readonly fz: number;
   private readonly eyeY: number;
   private readonly id = Math.random();
   // lo que se mueve: la mirada, el peso, los muelles, el golpe
@@ -122,6 +124,7 @@ export class Flesh {
   private readonly scar = new Vector3(0, -9, 0);
 
   constructor(readonly root: Object3D, readonly big: SkinnedMesh, readonly small: SkinnedMesh | null, readonly kind: string) {
+    this.fz = HIDES[kind]?.back ? -1 : 1;
     // un esqueleto para las dos versiones, con el hueso de su estado al final
     const sk = big.skeleton, last = sk.bones[sk.bones.length - 1];
     if (last && last.name === 'estado') this.data = last as Bone;
@@ -219,7 +222,7 @@ export class Flesh {
     const l = _v.copy(dir);
     this.root.getWorldQuaternion(_q);
     l.applyQuaternion(_q.invert());
-    const n = Math.hypot(l.x, l.z) || 1, k = 1.6 + 1.5 * Math.min(4, power);
+    const n = (Math.hypot(l.x, l.z) || 1) * this.fz, k = 1.6 + 1.5 * Math.min(4, power);
     this.hitX.v += (l.z / n) * k;
     this.hitZ.v += (-l.x / n) * k;
     this.hitY.v += (Math.random() < 0.5 ? -1 : 1) * k * 0.7;
@@ -236,8 +239,10 @@ export class Flesh {
     return _w.copy(at).applyMatrix4(_m);
   }
 
-  // gira un hueso alrededor de los ejes del modelo (no de los suyos): vale para cualquier esqueleto
+  // gira un hueso alrededor de los ejes del modelo (no de los suyos): vale para cualquier esqueleto (rx, cabecea; rz, se ladea)
   private spin(b: Object3D, rx: number, ry: number, rz: number): void {
+    rx *= this.fz;
+    rz *= this.fz;
     _p.identity();
     for (let o = b.parent; o && o !== this.root; o = o.parent) _p.premultiply(o.quaternion);
     _r.setFromAxisAngle(_e.y, ry);
@@ -256,7 +261,7 @@ export class Flesh {
     // cómo se mueve de verdad (lo que ha avanzado, sin lo que se mueve su suelo), en sus ejes: adelante, z; a su izquierda, x
     root.getWorldPosition(_v);
     root.getWorldQuaternion(_q);
-    _w.set(0, 0, 1).applyQuaternion(_q);
+    _w.set(0, 0, this.fz).applyQuaternion(_q);
     const face = Math.atan2(_w.x, _w.z);
     if (Number.isNaN(this.pos.x) || _v.distanceToSquared(this.pos) > 2) {
       this.vel.set(0, 0, 0);
@@ -284,6 +289,8 @@ export class Flesh {
     this.wounds_ += (this.wounds - this.wounds_) * Math.min(1, dt * 6);
     // la mirada: de la cabeza a tus ojos (en los ejes del modelo)
     root.worldToLocal(_w.copy(head));
+    _w.x *= this.fz;
+    _w.z *= this.fz;
     const hz = Math.hypot(_w.x, _w.z), far = Math.abs(Math.atan2(_w.x, _w.z)) > 2, see = !this.blind && !dead && !far;
     const wy = see ? Math.atan2(_w.x, _w.z) : 0, wx = see ? -Math.atan2(_w.y - this.eyeY, Math.max(0.3, hz)) : 0;
     const lim = this.act === 'strike' ? 0.25 : 0.75, ty = clamp(wy, -lim, lim), tx = clamp(wx, -0.75, 0.35) * (this.mob ? 0.75 : 1);

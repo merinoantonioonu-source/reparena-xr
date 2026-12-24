@@ -83,7 +83,7 @@ export class LockLines {
     // el marco del enemigo sale de sus huesos (sin los de control)
     const bones: Object3D[] = [];
     e.root.traverse((o) => {
-      if ((o as Bone).isBone && !/ik|pole|target|ctrl|root/i.test(o.name || '')) bones.push(o);
+      if ((o as Bone).isBone && !/ik|pole|target|ctrl|root|^estado$/i.test(o.name || '')) bones.push(o); // (`estado`: el hueso donde su piel lee su ánimo, src/style/flesh.ts; no está en ningún sitio)
     });
     return { g, rays, bones, t: -1, r: [0, 0, 0, 0] };
   }

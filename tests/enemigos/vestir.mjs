@@ -5,7 +5,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { acc } from './glb.mjs';
 import { cells, clamp, cross, fbm, Mesh, mix, noise, norm, ridge, rng, smooth, TYPE } from './malla.mjs';
-import { ball, claw } from './miembros.mjs';
+import { ball, claw, limb } from './miembros.mjs';
 
 const { skin, hard, wet, cloth, metal, eye, hair, glow } = TYPE;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -13,7 +13,7 @@ const len = (a) => Math.hypot(...a);
 const mul = (a, b, k = 1) => a.map((x, i) => x * mix(1, b[i], k));
 
 /** Todas las mallas de un modelo en una, en metros y de pie. `tex(uv, material)` da su color; `parts` dice de qué es cada cara. */
-export function gather(G, { k, tex, parts, skip = [] }) {
+export function gather(G, { k, tex, parts, skip = [], turn = 0, weld = null }) {
   const j = G.j, up = new Map(), local = j.nodes.map((n) => (n.matrix ? new Matrix4().fromArray(n.matrix) : new Matrix4().compose(new Vector3(...(n.translation ?? [0, 0, 0])), quat(n.rotation), new Vector3(...(n.scale ?? [1, 1, 1])))));
   j.nodes.forEach((n, i) => n.children?.forEach((c) => up.set(c, i)));
   const world = (i) => (up.has(i) ? world(up.get(i)).multiply(local[i]) : local[i].clone());
@@ -22,7 +22,8 @@ export function gather(G, { k, tex, parts, skip = [] }) {
     return sk.joints.map((n) => new Matrix4().fromArray(raw, 16 * j.skins[q].joints.indexOf(n)));
   }, IB = bindOf(si);
   // (de la malla al modelo de pie: lo que dice su nodo, que es como la hicieron; y los huesos, a esa misma postura)
-  const K = new Matrix4().makeScale(k, k, k).multiply(world(main)), Ki = K.clone().invert(), M = new Mesh(), v = new Vector3(), ibm = IB.map((m) => m.clone().multiply(Ki));
+  // (`turn`: los que en reposo no miran a +z, girados: así todos se visten igual)
+  const K = new Matrix4().makeRotationY(turn).scale(new Vector3(k, k, k)).multiply(world(main)), Ki = K.clone().invert(), M = new Mesh(), v = new Vector3(), ibm = IB.map((m) => m.clone().multiply(Ki));
   let base = 0;
   j.nodes.forEach((nd, ni) => {
     if (nd.mesh === undefined || skip.includes(nd.name)) return;
@@ -61,6 +62,16 @@ export function gather(G, { k, tex, parts, skip = [] }) {
     else [f.type, f.k] = r;
   }
   M.F = M.F.filter((f) => f.type >= 0);
+  // (los que traían cada color en una malla aparte: cosidos donde se tocan, para que al afinarlos no se abran)
+  if (weld) {
+    const at = new Map(), to = M.P.map((p, i) => {
+      const id = weld(p) ? p.map((x) => Math.round(x * 2000)).join() : '#' + i;
+      if (!at.has(id)) at.set(id, i);
+      return at.get(id);
+    });
+    for (const f of M.F) f.s = f.s.map((q) => to[q]);
+    M.F = M.F.filter((f) => f.s[0] !== f.s[1] && f.s[1] !== f.s[2] && f.s[0] !== f.s[2]);
+  }
   return { m: M, joints: names, ibm, skin: si, k };
 }
 import { Quaternion } from 'three';
@@ -138,8 +149,9 @@ export function dress(name, S, tex) {
       // (las piezas que hacían de ojos: su centro y su radio)
       const by = new Map();
       for (const f of m.F) if (f.k === 'eye') {
-        let q = by.get(f.piece);
-        if (!q) by.set(f.piece, (q = new Set()));
+        const id = f.piece + (m.P[f.s[0]][0] > 0 ? 0.5 : 0); // (en alguno, los dos ojos son de la misma pieza que la cara)
+        let q = by.get(id);
+        if (!q) by.set(id, (q = new Set()));
         for (const s of f.s) q.add(s);
       }
       return [...by.values()].map((q) => {
@@ -165,7 +177,7 @@ export function dress(name, S, tex) {
     }
   }
   D.shape?.(C);
-  for (let i = 0; i < (D.loop ?? 0); i++) m.loop((f) => D.loopOf?.(f) ?? (f.type !== eye && f.k !== 'lid'), D.crease ? D.crease(m) : undefined);
+  for (let i = 0; i < (D.loop ?? 0); i++) m.loop((f) => D.loopOf?.(f, i, C) ?? (f.type !== eye && f.k !== 'lid'), D.crease ? D.crease(m) : undefined);
   // ---------------------------------------------------------------- las uñas: en la punta de cada dedo, con su hueso
   for (const [b, q] of D.nails ?? []) {
     const bi = jn(b);
@@ -408,7 +420,7 @@ DRESS.zchubby = {
     C.M = mouthOf(C);
     fangs(C, C.M, { up: 9, down: 8, h: 0.085, r: 0.019 });
   },
-  eyes: { k: 0.8, out: 0.5, dy: -0.004, dz: 0.012, open: 0.66, low: 0.45, tilt: 0.25 },
+  eyes: { k: 0.8, out: 0.5, dy: -0.004, dz: 0.012, open: 0.5, low: 0.36, tilt: 0.34 },
   nails: NAIL(LR(['Index3', 'Middle3', 'Pinky3', 'Thumb2']), 0.06, 0.02),
   relief(p, n, k, C) {
     // (hinchado: pústulas y pliegues de grasa en la barriga)
@@ -419,24 +431,50 @@ DRESS.zchubby = {
   T: { gain: [1.15, 1.06, 0.98], back: [0.5, 0.5, 0.56], belly: [1.4, 1.2, 1.05], blot: 0.6, sore: [0.72, 0.32, 0.4], spots: [[0.95, 0.5, 0.5], 6.5, 0.24], blood: 0.8, cloth: [0.62, 0.58, 0.55] },
 };
 DRESS.zombie = {
-  file: 'zombie.glb', k: 0.27, loop: 2, tris: [6600, 1800], px: 128, dye: [0.5, 0.78, 0.8, 0.74],
+  file: 'zombie.glb', k: 0.27, turn: -Math.PI / 2, loop: 3, tris: [6600, 1800], px: 128, dye: [0.5, 0.78, 0.8, 0.74],
   palette: async (sharp, base) => {
     // (sus colores venían aparte, en una imagen de 32 px sin suavizar)
     const r = await sharp(base('public/models/tex/zombie.png')).removeAlpha().resize(128, 128, { kernel: 'nearest' }).raw().toBuffer({ resolveWithObject: true });
     return { d: r.data, w: 128, h: 128 };
   },
-  loopOf: (f) => f.type !== hard && f.type !== eye && f.k !== 'lid',
+  loopOf: (f, i, C) => f.type !== hard && f.type !== eye && f.k !== 'lid' && f.k !== 'finger' && (i < 2 || f.s.every((s) => (C.m.B[s].get(C.jn('Head')) ?? 0) + (C.m.B[s].get('Jaw') ?? 0) > 0.55)), // (la cara, más fina que lo demás)
   parts: ({ key }) => ({ eeb: [skin, 'skin'], eec: [hard, 'tooth'], d13: [wet, 'mouth'], 222: [cloth, 'belt'], db7: [hard, 'bone'], cba: [cloth, 'shirt'], '57a': [cloth, 'jeans'], a00: [wet, 'gore'] })[key] ?? [skin, 'skin'],
   before(C) {
     C.uvSkin = uvOf(C, (f) => f.k === 'skin');
     const t = C.siteOf((f) => f.k === 'tooth').map((s) => C.m.P[s]), y = t.reduce((a, p) => a + p[1], 0) / t.length, w = Math.max(...t.map((p) => Math.abs(p[0])));
-    C.M = { c: [0, y, Math.max(...t.map((p) => p[2]))], w, h: w * 0.4, r: w };
-    C.D.eyes = { size: 0.0185, at: [1, -1].map((sd) => [sd * 0.036, y + 0.088, front(C, sd * 0.036, y + 0.088) - 0.011]), k: 1.06, out: 0.12, open: 0.36, low: 0.34, tilt: 0.3 };
+    C.M = C.D.M = { c: [0, y, Math.max(...t.map((p) => p[2]))], w, h: w * 0.4, r: w };
+    C.D.eyes = { size: 0.0185, at: [1, -1].map((sd) => [sd * 0.036, y + 0.088, front(C, sd * 0.036, y + 0.088) - 0.011]), k: 1.1, out: 0.1, open: 0.42, low: 0.36, tilt: 0.34 };
     jaw(C, { y: y - 0.002, z: C.M.c[2] - 0.09, soft: 0.014 });
+    // (sus manos eran manoplas: fuera lo de los dedos, que era un solo bloque, y cuatro dedos huesudos con su uña)
+    for (const sd of ['Left', 'Right']) {
+      const { m } = C, b = (i) => `${sd}HandIndex${i}`, A = C.at(b(1)), E = C.at(b(2)), sx = Math.sign(A[0]), out = [...m.B.keys()].filter((s) => [1, 2, 3].some((i) => (m.B[s].get(C.jn(b(i))) ?? 0) > 0.05) && sx * m.P[s][0] > sx * A[0]), wide = out.map((s) => m.P[s][2]), z0 = Math.min(...wide) + 0.018, z1 = Math.max(...wide) - 0.02;
+      for (const s of out) {
+        const p = m.P[s], over = sx * p[0] - (sx * A[0] + 0.052);
+        if (over > 0) m.P[s] = [sx * (sx * A[0] + 0.052 + 0.1 * over), mix(p[1], A[1] - 0.012, 0.55), mix(p[2], (z0 + z1) / 2, 0.06)], m.B[s] = new Map([[C.jn(`${sd}Hand`), 0.5], [C.jn(b(1)), 0.5]]);
+      }
+      for (let i = 0; i < 4; i++) {
+        const t = i / 3, id = C.next(), z = mix(z0, z1, t), l = [0.15, 0.178, 0.17, 0.13][i], fan = (t - 0.5) * 0.09, P = (u, dy) => [sx * (sx * A[0] + 0.015 + l * u), A[1] - 0.012 + dy, z + fan * u], w = (a, k, c) => new Map([[C.jn(b(a)), k], [C.jn(b(c)), 1 - k]].filter((q) => q[1] > 0));
+        limb(m, { path: [[0, 0.002, 0.019, w(1, 1, 2)], [0.34, 0.006, 0.0165, w(1, 0.5, 2)], [0.42, 0.004, 0.0178, w(1, 0.3, 2)], [0.7, -0.012, 0.0135, w(2, 0.5, 3)], [0.76, -0.017, 0.0148, w(2, 0.3, 3)], [1.02, -0.04, 0.0105, w(3, 1, 2)]].map(([u, dy, r, q]) => ({ p: P(u, dy), r, b: q })), seg: 6, sub: 1, piece: id, type: skin, uv: C.uvSkin, cap: 0.6, along: C.along });
+        for (const f of m.F) if (f.piece === id) f.k = 'finger';
+        const nl = C.next(), tip = P(1.0, -0.033);
+        claw(m, { at: tip, dir: [sx, -0.55, fan], len: 0.045, r: 0.0105, flat: 0.6, bend: [0, -1, 0], curl: 0.5, bone: C.one(b(3)), piece: nl, type: hard, uv: C.tex.near([190, 160, 100]), along: C.along, seg: 5 });
+        C.kindOf.set(nl, 'claw');
+      }
+    }
   },
-  relief: (p, n, k, C) => sockets(p, C, 1.15) + rot(p, 0.55) + mouthFolds(p, C.M, 0.006),
+  nails: [['LeftHandThumb3', { len: 0.04, r: 0.011 }], ['RightHandThumb3', { len: 0.04, r: 0.011 }]],
+  relief(p, n, k, C) {
+    // (una calavera con la piel pegada: pómulos, mejillas y sienes hundidas, y la nariz comida)
+    const M = C.M, x = Math.abs(p[0]), y = p[1] - M.c[1], g = (a, b, r, f = 1) => Math.exp(-(((x - a) ** 2 + ((y - b) * f) ** 2) / (r * r))), face = smooth(-0.05, 0.03, p[2] - M.c[2] + 0.09);
+    return sockets(p, C, 1.5) + rot(p, 0.4) + mouthFolds(p, M, 0.007) + (y > -0.09 ? face * (0.013 * g(0.054, 0.052, 0.018, 1.5) - 0.017 * g(0.058, 0.012, 0.026) - 0.012 * g(0.068, 0.122, 0.028) - 0.02 * g(0, 0.046, 0.0105, 0.7) + 0.005 * Math.sin(y * 260 + 26 * x) * smooth(0.125, 0.15, y) * smooth(0.06, 0.02, x)) : 0);
+  },
+  paint(p, n, t, k, { b2, s, m }) {
+    if (t !== skin || k === 'lid' || k === 'lidtop') return null;
+    const M = DRESS.zombie.M, x = Math.abs(p[0]), y = p[1] - M.c[1], nose = p[2] > M.c[2] - 0.06 ? Math.exp(-((x ** 2 + ((y - 0.046) * 0.7) ** 2) / 0.0001)) : 0, vein = smooth(0.86, 0.97, ridge(p, 6.5, 1, 31));
+    return (c) => mul(mul(c, [0.12, 0.05, 0.05], 0.95 * smooth(0.3, 0.8, nose)), [0.62, 0.5, 0.62], 0.7 * vein);
+  },
   hand: (p) => smooth(0.55, 0.85, Math.abs(p[0])),
-  T: { gain: [0.86, 0.9, 0.78], back: [0.6, 0.62, 0.55], belly: [1.1, 1.05, 0.95], blot: 0.6, sore: [0.42, 0.24, 0.26], spots: [[0.6, 0.42, 0.36], 5, 0.36], blood: 0.95, cloth: [0.62, 0.6, 0.56], hard: [0.95, 0.85, 0.7] },
+  T: { gain: [0.43, 0.42, 0.37], back: [0.6, 0.62, 0.55], belly: [1.2, 1.12, 0.98], blot: 0.8, sore: [0.4, 0.22, 0.24], spots: [[0.6, 0.42, 0.36], 5, 0.36], blood: 0.95, cloth: [0.62, 0.6, 0.56], hard: [0.95, 0.85, 0.7] },
 };
 DRESS.captain = {
   file: 'piratas/capitan.glb', k: 1, head: ['Head', 0.8], loop: 1, tris: [7600, 2100], dye: [0.72, 1, 1, 1], loopOf: (f) => f.k === 'skin' || f.k === 'beard',
@@ -452,7 +490,7 @@ DRESS.captain = {
 };
 DRESS.skeleton = {
   file: 'piratas/esqueleto.glb', k: 1, head: ['Head', 0.8], loop: 0, tris: [7400, 2000], dye: [0.6, 1.02, 1.04, 1.08],
-  parts: ({ key, from, p }) => (from === 'Weapon_Dagger' ? (key === '542' ? [cloth, 'leather'] : key === '997' ? [metal, 'gold'] : [metal, 'steel']) : ({ c97: [skin, 'bone'], 853: [cloth, 'leather'], 543: p[1] > 1.1 ? [skin, 'socket'] : [cloth, 'leather'], eee: [eye, 'eye'], 878: [metal, 'steel'], 556: [metal, 'steel'], 222: [skin, 'brow'] })[key] ?? [skin, 'bone']),
+  parts: ({ key, from, p }) => (from === 'Weapon_Dagger' ? (key === '542' ? [cloth, 'leather'] : key === '997' ? [metal, 'gold'] : [metal, 'steel']) : ({ c97: [skin, 'bone'], 853: [cloth, 'leather'], 543: p[1] > 1.1 ? [skin, 'brow'] : [cloth, 'leather'], eee: [eye, 'eye'], 878: [metal, 'steel'], 556: [metal, 'steel'], 222: [skin, 'socket'] })[key] ?? [skin, 'bone']),
   before(C) {
     C.uvSkin = uvOf(C, (f) => f.k === 'bone');
     browBone(C, C.uvSkin, [1.02, 1.05, 1.1]);
@@ -506,3 +544,145 @@ const kay = (o) => ({
 DRESS.skelminion = kay({ file: 'kaykit/esqueleto_minion.glb', k: 1.7 / 2.4 });
 DRESS.skelwarrior = kay({ file: 'kaykit/esqueleto_warrior.glb', k: 1.85 / 2.4 });
 DRESS.skelmage = kay({ file: 'kaykit/esqueleto_mage.glb', k: 1.8 / 2.4 });
+
+/** Una boca de verdad donde había una raya: los labios de abajo pasan a la mandíbula, se abren un poco y por dentro van el paladar, la lengua
+ * y los dientes. `up` y `low`, los sitios de cada labio, de una comisura a la otra. */
+function maw(C, { up, low, y, z, open, teeth }) {
+  const { m, R } = C, wetUv = C.tex.near([140, 50, 56]), id = C.next(), put = (p, b) => (m.P.push(p), m.B.push(new Map(b)), m.C.push([1, 1, 1]), m.P.length - 1), n = up.length;
+  const c = Math.cos(open), s = Math.sin(open);
+  m.P.forEach((p, i) => {
+    const w = m.B[i].get('Jaw') ?? 0;
+    if (!w) return;
+    const dy = p[1] - y, dz = p[2] - z;
+    m.P[i] = [p[0], mix(p[1], y + dy * c - dz * s, w), mix(p[2], z + dy * s + dz * c, w)];
+  });
+  for (const [L, sg, b] of [[up, 1, C.one('Head')], [low, -1, C.one('Jaw')]]) {
+    const V = L.map((q) => put([m.P[q][0] * 0.66, m.P[q][1] + sg * 0.036, m.P[q][2] - 0.03], b)), F = [];
+    for (let i = 0; i < n - 1; i++) F.push([L[i], L[i + 1], V[i + 1]], [L[i], V[i + 1], V[i]]);
+    for (let i = 0; i < (n - 1) / 2; i++) {
+      const a = V[i], e = V[i + 1], f = V[n - 2 - i], g = V[n - 1 - i];
+      if (e === f) F.push([a, e, g]);
+      else F.push([a, e, f], [a, f, g]);
+    }
+    for (const t of F) {
+      const [p, q, r] = t.map((x) => m.P[x]), ny = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
+      m.F.push({ s: ny * sg > 0 ? [t[0], t[2], t[1]] : t, uv: t.map(() => [...wetUv]), piece: id, type: wet, k: 'mouth' });
+    }
+    // los dientes: a lo largo del labio, más largos hacia delante, curvados hacia dentro
+    const at = [0];
+    for (let i = 1; i < n; i++) at.push(at[i - 1] + len(add(m.P[L[i]], m.P[L[i - 1]], -1)));
+    const T = at[n - 1], N = teeth[sg > 0 ? 0 : 1];
+    for (let i = 0; i < N; i++) {
+      const u = ((i + 0.5 + 0.3 * (R() - 0.5)) / N) * T;
+      let q = 0;
+      while (q < n - 2 && at[q + 1] < u) q++;
+      const t = (u - at[q]) / (at[q + 1] - at[q]), A = m.P[L[q]], B = m.P[L[q + 1]], p = A.map((x, i) => mix(x, B[i], t)), fw = Math.min(1, 2 * Math.min(u, T - u) / T), pc = C.next(), l = teeth[2] * (0.6 + 0.6 * fw) * (0.7 + 0.6 * R());
+      claw(m, { at: [p[0] * 0.92, p[1] + sg * 0.008, p[2] - 0.008], dir: [p[0] * 0.8, -sg, 0.15], len: l + 0.01, r: l * 0.2, bend: [0, 0, -1], curl: 0.3, bone: b, piece: pc, type: hard, uv: C.tex.near([224, 208, 172]), along: C.along, seg: 5, up: [0, 0, 1] });
+      C.kindOf.set(pc, 'tooth');
+    }
+  }
+  const tg = C.next(), f = m.P[low[0]], g = m.P[low[(n - 1) / 2]], P = (t, h) => [0, mix(f[1], g[1], t) + h, mix(f[2], g[2], t)];
+  limb(m, { path: [[0.05, -0.012, 0.03], [0.35, 0.004, 0.036], [0.62, 0.012, 0.031], [0.82, 0.026, 0.018]].map(([t, h, r]) => ({ p: P(t, h), r, f: 0.36, b: C.one('Jaw') })), seg: 6, sub: 2, piece: tg, type: wet, uv: wetUv, cap: 0.6, along: C.along });
+  C.kindOf.set(tg, 'tongue');
+}
+
+DRESS.raptor = {
+  file: 'raptor.glb', k: 0.3, loop: 2, tris: [7000, 1900],
+  weld: (p) => !(p[2] > 1.25 && p[1] > 1.4 && p[1] < 1.462),
+  // (venía sin dibujo, con tres colores lisos: un muestrario con los suyos y los de la boca, los dientes y la cresta)
+  palette: async () => {
+    const c = [[112, 84, 46], [188, 158, 110], [34, 28, 26], [140, 50, 56], [224, 208, 172], [46, 34, 30]], w = c.length * 32, d = new Uint8Array(w * 32 * 3);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < w; x++) d.set(c[x >> 5], (y * w + x) * 3);
+    return { d, w, h: 32 };
+  },
+  flat: (n) => [({ Brown: 0, LightBrown: 1, Black: 2 }[n] + 0.5) / 6, 0.5],
+  parts: ({ mat }) => (mat === 'Black' ? [hard, 'claw'] : [skin, mat === 'Brown' ? 'back' : 'belly']),
+  loopOf: (f) => (f.type === skin && f.k !== 'lid') || f.k === 'mouth',
+  crease(m) {
+    const a = new Set(), b = new Set();
+    for (const f of m.F) if (f.type === wet || f.type === skin) for (const s of f.s) (f.type === wet ? a : b).add(s);
+    const lip = new Set([...a].filter((s) => b.has(s)));
+    return (x, y) => lip.has(x) && lip.has(y);
+  },
+  before(C) {
+    const { m } = C, h = C.jn('Head'), of = (k) => new Set(m.F.filter((f) => f.k === k).flatMap((f) => f.s)), A = of('back'), B = of('belly');
+    C.uvSkin = uvOf(C, (f) => f.k === 'back');
+    const lipOf = (S) => [[-0.149, 1.442, 1.213], [-0.14, 1.449, 1.298], [-0.121, 1.419, 1.411], [-0.124, 1.419, 1.484], [0, 1.426, 1.549], [0.124, 1.419, 1.484], [0.121, 1.419, 1.411], [0.14, 1.449, 1.298], [0.149, 1.442, 1.213]].map((p) => [...S].reduce((a, s) => (near(m.P[s], p) < near(m.P[a], p) ? s : a)));
+    const up = lipOf(A), low = lipOf(B), y = 1.452, z = 1.17;
+    for (const s of B) {
+      const w = m.B[s].get(h) ?? 0, p = m.P[s], k = w * (A.has(s) ? 0.35 : 1) * smooth(z - 0.02, z + 0.09, p[2]);
+      if (k > 0.01 && p[1] < 1.47) m.B[s].set(h, w - k), m.B[s].set('Jaw', k);
+    }
+    C.bones.push({ name: 'Jaw', parent: 'Head', at: [0, y, z] });
+    maw(C, { up, low, y, z, open: 0.3, teeth: [22, 19, 0.034] });
+    C.M = { c: [0, 1.41, 1.47], w: 0.12, h: 0.06, r: 0.11 };
+  },
+  after(C) {
+    const { m } = C;
+    // la cresta: púas de la nuca a media espalda, tumbadas hacia atrás
+    const S = C.siteOf((f) => f.k === 'back').filter((s) => Math.abs(m.P[s][0]) < 0.012), top = (z) => S.reduce((a, s) => (m.P[s][1] - 1.6 * Math.abs(m.P[s][2] - z) > m.P[a][1] - 1.6 * Math.abs(m.P[a][2] - z) ? s : a));
+    for (let i = 0; i < 17; i++) {
+      const z = mix(1.1, -0.55, i / 16), s = top(z), p = m.P[s], id = C.next(), l = (0.085 + 0.1 * Math.sin(Math.PI * Math.min(1, 0.25 + i / 17))) * (0.85 + 0.3 * C.R());
+      claw(m, { at: [0.014 * (i % 2 ? 1 : -1), p[1] - 0.006, p[2]], dir: [0.3 * (i % 2 ? 1 : -1), 1, -1.05], len: l, r: 0.017, flat: 0.5, bend: [0, -0.4, -1], curl: 0.35, bone: new Map(m.B[s]), piece: id, type: hair, uv: C.tex.near([46, 34, 30]), along: C.along, seg: 4 });
+      C.kindOf.set(id, 'quill');
+    }
+    // la garra de cazar, la que levanta en cada pata
+    for (const sd of [1, -1]) {
+      const id = C.next(), b = 'BackFoot.' + (sd > 0 ? 'L' : 'R'), o = C.at(b);
+      claw(m, { at: [o[0] - sd * 0.075, 0.075, o[2] + 0.12], dir: [-0.12 * sd, 0.55, 1], len: 0.13, r: 0.024, flat: 0.7, bend: [0, -1, 0.1], curl: 0.75, bone: C.one(b), piece: id, type: hard, uv: C.tex.near([34, 28, 26]), along: C.along, seg: 6 });
+      C.kindOf.set(id, 'claw');
+    }
+  },
+  eyes: { size: 0.034, at: [1, -1].map((sd) => [sd * 0.103, 1.556, 1.288]), k: 1, out: 1.7, up: 0.05, open: 0.5, low: 0.4, tilt: 0.45 },
+  relief(p, n, k, C) {
+    // (escamas: placas grandes en el lomo y la cara, menudas en la panza; el músculo de las costillas y los pliegues del cuello)
+    const b = k === 'back', c = cells(p, b ? 9 : 14, 6), body = smooth(-0.35, -0.1, p[2]) * smooth(0.85, 0.6, p[2]), neck = smooth(0.75, 0.9, p[2]) * smooth(1.2, 1.08, p[2]);
+    return sockets(p, C, 1.1) + (b ? 0.009 : 0.004) * (smooth(0, 0.3, c.edge) - 0.7) + 0.009 * body * smooth(0.35, 0.8, Math.abs(n[0])) * Math.sin(p[2] * 46 + p[1] * 9) + 0.006 * neck * Math.sin((p[2] + 0.6 * p[1]) * 74) + 0.006 * fbm(p, 3, 2, 4);
+  },
+  paint(p, n, t, k, { b, b2 }) {
+    if (t !== skin || k === 'lid' || k === 'lidtop') return null;
+    // las rayas de tigre: del lomo hacia abajo, torcidas, más juntas en la cola
+    const w = p[2] * (p[2] < -0.3 ? 17 : 13) + 2.6 * b + 1.2 * Math.abs(p[0]) * 9, st = smooth(0.1, 0.62, Math.sin(w) + 0.45 * b2) * smooth(-0.55, 0.25, n[1] + 0.5 * b) * (k === 'belly' ? 0.35 : 1), red = smooth(1.2, 1.5, p[2]) * smooth(0.25, 0.7, n[1] + 0.3 * b);
+    return (c) => mul(mul(c, [0.24, 0.19, 0.2], 0.92 * st), [1.5, 0.5, 0.36], 0.55 * red);
+  },
+  T: { gain: [1.02, 0.96, 0.86], back: [0.55, 0.5, 0.46], belly: [1.12, 1.06, 0.98], blot: 0.5, sore: [1.2, 0.36, 0.24], blood: 0.62, hair: [1, 0.95, 0.9], hard: [1, 1, 1] },
+};
+/** El punto del modelo que se pinta con ese trozo de su textura. */
+const atUv = (C, u, v, test = () => true) => {
+  for (const f of C.m.F) if (test(f)) {
+    const [a, b, c] = f.uv, d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    if (Math.abs(d) < 1e-12) continue;
+    const s = ((u - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v - a[1])) / d, t = ((b[0] - a[0]) * (v - a[1]) - (u - a[0]) * (b[1] - a[1])) / d;
+    if (s >= 0 && t >= 0 && s + t <= 1) return [0, 1, 2].map((i) => C.m.P[f.s[0]][i] + s * (C.m.P[f.s[1]][i] - C.m.P[f.s[0]][i]) + t * (C.m.P[f.s[2]][i] - C.m.P[f.s[0]][i]));
+  }
+  return null;
+};
+// Los dos de Quaternius con textura pintada (de tres colores, que cambia el juego): se quedan con ella; solo se funden y se visten.
+const painted = (o) => ({
+  tex: true, turn: Math.PI, loop: 0, dye: [0.68, 0.88, 0.86, 0.84], ...o,
+  before(C) {
+    // (el párpado, del color de la piel de alrededor del ojo)
+    const e = C.siteOf((f) => f.k === 'eye').map((s) => C.m.P[s]), y = Math.max(...e.map((p) => p[1])), z = Math.max(...e.map((p) => p[2]));
+    const f = C.m.F.filter((f) => f.k === 'skin').reduce((a, f) => (near(C.m.P[f.s[0]], [0, y + 0.05, z]) < near(C.m.P[a.s[0]], [0, y + 0.05, z]) ? f : a));
+    C.uvSkin = [0, 1].map((c) => (f.uv[0][c] + f.uv[1][c] + f.uv[2][c]) / 3);
+  },
+  palette: async (sharp, base) => {
+    const r = await sharp(base(`public/models/tex/${o.art}_color1.jpg`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return { d: r.data, w: r.info.width, h: r.info.height };
+  },
+});
+DRESS.imp = painted({
+  file: 'imp.glb', art: 'imp', k: 1, tris: [7600, 2100],
+  eyes: { k: 1.02, out: 0.35, dz: -0.008, open: 0.6, low: 0.42, tilt: 0.42 },
+  parts: ({ rgb: [r, g, b], from, p }) => (/Chains/.test(from) ? [metal, 'chain'] : /Mace/.test(from) ? [metal, 'mace'] : /Collar/.test(from) ? [metal, 'collar'] : /Shorts/.test(from) ? [cloth, 'shorts'] : r > 205 && b > 205 ? [eye, 'eye'] : g - b > 24 && r > 105 && r - g < 30 ? [hard, p[1] > 1.3 ? 'tooth' : 'claw'] : Math.max(r, g, b) - Math.min(r, g, b) < 30 && r > 118 ? [hard, 'horn'] : [skin, 'skin']),
+  relief: (p) => 0.004 * ridge(p, 9, 2, 6) + 0.004 * fbm(p, 5, 2, 3),
+  T: { gain: [1.05, 1, 1], back: [0.72, 0.7, 0.7], belly: [1.12, 1.08, 1], blot: 0.35, sore: [0.4, 0.3, 0.3], cloth: [1, 0.95, 0.9], metal: [0.9, 0.9, 0.95], hard: [0.9, 0.85, 0.78] },
+});
+DRESS.puglin = painted({
+  file: 'puglin.glb', art: 'puglin', k: 1.15, tris: [6600, 1800],
+  eyes: { k: 0.74, out: 0.7, dx: 0.014, dz: 0.03, dy: 0.004, open: 0.72, low: 0.5, tilt: 0.42 },
+  parts: ({ rgb, from }) => (/Stick/.test(from) ? [cloth, 'stick'] : /Tusks/.test(from) ? [hard, 'tusk'] : rgb[2] > 240 ? [eye, 'eye'] : [skin, 'skin']),
+  folds: 0,
+  relief: (p) => 0.005 * ridge(p, 8, 2, 6) + 0.005 * fbm(p, 4, 2, 3),
+  T: { gain: [1.05, 1, 0.98], back: [0.7, 0.7, 0.7], belly: [1.15, 1.1, 1], blot: 0.4, sore: [0.4, 0.3, 0.3], hard: [0.95, 0.88, 0.75] },
+});
