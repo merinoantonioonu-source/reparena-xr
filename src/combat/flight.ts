@@ -22,16 +22,18 @@ export interface FlyerKind {
   speed: number;
   erratic: number;
   scale: number;
+  /** Lo que asoman por delante sus fauces (o sus tentáculos) al morder (m, a tamaño 1). */
+  jaws: number;
   /** El jefe de los voladores (el dragón): solo sale de jefe. */
   boss?: boolean;
 }
 
 /** Los monstruitos que vuelan (RepArena: FLYER_KIND, con sus mismos números). */
 export const FLYER_KIND: Record<string, FlyerKind> = {
-  bee: { beast: 'bee', speed: 1.35, erratic: 1.4, scale: 1.0 },
-  bat: { beast: 'bat', speed: 1.5, erratic: 1.9, scale: 1.0 },
-  cthulhu: { beast: 'cthulhu', speed: 0.85, erratic: 0.7, scale: 1.1 },
-  dragon: { beast: 'dragon', speed: 0.5, erratic: 0.35, scale: 2.0, boss: true },
+  bee: { beast: 'bee', speed: 1.35, erratic: 1.4, scale: 1.0, jaws: 0.35 },
+  bat: { beast: 'bat', speed: 1.5, erratic: 1.9, scale: 1.0, jaws: 0.33 },
+  cthulhu: { beast: 'cthulhu', speed: 0.85, erratic: 0.7, scale: 1.1, jaws: 0.6 },
+  dragon: { beast: 'dragon', speed: 0.5, erratic: 0.35, scale: 2.0, jaws: 0.4, boss: true },
 };
 /** Aleteos por segundo de cada uno (las abejas, casi zumbando; el dragón, más pausado pero sin desmayo). */
 export const FLAP_HZ: Record<string, number> = { bee: 4.5, bat: 3.4, cthulhu: 2.6, dragon: 1.8 };
@@ -175,7 +177,7 @@ export class Flight {
   /** Hasta dónde llega al morder (m, de tus ojos a su centro): te cierra las fauces delante de la cara, sin meterse nunca dentro de la vista
    * (se veía por dentro). */
   get biteAt(): number {
-    return this.radius * 1.15 + (this.tiny ? 0.05 : 0.16);
+    return this.K.scale * this.K.jaws * (this.tiny ? 0.42 : 1) + (this.tiny ? 0.05 : 0.09);
   }
 
   /** Lo que tarda la compuerta en dejarle salir (RepArena: openT). */

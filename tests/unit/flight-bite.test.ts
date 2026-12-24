@@ -14,18 +14,19 @@ describe('el mordisco de los voladores', () => {
       for (let seed = 1; seed <= 6; seed++) {
         const head = new Vector3(0, 1.6, 0), env: FlyEnv = { head, play: true, active: true, low: 0, sup: null };
         const f = new Flight(kind, GATES[seed % 3], 3.5, 100, 99, rng(seed * 7919), false, false);
+        const jaws = f.K.scale * f.K.jaws; // (lo que asoma por delante su boca al morder)
         let bites = 0, minD = 9;
         for (let t = 0; t < 60 && bites < 2; t += DT) {
           f.step(DT, env);
           minD = Math.min(minD, f.pos.distanceTo(head));
           if (f.evBite) {
             bites++;
-            // (al dar el mordisco, con las fauces delante de la cara)
-            expect(f.pos.distanceTo(head) - f.radius, `${kind}, semilla ${seed}`).toBeLessThan(0.35);
+            // (al dar el mordisco, con las fauces —o los tentáculos— a un palmo de la cara)
+            expect(f.pos.distanceTo(head) - jaws, `${kind}, semilla ${seed}`).toBeLessThan(0.25);
           }
         }
         expect(bites, `${kind}, semilla ${seed}`).toBeGreaterThan(0);
-        expect(minD, `${kind}, semilla ${seed}`).toBeGreaterThan(f.radius + 0.1);
+        expect(minD, `${kind}, semilla ${seed}`).toBeGreaterThan(jaws);
       }
   });
 });

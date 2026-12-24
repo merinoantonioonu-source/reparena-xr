@@ -358,6 +358,11 @@ export const SND = {
     playSound('onda-expansiva', at, 0.55, syn('onda-expansiva', 0.9));
     playSound('impacto-metal', at, 0.7, syn('impacto-metal', 0.7));
   },
+  /** Un cuerpo que se estampa contra el suelo: sordo y pesado (k: lo grande que es; 1, una persona). */
+  thud: (at: Vector3, k = 1): void => {
+    playSound('onda-expansiva', at, Math.min(0.6, 0.3 * k), syn('onda-expansiva', 1.35 / Math.sqrt(k)));
+    playSound('aplastar', at, Math.min(0.5, 0.3 * k), syn('aplastar', 0.75 / Math.sqrt(k)));
+  },
   servo: (at: Vector3): void => playSound('servo', at),
   /** La voz de cada uno (who) con su tono (s: el de serie, más agudo cuanto más). */
   roar: (at: Vector3, s = 1, who = 'robot'): void => {

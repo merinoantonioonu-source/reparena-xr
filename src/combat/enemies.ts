@@ -730,6 +730,7 @@ export class EnemySystem extends createSystem(
           C.vel.y = 0;
           vfx().puffs(this.wound.copy(g.position).setY(0.06), 6, 0.16 * C.r * 2, 0.9, PAL.dust, 0.5, 0.12, 3, 0.4); // (el golpe del cuerpo contra el suelo)
           if (C.scrap) SND.metalHit(g.position, true);
+          else SND.thud(g.position, C.r / 0.4);
         }
       } else {
         // en el suelo: se arrastra un poco y se para
