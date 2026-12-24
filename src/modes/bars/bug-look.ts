@@ -31,6 +31,7 @@ export class BugLook {
       const m = Mob.flyer('bee', 'foe-bee', 0.26);
       if (!m) return;
       const grp = new Group();
+      grp.rotation.order = 'YXZ'; // (primero se gira hacia ti y luego se inclina: al revés, se ladeaba)
       grp.add(m.model);
       grp.visible = false;
       this.root.add(grp);

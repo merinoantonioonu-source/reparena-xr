@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { mkHand, type Hand, type Side } from '../../src/input/hand-model.js';
 import type { BarEvent, BarsEnv, PlaceEnv } from '../../src/modes/bars/env.js';
 import { BarDetector, handsOff } from '../../src/modes/bars/detect.js';
-import { BarField, buildBarWave } from '../../src/modes/bars/targets.js';
+import { BarField, buildBarWave, HeadTarget } from '../../src/modes/bars/targets.js';
 import { Placer, PLACE_HOLD, type PlaceEvent } from '../../src/modes/bars/place.js';
 import { EQUIP_KEY, eqLocal, eqWorld, loadEquip } from '../../src/modes/bars/equip.js';
 
@@ -231,6 +231,75 @@ describe('el modo Barras', () => {
     expect(q[7]).toEqual({ kind: 'queen', hp: 3 });
     expect(q.slice(0, 7).every((s) => s.kind === 'wasp' && s.hp === 1)).toBe(true);
     expect(buildBarWave(mkWorld({ exercise: 'hang' }).env, 0)).toEqual([]);
+  });
+
+  it('en el remo, lo que llega baja por donde se mira colgado (unos 30° hacia arriba, hacia los pies), no a plomo', () => {
+    const gaze = new Vector3(0, Math.sin(Math.PI / 6), -Math.cos(Math.PI / 6));
+    for (const kind of ['bubble', 'wasp']) for (const barMix of [0, 100]) for (const dipBars of ['1', '2']) {
+      const w = mkWorld({ exercise: 'row', barMix, dipBars });
+      Object.assign(w.env.eq.xr.dip, { x: 0, z: 0, yaw: dipBars === '1' ? Math.PI / 2 : 0, set: true });
+      // tumbado bajo las paralelas, con la cabeza hacia +z y los pies hacia −z
+      w.bar.ref = 0.5;
+      w.bar.refXZ.set(0, 0, 0.5);
+      w.bar.mountXZ.set(0, 0, 0.5);
+      w.env.head.p.set(0, 0.5, 0.5);
+      for (let i = 0; i < 12; i++) {
+        const T = new HeadTarget({ kind, hp: 1 }, w.field, w.env, []), d = T.pos.clone().sub(w.env.head.p);
+        expect(d.length(), 'sale de lejos').toBeGreaterThan(1.4);
+        expect(d.angleTo(gaze) * 57.3, `${kind}, mezcla ${barMix}, ${dipBars} paralela(s)`).toBeLessThan(42);
+      }
+    }
+  });
+
+  it('las abejas de las dominadas salen de una compuerta que tengas delante; si ninguna lo está, llegan de donde miras', () => {
+    for (const back of [false, true]) {
+      const w = mkWorld({ barTarget: 'bugs' });
+      w.env.gates = [{ x: -4.6, z: -10, ry: 0.43, scale: 1 }, { x: 0, z: -11, ry: 0, scale: 1 }, { x: 4.6, z: -10, ry: -0.43, scale: 1 }];
+      if (back) w.env.head.q.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI); // (la barra, de espaldas a las compuertas)
+      w.bar.ref = w.hangY;
+      const doors = new Set<number>();
+      for (let i = 0; i < 30; i++) {
+        const out: BarEvent[] = [], T = new HeadTarget({ kind: 'wasp', hp: 1 }, w.field, w.env, out), g = out.find((e) => e.type === 'gate');
+        if (g && g.type === 'gate') doors.add(g.index);
+        expect(!!g).toBe(!back);
+        expect(back ? T.pos.z : -T.pos.z, 'delante de ti').toBeGreaterThan(2);
+      }
+      expect(doors.size).toBe(back ? 0 : 3);
+    }
+  });
+
+  it('la abeja que espera encima de ti se inclina para mirarte a la cara', () => {
+    const w = mkWorld({ barTarget: 'bugs' });
+    w.mount();
+    for (let i = 0; i < 72 * 4; i++) w.step(w.hangY);
+    const T = w.field.front()!;
+    expect(T.mode).toBe('wait');
+    expect(T.disp.y).toBeGreaterThan(w.hangY + 0.25);
+    expect(T.rotX).toBeGreaterThan(0.8);
+  });
+
+  it('al picarte se planta delante de los ojos y se va por delante: nunca se mete dentro de la cara, mires hacia donde mires', () => {
+    for (const yaw of [0, Math.PI / 2, Math.PI]) {
+      const w = mkWorld({ barTarget: 'bugs', barWait: 1 });
+      w.env.head.q.setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+      w.mount();
+      const look = new Vector3(0, 0, -1).applyQuaternion(w.env.head.q), d = new Vector3();
+      let T = w.field.front(), near = 9, bit = false;
+      for (let i = 0; i < 72 * 9 && !(bit && !T?.alive); i++) {
+        w.step(w.hangY);
+        T ??= w.field.front();
+        if (!T || (T.mode !== 'attack' && T.mode !== 'flee')) continue;
+        near = Math.min(near, d.subVectors(T.disp, w.env.head.p).length());
+        if (T.mode === 'flee') {
+          bit = true;
+          expect(d.dot(look), `mirando a ${yaw.toFixed(1)}`).toBeGreaterThan(0.2); // (siempre delante de ti)
+        }
+      }
+      expect(bit).toBe(true);
+      expect(w.count('hurt')).toBeGreaterThan(0);
+      expect(near).toBeGreaterThan(0.24);
+      expect(near).toBeLessThan(0.45);
+    }
   });
 
   it('colocar la barra: 5 s quieto con las manos arriba y separadas; juntas, abajo o moviéndose, no', () => {
