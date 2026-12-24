@@ -1,20 +1,19 @@
 /**
- * Los avisos de la vista, como en RepArena (src/60_ui.js: updateViewPanels, drawCenter, showToast; src/62_demo.js:
- * updateDemo; src/64_intro.js: la carátula del duelo):
+ * Los avisos de la vista:
  * - el del centro: lo que pide colocarse o prepararse ya (la calibración, «¡PREPÁRATE!» con la cuenta atrás);
  * - el breve: lo que pide hacer algo ya («Más controlado», «Baja más»…; las celebraciones van solo al marcador);
- * - la caricatura del ejercicio: junto al menú principal y, mientras calibras o te preparas, a la derecha del del centro;
+ * - la caricatura del ejercicio: junto al menú principal y, mientras calibras o te preparas, junto al del centro, como un
+ *   solo cartel;
  * - la carátula del duelo: al empezar cada ronda, 7 s, grande, a 2,5 m, con todo lo demás en negro; tú contra el jefe.
  *   Se salta con cualquier botón del mando o con el pulgar arriba (en el ordenador, con cualquier tecla).
- * Todos siguen adónde miras sin ladearse nunca y, tumbado, salen en el suelo bajo la cara (src/ui/view.ts); no tapan lo
- * que viene (se van a otro hueco o se aclaran). Los paneles de texto son de UIKit; la caricatura y la carátula, dibujos
- * en un lienzo (como en RepArena).
+ * Todos siguen adónde miras sin ladearse nunca y, echado, salen donde se leen en esa postura (src/ui/view.ts y view-slots.ts);
+ * no tapan lo que viene ni el marcador (se van a otro hueco o se aclaran). Son dibujos en un lienzo.
  */
 import { shortMsg } from './short-msg.js';
 import { keepInBlack } from './black-out.js';
 import { MW, UI } from './ra/menu-core.js';
 import { HITCH } from '../core/hitch.js';
-import { createSystem, BackSide, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, VisibilityState } from '@iwsdk/core';
+import { createSystem, BackSide, Mesh, MeshBasicMaterial, Object3D, Quaternion, SphereGeometry, Vector3, VisibilityState } from '@iwsdk/core';
 import { GAME, HOOKS, TRAVEL, VIEW, type CenterInfo } from '../core/state.js';
 import { num, on, settings, str } from '../core/values.js';
 import { hands, head } from '../input/hand-model.js';
@@ -31,35 +30,49 @@ import { makePanel, type RaPanel } from './ra/kit.js';
 import { drawCenter, drawToast } from './info-draw.js';
 import { clamp, loadCanvasFonts, mkCanvas, smooth } from './canvas-kit.js';
 import { makeCanvasPanel, type CanvasPanel } from './canvas-panel.js';
-import { hudSlot, hudSpot, lazyAt, lazyClear, mkLazy, ViewFrame, type Threat } from './view.js';
-import { demoDraw, demoInfo, type DemoOpts } from './demo-art.js';
-import { DemoFrames } from './demo-frames.js';
+import { hudSlot, hudSpot, lazyAt, lazyClear, mkLazy, mkThreat, ViewFrame, type Threat } from './view.js';
+import { BIG_Z, bigSpot, centerSlots, DEMO, NOTE, NOTE_Z, pairOf, TOAST_Z, toastSlots, TROPHY, WAVE, type PairLayout, type ViewPose } from './view-slots.js';
+import { demoBase, demoInfo, demoScene, SCENE_K, type DemoOpts } from './demo-art.js';
+import { DEMO_PX, DemoFrames } from './demo-frames.js';
 import { flyCardDraw, flyCardKey, flyCardOf, type FlyCardIn } from './fly-card.js';
 import { mapWanted, paraWanted } from '../modes/trek/map/map-key.js';
 import { cortDraw, cortImage, cortInfo, cortUrl } from './cortinilla.js';
 import { duelBoss, duelRecord, duelScene, duelName, duelSub, type DuelEnv } from '../combat/duel.js';
 import { duelDeco, duelPaint, duelPlates } from './duel-art.js';
 
-const CENTER_SC = 1.5;
-const DEMO_W = 0.5, DEMO_H = 0.3, DEMO_HS = 1.15, DEMO_MS = 1.45; // (la de la espera, algo más grande; la del menú, más aún)
+const DEMO_W = 0.5, DEMO_H = 0.3, DEMO_HS = DEMO.w / DEMO_W, DEMO_MS = 1.45; // (la de la espera, algo más grande; la del menú, más aún)
 const DUEL_DUR = 7;
+/** Los paneles de la partida que los avisos no tapan. */
+const BIG_PANELS = [VIEW.board, VIEW.trophy, VIEW.intro];
 
 /** El marco de los avisos de la vista (lo usan también el marcador, los logros y el panel entre oleadas). */
 export const VIEW_FRAME = new ViewFrame();
-/** Tumbado (los de suelo, sentado y boca arriba): los avisos, en el suelo bajo la cara o en el techo. */
 /** Antes de empezar, lo que puede apartarse el aviso del centro de tu mirada antes de venir a ella (rad: 20°). */
 const PRE_ANG = (20 * Math.PI) / 180;
 
+/** Tumbado (los de suelo, sentado y boca arriba): los avisos, en el suelo por delante de la cara o en lo alto. */
 export const lyingEx = (): boolean => isFloor() || isSupine() || settings.exercise === 'row' || VIEW.prone;
+/** La postura en que estás, para los avisos (de pie, boca abajo, boca arriba, de lado…): dónde va cada uno, en view-slots.ts. */
+export function viewPose(): ViewPose {
+  const k = VIEW_FRAME.kind(head, lyingEx());
+  return k !== 'supine' ? k : skyFoes() ? 'sky' : isSupine() ? 'supine' : 'up';
+}
+const bigV = new Vector3();
+/** Coloca uno de los avisos grandes (el logro o el panel entre oleadas) delante de ti, donde se lee en tu postura: su sitio en `at`,
+ * su giro en `q`; devuelve su escala (nunca bajo el suelo: más cerca, más pequeño). */
+export function placeBig(what: 'trophy' | 'wave', at: Vector3, q: Quaternion): number {
+  const V = VIEW_FRAME, ly = lyingEx(), pose = viewPose(), [x, y] = bigSpot(pose, what);
+  V.hudLocal(bigV.set(pose === 'side' ? x * V.upSide(head) : x, y, BIG_Z), at, head, ly, (what === 'trophy' ? TROPHY.w : WAVE.w) / 2);
+  const near = V.near;
+  q.copy(V.hudQAt(head, ly, at, near));
+  return near;
+}
 
 /** El aviso breve (lo que pide hacer algo ya): de tamaño medio, entre el enorme del suelo en plancha y el pequeño de antes
  * (pedido del usuario); m. */
-const TOAST_W = 0.8, TOAST_H = 0.14;
-/** Boca arriba en el press de pecho, con los voladores bajando del cielo (pedido del usuario: los avisos no pueden tapar su
- * camino): los huecos, fuera de lo que hay encima de ti, hacia los pies (el del centro, a unos 22° de la vertical, por
- * encima del marcador) y el breve, a un lado, entre la bola y su camino; y su camino, como algo que no se tapa (`SKY_LANE`: sobre tu cara). */
-const SKY_C: [number, number][] = [[0, -0.45], [0.6, -0.45], [-0.6, -0.45]];
-const SKY_T: [number, number][] = [[0.65, -0.32], [-0.65, -0.32], [0, -0.6]];
+const TOAST_W = 0.8, TOAST_H = 0.16;
+/** El camino de los voladores que bajan del cielo (el press de pecho), sobre tu cara: algo que los avisos no tapan (pedido del
+ * usuario). */
 const SKY_LANE = { y: 2.6, r: 0.45 };
 
 export class ViewSystem extends createSystem({}) {
@@ -70,8 +83,14 @@ export class ViewSystem extends createSystem({}) {
   private duelNear = 1;
   private tNear = 1;
   private toast!: RaPanel;
-  private readonly C = hudSpot([[0, -0.08], [0, 0.42], [0, -0.5]], -1.1, 0.5 * CENTER_SC, 0.2 * CENTER_SC);
-  private readonly T = hudSpot([[0, -0.4], [0, 0.4], [-0.5, -0.24], [0.5, -0.24]], -1.2, TOAST_W, TOAST_H);
+  private readonly C = hudSpot(centerSlots('up'), NOTE_Z, NOTE.w, NOTE.h);
+  private readonly T = hudSpot(toastSlots('up'), TOAST_Z, TOAST_W, TOAST_H);
+  private poseC: ViewPose = 'up';
+  private poseT: ViewPose = 'up';
+  /** El aviso del centro y la caricatura van juntos, como un solo cartel: dónde y cómo (en fila o, de lado, uno sobre otro). */
+  private readonly pairO = new Object3D();
+  private pair: PairLayout = pairOf('up', false);
+  private pairVis = 1;
   private readonly lzC = mkLazy();
   private readonly lzT = mkLazy();
   private toastT = 0;
@@ -81,15 +100,16 @@ export class ViewSystem extends createSystem({}) {
   private readonly threats: Threat[] = [];
   private readonly at = new Vector3();
   private readonly v = new Vector3();
-  private readonly q = new Quaternion();
-  // la caricatura: un solo lienzo, en dos sitios (junto al menú y en la espera)
+  // la caricatura, en dos sitios (junto al menú y en la espera): el cartel (el fondo y el texto: un lienzo que se pinta una vez, nítido)
+  // y, encima, la escena que se mueve
   private demo!: CanvasPanel;
+  private demoS!: CanvasPanel;
   private demoMenu!: Mesh;
   private demoT = 0;
   private demoDrawT = 0;
-  private demoInit = false;
-  /** Los dibujos de la caricatura, guardados (src/ui/demo-frames.ts: sin subir uno nuevo en cada fotograma). */
-  private demoFr = new DemoFrames(DEMO_W, DEMO_H);
+  private demoKey = '';
+  /** Los dibujos de la escena, guardados (src/ui/demo-frames.ts: sin subir uno nuevo en cada fotograma). */
+  private demoFr = new DemoFrames(DEMO_W, DEMO_H * SCENE_K);
   /** La chuleta del vuelo (src/ui/fly-card.ts): lo que se pintó por última vez en el lienzo y lo que se lee para elegirla. */
   private cardKey = '';
   private readonly cardIn: FlyCardIn = { mode: '', exercise: '', trekFly: false, flyMap: '', flyAlt: 0, trekAuto: false, barPara: '' };
@@ -112,7 +132,7 @@ export class ViewSystem extends createSystem({}) {
       if (o) o.visible = false;
     }
     // encima de todo, como en RepArena (sin prueba de profundidad): tumbado, el aviso queda en el suelo bajo tu cara y se ve
-    this.center = makePanel(0.5 * CENTER_SC, 0.2 * CENTER_SC, 1024, { depthTest: false });
+    this.center = makePanel(NOTE.w, NOTE.h, 1024, { depthTest: false });
     this.toast = makePanel(TOAST_W, TOAST_H, 1024, { depthTest: false });
     for (const p of [this.center, this.toast]) {
       p.mesh.renderOrder = 50;
@@ -123,17 +143,27 @@ export class ViewSystem extends createSystem({}) {
     void loadCanvasFonts().then(() => {
       this.art.key = ''; // (la ilustración, otra vez con las letras buenas)
       this.demoDrawT = 0;
+      this.demoKey = this.cardKey = '';
       this.demoFr.reset();
     });
     // la caricatura
     // (sin prueba de profundidad, como el del centro: pegada al suelo no se esconde en él)
-    this.demo = makeCanvasPanel(DEMO_W, DEMO_H, 640, false);
+    this.demo = makeCanvasPanel(DEMO_W, DEMO_H, 1024, false);
     this.demo.mesh.scale.setScalar(DEMO_HS);
     this.demo.mesh.renderOrder = 29;
     this.demo.mesh.visible = false;
     this.world.createTransformEntity(this.demo.mesh);
     this.demoMenu = new Mesh(this.demo.mesh.geometry, this.demo.mat);
     this.demoMenu.userData.noInk = true;
+    this.demoS = makeCanvasPanel(DEMO_W, DEMO_H * SCENE_K, DEMO_PX, false);
+    this.demoS.mat.alphaTest = 0;
+    const s2 = new Mesh(this.demoS.mesh.geometry, this.demoS.mat);
+    s2.userData.noInk = true;
+    for (const [p, q, r] of [[this.demo.mesh, this.demoS.mesh, 30], [this.demoMenu, s2, 1]] as const) {
+      q.position.set(0, (DEMO_H * (1 - SCENE_K)) / 2, 0.0015);
+      q.renderOrder = r;
+      p.add(q);
+    }
     this.demoMenu.scale.setScalar(DEMO_MS);
     this.demoMenu.visible = false;
     this.world.createTransformEntity(this.demoMenu);
@@ -162,68 +192,76 @@ export class ViewSystem extends createSystem({}) {
 
   update(dt: number): void {
     const lying = lyingEx(), V = VIEW_FRAME;
-    V.step(head, lying, GAME.phase === 'playing' && VIEW.center?.kind !== 'calib' && !VIEW.duel && !VIEW.prone);
-    const n = this.collectThreats();
-    this.stepDuel(dt);
-    this.stepCenter(dt, lying, n);
-    // (el breve se aparta también del del centro: nunca uno encima del otro)
-    const C = this.center.mesh;
-    let nt = n;
-    if (C.visible) {
-      const th = this.threats[nt] ?? (this.threats[nt] = { p: new Vector3(), r: 0 });
-      th.p.copy(C.position);
-      th.r = 0.5;
-      nt++;
+    V.step(head, lying, GAME.phase === 'playing' && VIEW.center?.kind !== 'calib' && !VIEW.duel && !VIEW.prone, dt);
+    if (V.jump) {
+      // (el mundo se está colocando delante de ti: los avisos, contigo, no detrás)
+      V.jump = false;
+      this.lzC.init = this.lzT.init = false;
     }
-    this.stepToast(dt, lying, nt);
-    this.stepDemo(dt, lying);
+    this.nT = 0;
+    this.collectThreats();
+    this.stepDuel(dt);
+    this.stepCenter(dt, lying, this.nT);
+    // (el breve se aparta también del del centro y de la caricatura: nunca uno encima del otro)
+    if (this.center.mesh.visible) this.avoidRect(this.pairO, this.pair.w, this.pair.h);
+    this.stepToast(dt, lying, this.nT);
+    this.stepDemo(dt);
     this.duelIdle(dt);
   }
 
-  // Lo que tiene que verse siempre: los enemigos, con su centro y su radio (RepArena: collectThreats)
-  private collectThreats(): number {
+  private nT = 0;
+  private threat(): Required<Threat> {
+    const th = (this.threats[this.nT] ??= mkThreat()) as Required<Threat>;
+    this.nT++;
+    return th;
+  }
+  private avoidRound(p: Vector3, r: number): void {
+    const th = this.threat();
+    th.rect = false;
+    th.p.copy(p);
+    th.r = r;
+  }
+  // (un panel de w × h, tal como esté puesto en el mundo)
+  private avoidRect(o: Object3D, w: number, h: number): void {
+    const th = this.threat();
+    o.updateWorldMatrix(true, false);
+    const e = o.matrixWorld.elements;
+    th.rect = true;
+    th.p.set(e[12], e[13], e[14]);
+    th.u.set(e[0], e[1], e[2]).multiplyScalar(w / 2);
+    th.v.set(e[4], e[5], e[6]).multiplyScalar(h / 2);
+    th.r = Math.hypot(w, h) / 2;
+  }
+
+  // Lo que los avisos no tapan: los enemigos, el marcador, los logros, el panel entre oleadas y el menú
+  private collectThreats(): void {
     const es = this.world.getSystem(EnemySystem);
-    let n = 0;
     // (los enemigos, en plena ronda; el marcador, los logros, el panel entre oleadas y el menú, siempre: el aviso de derrota
     // no debe tapar el resumen)
     if (GAME.phase === 'playing' && es) for (const t of es.targets) {
       if (!t.alive) continue;
-      const th = this.threats[n] ?? (this.threats[n] = { p: new Vector3(), r: 0 });
-      t.center(th.p);
-      th.r = Math.max(0.1, t.radius * 1.5);
-      n++;
+      t.center(this.v);
+      this.avoidRound(this.v, Math.max(0.1, t.radius * 1.5));
     }
+    // la bola de energía y lo que llega en Toques
+    if (GAME.phase === 'playing' && GAME.ballOn) this.avoidRound(GAME.ballPos, 0.1);
+    if (GAME.phase === 'playing') for (let i = 0; i < VIEW.comingN; i++) this.avoidRound(VIEW.coming[i].p, VIEW.coming[i].r);
     // el camino de los que bajan del cielo (el press de pecho): sobre tu cara
-    if (GAME.phase === 'playing' && skyFoes()) {
-      const th = this.threats[n] ?? (this.threats[n] = { p: new Vector3(), r: 0 });
-      th.p.set(GAME.head.x, GAME.head.y + SKY_LANE.y, GAME.head.z);
-      th.r = SKY_LANE.r;
-      n++;
-    }
-    // y el marcador y el menú abierto (pedido del usuario: los avisos no deben taparlos)
-    const B = VIEW.board;
-    if (B.on) {
-      const th = this.threats[n] ?? (this.threats[n] = { p: new Vector3(), r: 0 });
-      th.p.set(B.x, B.y, B.z);
-      th.r = B.r;
-      n++;
-    }
-    // el aviso dorado de los logros y el panel entre oleadas (pedido del usuario: los avisos se solapaban entre sí)
-    for (const S of [VIEW.trophy, VIEW.intro]) {
+    if (GAME.phase === 'playing' && skyFoes()) this.avoidRound(this.v.set(GAME.head.x, GAME.head.y + SKY_LANE.y, GAME.head.z), SKY_LANE.r);
+    // el marcador (pedido del usuario: los avisos no deben taparlo), el aviso dorado de los logros y el panel entre oleadas (los
+    // avisos se solapaban entre sí), por su silueta: con un círculo que los rodeara, el del centro se apartaba sin motivo o se
+    // quedaba casi transparente
+    for (const S of BIG_PANELS) {
       if (!S.on) continue;
-      const th = this.threats[n] ?? (this.threats[n] = { p: new Vector3(), r: 0 });
+      const th = this.threat();
+      th.rect = true;
       th.p.set(S.x, S.y, S.z);
+      th.u.copy(S.u);
+      th.v.copy(S.v);
       th.r = S.r;
-      n++;
     }
     const M = UI.menu;
-    if (M && !M.closed && M.group.visible) {
-      const th = this.threats[n] ?? (this.threats[n] = { p: new Vector3(), r: 0 });
-      M.group.getWorldPosition(th.p);
-      th.r = (Math.max(MW, M.H) / 2) * M.group.getWorldScale(this.v).x;
-      n++;
-    }
-    return n;
+    if (M && !M.closed && M.group.visible) this.avoidRect(M.group, MW, M.H);
   }
 
   // ---------------------------------------------------------------- el del centro
@@ -235,9 +273,9 @@ export class ViewSystem extends createSystem({}) {
   }
 
   private stepCenter(dt: number, lying: boolean, n: number): void {
-    const o = this.center.mesh, c = VIEW.center;
-    if (!c || VIEW.duel || GAME.paused) {
-      // (en la pausa, escondido: se pintaba encima del menú; RepArena: openPause)
+    const o = this.center.mesh, c = VIEW.center, V = VIEW_FRAME;
+    if (!c || VIEW.duel || (GAME.paused && GAME.resumeT <= 0)) {
+      // (en la pausa, escondido: se pintaba encima del menú; al seguir, la cuenta atrás)
       o.visible = false;
       this.lzC.init = false;
       return;
@@ -248,24 +286,40 @@ export class ViewSystem extends createSystem({}) {
       this.centerKey = key;
       this.fillCenter(c);
     }
-    // con un menú abierto, por encima para no taparlo
-    const slots: [number, number][] = GAME.menu === 'pause' ? [[0, 0.3]] : lying && skyFoes() ? SKY_C : this.C.slots;
+    // con la caricatura al lado (o debajo, de lado), los dos centrados delante de ti, como un solo cartel
+    const pose = viewPose(), P = (this.pair = pairOf(pose, on('demo') && GAME.phase === 'playing' && GAME.menu === 'none' && !GAME.paused)), G = this.pairO;
+    if (pose !== this.poseC) {
+      this.poseC = pose;
+      this.C.slot = 0;
+      this.lzC.init = false; // (al echarte o levantarte, a su sitio de esa postura)
+    }
+    // (con la cara a un palmo del suelo —el superman, en reposo—, algo más pequeño: llenaba la vista y se cortaba por arriba)
+    const k = pose === 'prone' ? Math.min(1, Math.max(0.8, 0.5 + head.p.y)) : 1;
+    this.C.w = P.w * k;
+    this.C.h = P.h * k;
+    const snap = !this.lzC.init;
     // (antes de empezar —colocarse, prepararte—, sigue tu mirada antes: si no, se quedaba hacia donde estaba el menú, a un
     // lado, y no se podía leer; lo vio el usuario en la Travesía)
     const pre = c.kind === 'calib' || c.kind === 'ready';
     // (nunca bajo el suelo: en plancha o tumbado, mirando abajo, se acerca hasta él y se encoge en proporción)
-    const want = hudSlot(VIEW_FRAME, this.C, slots, head, lying, this.threats, n, dt, this.at), nk = VIEW_FRAME.near;
-    const L = lazyAt(VIEW_FRAME, this.lzC, want, VIEW_FRAME.hudQAt(head, lying, want, nk), head, dt, pre ? PRE_ANG : undefined);
-    this.cNear += (nk - this.cNear) * (1 - Math.exp(-dt * 7));
-    o.scale.setScalar(this.cNear);
-    o.position.copy(L.at);
-    o.quaternion.copy(L.q);
-    // con la caricatura al lado, los dos centrados delante de ti (antes la caricatura quedaba 70 cm a la derecha)
-    if (on('demo') && GAME.phase === 'playing' && GAME.menu === 'none') o.position.addScaledVector(this.v.set(1, 0, 0).applyQuaternion(L.q), -((DEMO_W * DEMO_HS) / 2 + 0.02) * this.cNear);
+    const want = hudSlot(V, this.C, centerSlots(pose, V.upSide(head)), head, lying, this.threats, n, dt, this.at, snap), nk = V.near;
+    const L = lazyAt(V, this.lzC, want, V.hudQAt(head, lying, want, nk), head, dt, pre ? PRE_ANG : undefined);
+    this.cNear = snap ? nk : this.cNear + (nk - this.cNear) * (1 - Math.exp(-dt * 7));
+    G.scale.setScalar(this.cNear * k);
+    G.position.copy(L.at);
+    G.quaternion.copy(L.q);
     // si tapa algo que viene, se aparta y, mientras, se aclara
-    const vis = this.C.fade * lazyClear(L, o, 0.75, 0.3, head.p, this.threats, n, dt);
-    (o.material as MeshBasicMaterial).opacity = vis;
+    this.pairVis = this.C.fade * lazyClear(L, G, P.w, P.h, head.p, this.threats, n, dt);
+    this.inPair(o, P.note);
+    (o.material as MeshBasicMaterial).opacity = this.pairVis;
     o.visible = true;
+  }
+  // uno de los dos (el aviso o la caricatura), en su sitio del cartel
+  private inPair(o: Object3D, at: readonly [number, number]): void {
+    const G = this.pairO;
+    o.position.set(at[0], at[1], 0).multiplyScalar(G.scale.x).applyQuaternion(G.quaternion).add(G.position);
+    o.quaternion.copy(G.quaternion);
+    o.scale.setScalar(G.scale.x);
   }
 
   // ---------------------------------------------------------------- el breve
@@ -291,9 +345,15 @@ export class ViewSystem extends createSystem({}) {
       return;
     }
     this.toastT -= dt;
-    const want = hudSlot(VIEW_FRAME, this.T, lying && skyFoes() ? SKY_T : this.T.slots, head, lying, this.threats, n, dt, this.at), nk = VIEW_FRAME.near;
-    const L = lazyAt(VIEW_FRAME, this.lzT, want, VIEW_FRAME.hudQAt(head, lying, want, nk), head, dt);
-    this.tNear += (nk - this.tNear) * (1 - Math.exp(-dt * 7));
+    const V = VIEW_FRAME, pose = viewPose(), snap = !this.lzT.init || pose !== this.poseT;
+    if (pose !== this.poseT) {
+      this.poseT = pose;
+      this.T.slot = 0;
+      this.lzT.init = false;
+    }
+    const want = hudSlot(V, this.T, toastSlots(pose, V.upSide(head)), head, lying, this.threats, n, dt, this.at, snap), nk = V.near;
+    const L = lazyAt(V, this.lzT, want, V.hudQAt(head, lying, want, nk), head, dt);
+    this.tNear = snap ? nk : this.tNear + (nk - this.tNear) * (1 - Math.exp(-dt * 7));
     o.scale.setScalar(this.tNear);
     const vis = Math.min(1, this.toastT * 3) * this.T.fade * lazyClear(L, o, TOAST_W, TOAST_H, head.p, this.threats, n, dt);
     (o.material as MeshBasicMaterial).opacity = vis;
@@ -308,36 +368,17 @@ export class ViewSystem extends createSystem({}) {
     return { perfectTime: num('perfectTime'), perks: on('perks'), foes: foes(), sword: false, pistol: false }; // (las armas, con el PR 9)
   }
 
-  private stepDemo(dt: number, lying: boolean): void {
+  private stepDemo(dt: number): void {
     this.demoT += dt;
     const show = on('demo') && !VIEW.duel;
-    // en la espera (calibrar, prepararte): a la derecha del panel del centro, a su altura y girado como él; sin él, delante
-    const wait = show && GAME.phase === 'playing' && !!VIEW.center && GAME.menu === 'none';
-    const m = this.demo.mesh, co = this.center.mesh;
+    // en la espera (calibrar, prepararte): junto al del centro, pegada a él (antes le seguía con retraso y se le montaba encima)
+    const wait = show && this.center.mesh.visible && this.pair.w * this.pair.h > NOTE.w * NOTE.h * 1.01, m = this.demo.mesh;
     if (wait) {
-      let q: Quaternion, tgt: Vector3;
-      let k0: number;
-      if (co?.visible) {
-        q = co.quaternion;
-        k0 = this.cNear;
-        tgt = this.v.set(1, 0, 0).applyQuaternion(q).multiplyScalar((0.25 * CENTER_SC + (DEMO_W * DEMO_HS) / 2 + 0.04) * k0).add(co.position);
-      } else {
-        tgt = VIEW_FRAME.hudLocal(this.v.set(0, 0, -1.05), this.at, head, lying);
-        k0 = VIEW_FRAME.near;
-        q = this.q.copy(VIEW_FRAME.hudQAt(head, lying, tgt, k0));
-      }
-      // (como el del centro: más cerca del suelo, más pequeña)
-      m.scale.setScalar(DEMO_HS * k0);
-      if (!this.demoInit) {
-        m.position.copy(tgt);
-        m.quaternion.copy(q);
-        this.demoInit = true;
-      }
-      const k = 1 - Math.exp(-dt * 6);
-      m.position.lerp(tgt, k);
-      m.quaternion.slerp(q, k);
-    } else this.demoInit = false;
+      this.inPair(m, this.pair.demo);
+      m.scale.multiplyScalar(DEMO_HS);
+    }
     m.visible = wait;
+    this.demo.mat.opacity = this.demoS.mat.opacity = wait ? this.pairVis : 1;
     // junto al menú principal (a su derecha, colgando de su borde de arriba como él)
     // (RepArena: demoAttach; el menú principal es el de RepArena, src/ui/ra/menu-core.ts)
     const M = UI.menu, lo = M && M.kind === 'lobby' && !M.closed && M.group.visible ? M.group : null, menu = show && GAME.menu === 'lobby' && !!lo;
@@ -364,31 +405,38 @@ export class ViewSystem extends createSystem({}) {
     C.trekAuto = num('trekAuto') > 0;
     C.barPara = paraWanted() ? str('barPara') : '';
     const card = flyCardOf(C);
+    for (const p of [m, this.demoMenu]) p.children[0].visible = !card; // (la chuleta ocupa el cartel entero)
     if (card) {
       const key = flyCardKey(card);
       if (key !== this.cardKey) {
         this.cardKey = key;
+        this.demoKey = '';
         flyCardDraw(this.demo.ctx, this.demo.W, this.demo.H, card);
         this.demo.tex.needsUpdate = true;
       }
-      if (this.demo.mat.map !== this.demo.tex) this.demo.mat.map = this.demo.tex;
       return;
     }
-    if (this.cardKey) {
+    const base = `${ex}|${mode}|${o.perfectTime > 0}|${o.perks}|${num('trekAuto') > 0}`;
+    if (base !== this.demoKey) {
+      this.demoKey = base;
       this.cardKey = '';
       this.demoDrawT = 0;
+      demoBase(this.demo.ctx, this.demo.W, this.demo.H, ex, mode, o);
+      this.demo.tex.needsUpdate = true;
     }
     if (this.demoFr.can(ex)) {
       const P = demoInfo(ex, mode, o).D.P, cycles = mode === 'combat' && o.foes === 'mix' ? 2 : 1; // (los mixtos, robots y voladores por turnos)
-      this.demo.mat.map = this.demoFr.frame(`${ex}|${mode}|${o.perfectTime}|${o.perks}|${o.foes}`, this.demoT, P, cycles, (c, W, H, t) => demoDraw(c, W, H, ex, mode, t, o));
+      this.demoS.mat.map = this.demoFr.frame(`${ex}|${mode}|${o.foes}`, this.demoT, P, cycles, (c, W, H, t) => demoScene(c, W, H, ex, mode, t, o));
       return;
     }
-    if (this.demo.mat.map !== this.demo.tex) this.demo.mat.map = this.demo.tex;
+    const S = this.demoS;
+    if (S.mat.map !== S.tex) S.mat.map = S.tex;
     this.demoDrawT -= dt;
     if (this.demoDrawT > 0) return;
     this.demoDrawT = 1 / 12; // (basta para que se vea fluido y no pesa en las gafas: cada dibujo se vuelve a subir)
-    demoDraw(this.demo.ctx, this.demo.W, this.demo.H, ex, mode, this.demoT, o);
-    this.demo.tex.needsUpdate = true;
+    S.ctx.clearRect(0, 0, S.W, S.H);
+    demoScene(S.ctx, S.W, S.H, ex, mode, this.demoT, o);
+    S.tex.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- la carátula del duelo

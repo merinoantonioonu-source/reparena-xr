@@ -83,7 +83,7 @@ export class FloorDetector {
   readonly di = Object.assign(new VertDetector(), { awayT: 0 });
   readonly pu = Object.assign(new VertDetector(), { awayT: 0 });
   readonly sp = { state: 'hold' as 'hold' | 'low', ref: 0, t0: 0, sec: 0, dev: 0, awayT: 0, warnT: 0 };
-  readonly su = { state: 'down' as 'down' | 'up' | 'top', ref: 0.2, t0: 0, awayT: 0, sec: 0, warnT: 0, peak: 0, lift: 0, armT: 0, handT: 0, stillT: 0, lo: 0.2, k: 0, full: false, pow: 0 };
+  readonly su = { state: 'down' as 'down' | 'up' | 'top', ref: 0.2, t0: 0, awayT: 0, sec: 0, warnT: 0, peak: 0, lift: 0, armT: 0, handT: 0, stillT: 0, lo: 0.2, k: 0, full: false, pow: 0, /** Bajando de una repetición: lo de arriba no cuenta como un intento. */ fall: false };
   readonly pl = { ref: 0, awayT: 0, boost: 0, left: mkPl(), right: mkPl() };
   readonly plp = new VertDetector();
   /** El press de pecho en el suelo: la altura de las manos (como la de la cabeza en la sentadilla), su rapidez y lo que
@@ -301,6 +301,7 @@ export class FloorDetector {
       S.awayT += dt;
       if (S.awayT > 1.5 && I.play) this.say('Túmbate boca abajo');
       S.state = 'down';
+      S.fall = true;
       S.peak = y;
       return;
     }
@@ -316,15 +317,17 @@ export class FloorDetector {
       // hay que subir de verdad: no basta con una referencia que se quedó baja
       if (y > S.ref + req && y - S.lo > req * 0.6) {
         S.state = 'up';
+        S.fall = false;
         S.t0 = t;
         S.sec = 0;
         S.armT = 0;
         S.peak = y;
         this.charge();
       } else if (y < S.ref + req * 0.3) {
-        // subió pero no lo bastante: cuánto le faltó
+        // subió pero no lo bastante: cuánto le faltó (bajando de una repetición, no: lo decía tras cada una, también tras las buenas)
         const got = S.peak - S.ref;
-        if (got > req * 0.5 && I.play) this.say(`Sube un poco más: ${Math.round(got * 100)} de ${Math.round(req * 100)} cm`);
+        if (!S.fall && got > req * 0.5 && I.play) this.say(`Sube un poco más: ${Math.round(got * 100)} de ${Math.round(req * 100)} cm`);
+        S.fall = false;
         S.peak = y;
       }
     } else if (S.state === 'up') {
@@ -336,6 +339,7 @@ export class FloorDetector {
         if (S.full) this.rep(S.peak - S.ref >= req + 0.04, false, S.pow);
         else this.partial(`¡Aguanta ${fmtNum(hold)} s arriba!`);
         S.state = 'down';
+        S.fall = true;
         S.peak = y;
         S.full = false;
         S.pow = 0;

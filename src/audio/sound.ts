@@ -350,6 +350,8 @@ export const SND = {
   explosion: (at: Vector3, big = false): void => playSound('explosion', at, big ? syn('explosion', 1.3) : 1),
   metalHit: (at: Vector3, heavy = false): void => playSound('impacto-metal', at, heavy ? syn('impacto-metal', 0.9 / 0.7) : 1),
   door: (at: Vector3): void => playSound('compuerta', at),
+  /** La reja de una trampilla, que el bicho abre de un golpe: metal, pequeña y seca. */
+  grate: (at: Vector3): void => playSound('impacto-metal', at, 0.4, syn('impacto-metal', 1.5)),
   step: (at: Vector3, heavy = false): void => playSound('paso-robot', at, heavy ? syn('paso-robot', 1 / 0.65) : 1, heavy ? syn('paso-robot', 70 / 95) : 1),
   /** Un robot que cae del cielo y se clava en el suelo: el golpe grave de la onda y, encima, el del metal. */
   stomp: (at: Vector3): void => {
@@ -427,6 +429,11 @@ export const SND = {
   horror: (at: Vector3): void => {
     SND.splash(at);
     playSound('caida-foso', at, 1.1);
+  },
+  /** Una diana de Flow que se escapa: pasa silbando a tu lado y se apaga (suave: no es un golpe). */
+  lost: (at: Vector3): void => {
+    playSound('espada-aire', at, 0.7, syn('espada-aire', 0.75));
+    playSound('fallo', at, 0.4, syn('fallo', 0.8));
   },
   pop: (at: Vector3, big = false): void => playSound('pompa', at, big ? 1 : 0.8, big ? 0.8 : 1),
   /** La onda expansiva del inchworm (su golpe grave). */

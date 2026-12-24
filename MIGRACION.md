@@ -183,7 +183,9 @@ npm run build          # la versión publicable, en dist/
     lanzan y se van de un salto; los voladores de los abdominales miran a tus ojos
   - [x] **PR D** · La hora, las sombras, el viento y el sonido, en todos los modos
   - [x] **PR E** · El bosque de noche de Barras (colgarse) y de Flow (taichí)
-  - [ ] **PR F** · Toques, Flow y los ejercicios de suelo
+  - [x] **PR F** · Toques, Flow y los ejercicios de suelo
+  - [ ] **PR H** (antes del G; pedido del usuario a mitad del encargo) · Los enemigos, más reales, más dramáticos y más agresivos:
+    en su aspecto y en cómo se mueven
   - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
 
 ## Los PR
@@ -428,6 +430,25 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 ## Notas para el siguiente PR
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
+
+- **Toques, Flow y los ejercicios de suelo** (PR F del encargo del 23/12/2026). Se jugaron uno a uno en el navegador con un cuerpo
+  simulado en su postura (tumbado, en plancha, de lado, en la silla). Lo que hay que saber:
+  - **Los avisos, por postura** (`src/ui/view-slots.ts`, puro): `viewPose()` dice cuál es (`up`, `prone`, `supine`, `sky`, `side`) y de
+    ahí salen los huecos del aviso del centro, del breve, del logro y del panel entre oleadas. La colocación y la caricatura van
+    juntas (`pairOf`); de lado, una sobre otra. Se apartan de los paneles por su **silueta** (`rectOf`), no por un círculo.
+  - **Los avisos «doblados» al calibrar los abdominales**: el aviso se quedaba con el giro del instante en que salió, a medio tumbarte.
+    `lazyAt` lo endereza ya mientras acabas de echarte (`V.lie`). El arreglo anterior (el panel de la izquierda del río) no era la causa.
+  - **En la pausa** no corre la partida: lo que se vea y no deba, se esconde en la rama `GAME.paused` de `GameSystem.update` (el aviso
+    del suelo y el rojo del golpe se quedaban encima del menú; y la cuenta «SEGUIMOS · 3, 2, 1» no se pintaba).
+  - **Toques** (`touch-look.ts`): los objetos salen de un montón (`TouchLook`; nada se crea en la ronda) y todo —el tubo, las flechas, la
+    carcasa de acero, la tinta, los trozos— va en un solo sombreador (`neonMaterial`, `touch.scene-asset.ts`): un objetivo es uno o dos
+    dibujos. Cerca de los ojos se desvanece (un aro por el que metes la cabeza no puede tener nada opaco).
+  - **Las compuertas y las trampillas**, fundidas (`src/scene-assets/lib/site.ts`): de 30 a 10 dibujos por compuerta y de 28 a 5 por
+    trampilla. El inchworm, con las tres compuertas y las trampillas, pedía 234 (más que el tope): ahora, 79 como mucho.
+  - **Medido con el Chromium sin gafas**, dibujos y triángulos por imagen, antes → ahora: Combate con las compuertas a la vista, bosque
+    134 y 279 000 → 78 y 279 000, fortaleza 101 → 45, cementerio 128 → 72; las trampillas en plancha, bosque 185 y 280 000 → 88 y
+    294 000, cementerio 179 → 82; Toques de pie (Slam), 109-151 → 50-70; Travesía en plancha, 113-201 y 260 000-266 000. *Falta verlo en
+    las gafas.*
 
 - **El bosque de noche de Barras (colgarse) y del taichí, de nuevo** (PR E del encargo del 23/12/2026; `src/modes/bars/grove.ts`, puro,
   `grove-look.ts` y `pit-look.ts`; lo une `hang-scene.ts`). Eran más de 500 cilindros y bolas sueltos sobre un suelo de un color.

@@ -7,8 +7,8 @@ import {
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
+  Color,
   DataTexture,
-  DoubleSide,
   Group,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -16,11 +16,12 @@ import {
   MeshBasicMaterial,
   RepeatWrapping,
   RGBAFormat,
-  RingGeometry,
+  ShaderMaterial,
   SRGBColorSpace,
   UnsignedByteType,
 } from '@iwsdk/core';
 import { duneH, WIND } from '../env/desert.js';
+import { COMIC } from '../style/comic.js';
 import { NOISE_GLSL } from './lib/noise.js';
 
 /** El azar con semilla de RepArena (src/20_render.js: rng): con la misma semilla, lo mismo que allí. */
@@ -213,13 +214,45 @@ export function createArenaFloor(radius = 70): Group {
   return g;
 }
 
-/** El aro turquesa donde se pone el jugador (a ras de suelo) y un disco tenue dentro. */
+/** Tu sitio en el suelo: un círculo pintado de turquesa (una línea, otra fina por dentro, cuatro marcas y la punta hacia las
+ * compuertas), gastado de pisarlo, con la luz de la hora y un resplandor muy tenue. Antes era una banda celeste lisa de 6 cm: en
+ * plancha, a medio metro de los ojos, llenaba la vista. */
 export function createPlayerPad(): Group {
   const g = new Group();
-  const ring = new Mesh(new RingGeometry(0.44, 0.5, 72), new MeshBasicMaterial({ color: 0x35e0ff, transparent: true, opacity: 0.85, side: DoubleSide, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2;
-  const disc = new Mesh(new CircleGeometry(0.44, 72), new MeshBasicMaterial({ color: 0x35e0ff, transparent: true, opacity: 0.12, side: DoubleSide, depthWrite: false }));
-  disc.rotation.x = -Math.PI / 2;
-  g.add(ring, disc);
+  const pad = new Mesh(new CircleGeometry(0.62, 48), new ShaderMaterial({
+    uniforms: { uCol: { value: new Color(0x35e0ff) }, uSun: COMIC.land.sun },
+    vertexShader: `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+uniform vec3 uCol, uSun;
+varying vec2 vP;
+${NOISE_GLSL}
+float stroke(float d, float w) { float e = fwidth(d) * 0.8; return 1.0 - smoothstep(w - e, w + e, abs(d)); }
+void main() {
+  // (doblado en cuatro: de cada marca, lo que te apartas a su lado, s.x, y lo lejos que estás, s.y)
+  vec2 s = abs(vP);
+  if (s.x > s.y) s = s.yx;
+  float r = length(vP), gap = smoothstep(0.03, 0.036, s.x);
+  float ink = stroke(r - 0.485, 0.007) * gap;
+  ink = max(ink, stroke(r - 0.452, 0.0022) * 0.75 * smoothstep(0.05, 0.056, s.x));
+  ink = max(ink, (1.0 - smoothstep(0.004, 0.0065, s.x)) * smoothstep(0.434, 0.438, s.y) * smoothstep(0.507, 0.503, s.y));
+  // la punta, hacia delante
+  float ax = abs(vP.x), tip = stroke(vP.y + ax * 0.75 - 0.562, 0.0075) * (1.0 - smoothstep(0.052, 0.055, ax));
+  ink = max(ink, tip);
+  // la pintura, saltada donde se pisa
+  float w = nz(vP * 31.0) * 0.6 + nz(vP * 97.0 + 7.0) * 0.4;
+  ink *= smoothstep(0.25, 0.4, w) * (0.82 + 0.18 * nz(vP * 210.0));
+  float glow = exp(-abs(r - 0.485) * 34.0) * 0.16 + smoothstep(0.5, 0.0, r) * 0.03;
+  float a = max(ink * 0.92, glow);
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(uCol * mix(vec3(1.0), uSun, 0.55) * (0.85 + 0.35 * ink), a);
+  #include <colorspace_fragment>
+}`,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  }));
+  pad.rotation.x = -Math.PI / 2;
+  pad.userData.noInk = true;
+  g.add(pad);
   return g;
 }

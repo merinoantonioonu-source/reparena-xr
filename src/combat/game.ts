@@ -63,8 +63,12 @@ import { diagEvent } from '../core/diag.js';
 import { BB } from '../core/blackbox.js';
 import { PROBE, probeSide } from '../input/hand-probe.js';
 import { floorOrigin, recenterPose } from './recenter.js';
-import { lyingEx, VIEW_FRAME } from '../ui/view-panels.js';
+import { lyingEx, placeBig, VIEW_FRAME } from '../ui/view-panels.js';
+import { rectOf } from '../ui/view.js';
+import { TROPHY, WAVE } from '../ui/view-slots.js';
+import { BOARD_AR, BOARD_W, floorBoard, type FloorBoard, type FloorScene } from '../ui/board-spot.js';
 import { blackOutHook, keepInBlack } from '../ui/black-out.js';
+import { HitEdge } from '../ui/hit-edge.js';
 import { bodyDir } from '../input/body-dir.js';
 import { HIST_KEY, kcalOf, runRecord, summaryOf, type RunStats } from '../core/run.js';
 import { career, history, progressNow } from './career-hub.js';
@@ -145,15 +149,10 @@ const aimNow = (): 'auto' | 'hands' | 'gaze' => {
 
 // El panel entre oleadas: lo que dura (s) (RepArena: WIN.dur); y cada logro en grande (RepArena: TROPHY_SECS)
 const WAVE_INTRO = 2.4, TROPHY_SECS = 3.6;
-/** El aviso de los logros: lo alto que va sobre la vista (a 1,6 m; el panel entre oleadas, justo debajo, sin tocarse) y lo
- * que mide de alto (m). */
-const TROPHY_Y = 0.56, TROPHY_H = 0.42;
 
 // Avisos en el suelo (RepArena, src/60_ui.js: warnFloor y chargeFloor)
 /** Por debajo de esta altura de la cabeza (m: tumbado, en plancha), sin aviso en el suelo (lo dice el aviso breve). */
 const FLOOR_WARN_MIN_Y = 0.9;
-/** Los de Barras que se hacen colgado (sin aviso en el suelo). */
-const HANG_EX = ['pullup', 'hang'];
 const WARN_SECS = 4;
 /** El aviso de cambiar de brazo (el curl con un brazo cada vez): turquesa, que no se confunda con un fallo. */
 const ALT_COL = '#3cf0c6';
@@ -171,11 +170,6 @@ const GATE_MODES = ['combat', 'touch', 'arcs'];
 /** El radio de la esfera negra del final (m): de fondo, por detrás de todo lo que queda a la vista. */
 const BLACK_R = 25;
 
-/** El marcador de los ejercicios de suelo (la batalla diminuta): lo que se levanta del suelo, como un atril (rad). */
-const BOARD_TILT = Math.PI / 4;
-/** El marcador del press de pecho: lo alto que queda sobre el suelo visto desde tu cabeza, hacia los pies (rad). */
-const FP_BOARD_EL = (40 * Math.PI) / 180;
-
 export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) {
   private fx!: Effects;
   private enemies!: EnemySystem;
@@ -183,8 +177,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private boardSig = '';
   private texts = new Map<string, string>();
   private boardT = 0;
-  private hurt!: Mesh;
-  private hurtT = 0;
+  /** El borde de la vista cuando te dan (rojo) o se te escapa algo (ámbar). */
+  private readonly edge = new HitEdge();
   // el ejercicio
   private st = new StandingDetector();
   private stCfg: StandCfg = standDefaults();
@@ -321,7 +315,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.enemies = this.world.getSystem(EnemySystem)!;
     warmHook(this.world.renderer, this.scene); // (precompilar antes de cada ronda: src/style/warm.ts)
     this.gates = this.world.getSystem(GateSystem) ?? null;
-    // los efectos (bola, rayos, chispas, la carga en las manos), la diana y el velo rojo de los golpes
+    // los efectos (bola, rayos, chispas, la carga en las manos), la diana y el borde de la vista al recibir un golpe
     this.fx = new Effects();
     this.world.createTransformEntity(this.fx.group);
     this.world.createTransformEntity(this.locks.group);
@@ -367,16 +361,13 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     };
     this.stIn = { hands, head, fwd: new Vector3(0, 0, -1), play: false }; // (delante, en la arena: hacia las compuertas)
     this.flIn = { ...this.stIn, headQ: head.q, wave: false, iwZ: 9, standY: 1.6 };
-    this.hurt = new Mesh(new SphereGeometry(0.3, 24, 16), new MeshBasicMaterial({ color: 0xff1030, transparent: true, opacity: 0, side: BackSide, depthTest: false, depthWrite: false, toneMapped: false }));
-    this.hurt.renderOrder = 20;
-    this.hurt.visible = false;
-    this.world.createTransformEntity(this.hurt);
+    this.world.createTransformEntity(this.edge.mesh);
     // los paneles (los menús, en src/ui/ra/)
     // el marcador: un lienzo como en RepArena (src/ui/board-draw.ts), opaco y siempre visible; el de UIKit de la escena,
     // escondido (sus textos se salían)
     const bo = this.world.getSceneEntity('board-panel')?.object3D;
     if (bo) bo.visible = false;
-    this.boardP = makePanel(0.64, 0.64 * 0.445, BOARD_PX);
+    this.boardP = makePanel(BOARD_W, BOARD_W * BOARD_AR, BOARD_PX);
     (this.boardP.mesh.material as MeshBasicMaterial).transparent = false;
     this.world.createTransformEntity(this.boardP.mesh);
     this.placeBoard(); // (también en el menú: el marcador, ya en su sitio)
@@ -411,8 +402,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.guideP.mesh.visible = false;
     this.world.createTransformEntity(this.guideP.mesh);
     this.chargeP = this.infoPanel(1.1, 0.3, 768, 33);
-    this.waveP = this.infoPanel(1.2, 0.5, 1024, 19);
-    this.trophyP = this.infoPanel(1.25, 0.42, 1024, 55, 1.5);
+    this.waveP = this.infoPanel(WAVE.w, WAVE.h, 1024, 19);
+    this.trophyP = this.infoPanel(TROPHY.w, TROPHY.h, 1024, 55, 1.5);
     keepInBlack(this.trophyP.mesh); // (los logros del final, sobre el negro)
     // (una esfera alrededor de tu cabeza, por detrás del panel: oscurece todo lo de más allá sin bordes. Antes era un plano de
     // 14 × 9 m que, al girar la cabeza o tras recalibrar, se veía como una pared gris a un lado: lo grabó el usuario)
@@ -453,7 +444,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     });
     this.enemies.slowOf = (t) => this.rw.slow(t);
     GAME.maxLives = GAME.lives = nLives(); // (las de tu rango)
-    HOOKS.playerHit = (str, silent) => this.onPlayerHit(str ?? 1, !!silent);
+    HOOKS.playerHit = (str, silent, soft) => this.onPlayerHit(str ?? 1, !!silent, !!soft);
     HOOKS.lifeUp = () => {
       if (GAME.phase !== 'playing' || !(GAME.maxLives > 0) || GAME.lives >= GAME.maxLives) return false;
       GAME.lives++;
@@ -640,8 +631,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // (tumbado o en plancha, el suelo está a un palmo de la cara: el aviso del suelo lo tapaba todo —el menú, los enemigos, el
     // marcador—; ahí basta el aviso breve de la vista, que se aparta de todo eso. Pedido del usuario)
     if (head.p.y < FLOOR_WARN_MIN_Y) return;
-    // (colgado de la barra, el suelo queda a unos 43° bajo los ojos y no se ve: basta el aviso breve; docs/ERGONOMIA.md, C3)
-    if (settings.mode === 'bars' && HANG_EX.includes(settings.exercise)) return;
+    // (en Barras, colgado de pie o echado bajo ellas, el suelo no se ve —y en la cuerda y en el parapente no hay—: basta el aviso
+    // breve; salían los dos, uno encima del otro; docs/ERGONOMIA.md, C3)
+    if (settings.mode === 'bars') return;
     const p = this.warnP, o = p.mesh;
     if (text === this.warnText && this.warnT > 1) {
       this.warnT = WARN_SECS;
@@ -669,8 +661,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       this.chargeCol = color;
     }
     this.chargeText = text;
-    const d = clamp(head.p.y * 0.75, 0.4, 1.4);
-    this.chargeS = clamp(d * 0.8, 0.36, 1.1);
+    // (a unos 42° bajo los ojos: antes, a 53°, quedaba en el borde de abajo de la vista, cortada, en cuanto mirabas al frente. En plancha
+    // y tumbado, más cerca que la bola: delante de ella, no debajo; y siempre igual de grande a la vista)
+    const h = head.p.y, d = h < 0.75 ? clamp(this.ballD() - 0.17, 0.16, 0.4) : Math.min(1.7, h * 1.12);
+    this.chargeS = Math.hypot(d, h) * 0.47;
     this.layFlat(o, d, 0.03, this.chargeS);
     this.chargeT = 0;
     o.visible = true;
@@ -860,50 +854,23 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private placeBoard(): void {
     const o = this.boardP?.mesh;
     if (!o) return;
-    const hs = this.world.getSystem(HatchSystem);
-    if (hs?.on) {
-      // en la batalla diminuta, delante de tus manos (76 cm de ancho, como en RepArena), sólido para ellos: apoyado en el suelo
-      // como un atril, de cara a ti y con el borde de arriba levantado a 45° (elegido por el usuario: tumbado, los avisos del
-      // suelo lo tapaban), con el borde de abajo donde antes empezaba
-      const S = 0.76 / 0.64, H = 0.64 * 0.445 * S, a = BOARD_TILT, hy = (H / 2) * Math.sin(a), hz = (H / 2) * Math.cos(a);
-      o.position.set(hs.origin.x, 0.01 + hy, hs.origin.z - 0.95 + H / 2 - hz);
-      o.rotation.set(-a, 0, 0);
-      o.scale.setScalar(S);
-      this.boardSpot(o.position, 0.38);
-      return;
-    }
-    const mode = str('board'), ex = settings.exercise, playing = GAME.phase === 'playing' || this.calibT >= 0;
-    if (playing && mode !== 'gate' && settings.mode === 'combat' && (ex === 'splank' || ex === 'superman')) {
-      // la plancha lateral y el superman (RepArena XR, docs/ERGONOMIA.md): delante, en el suelo, como el atril de la plancha
-      // (a un lado, mirando al frente de lado o al suelo, no se veía): bajo, por debajo de la línea a las compuertas (no tapa
-      // lo que viene) y, en el superman, pasadas las manos. El mundo ya está colocado contigo en el centro, mirando a −Z
-      const S = 0.9 / 0.64, H = 0.64 * 0.445 * S, a = BOARD_TILT, hy = (H / 2) * Math.sin(a), hz = (H / 2) * Math.cos(a);
-      o.position.set(0, 0.01 + hy, -(ex === 'superman' ? 1.45 : 1.25) + H / 2 - hz);
-      o.rotation.set(-a, 0, 0);
-      o.scale.setScalar(S);
-      this.boardSpot(o.position, 0.45);
-      return;
-    }
-    if (playing && mode !== 'gate' && skyFoes()) {
-      // el press de pecho (boca arriba, con los voladores bajando del cielo; pedido del usuario: que nada tape su camino): no
-      // en el techo sobre la cara, sino más abajo, hacia los pies (a 40° del suelo, a 2 m), de cara a tus ojos y con lo de
-      // arriba hacia tu cabeza; se ve bajando un poco la vista y deja libre lo que hay encima de ti (y la bola y los avisos,
-      // entre los dos)
-      const W = 1.4, a = FP_BOARD_EL, D = 2.0;
-      o.position.set(0, 0.22 + D * Math.sin(a), -D * Math.cos(a));
-      o.rotation.set(a, 0, 0);
-      o.scale.setScalar(W / 0.64);
-      this.boardSpot(o.position, W / 2);
-      return;
-    }
-    if (playing && mode !== 'gate' && isSupine()) {
-      // boca arriba (los abdominales; RepArena XR, docs/ERGONOMIA.md): en el techo, sobre la cara, de cara a los ojos y con lo
-      // de arriba hacia tu cabeza (a un lado no se veía mirando al techo). El mundo, colocado con los pies hacia −Z
-      const W = 1.5;
-      o.position.set(0, 1.55, -0.15);
-      o.rotation.set(Math.PI / 2, 0, 0);
-      o.scale.setScalar(W / 0.64);
-      this.boardSpot(o.position, W / 2);
+    const hs = this.world.getSystem(HatchSystem), mode = str('board'), ex = settings.exercise, playing = GAME.phase === 'playing' || this.calibT >= 0;
+    // en el suelo, donde cae la vista en cada postura (src/ui/board-spot.ts): en la batalla diminuta, delante de tus manos (sólido
+    // para los bichos), esté donde esté puesto el marcador; en los demás, salvo que lo quieras sobre las compuertas. El mundo ya
+    // está colocado contigo en el centro, mirando a −Z
+    const scene: FloorScene | null = hs?.on ? 'tiny'
+      : !playing || mode === 'gate' ? null
+      : settings.mode === 'combat' && (ex === 'splank' || ex === 'superman') ? ex
+      : skyFoes() ? 'sky'
+      : isSupine() ? 'supine'
+      : settings.mode === 'touch' && isFloor() ? 'touch' // (en plancha, a un lado no se veía)
+      : null;
+    if (scene) {
+      const b = floorBoard(scene, this.floorB), at = scene === 'tiny' ? hs!.origin : null;
+      o.position.set(b.x + (at?.x ?? 0), b.y, b.z + (at?.z ?? 0));
+      o.rotation.set(b.rx, 0, 0);
+      o.scale.setScalar(b.w / BOARD_W);
+      this.boardSpot(o, b.w / 2);
       return;
     }
     if (settings.mode === 'trek' && mode !== 'gate') {
@@ -912,20 +879,20 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       const b = trekBoardSpot(this.boardWorld, mode, this.boardSpotT);
       o.position.set(b.x, b.y, b.z);
       o.rotation.set(b.rx, b.ry, 0, 'YXZ');
-      o.scale.setScalar(b.w / 0.64);
-      this.boardSpot(o.position, b.w / 2);
+      o.scale.setScalar(b.w / BOARD_W);
+      this.boardSpot(o, b.w / 2);
       return;
     }
     // como en RepArena (src/30_env.js: layoutArena): a un lado, flotando, por delante (a unos 50° y 5 m), grande, justo por fuera de la compuerta de ese lado (no tapa lo que sale de ella), girado hacia ti y algo inclinado;
     // «Compuertas»: encima de la del centro, enorme, para leerlo de lejos
-    const side = mode === 'right' ? 1 : -1, D = gateDist(), sp = gateSpot(2, D).x, PW = 0.64; // (las compuertas, donde estén: de serie, a 11 m y 4,62 m de lado; el panel mide 64 cm)
+    const side = mode === 'right' ? 1 : -1, D = gateDist(), sp = gateSpot(2, D).x; // (las compuertas, donde estén: de serie, a 11 m y 4,62 m de lado)
     if (mode === 'gate') {
       const W = Math.min(4.2, Math.max(1.8, D * 0.36)) * 3, H = W * 0.445, yc = 4.75 + H / 2;
       o.position.set(0, yc, -D - 0.35);
       o.rotation.set(Math.atan((yc - 1.6) / D) * 0.8, 0, 0, 'YXZ');
-      o.scale.setScalar(W / PW);
+      o.scale.setScalar(W / BOARD_W);
       if (playing && ex === 'hang') this.boardToBar(o); // (en el bosque de noche no hay compuertas)
-      this.boardSpot(o.position, W / 2);
+      this.boardSpot(o, W / 2);
       return;
     }
     // (RepArena XR: 3,2 m de ancho, no 4,2, para que quepa más cerca del frente —a unos 48°, no 53-69°— sin tapar la compuerta
@@ -934,10 +901,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const cx = side * R * Math.sin(a), cz = -R * Math.cos(a);
     o.position.set(cx, yc, cz);
     o.rotation.set(Math.atan((yc - 1.6) / R) * 0.8, Math.atan2(-cx, -cz), 0, 'YXZ');
-    o.scale.setScalar(W / PW);
+    o.scale.setScalar(W / BOARD_W);
     if (playing) this.boardToBar(o);
-    this.boardSpot(o.position, W / 2);
+    this.boardSpot(o, W / 2);
   }
+  private readonly floorB: FloorBoard = { x: 0, y: 0, z: 0, rx: 0, w: 1 };
 
   // En Barras, «delante» es hacia donde miras colgado: el mundo no se recoloca (el aparato está en tu habitación) y, según cómo esté
   // puesto, el marcador podía quedarte a la espalda. Va con el aparato (y lo sigue si se mueve: `followBar`)
@@ -959,14 +927,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.placeBoard();
   }
 
-  /** Dónde queda el marcador, para que los avisos de la vista no lo tapen. */
-  private boardSpot(p: Vector3, r: number): void {
-    const B = VIEW.board;
-    B.x = p.x;
-    B.y = p.y;
-    B.z = p.z;
-    B.r = r;
-    B.on = true;
+  /** Dónde queda el marcador, para que los avisos de la vista no lo tapen (ni los voladores se escondan detrás). */
+  private boardSpot(o: Object3D, r: number): void {
+    rectOf(o, BOARD_W, BOARD_W * BOARD_AR, VIEW.board);
+    VIEW.board.r = r;
+    VIEW.board.on = true;
   }
 
   // Los logros importantes, en grande y dorados (RepArena: trophy), uno tras otro: arriba, por encima de lo que llega
@@ -989,10 +954,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       p.tex.needsUpdate = true;
       this.trophyT = TROPHY_SECS;
       // arriba (no tapa lo que llega, ni el panel entre oleadas, que va justo debajo), quieto y derecho como los demás avisos
-      // de la vista; tumbado, sobre el suelo bajo la cara
-      VIEW_FRAME.hudLocal(this.tmpA.set(0, TROPHY_Y, -1.6), this.trophyHome, head, lyingEx());
-      this.trophyNear = VIEW_FRAME.near; // (nunca bajo el suelo: más cerca, más pequeño)
-      this.trophyHomeQ.copy(VIEW_FRAME.hudQAt(head, lyingEx(), this.trophyHome, this.trophyNear));
+      // de la vista; echado, donde se lee en esa postura (src/ui/view-slots.ts)
+      this.trophyNear = placeBig('trophy', this.trophyHome, this.trophyHomeQ);
       o.visible = true;
       SND.combo();
       haptic('left', 0.7, 160);
@@ -1003,15 +966,12 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (M && !M.closed && M.group.visible) {
       const sc = M.group.getWorldScale(this.tmpB).x;
       M.group.getWorldQuaternion(o.quaternion);
-      o.position.copy(M.group.localToWorld(this.tmpA.set(0, M.H / 2 + 0.03 + TROPHY_H / (2 * sc), 0.02)));
+      o.position.copy(M.group.localToWorld(this.tmpA.set(0, M.H / 2 + 0.03 + TROPHY.h / (2 * sc), 0.02)));
     } else {
       o.position.copy(this.trophyHome);
       o.quaternion.copy(this.trophyHomeQ);
     }
-    VIEW.trophy.x = o.position.x;
-    VIEW.trophy.y = o.position.y;
-    VIEW.trophy.z = o.position.z;
-    VIEW.trophy.r = 0.55;
+    rectOf(o, TROPHY.w, TROPHY.h, VIEW.trophy);
     VIEW.trophy.on = o.visible;
     this.trophyT -= dt;
     const age = TROPHY_SECS - this.trophyT;
@@ -1058,7 +1018,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     P.position.z = G.z0 + (G.z1 - G.z0) * k;
     // mientras el mundo se recoloca (al calibrar o con «Recalibrar»), los avisos fijos de la partida vuelven a tomar dónde estás
     // y adónde miras (si no, se quedaban donde mirabas antes: a un lado y mal girados, lo grabó el usuario)
-    VIEW_FRAME.fix.on = false;
+    VIEW_FRAME.moved(head);
     if (G.t >= 1) G.t = 0;
   }
 
@@ -1112,6 +1072,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.resting = false;
     this.workT = 0;
     this.warnLog.length = 0;
+    this.msgText = ''; // (el marcador seguía diciendo «Ronda terminada» mientras te colocabas para la siguiente)
+    this.msgT = 0;
     this.outT = -1;
     this.outTitle = false;
     this.summary = null;
@@ -1220,11 +1182,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const W = trek ? 'TRAMO' : 'OLEADA', place = M ? ` · ${M.city}` : trek ? ` · ${tramoBiome(i, wl).name}` : '';
     drawWave(p.ctx, p.W, p.H, (last ? (trek ? '¡ÚLTIMO TRAMO!' : '¡ÚLTIMA OLEADA!') : N ? `${W} ${i + 1} DE ${N}` : `${W} ${i + 1}`) + place, `${GAME.score} puntos`, t3, newWorld || travel ? '#bff4ff' : evName ? '#ffd166' : nw ? '#ff8a3d' : '#3cf0c6');
     p.tex.needsUpdate = true;
-    // delante de ti y de cara, derecho (nunca se ladea con la cabeza); tumbado, en el suelo bajo la cara
-    const V = VIEW_FRAME, ly = lyingEx();
-    V.hudLocal(this.tmpA.set(0, -0.02, -1.6), o.position, head, ly);
-    this.waveNear = V.near; // (nunca bajo el suelo: más cerca, más pequeño)
-    o.quaternion.copy(V.hudQAt(head, ly, o.position, this.waveNear));
+    // delante de ti y de cara, derecho (nunca se ladea con la cabeza); echado, donde se lee en esa postura
+    this.waveNear = placeBig('wave', o.position, o.quaternion);
     this.veil.position.copy(head.p);
     this.introT = 0;
   }
@@ -1239,12 +1198,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.veil.position.copy(head.p); // (contigo: el fundido no tiene bordes que se vean)
     o.visible = a > 0.05;
     o.scale.setScalar((1 + 0.08 * Math.max(0, 1 - t / 0.5)) * this.waveNear);
-    const I = VIEW.intro;
-    I.x = o.position.x;
-    I.y = o.position.y;
-    I.z = o.position.z;
-    I.r = 0.62;
-    I.on = o.visible;
+    rectOf(o, WAVE.w, WAVE.h, VIEW.intro);
+    VIEW.intro.on = o.visible;
     if (t >= WAVE_INTRO) this.hideIntro();
   }
 
@@ -1551,9 +1506,16 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (black) this.black.position.copy(head.p);
   }
 
+  // A cuánto va la bola por delante de la cabeza con la cara cerca del suelo (m): en plancha se mira a un palmo de las manos (a un metro,
+  // con el pecho abajo, quedaba por encima de lo que se ve), más cerca cuanto más bajo; en el superman, donde las manos
+  private ballD(): number {
+    if (settings.exercise === 'superman') return 0.45;
+    return isTiny() ? clamp(0.32 + (GAME.head.y - 0.28) * 0.7, 0.3, 0.56) : 1;
+  }
+
   // La bola del superman: entre las manos (tumbado se mira al suelo, por delante de ellas: a un metro de la cabeza no se
-  // veía), 6 cm por encima; con una sola mano a la vista, junto a ella; sin manos, a 45 cm de la cabeza hacia donde mira
-  // el cuerpo, a 12 cm del suelo
+  // veía) y a ras de suelo, para que al levantarlas no tape el marcador, que está detrás; con una sola mano a la vista, junto a
+  // ella; sin manos, a 45 cm de la cabeza hacia donde mira el cuerpo
   private supBallAt(out: Vector3): void {
     const L = hands.left, R = hands.right, l = L.ok && !L.est, r = R.ok && !R.est;
     if (l && r) out.copy(L.wrist).lerp(R.wrist, 0.5);
@@ -1561,7 +1523,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     else {
       out.copy(head.p).addScaledVector(GAME.fwd, 0.45).setY(0.06);
     }
-    out.y = Math.max(0.12, out.y + 0.06);
+    out.y = clamp(out.y - 0.1, 0.12, 0.2);
   }
 
   // Lo llena que se ve la bola del superman: crece mientras aguantas y, cumplido el aguante, con la carga (×2-×4)
@@ -1619,12 +1581,15 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   }
 
   // te han dado: pierdes las vidas de su fuerza (la de la tabla del desarrollador; RepArena: hurtPlayer)
-  private onPlayerHit(str: number, silent = false): void {
+  private onPlayerHit(str: number, silent = false, soft = false): void {
     if (GAME.phase !== 'playing') return;
     if (this.rw.absorb()) return; // (el escudo de las mejoras)
     if (GAME.maxLives > 0) GAME.lives = Math.max(0, GAME.lives - Math.max(1, str));
-    this.hurtT = 0.45;
-    SND.hurt();
+    if (soft) this.edge.flash(0xffa033, 0.5, 0.45, 0.88);
+    else {
+      this.edge.flash(0xff1030, 0.85, 0.55, 0.34);
+      SND.hurt();
+    }
     if (!this.rw.keepCombo()) GAME.combo = 0; // (te han dado: se rompe el combo, salvo con el combo de hierro)
     GAME.taken++;
     if (!silent) this.message(GAME.maxLives === 0 ? '¡Golpe!' : '¡Te han golpeado!', 1.3, '#ff3b5c'); // (en Arcos, cada obstáculo dice lo suyo)
@@ -2008,8 +1973,16 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (mode === 'auto') this.fireOrb(origin, dmg, perfect, pow, side);
     else if (!throwCharge(dmg, perfect, pow, mode === 'hands', inXR, this.env.say)) {
       if (mode === 'hands') this.fireOrb(origin, dmg, perfect, pow); // (en el ordenador, sin manos: al más cercano)
-      else this.fireBolt(origin, headFwd(this.tmpC), head.p, dmg, perfect, gazeLock() as FoeTarget | null, pow); // con la mirada
+      else this.fireGaze(origin, dmg, perfect, pow);
     }
+  }
+
+  // Con la mirada: al que miras. En los ejercicios en que las manos están ocupadas no la eliges tú, y muchos se hacen mirando al suelo o a
+  // la pesa: sin nadie bajo la mirada, el rayo va al más cercano (antes se perdía, «Fallo», y rompía el combo por hacer bien el ejercicio)
+  private fireGaze(origin: Vector3, dmg: number, perfect: boolean, pow: number): void {
+    const d = headFwd(this.tmpC), e = (gazeLock() as FoeTarget | null) ?? this.findLock(head.p, d) ?? (handsFree() ? null : this.nearest());
+    if (e) this.strike(origin, e, dmg, perfect, pow, true);
+    else this.miss(origin, this.tmpB.copy(origin).addScaledVector(headFwd(this.tmpC), 9), perfect, pow, this.enemies.targets.some((t) => t.alive));
   }
 
   // Travesía: la repetición empuja por el sendero (sin disparo). Las hechas parado ante un paso cuentan como ejercicio, pero
@@ -2149,7 +2122,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       if (p.say) {
         SND.miss();
         GAME.combo = 0; // (un rayo perdido rompe el combo)
-        this.message('Fallo', 0.6);
+        this.message('Fallo', 0.8, WARN_COL); // (del color de lo que sale mal: salía en turquesa, como los aciertos)
       }
       return;
     }
@@ -2223,6 +2196,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       this.clock = time;
       PAUSE_INFO.perks = this.rw.perks.has.size ? 'Mejoras: ' + [...this.rw.perks.has].map((k) => PERKS[k].name).join(' · ') : '';
       PAUSE_INFO.warns = this.warnLog.length ? 'Últimos avisos: ' + this.warnLog.slice(-3).reverse().join(' · ') : '';
+      this.centerStep(GAME.phase === 'playing'); // («SEGUIMOS · 3, 2, 1», que no llegaba a verse)
+      // (y con el menú abierto, nada lo tapa: el aviso del suelo se quedaba encima de la pausa y el rojo del último golpe, en la vista)
+      this.stepFloor(0);
+      this.stepGuide(0);
+      this.edge.step(dt * 3, head.p, head.q);
       return;
     }
     this.clock = time;
@@ -2377,7 +2355,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     env.assist = num('assist');
     throwStep(dt, time, env);
     if (playing && mode === 'gaze' && !this.swSides.length) { // (con espadas, la diana la pone la espada cargada)
-      const e = gazeLockStep(time, head.p, this.gaze, this.enemies.targets, num('assist')) as FoeTarget | null;
+      // (sin nadie bajo la mirada y con las manos ocupadas, la diana, en el más cercano: a ese irá el rayo)
+      const e = (gazeLockStep(time, head.p, this.gaze, this.enemies.targets, num('assist')) as FoeTarget | null) ?? (handsFree() ? null : this.nearest());
       if (e) this.locks.show(e);
     }
     punchStep(dt, playing && (on('punch') || fists) && !this.swSides.length, this.enemies.targets, this.onPunch);
@@ -2403,8 +2382,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     else {
       // (de 32 cm bajo los ojos de pie a 12 cm con la cabeza baja, sin saltos: antes, al cruzar 1 m —la sentadilla honda, los
       // fondos—, la bola subía 20 cm de golpe justo cuando la miras para soltarla; docs/ERGONOMIA.md, C1)
-      const k = clamp((GAME.head.y - 0.9) / 0.2, 0, 1);
-      this.ballTarget.set(GAME.head.x + GAME.fwd.x * 1.0, Math.max(0.22, GAME.head.y - 0.12 - 0.2 * k) + 0.012 * Math.sin(time * 1.7), GAME.head.z + GAME.fwd.z * 1.0);
+      const k = clamp((GAME.head.y - 0.9) / 0.2, 0, 1), n = isTiny() ? 1 - clamp((GAME.head.y - 0.7) / 0.4, 0, 1) : 0; // (n: en plancha, cerca y a ras de suelo)
+      const d = 1 + (this.ballD() - 1) * n, y = Math.max(0.22, GAME.head.y - 0.12 - 0.2 * k);
+      this.ballTarget.set(GAME.head.x + GAME.fwd.x * d, y + (0.115 - y) * n + 0.012 * (1 - 0.6 * n) * Math.sin(time * 1.7), GAME.head.z + GAME.fwd.z * d);
     }
     // (con espadas no hay bola: la carga va en la hoja)
     this.fx.ball.update(dt, this.ballTarget, playing && !this.swSides.length ? this.chargePow : 0, sup ? this.supBallK() : -1);
@@ -2422,13 +2402,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.cfx.update(dt);
     this.stepFloor(dt);
     this.stepGuide(dt);
-    // el velo rojo de un golpe
-    if (this.hurtT > 0) {
-      this.hurtT -= dt;
-      this.hurt.visible = this.hurtT > 0;
-      this.hurt.position.copy(GAME.head);
-      (this.hurt.material as MeshBasicMaterial).opacity = Math.max(0, this.hurtT / 0.45) * 0.45;
-    }
+    this.edge.step(dt, GAME.head, head.q);
     // el marcador
     if (this.msgT > 0) {
       this.msgT -= dt;

@@ -142,12 +142,18 @@ tabla de `README.md` dice qué hace cada archivo.
 - **Paneles informativos** (el marcador, `src/ui/board-draw.ts`; el aviso del centro, el breve, el del suelo, la carga, la
   oleada y el logro, `src/ui/info-draw.ts`): lienzos como en RepArena (no UIKit: el texto se salía), que se repintan solo si
   cambia lo que enseñan; cada texto, con `fitFont`.
-- **Avisos de la vista** (`ViewSystem`, `src/ui/view-panels.ts`; dónde, `src/ui/view.ts`, de RepArena): siguen la mirada
-  sin ladearse nunca; tumbado, en el suelo bajo la cara; en partida, fijos; sin prueba de profundidad y apartándose de lo
-  que viene. Lo que pide hacer algo ya va al aviso breve (`message(…, true)`, `HOOKS.say(…, true)`, `HOOKS.toast`); las
+- **Avisos de la vista** (`ViewSystem`, `src/ui/view-panels.ts`; cómo siguen la mirada, `src/ui/view.ts`; en qué huecos, según la postura
+  —`viewPose()`—, `src/ui/view-slots.ts`; el marcador del suelo, `src/ui/board-spot.ts`): siguen la mirada
+  sin ladearse nunca; tumbado, en el suelo por delante de la cara; en partida, fijos; sin prueba de profundidad y apartándose de lo
+  que viene y de los demás paneles, por su silueta (`Threat.rect`; un panel nuevo que no deban tapar, un `PanelSpot` de `VIEW`; lo que
+  llega en un modo, en `VIEW.coming`). Un aviso grande nuevo, con `placeBig`. Lo comprueba `tests/unit/view-pose.test.ts` en cada postura. Lo que pide hacer algo ya va al aviso breve (`message(…, true)`, `HOOKS.say(…, true)`, `HOOKS.toast`); las
   celebraciones, al marcador. El del centro lo llena la partida en `VIEW.center` (calibración, «¡PREPÁRATE!»); la carátula
   del duelo (`HOOKS.duel`, `VIEW.duel`: mientras, la ronda espera). Lo que no es texto (la caricatura, la carátula) se
-  pinta en un lienzo (`src/ui/canvas-kit.ts`, con las letras de `public/fonts`).
+  pinta en un lienzo (`src/ui/canvas-kit.ts`, con las letras de `public/fonts`). Con un menú abierto, nada de lo de la partida se
+  queda encima (en la pausa la partida no corre: lo que haya que esconder, en la rama `GAME.paused` de `GameSystem.update`).
+- **Que algo te dé o se te escape** (`HitEdge`, `src/ui/hit-edge.ts`; `HOOKS.playerHit(fuerza, callado, suave)`): el golpe de un
+  enemigo, rojo por los bordes y con su quejido; lo que se te escapa (Toques), ámbar en el filo, sin voz (`suave`). Las dos cuestan
+  lo mismo: solo cambia lo que se ve y se oye.
 - **Carrera** (`src/core/career.ts`, de RepArena; en el juego, `career()` de `src/combat/career-hub.ts`): experiencia, nivel,
   misiones del día, cofre y escudos de racha; los guarda en `reparena3-career` (la misma clave y forma que RepArena). La
   partida le pasa cada ronda al acabar (`GameSystem.saveRun` → `career().run`) y cada segundo lo que llevas (`misLive`,
@@ -193,6 +199,10 @@ tabla de `README.md` dice qué hace cada archivo.
   mano del robot (`clawL`, con el gesto en el espejo: `LEFTY` en `src/combat/robots.ts`). La distancia de las compuertas,
   siempre con `gateDist()` y `gateSpot()`. Al repintar los materiales de un modelo, sáltate `userData.isOutline`: la tinta es
   un material para todo el juego.
+- **Lo construido en cada sitio** (las compuertas, `gate.scene-asset.ts`, y las trampillas, `hatch.scene-asset.ts`): las piezas se
+  funden en una malla por material (`fuse`, `src/scene-assets/lib/site.ts`) y se pintan con uno solo, `siteMaterial()`, que mira en
+  cada punto su parte (`aPart`, vestida por `GATE_SKIN`) y su color de serie (`aBase`): `sitePaint(geometría, {part, color})`. Pieza a
+  pieza eran 30 dibujos por compuerta. Lo que solo se ve abierto o encendido (el velo del túnel, el haz de la baliza), con `visible`.
 - **Arcos por el paisaje** (con un fondo realista, sin compuertas; `src/modes/arcs/land.ts`, puro, y `land-look.ts`): `LANDVIEW`
   (`src/core/state.ts`) lo pone `ArcsSystem.stepLand` al principio de cada fotograma —también en el menú— y lo leen la pasarela
   (`trackSize(…, road)`: larga, `ROAD`), `EnvSystem` (sin suelo de la arena ni entorno; su niebla) y lo que sale (`rise` en vez de

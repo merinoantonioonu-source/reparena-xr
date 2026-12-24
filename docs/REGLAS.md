@@ -688,6 +688,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   más largo»): de 79 cm, fino hasta la mitad y cada vez más grueso hasta la punta (9 cm de grosor), y lo grueso también
   golpea. **El triángulo**, en todo su paso: basta con estar dentro un momento mientras pasa (bajando algo menos que antes); **más
   grande** (pedido del usuario): unos 2,6 m de base y la punta apenas por debajo de tu cabeza de pie.
+  **La que se escapa se nota** (encargo del usuario del 23/12/2026): silba al pasar, un aro apagado se cierra donde había que
+  darle y el marcador dice «Se escapó».
   Racha: cada 8 seguidas, el multiplicador sube uno (hasta ×4); una perdida o un triángulo fallado la rompe
   (al fallar el triángulo se dice cómo: «¡Agáchate al triángulo!»). Más denso con el rango.
   **Se nota si pasas el triángulo** (pedido del usuario: «no sé cuándo he pasado bien un triángulo y cuándo no»): en cuanto
@@ -1042,7 +1044,16 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   plancha, según la altura) carga el rayo; volver andando con las manos hasta la salida y ponerse de pie dispara y saca la
   onda, que se ve y se oye bien y lanza a los bichos por el aire. Una barra en el suelo enseña lo que avanza la cabeza.
   Cada flexión en la plancha, al final del recorrido, da más fuerza a la onda (×2, ×3, ×4: más lejos, más fuerte y con
-  daño); la onda, de colores vivos y levantando polvo a su paso. Los bichos que mueren en el aire caen al suelo.
+  daño); la onda, de colores vivos y levantando polvo a su paso. Los bichos que mueren en el aire caen al suelo. **Lo que se ve**
+  (encargo del usuario del 23/12/2026): el carril es una regla de luz que se llena de flechas según avanzas y, a la vuelta, doradas y
+  hacia ti; la línea lleva un aro donde va la cabeza, que destella al llegar; y la onda son dos frentes de colores que corren por el
+  suelo con su muro de luz y su polvo (antes, sobre la arena, una mancha blanca).
+- **Las trampillas de la batalla diminuta** (flexiones, plancha con un brazo e inchworm; encargo del usuario del 23/12/2026: parecían
+  tapas de alcantarilla pintadas): un pozo de verdad con su brocal de piedra y su reja de hierro, vestido con lo de cada sitio como
+  las compuertas; los bichos la abren de un golpe (rebota, chirría y levanta polvo) y dentro se ve hondo y con luz.
+- **Con la vista en el suelo, el disparo no se pierde** (los ejercicios de manos ocupadas; encargo del usuario del 23/12/2026): si no
+  miras a nadie, el rayo va al enemigo más cercano (antes salía «Fallo» y rompía el combo por hacer bien la flexión). Sin ningún
+  enemigo a la vista, la repetición no se penaliza. En flexiones y en el inchworm, la bola, por delante de las manos, a la vista.
 - Arcos de semipuente (`arcLow`): inclinados tan bajos que hay que apartarse al lado alto y bajar hasta apoyar una mano en
   el suelo; llegan más despacio, con su bocina y la huella de la mano en el suelo (sin aviso de texto: decidido por el usuario).
 - El marcador de los ejercicios de suelo (flexiones, planchas, inchworm) es sólido: los bichos lo rodean. Va apoyado en el
@@ -1352,7 +1363,14 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   sitio entre lanzamientos y a veces provocan.
 - Al abrirse una compuerta, su interior es oscuro.
 - Toques: las «amebas» son aros de neón (tubo de luz con flechas que giran hacia el hueco; estallan en chispas), elegidos
-  por el usuario en vez de los aros de agua (se leían mal y no casaban con Cómic).
+  por el usuario en vez de los aros de agua (se leían mal y no casaban con Cómic). En los textos del juego se llaman aros.
+- **Toques: acertar y fallar se distinguen al momento** (encargo del usuario del 23/12/2026; antes, fallar teñía de rojo toda la vista,
+  igual que el golpe de un enemigo): **acertado**, el aro (o el diamante) estalla hacia fuera con un aro de luz que se abre delante de
+  ti; **fallado**, se apaga de golpe, se rompe y cae hecho trozos grises, y **el filo de la vista se enciende un instante en ámbar**,
+  sin voz de golpe, con el aviso de cómo se hace («¡Agáchate hasta el aro!»). El rojo es solo de lo que te da un enemigo: entra por
+  los bordes y deja libre lo que miras. Lo que cuesta fallar no cambia. Los aros llevan su carcasa de acero y su relieve; **mientras
+  esperan, el tubo se va vaciando** (se ve lo que queda); cada objetivo deja **su luz en el suelo** (dice dónde está) y, en plancha,
+  un carril de flechas corre por delante de él hacia donde va a llegar.
 - Pulsómetro (`src/57_pulse.js`): reloj o banda Bluetooth con el servicio estándar de pulso; el pulso, en el marcador. El
   navegador de las Quest no tiene Bluetooth para páginas: el móvil lo pasa a las gafas por la sincronización (cifrado con
   el código, en otro hueco de Firebase con la forma `meta` + `blob`, uno por segundo como mucho; las gafas lo escuchan).
@@ -1493,7 +1511,16 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   caricatura, el breve, el logro, el panel de la oleada, las metas de hoy y la carátula) se acercan hasta él por tu mirada,
   encogiéndose en proporción (se ven igual de grandes) y de cara a tus ojos; si así quedarían a menos de 60 cm, se adelantan
   por el suelo hacia lo alto de tu cabeza.
-- **Con un menú abierto, nada lo tapa**: ni los avisos del suelo ni el breve ni la carga del suelo (pedido del usuario).
+- **Con un menú abierto, nada lo tapa**: ni los avisos del suelo ni el breve ni la carga del suelo (pedido del usuario), ni el rojo
+  de un golpe.
+- **Cada aviso, entero desde su postura** (encargo del usuario del 23/12/2026; cada ejercicio, repasado en la suya): **de pie y
+  sentado**, delante (en los fondos en silla, el panel pasa por delante del dintel de la compuerta, que lo cortaba); **boca abajo**,
+  en el suelo por delante de la cara, por debajo del atril; **boca arriba**, hacia los pies, que encima de la cara está el marcador (o
+  el camino de los voladores); y **de lado**, por encima del atril, con la colocación y la caricatura una sobre otra. Al echarte, el
+  aviso que ya estaba a la vista se endereza contigo (al calibrar los abdominales se quedaba doblado). Ninguno tapa la bola, el
+  marcador ni lo que llega. Los textos de la caricatura caben siempre (se cortaban en 14 ejercicios).
+- **El aro de tu sitio, pintado en el suelo** (encargo del usuario del 23/12/2026: era una banda turquesa lisa, flotando): una marca
+  gastada, con sus rayas y su flecha hacia delante.
 - Al empezar cada ronda, la **carátula del duelo** (`src/64_intro.js`, modelo 3 de los propuestos; en RepArena XR, con la cortinilla del ejercicio): 7 s, grande, a 2,5 m,
   con todo lo demás en negro; tú (rango y récord) contra el jefe de la ronda, sin la caricatura (sale después, hasta
   calibrar). Se salta con cualquier botón del mando o con el pulgar arriba.

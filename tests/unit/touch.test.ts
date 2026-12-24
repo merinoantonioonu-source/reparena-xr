@@ -1,4 +1,4 @@
-// El modo Toques (src/modes/touch): la cabeza por el hueco de la ameba, cada diamante con su mano, volver a la postura de
+// El modo Toques (src/modes/touch): la cabeza por el hueco del aro, cada diamante con su mano, volver a la postura de
 // partida entre toques, los movimientos de cada ejercicio y lo largas que son las oleadas.
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -33,7 +33,7 @@ const hand = (tch: TouchState, s: Side, p: Vector3 | null) => {
 };
 
 describe('el modo Toques', () => {
-  it('meter la cabeza por el hueco de la ameba la revienta; luego hay que volver a la postura', () => {
+  it('meter la cabeza por el hueco del aro lo revienta; luego hay que volver a la postura', () => {
     const { tch, head } = setup();
     const x = new TouchTarget(tch, 'squat', 1);
     tch.touches.push(x);
@@ -47,14 +47,14 @@ describe('el modo Toques', () => {
     expect(ev.some((e) => e.type === 'miss')).toBe(false);
   });
 
-  it('con la cabeza fuera, la ameba pasa de largo y golpea', () => {
+  it('con la cabeza fuera, el aro se pierde, cuesta una vida y se dice cómo se hacía', () => {
     const { tch, head } = setup();
     const x = new TouchTarget(tch, 'squat', 1);
     tch.touches.push(x);
     head.set(1, 1.6, 0);
     const ev = run(tch, [], 3);
     const miss = ev.find((e) => e.type === 'miss');
-    expect(miss && miss.type === 'miss' && miss.hurt && miss.text).toBe('¡Mete la cabeza en la ameba!');
+    expect(miss && miss.type === 'miss' && miss.hurt && miss.text).toBe('¡Agáchate hasta el aro!');
     expect(ev.some((e) => e.type === 'hit')).toBe(false);
     expect(ev.some((e) => e.type === 'gone')).toBe(true);
   });
@@ -166,7 +166,7 @@ describe('el modo Toques', () => {
     expect(moves({ exercise: 'squat', tchHands: 50 })).toEqual(['punch', 'squat']);
     expect(moves({ exercise: 'lunge', tchHands: 0 })).toEqual(['lunge']);
     expect(moves({ exercise: 'jump', tchHands: 50 })).toEqual(['jump', 'reach']);
-    expect(moves({ exercise: 'pushup', tchHands: 100 })).toEqual(['push']); // en flexiones, solo amebas
+    expect(moves({ exercise: 'pushup', tchHands: 100 })).toEqual(['push']); // en flexiones, solo aros
     expect(moves({ exercise: 'abs', tchHands: 50 })).toEqual(['crunch', 'knee', 'twist']);
     expect(moves({ exercise: 'abs', absMoves: 'side' })).toEqual(['side']); // solo Lateral: todo laterales
     expect(moves({ exercise: 'slam', tchHands: 40 })).toEqual(['duck', 'floor', 'jump', 'lfwd', 'low', 'lside', 'reach']);

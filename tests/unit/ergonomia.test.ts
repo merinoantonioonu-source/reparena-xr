@@ -74,12 +74,18 @@ describe('el panel de indicaciones según la postura', () => {
     for (const ex of GUIDE_TOAST_EX) expect(guideSpot('combat', false, 'right', -11, g, ex)).toBeNull();
     expect(guideSpot('trek', false, 'right', -11, g, 'curl')).not.toBeNull();
   });
-  it('sentado (fondos), más bajo: a unos 14° sobre los ojos sentados y por encima de la boca de la compuerta', () => {
+  it('sentado (fondos), más bajo: a unos 14° sobre los ojos sentados, delante de la compuerta y sin tapar su boca', () => {
     const s = guideSpot('combat', false, 'right', -11, g, 'dips')!;
     const ang = Math.atan2(s.y - 1.1, -s.z) * DEG;
     expect(ang).toBeGreaterThan(10);
     expect(ang).toBeLessThan(17);
-    expect(s.y - 0.7).toBeGreaterThan(3.1);
+    // (el dintel asoma hasta 0,93 m hacia ti: el panel, por delante; detrás, lo cortaba)
+    expect(s.z).toBeGreaterThan(-11 + 0.93);
+    // (su borde de abajo, visto desde tus ojos, queda por encima de la boca: 3 m a 10,9 m de ti)
+    const low = s.y - (0.7 * s.w) / 6;
+    expect(1.1 + ((low - 1.1) * 10.9) / -s.z).toBeGreaterThan(3);
+    // (igual de grande a la vista que el de pie)
+    expect(s.w / -s.z).toBeCloseTo(6 / 11.2, 6);
     const st = guideSpot('combat', false, 'right', -11, {} as GuideSpot, 'squat')!;
     expect(st.y).toBeGreaterThan(s.y);
   });

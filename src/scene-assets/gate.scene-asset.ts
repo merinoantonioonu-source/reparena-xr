@@ -5,8 +5,8 @@
  * Origen a ras de suelo en el centro de la boca; +Z hacia el jugador. Mide unos 5,6 m de ancho (con los bloques de
  * hormigón), 4,3 de alto (con la baliza) y 2,5 de hondo (con el túnel).
  * Partes con nombre que mueve el juego (GateSystem): door-left y door-right (se deslizan 1,25 m hacia los lados),
- * beacon-spin (gira) y beacon-beam / beacon-body (se encienden con la compuerta abierta). Lo fijo va junto, una malla por
- * material («frame»).
+ * beacon-spin (gira) y beacon-beam / beacon-body (se encienden con la compuerta abierta). Lo fijo va junto («frame») y cada
+ * puerta también, con un solo material para todas las partes (lib/site.ts): se pinta de una vez.
  * Determinista: el editor y el juego evalúan este módulo por separado.
  */
 import {
@@ -23,46 +23,22 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
-  RepeatWrapping,
   RGBAFormat,
   ShaderMaterial,
-  SRGBColorSpace,
   UnsignedByteType,
-  Vector4,
 } from '@iwsdk/core';
-import { BufferAttribute, BufferGeometry } from '@iwsdk/core';
-import type { Material, Object3D } from '@iwsdk/core';
+import { BufferGeometry, Material } from '@iwsdk/core';
 import { bevelBox } from './lib/hardsurface.js';
-import { wear, WEAR } from './lib/wear.js';
-import { GATE_GROUND, GATE_PARTS, groundAt, type GateLook } from '../env/gate-look.js';
+import { fuse, GATE_SKIN, siteMaterial, sitePaint, type SiteSkin } from './lib/site.js';
+import { WEAR } from './lib/wear.js';
+import { GATE_GROUND, groundAt, type GateLook } from '../env/gate-look.js';
 import { asLand } from '../style/daylight.js';
 
 /** Lo que cambia con el sitio (src/env/gate-look.ts; lo pone `setGateLook`): el barro de la base y su desgaste (`WEAR`, de todo
- * lo construido: lib/wear.ts), el material de cada parte (color lineal y cómo se dibuja; 0: tal cual) y la luz de la baliza.
- * Solo uniformes: cambiar de sitio (también al cruzar un portal) no recompila nada. */
+ * lo construido: lib/wear.ts), el material de cada parte (`GATE_SKIN`, lib/site.ts) y la luz de la baliza (y la que sale de las
+ * trampillas). Solo uniformes: cambiar de sitio (también al cruzar un portal) no recompila nada. */
 export const GATE_WEAR = WEAR;
-export const GATE_SKIN = GATE_PARTS.map(() => new Vector4(1, 1, 1, 0));
 export const GATE_LIGHT = new Color(0xff3a18);
-
-// la franja de peligro: amarilla con rayas oscuras en diagonal (como la de RepArena)
-function hazardTexture(rx: number, ry: number): DataTexture {
-  const S = 64, data = new Uint8Array(S * S * 4);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const dark = ((x + y) % 32) < 14, i = (y * S + x) * 4;
-      data[i] = dark ? 42 : 246;
-      data[i + 1] = dark ? 36 : 186;
-      data[i + 2] = dark ? 40 : 36;
-      data[i + 3] = 255;
-    }
-  const t = new DataTexture(data, S, S, RGBAFormat, UnsignedByteType);
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.repeat.set(rx, ry);
-  t.magFilter = LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
 
 /** Lo largo del haz de la baliza (m). */
 export const BEAM_LEN = 5;
@@ -108,20 +84,18 @@ function spotTexture(): DataTexture {
   return t;
 }
 
-// colores de cómic: claros y vivos, sin texturas de relieve (el sombreado de cómic usa el color)
-// (todos con su desgaste)
-// (cada material, la parte que es —GATE_PARTS: 0 pilar, 1 hoja, 2 bloque, 3 herraje, 4 tubo, 5 dintel— para vestirla con lo del sitio)
-// (y todos, paisaje: con la luz de la hora)
-const std = (color: number, part: number, k = 1): MeshStandardMaterial => asLand(wear(new MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 }), k, GATE_SKIN[part]));
+// las piezas: su parte (la viste lo del sitio), su color de serie —de cómic: claro y vivo— y lo que se les nota el desgaste
+const SKIN = {
+  steel: { part: 0, color: 0x5f6f8f },
+  gun: { part: 3, color: 0x4a556b },
+  chrome: { part: 4, color: 0xdfe7f0, k: 0.5 },
+  concrete: { part: 2, color: 0xcdc5b6, k: 1.2 },
+  door: { part: 1, color: 0x8d9bb5 },
+  doorBand: { part: 3, color: 0x3b4458 },
+  hazardH: { part: 5, color: 0xf6ba24, k: 0.7, hazard: true },
+  hazardV: { part: 3, color: 0xf6ba24, k: 0.6, hazard: true },
+} satisfies Record<string, SiteSkin>;
 const MAT = {
-  steel: std(0x5f6f8f, 0),
-  gun: std(0x4a556b, 3),
-  chrome: std(0xdfe7f0, 4, 0.5),
-  concrete: std(0xcdc5b6, 2, 1.2),
-  door: std(0x8d9bb5, 1),
-  doorBand: std(0x3b4458, 3),
-  hazardH: asLand(wear(new MeshStandardMaterial({ map: hazardTexture(8, 1), roughness: 0.7, metalness: 0 }), 0.7, GATE_SKIN[5])),
-  hazardV: asLand(wear(new MeshStandardMaterial({ map: hazardTexture(1, 5), roughness: 0.7, metalness: 0 }), 0.6, GATE_SKIN[3])),
   // la tierra pisada delante de la boca y la sombra de la base (su color, el del sitio: lo pone EnvSystem)
   ground: asLand(new MeshStandardMaterial({ color: 0x6e4f33, alphaMap: groundTexture(), transparent: true, opacity: 0.55, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
   glow: new MeshBasicMaterial({ color: 0xff3a24, toneMapped: false }),
@@ -133,12 +107,12 @@ const MAT = {
   spot: new MeshBasicMaterial({ map: spotTexture(), color: 0xff3a18, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: false }),
 };
 
-function part(name: string, geo: BufferGeometry, mat: Material, x: number, y: number, z: number, ry = 0): Mesh {
-  const m = new Mesh(geo, mat);
+function part(name: string, geo: BufferGeometry, of: Material | SiteSkin, x: number, y: number, z: number, ry = 0): Mesh {
+  const own = of instanceof Material, m = own ? new Mesh(geo, of) : new Mesh(sitePaint(geo, of), siteMaterial());
   m.name = name;
   m.position.set(x, y, z);
   m.rotation.y = ry;
-  m.castShadow = m.receiveShadow = mat instanceof MeshStandardMaterial;
+  m.castShadow = m.receiveShadow = !own;
   return m;
 }
 
@@ -146,13 +120,13 @@ function part(name: string, geo: BufferGeometry, mat: Material, x: number, y: nu
 function pillar(s: number): Group {
   const g = new Group();
   g.name = s < 0 ? 'pillar-left' : 'pillar-right';
-  g.add(part('pillar', bevelBox(0.55, 3.7, 0.9, 0.04), MAT.steel, s * 1.5, 1.85, 0));
-  g.add(part('foot', bevelBox(0.62, 0.35, 1.0, 0.03), MAT.gun, s * 1.5, 0.175, 0));
-  g.add(part('hazard-stripe', new BoxGeometry(0.08, 3.0, 0.6), MAT.hazardV, s * 1.25, 1.5, 0.12));
+  g.add(part('pillar', bevelBox(0.55, 3.7, 0.9, 0.04), SKIN.steel, s * 1.5, 1.85, 0));
+  g.add(part('foot', bevelBox(0.62, 0.35, 1.0, 0.03), SKIN.gun, s * 1.5, 0.175, 0));
+  g.add(part('hazard-stripe', new BoxGeometry(0.08, 3.0, 0.6), SKIN.hazardV, s * 1.25, 1.5, 0.12));
   g.add(part('red-light', new BoxGeometry(0.03, 2.4, 0.02), MAT.glow, s * 1.22, 1.6, 0.46));
-  g.add(part('pipe', new CylinderGeometry(0.05, 0.05, 2.6, 12), MAT.chrome, s * 1.78, 1.6, 0.32));
-  g.add(part('pipe-base', new CylinderGeometry(0.08, 0.08, 0.6, 12), MAT.gun, s * 1.78, 0.4, 0.32));
-  g.add(part('pipe-cap', bevelBox(0.2, 0.2, 0.2, 0.02), MAT.gun, s * 1.78, 2.95, 0.32));
+  g.add(part('pipe', new CylinderGeometry(0.05, 0.05, 2.6, 12), SKIN.chrome, s * 1.78, 1.6, 0.32));
+  g.add(part('pipe-base', new CylinderGeometry(0.08, 0.08, 0.6, 12), SKIN.gun, s * 1.78, 0.4, 0.32));
+  g.add(part('pipe-cap', bevelBox(0.2, 0.2, 0.2, 0.02), SKIN.gun, s * 1.78, 2.95, 0.32));
   return g;
 }
 
@@ -177,9 +151,10 @@ function tunnel(): Group {
 function door(s: number): Group {
   const g = new Group();
   g.name = s < 0 ? 'door-left' : 'door-right';
+  const both = new Group();
+  both.add(part('panel', bevelBox(1.23, 3.0, 0.16, 0.025), SKIN.door, 0, 0, 0), part('band', new BoxGeometry(1.1, 0.22, 0.02), SKIN.doorBand, 0, 0.1, 0.085));
+  g.add(...fuse(both, 'door'));
   g.position.set(s * 0.62, 1.5, 0.06); // (cerradas dejan una raja de 1 cm: solapadas, sus caras peleaban y destellaban)
-  g.add(part('door-panel', bevelBox(1.23, 3.0, 0.16, 0.025), MAT.door, 0, 0, 0));
-  g.add(part('door-band', new BoxGeometry(1.1, 0.22, 0.02), MAT.doorBand, 0, 0.1, 0.085));
   return g;
 }
 
@@ -277,63 +252,20 @@ export function createGate(): Group {
   const frame = new Group();
   frame.name = 'frame';
   frame.add(pillar(-1), pillar(1));
-  frame.add(part('lintel', bevelBox(3.5, 0.55, 0.95, 0.04), MAT.hazardH, 0, 3.42, 0));
-  frame.add(part('lintel-cap', bevelBox(3.8, 0.16, 1.05, 0.03), MAT.steel, 0, 3.76, 0));
-  frame.add(part('lintel-box', bevelBox(1.0, 0.25, 0.3, 0.03), MAT.gun, 0, 3.965, 0.1));
+  frame.add(part('lintel', bevelBox(3.5, 0.55, 0.95, 0.04), SKIN.hazardH, 0, 3.42, 0));
+  frame.add(part('lintel-cap', bevelBox(3.8, 0.16, 1.05, 0.03), SKIN.steel, 0, 3.76, 0));
+  frame.add(part('lintel-box', bevelBox(1.0, 0.25, 0.3, 0.03), SKIN.gun, 0, 3.965, 0.1));
   const sides = new Group();
   sides.name = 'side-blocks';
-  for (const s of [-1, 1]) sides.add(part(s < 0 ? 'block-left' : 'block-right', bevelBox(1.2, 1.2, 2.2, 0.06), MAT.concrete, s * 2.2, 0.6, -0.3, s * 0.15));
-  const ramp = part('ramp', new PlaneGeometry(2.6, 0.35), MAT.hazardH, 0, 0.006, 0.75);
+  for (const s of [-1, 1]) sides.add(part(s < 0 ? 'block-left' : 'block-right', bevelBox(1.2, 1.2, 2.2, 0.06), SKIN.concrete, s * 2.2, 0.6, -0.3, s * 0.15));
+  const ramp = part('ramp', new PlaneGeometry(2.6, 0.35), SKIN.hazardH, 0, 0.006, 0.75);
   ramp.rotation.x = -Math.PI / 2;
   const fixed = new Group();
   fixed.add(frame, sides, tunnel(), ramp);
-  root.add(mergeByMaterial(fixed), door(-1), door(1), beacon(), beaconFloor(), gateGround());
+  // (lo fijo, junto: la gráfica pinta 4 mallas por compuerta en vez de 30)
+  const whole = new Group();
+  whole.name = 'frame';
+  whole.add(...fuse(fixed, 'frame'));
+  root.add(whole, door(-1), door(1), beacon(), beaconFloor(), gateGround());
   return root;
-}
-
-// Las piezas fijas, juntas en una malla por material (como el Kit de RepArena): la gráfica pinta 9 mallas por compuerta
-// en vez de 30 (y sus contornos, igual). Las puertas y la baliza van aparte: se mueven
-function mergeByMaterial(fixed: Group): Group {
-  fixed.updateMatrixWorld(true);
-  const by = new Map<Material, { mesh: Mesh; geos: BufferGeometry[] }>();
-  fixed.traverse((o: Object3D) => {
-    const m = o as Mesh;
-    if (!m.isMesh) return;
-    const mat = m.material as Material, g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
-    const e = by.get(mat) ?? { mesh: m, geos: [] };
-    e.geos.push(g);
-    by.set(mat, e);
-  });
-  const out = new Group();
-  out.name = 'frame';
-  for (const [mat, { mesh, geos }] of by) {
-    const merged = new Mesh(concat(geos), mat);
-    merged.name = 'frame-' + mesh.name;
-    merged.castShadow = merged.receiveShadow = mesh.castShadow;
-    merged.renderOrder = mesh.renderOrder;
-    merged.userData = { ...mesh.userData };
-    out.add(merged);
-  }
-  return out;
-}
-
-// une geometrías sin índice con posición, normal y coordenadas de textura (las que no tengan, a cero)
-function concat(geos: BufferGeometry[]): BufferGeometry {
-  let n = 0;
-  for (const g of geos) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-  let o = 0;
-  for (const g of geos) {
-    const c = g.attributes.position.count;
-    pos.set(g.attributes.position.array as Float32Array, o * 3);
-    if (g.attributes.normal) nor.set(g.attributes.normal.array as Float32Array, o * 3);
-    if (g.attributes.uv) uv.set(g.attributes.uv.array as Float32Array, o * 2);
-    o += c;
-  }
-  const out = new BufferGeometry();
-  out.setAttribute('position', new BufferAttribute(pos, 3));
-  out.setAttribute('normal', new BufferAttribute(nor, 3));
-  out.setAttribute('uv', new BufferAttribute(uv, 2));
-  out.computeBoundingSphere();
-  return out;
 }

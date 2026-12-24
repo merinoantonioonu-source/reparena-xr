@@ -32,11 +32,15 @@ export interface Pose { hip: V2; torso?: number; head?: number; legF?: Limb; leg
 export interface Joints { hip: V2; neck: V2; sh: V2; head: V2; legF: [V2, V2]; legB: [V2, V2]; armF: [V2, V2]; armB: [V2, V2] }
 /** Un ejercicio: su periodo (P, s), sus claves [fase 0..1, postura], cuándo sale la repetición (fire; -1: nunca), la postura
  * «de esfuerzo» (low: donde llega la cabeza en Toques y Barras), de dónde sale el rayo (src), lo que lleva (pesas, silla,
- * barra…) y su descripción. */
+ * barra…), lo alto de su escena (high, m) y lo que se hace, en una frase corta: tiene que caber entera (desc). */
 export interface DemoDef {
   P: number; keys: [number, Pose][]; fire: number | number[]; low?: number | number[]; src?: string | string[]; desc: string;
-  high?: number; tiny?: boolean; spider?: boolean; lowFly?: boolean; chair?: boolean; dumb?: boolean; bar?: boolean; kb?: boolean; ball?: boolean;
+  high?: number; tiny?: boolean; spider?: boolean; chair?: boolean; dumb?: boolean; bar?: boolean; kb?: boolean; ball?: boolean;
   door?: number; dip?: number; dipX?: number; iwLine?: number; custom?: string; fix?: (P: Pose) => Pose;
+  /** Dónde se pone en la escena (de su ancho; sin él, algo a la izquierda). */
+  x0?: number;
+  /** Sus enemigos son siempre voladores (`flyers`), a qué altura vienen (m) y si bajan del cielo, sobre la cara. */
+  flyers?: boolean; flyY?: number; sky?: boolean;
 }
 
 export const DL = { torso: 0.52, thigh: 0.44, shin: 0.44, up: 0.3, fore: 0.28, head: 0.1 };
@@ -125,39 +129,39 @@ const SK_AIR = P_(STAND, { hip: [0, 1.0], legF: { to: [0.08, 0.3], b: 1 }, legB:
 
 /** Cada ejercicio (RepArena: DEMO), en el mismo orden. */
 export const DEMO: Record<string, DemoDef> = {
-  squat: { P: 2.6, keys: [[0, STAND], [0.38, SQUAT], [0.55, SQUAT], [0.9, STAND], [1, STAND]], fire: 0.84, low: 0.45, desc: 'Pies a la anchura de los hombros: baja la cadera hacia atrás hasta casi sentarte y sube. Al subir, disparas.' },
-  lunge: { P: 2.8, keys: [[0, STAND], [0.4, LUNGE_DN], [0.55, LUNGE_DN], [0.9, STAND], [1, STAND]], fire: 0.84, low: 0.48, desc: 'Da un paso al frente y baja hasta que la rodilla de atrás casi toque el suelo; vuelve y alterna la pierna.' },
-  slunge: { P: 3.2, keys: [[0, STAND], [0.4, SLUNGE_DN], [0.55, SLUNGE_DN], [0.9, STAND], [1, STAND]], fire: 0.84, low: 0.5, desc: 'Paso largo a un lado y baja sobre esa pierna, la otra estirada y el pecho alto; vuelve y alterna el lado. Glúteos.' },
-  skater: { P: 2.4, keys: [[0, SK_L], [0.2, SK_AIR], [0.35, SK_R], [0.5, SK_R], [0.7, SK_AIR], [0.85, SK_L], [1, SK_L]], fire: [0.38, 0.88], low: [0.38, 0.88], desc: 'Salta de lado de una pierna a la otra, como un patinador, y cae flexionándola con la otra cruzada detrás. Glúteos y cardio.' },
-  jsquat: { P: 2.8, high: 2.45, keys: [[0, STAND], [0.35, SQUAT], [0.5, SQUAT], [0.62, P_(STAND, { hip: [0, 1.14], legF: { to: [0.02, 0.24], b: 1 }, legB: { to: [-0.05, 0.22], b: 1 }, ...ST_ARMS([165, 170], [160, 168]) })], [0.75, STAND], [1, STAND]], fire: 0.62, low: 0.62, desc: 'Baja en sentadilla y sube con un salto explosivo, brazos arriba. Aterriza suave con las rodillas flexionadas.' },
-  pushup: { P: 2.6, keys: [[0, PLANK_UP], [0.4, PLANK_DN], [0.55, PLANK_DN], [0.9, PLANK_UP], [1, PLANK_UP]], fire: 0.84, low: 0.47, tiny: true, desc: 'Cuerpo recto de la cabeza a los talones: baja el pecho hasta casi el suelo y empuja. Disparas al subir.' },
-  pike: { P: 2.6, keys: [[0, PIKE_UP], [0.4, PIKE_DN], [0.55, PIKE_DN], [0.9, PIKE_UP], [1, PIKE_UP]], fire: 0.84, low: 0.47, tiny: true, desc: 'Manos y pies en el suelo, la cadera bien alta (una V invertida): dobla los codos hasta casi tocar el suelo con la cabeza entre las manos y empuja. Hombros y tríceps.' },
-  dips: { P: 2.6, chair: true, keys: [[0, DIPS_UP], [0.4, DIPS_DN], [0.55, DIPS_DN], [0.9, DIPS_UP], [1, DIPS_UP]], fire: 0.84, low: 0.47, desc: 'Manos en el borde de una silla estable, culo fuera: baja doblando los codos hasta unos 90° y estíralos.' },
-  curl: { P: 3.0, dumb: true, keys: [[0, STAND], [0.22, P_(STAND, { armF: { ang: [4, 150] } })], [0.45, STAND], [0.67, P_(STAND, { armB: { ang: [-4, 148] } })], [0.9, STAND], [1, STAND]], fire: [0.2, 0.65], src: ['armF', 'armB'], desc: 'Codos pegados al cuerpo: sube la mancuerna hasta el hombro y bájala despacio. Cada brazo dispara al llegar arriba.' },
-  curl2: { P: 2.4, bar: true, keys: [[0, STAND], [0.4, P_(STAND, { ...ST_ARMS([6, 150], [2, 146]) })], [0.55, P_(STAND, { ...ST_ARMS([6, 150], [2, 146]) })], [0.9, STAND], [1, STAND]], fire: 0.42, desc: 'Barra, o la kettlebell por el asa, con las dos manos y los codos quietos: súbela hasta los hombros y bájala controlando.' },
-  press: { P: 2.6, high: 2.35, dumb: true, keys: [[0, PRESS_DN], [0.4, PRESS_UP], [0.55, PRESS_UP], [0.9, PRESS_DN], [1, PRESS_DN]], fire: 0.4, src: 'armF', desc: 'Mancuernas a la altura de los hombros: súbelas hasta estirar los brazos por encima de la cabeza.' },
-  press2: { P: 2.6, high: 2.35, bar: true, keys: [[0, PRESS_DN], [0.4, PRESS_UP], [0.55, PRESS_UP], [0.9, PRESS_DN], [1, PRESS_DN]], fire: 0.4, src: 'armF', desc: 'Barra apoyada delante de los hombros: empújala hacia arriba hasta bloquear los codos.' },
-  fraise: { P: 2.6, kb: true, keys: [[0, P_(STAND, ST_ARMS([-6, -6], [-8, -8]))], [0.42, P_(STAND, ST_ARMS([90, 90], [88, 88]))], [0.55, P_(STAND, ST_ARMS([90, 90], [88, 88]))], [0.92, P_(STAND, ST_ARMS([-6, -6], [-8, -8]))], [1, P_(STAND, ST_ARMS([-6, -6], [-8, -8]))]], fire: 0.44, src: 'armF', desc: 'Una pesa con las dos manos: súbela al frente, brazos estirados, hasta los hombros. Arriba disparas.' },
-  thruster: { P: 3.0, high: 2.35, bar: true, keys: [[0, PRESS_DN], [0.35, P_(SQUAT, ST_ARMS([40, 175], [36, 172]))], [0.48, P_(SQUAT, ST_ARMS([40, 175], [36, 172]))], [0.75, PRESS_UP], [0.9, PRESS_DN], [1, PRESS_DN]], fire: 0.74, src: 'armF', low: 0.42, desc: 'Barra en los hombros: baja en sentadilla y, al subir, aprovecha el impulso para empujarla por encima de la cabeza.' },
-  frontsq: { P: 3.0, dumb: true, keys: [[0, STAND], [0.38, SQUAT], [0.5, SQUAT], [0.8, P_(STAND, ST_ARMS([90, 92], [86, 88]))], [0.92, STAND], [1, STAND]], fire: 0.8, src: 'armF', low: 0.44, desc: 'Baja en sentadilla y, al subir, eleva las mancuernas al frente con los brazos estirados hasta la altura de los hombros.' },
-  swing: { P: 2.2, kb: true, keys: [[0, P_(HINGE, { armF: { ang: [-28, -28] }, armB: { ang: [-30, -30] } })], [0.45, P_(STAND, ST_ARMS([92, 92], [90, 90]))], [0.6, P_(STAND, ST_ARMS([88, 88], [86, 86]))], [1, P_(HINGE, { armF: { ang: [-28, -28] }, armB: { ang: [-30, -30] } })]], fire: 0.47, src: 'armF', desc: 'Pesa entre las piernas con la espalda recta: empuja la cadera adelante y deja que suba hasta el pecho.' },
-  chop: { P: 2.6, high: 2.3, ball: true, keys: [[0, P_(STAND, ST_ARMS([150, 160], [146, 156]))], [0.4, P_(SQUAT, { hip: [-0.14, 0.66], torso: 34, ...ST_ARMS([40, 30], [36, 26]) })], [0.55, P_(SQUAT, { hip: [-0.14, 0.66], torso: 34, ...ST_ARMS([40, 30], [36, 26]) })], [1, P_(STAND, ST_ARMS([150, 160], [146, 156]))]], fire: 0.42, src: 'armF', desc: 'Con la pesa arriba a un lado, bájala en diagonal hasta la rodilla contraria girando el tronco, como un leñador.' },
-  dlrow: { P: 3.0, bar: true, keys: [[0, STAND], [0.35, HINGE], [0.5, HINGE], [0.85, STAND], [1, STAND]], fire: 0.84, low: 0.42, desc: 'Baja la barra pegada a las piernas, con la cadera atrás y la espalda recta, y ponte de pie. Al subir, disparas; aguantar abajo da más fuerza.' },
-  plank1: { P: 2.6, keys: [[0, PLANK_UP], [0.3, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.55, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.8, PLANK_UP], [1, PLANK_UP]], fire: 0.35, src: 'armF', tiny: true, spider: true, desc: 'En plancha sobre las dos manos, cuerpo recto: levanta un brazo al frente para disparar a las arañas de ese lado.' },
-  splank: { P: 3.2, keys: [[0, SPLANK_A], [0.5, P_(SPLANK_A, { hip: [-0.36, 0.2] })], [1, SPLANK_A]], fire: 0.9, src: 'armB', low: 0.5, desc: 'De lado sobre el antebrazo, cadera arriba y cuerpo recto: cada pocos segundos aguantados, un disparo.' },
-  fpress: { P: 2.6, dumb: true, keys: [[0, FP_UP], [0.4, FP_DN], [0.55, FP_DN], [0.9, FP_UP], [1, FP_UP]], fire: 0.84, low: 0.47, src: 'armF', desc: 'Boca arriba, rodillas dobladas, una mancuerna en cada mano: bájalas al pecho y súbelas hasta estirar los brazos.' },
-  superman: { P: 3.2, keys: [[0, SUPER_DN], [0.3, SUPER_UP], [0.75, SUPER_UP], [1, SUPER_DN]], fire: 0.84, low: 0.5, lowFly: true, desc: 'Boca abajo con los brazos estirados: sube el tronco (y las piernas) y aguanta arriba los segundos que pidas.' },
-  row: { P: 2.8, dip: ROW_B[1], dipX: ROW_B[0], fix: (P) => rowPose(Math.atan2(P.hip[1] - ROW_A[1], P.hip[0] - ROW_A[0]) * 180 / Math.PI), keys: [[0, rowPose(13.78)], [0.42, rowPose(34.65)], [0.55, rowPose(34.65)], [1, rowPose(13.78)]], fire: 0.45, low: 0.48, desc: 'Colgado bajo las paralelas, cuerpo recto y talones en el suelo: tira hasta acercar el pecho a la barra.' },
-  pullup: { P: 2.8, door: 2.15, keys: [[0, HANG_DN], [0.42, PULL_UP], [0.55, PULL_UP], [1, HANG_DN]], fire: 0.45, low: 0.48, desc: 'Colgado con los brazos estirados: sube hasta pasar la barbilla por encima de la barra y baja controlando.' },
-  hang: { P: 3.0, door: 2.15, keys: [[0, P_(HANG_DN, { torso: -3 })], [0.5, { hip: [0.03, 1.07], torso: 2, legF: { to: [-0.05, 0.31], b: 1 }, legB: { to: [-0.11, 0.34], b: 1 }, armF: { to: [0.08, 2.15], b: -1 }, armB: { to: [0.04, 2.15], b: -1 } }], [1, P_(HANG_DN, { torso: -3 })]], fire: -1, desc: 'Cuélgate con los brazos estirados y aguanta los segundos de cada oleada. Si te sueltas, caes al charco.' },
-  slam: { P: 3.2, high: 2.35, keys: [[0, STAND], [0.18, SQUAT], [0.3, SQUAT], [0.45, STAND], [0.62, LUNGE_DN], [0.76, STAND], [0.86, P_(STAND, { hip: [0, 1.12], ...ST_ARMS([165, 170], [160, 168]) })], [1, STAND]], fire: 0.3, low: 0.24, desc: 'De pie, muévete de verdad: agáchate hasta el suelo a por los diamantes, da un paso lateral (o al frente) bajando la rodilla para meter la cabeza en las amebas de los lados y salta a por las de arriba. Vuelve al centro entre una y otra.' },
-  jump: { P: 2.4, high: 2.5, keys: [[0, STAND], [0.3, P_(SQUAT, { hip: [-0.12, 0.72], torso: 20 })], [0.5, JUMP_UP], [0.68, STAND], [1, STAND]], fire: 0.5, low: 0.5, desc: 'Flexiona un poco y salta para meter la cabeza en el aro que espera por encima; toca las gemas con la mano.' },
-  abs: { P: 2.8, keys: [[0, ABS_DN], [0.4, ABS_UP], [0.55, ABS_UP], [1, ABS_DN]], fire: 0.45, low: 0.45, desc: 'Boca arriba con las rodillas dobladas: sube el tronco para meter la cabeza en el aro (de frente o girado).' },
+  squat: { P: 2.6, keys: [[0, STAND], [0.38, SQUAT], [0.55, SQUAT], [0.9, STAND], [1, STAND]], fire: 0.84, low: 0.45, desc: 'Pies al ancho de los hombros: baja hasta casi sentarte y sube.' },
+  lunge: { P: 2.8, keys: [[0, STAND], [0.4, LUNGE_DN], [0.55, LUNGE_DN], [0.9, STAND], [1, STAND]], fire: 0.84, low: 0.48, desc: 'Un paso al frente y baja; vuelve y cambia de pierna.' },
+  slunge: { P: 3.2, keys: [[0, STAND], [0.4, SLUNGE_DN], [0.55, SLUNGE_DN], [0.9, STAND], [1, STAND]], fire: 0.84, low: 0.5, desc: 'Paso largo a un lado y baja sobre esa pierna; vuelve y al otro lado.' },
+  skater: { P: 2.4, keys: [[0, SK_L], [0.2, SK_AIR], [0.35, SK_R], [0.5, SK_R], [0.7, SK_AIR], [0.85, SK_L], [1, SK_L]], fire: [0.38, 0.88], low: [0.38, 0.88], desc: 'Salta de lado, de una pierna a la otra, y cae flexionándola.' },
+  jsquat: { P: 2.8, high: 2.45, keys: [[0, STAND], [0.35, SQUAT], [0.5, SQUAT], [0.62, P_(STAND, { hip: [0, 1.14], legF: { to: [0.02, 0.24], b: 1 }, legB: { to: [-0.05, 0.22], b: 1 }, ...ST_ARMS([165, 170], [160, 168]) })], [0.75, STAND], [1, STAND]], fire: 0.62, low: 0.62, desc: 'Baja en sentadilla y sube con un salto explosivo.' },
+  pushup: { P: 2.6, high: 1.3, keys: [[0, PLANK_UP], [0.4, PLANK_DN], [0.55, PLANK_DN], [0.9, PLANK_UP], [1, PLANK_UP]], fire: 0.84, low: 0.47, tiny: true, desc: 'Cuerpo recto: baja el pecho casi al suelo y empuja.' },
+  pike: { P: 2.6, high: 1.5, keys: [[0, PIKE_UP], [0.4, PIKE_DN], [0.55, PIKE_DN], [0.9, PIKE_UP], [1, PIKE_UP]], fire: 0.84, low: 0.47, tiny: true, desc: 'Cadera bien alta: baja la cabeza entre las manos y empuja.' },
+  dips: { P: 2.6, high: 1.75, chair: true, keys: [[0, DIPS_UP], [0.4, DIPS_DN], [0.55, DIPS_DN], [0.9, DIPS_UP], [1, DIPS_UP]], fire: 0.84, low: 0.47, desc: 'Manos en el borde de la silla: baja doblando los codos y estíralos.' },
+  curl: { P: 3.0, dumb: true, keys: [[0, STAND], [0.22, P_(STAND, { armF: { ang: [4, 150] } })], [0.45, STAND], [0.67, P_(STAND, { armB: { ang: [-4, 148] } })], [0.9, STAND], [1, STAND]], fire: [0.2, 0.65], src: ['armF', 'armB'], desc: 'Codos pegados: sube la mancuerna hasta el hombro y bájala despacio.' },
+  curl2: { P: 2.4, bar: true, keys: [[0, STAND], [0.4, P_(STAND, { ...ST_ARMS([6, 150], [2, 146]) })], [0.55, P_(STAND, { ...ST_ARMS([6, 150], [2, 146]) })], [0.9, STAND], [1, STAND]], fire: 0.42, desc: 'Con las dos manos y los codos quietos: sube la pesa y bájala despacio.' },
+  press: { P: 2.6, high: 2.35, dumb: true, keys: [[0, PRESS_DN], [0.4, PRESS_UP], [0.55, PRESS_UP], [0.9, PRESS_DN], [1, PRESS_DN]], fire: 0.4, src: 'armF', desc: 'Sube las mancuernas hasta estirar los brazos por encima de la cabeza.' },
+  press2: { P: 2.6, high: 2.35, bar: true, keys: [[0, PRESS_DN], [0.4, PRESS_UP], [0.55, PRESS_UP], [0.9, PRESS_DN], [1, PRESS_DN]], fire: 0.4, src: 'armF', desc: 'Barra delante de los hombros: empújala hasta bloquear los codos.' },
+  fraise: { P: 2.6, kb: true, keys: [[0, P_(STAND, ST_ARMS([-6, -6], [-8, -8]))], [0.42, P_(STAND, ST_ARMS([90, 90], [88, 88]))], [0.55, P_(STAND, ST_ARMS([90, 90], [88, 88]))], [0.92, P_(STAND, ST_ARMS([-6, -6], [-8, -8]))], [1, P_(STAND, ST_ARMS([-6, -6], [-8, -8]))]], fire: 0.44, src: 'armF', desc: 'Una pesa con las dos manos: súbela al frente, brazos estirados.' },
+  thruster: { P: 3.0, high: 2.35, bar: true, keys: [[0, PRESS_DN], [0.35, P_(SQUAT, ST_ARMS([40, 175], [36, 172]))], [0.48, P_(SQUAT, ST_ARMS([40, 175], [36, 172]))], [0.75, PRESS_UP], [0.9, PRESS_DN], [1, PRESS_DN]], fire: 0.74, src: 'armF', low: 0.42, desc: 'Baja en sentadilla y, al subir, empuja la barra sobre la cabeza.' },
+  frontsq: { P: 3.0, dumb: true, keys: [[0, STAND], [0.38, SQUAT], [0.5, SQUAT], [0.8, P_(STAND, ST_ARMS([90, 92], [86, 88]))], [0.92, STAND], [1, STAND]], fire: 0.8, src: 'armF', low: 0.44, desc: 'Baja en sentadilla y, al subir, eleva las pesas al frente.' },
+  swing: { P: 2.2, kb: true, keys: [[0, P_(HINGE, { armF: { ang: [-28, -28] }, armB: { ang: [-30, -30] } })], [0.45, P_(STAND, ST_ARMS([92, 92], [90, 90]))], [0.6, P_(STAND, ST_ARMS([88, 88], [86, 86]))], [1, P_(HINGE, { armF: { ang: [-28, -28] }, armB: { ang: [-30, -30] } })]], fire: 0.47, src: 'armF', desc: 'Espalda recta: empuja la cadera adelante y la pesa sube sola.' },
+  chop: { P: 2.6, high: 2.3, ball: true, keys: [[0, P_(STAND, ST_ARMS([150, 160], [146, 156]))], [0.4, P_(SQUAT, { hip: [-0.14, 0.66], torso: 34, ...ST_ARMS([40, 30], [36, 26]) })], [0.55, P_(SQUAT, { hip: [-0.14, 0.66], torso: 34, ...ST_ARMS([40, 30], [36, 26]) })], [1, P_(STAND, ST_ARMS([150, 160], [146, 156]))]], fire: 0.42, src: 'armF', desc: 'Baja la pesa en diagonal hasta la rodilla contraria, girando el tronco.' },
+  dlrow: { P: 3.0, bar: true, keys: [[0, STAND], [0.35, HINGE], [0.5, HINGE], [0.85, STAND], [1, STAND]], fire: 0.84, low: 0.42, desc: 'Baja la barra pegada a las piernas, cadera atrás, y ponte de pie.' },
+  plank1: { P: 2.6, high: 1.3, keys: [[0, PLANK_UP], [0.3, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.55, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.8, PLANK_UP], [1, PLANK_UP]], fire: 0.35, src: 'armF', tiny: true, spider: true, desc: 'En plancha, levanta un brazo al frente: el rayo sale de esa mano.' },
+  splank: { P: 3.2, high: 1.5, flyY: 0.85, keys: [[0, SPLANK_A], [0.5, P_(SPLANK_A, { hip: [-0.36, 0.2] })], [1, SPLANK_A]], fire: 0.9, src: 'armB', low: 0.5, desc: 'De lado sobre el antebrazo, cadera arriba: aguanta y dispara.' },
+  fpress: { P: 2.6, high: 1.7, flyY: 1.3, sky: true, dumb: true, keys: [[0, FP_UP], [0.4, FP_DN], [0.55, FP_DN], [0.9, FP_UP], [1, FP_UP]], fire: 0.84, low: 0.47, src: 'armF', desc: 'Boca arriba: baja las pesas al pecho y súbelas del todo.' },
+  superman: { P: 3.2, high: 1.3, x0: 0.48, keys: [[0, SUPER_DN], [0.3, SUPER_UP], [0.75, SUPER_UP], [1, SUPER_DN]], fire: 0.84, low: 0.5, flyY: 0.55, flyers: true, desc: 'Boca abajo, brazos estirados: sube el tronco y aguanta.' },
+  row: { P: 2.8, dip: ROW_B[1], dipX: ROW_B[0], fix: (P) => rowPose(Math.atan2(P.hip[1] - ROW_A[1], P.hip[0] - ROW_A[0]) * 180 / Math.PI), keys: [[0, rowPose(13.78)], [0.42, rowPose(34.65)], [0.55, rowPose(34.65)], [1, rowPose(13.78)]], fire: 0.45, low: 0.48, desc: 'Cuerpo recto, talones en el suelo: tira hasta acercar el pecho.' },
+  pullup: { P: 2.8, door: 2.15, keys: [[0, HANG_DN], [0.42, PULL_UP], [0.55, PULL_UP], [1, HANG_DN]], fire: 0.45, low: 0.48, desc: 'Sube hasta pasar la barbilla de la barra y baja despacio.' },
+  hang: { P: 3.0, door: 2.15, keys: [[0, P_(HANG_DN, { torso: -3 })], [0.5, { hip: [0.03, 1.07], torso: 2, legF: { to: [-0.05, 0.31], b: 1 }, legB: { to: [-0.11, 0.34], b: 1 }, armF: { to: [0.08, 2.15], b: -1 }, armB: { to: [0.04, 2.15], b: -1 } }], [1, P_(HANG_DN, { torso: -3 })]], fire: -1, desc: 'Cuélgate con los brazos estirados y aguanta lo que pide la oleada.' },
+  slam: { P: 3.2, high: 2.35, keys: [[0, STAND], [0.18, SQUAT], [0.3, SQUAT], [0.45, STAND], [0.62, LUNGE_DN], [0.76, STAND], [0.86, P_(STAND, { hip: [0, 1.12], ...ST_ARMS([165, 170], [160, 168]) })], [1, STAND]], fire: 0.3, low: 0.24, desc: 'Agáchate, ve a los lados y salta a por cada objetivo.' },
+  jump: { P: 2.4, high: 2.5, keys: [[0, STAND], [0.3, P_(SQUAT, { hip: [-0.12, 0.72], torso: 20 })], [0.5, JUMP_UP], [0.68, STAND], [1, STAND]], fire: 0.5, low: 0.5, desc: 'Flexiona un poco y salta a por el objetivo de arriba.' },
+  abs: { P: 2.8, high: 1.5, keys: [[0, ABS_DN], [0.4, ABS_UP], [0.55, ABS_UP], [1, ABS_DN]], fire: 0.45, low: 0.45, desc: 'Boca arriba, rodillas dobladas: sube el tronco hasta el objetivo.' },
 };
-// El Flow (RepArena XR): con bastones, golpes amplios a un lado y al otro con sentadillas y zancadas (como el Slam); el
-// taichí, lento: subir y bajar con las manos delante
-DEMO.flowbat = { ...DEMO.slam, P: 2.6, desc: 'Un bastón en cada mano: rompe cada diana con el de su color, con un golpe amplio; las doradas, con fuerza; agáchate o haz zancada por los triángulos.' };
-DEMO.flowtai = { ...DEMO.squat, P: 5, fire: -1, desc: 'Lleva cada mano sobre su cinta mientras llega, lento y fluido; cuando bajan, baja tú en sentadilla o zancada.' };
+// El Flow: con un bastón en cada mano, un golpe con cada una y, luego, agacharse al triángulo; el taichí, lento, las manos con sus cintas
+const FL_A = P_(STAND, ST_ARMS([150, 168], [48, 70])), FL_B = P_(STAND, ST_ARMS([48, 70], [150, 168]));
+DEMO.flowbat = { P: 3.4, high: 2.35, keys: [[0, FL_A], [0.1, FL_A], [0.2, FL_B], [0.36, FL_B], [0.46, FL_A], [0.62, P_(SQUAT, ST_ARMS([70, 95], [60, 85]))], [0.8, P_(SQUAT, ST_ARMS([70, 95], [60, 85]))], [1, FL_A]], fire: [0.16, 0.42], desc: 'Rompe cada diana con el bastón de su color; agáchate a los triángulos.' };
+DEMO.flowtai = { P: 6, keys: [[0, P_(STAND, ST_ARMS([28, 48], [16, 34]))], [0.35, P_(STAND, ST_ARMS([98, 112], [84, 98]))], [0.7, P_(STAND, { hip: [-0.12, 0.74], torso: 8, ...ST_ARMS([62, 84], [44, 66]) })], [1, P_(STAND, ST_ARMS([28, 48], [16, 34]))]], fire: -1, desc: 'Lento y respirando: lleva cada mano encima de su cinta.' };
 // Flexión inchworm: de pie, te doblas, caminas con las manos hasta la plancha (la cabeza, a la línea del suelo: carga) y
 // vuelves; al ponerte de pie, dispara y sale la onda
 const IW_LEGS: Partial<Pose> = { legF: { to: [-1.18, 0.04], b: 1 }, legB: { to: [-1.24, 0.04], b: 1 } };
@@ -165,11 +169,11 @@ const IW_ST = P_(STAND, { hip: [-1.2, 0.92], ...IW_LEGS });
 const IW_FOLD: Pose = { hip: [-1.3, 0.86], torso: 160, head: -20, ...IW_LEGS, armF: { to: [-0.98, 0.03], b: -1 }, armB: { to: [-1.0, 0.03], b: -1 } };
 const IW_W1: Pose = { hip: [-1.15, 0.75], torso: 125, head: -10, ...IW_LEGS, armF: { to: [-0.55, 0.03], b: -1 }, armB: { to: [-0.62, 0.03], b: -1 } };
 const IW_W2: Pose = { hip: [-0.85, 0.6], torso: 100, head: 0, ...IW_LEGS, armF: { to: [-0.2, 0.03], b: -1 }, armB: { to: [-0.3, 0.03], b: -1 } };
-DEMO.inchworm = { P: 6.4, tiny: true, iwLine: 0.32, keys: [[0, IW_ST], [0.08, IW_ST], [0.2, IW_FOLD], [0.31, IW_W1], [0.42, IW_W2], [0.5, PLANK_UP], [0.58, PLANK_UP], [0.67, IW_W2], [0.76, IW_W1], [0.86, IW_FOLD], [0.96, IW_ST], [1, IW_ST]], fire: 0.96, low: 0.5, desc: 'De pie, dóblate y camina con las manos hasta que tu cabeza llegue a la línea del suelo (carga). Vuelve andando y ponte de pie: disparas.' };
+DEMO.inchworm = { P: 6.4, tiny: true, iwLine: 0.32, keys: [[0, IW_ST], [0.08, IW_ST], [0.2, IW_FOLD], [0.31, IW_W1], [0.42, IW_W2], [0.5, PLANK_UP], [0.58, PLANK_UP], [0.67, IW_W2], [0.76, IW_W1], [0.86, IW_FOLD], [0.96, IW_ST], [1, IW_ST]], fire: 0.96, low: 0.5, desc: 'De pie, camina con las manos hasta que tu cabeza llegue a la línea, y vuelve.' };
 // Antebrazos con la barra flexible: primer plano de frente (de lado no se ve el giro). Cada mano gira unos 90° en
 // sentido contrario a la otra, como al escurrir una toalla: el primer giro carga y el siguiente, al revés, dispara
-DEMO.twist = { P: 2.6, custom: 'twist', keys: [[0, STAND], [1, STAND]], fire: 0.9, src: 'bar', desc: 'Gira las muñecas en sentidos contrarios, como al escurrir una toalla, y luego al revés: un giro carga y el siguiente dispara.' };
-DEMO.combo = { P: 4.8, high: 2.5, keys: [[0, STAND], [0.18, SQUAT], [0.28, SQUAT], [0.45, STAND], [0.6, P_(SQUAT, { hip: [-0.12, 0.72], torso: 20 })], [0.72, JUMP_UP], [0.86, STAND], [1, STAND]], fire: [0.24, 0.72], low: [0.24, 0.72], desc: 'Tú eliges la postura y los movimientos: por ejemplo, un aro bajo (sentadilla) y luego uno alto (salto).' };
+DEMO.twist = { P: 2.6, custom: 'twist', keys: [[0, STAND], [1, STAND]], fire: 0.9, src: 'bar', desc: 'Escurre la barra como una toalla y luego al revés: el segundo giro dispara.' };
+DEMO.combo = { P: 4.8, high: 2.5, keys: [[0, STAND], [0.18, SQUAT], [0.28, SQUAT], [0.45, STAND], [0.6, P_(SQUAT, { hip: [-0.12, 0.72], torso: 20 })], [0.72, JUMP_UP], [0.86, STAND], [1, STAND]], fire: [0.24, 0.72], low: [0.24, 0.72], desc: 'Los movimientos que hayas elegido, uno tras otro.' };
 
 const TW_A = dg(45), TW_Z = 1.45; // giro de cada mano desde el centro (90° de un extremo al otro) y lo que se acerca el primer plano
 function twistAt(u: number): number { return u < 0.4 ? lerp(-TW_A, TW_A, smooth(u / 0.4)) : u < 0.5 ? TW_A : u < 0.9 ? lerp(TW_A, -TW_A, smooth((u - 0.5) / 0.4)) : -TW_A; }
@@ -212,22 +216,25 @@ export function demoPose(D: DemoDef, u: number): Pose {
 }
 
 // Lo que hace una PERFECTA y el extra propio del ejercicio (o del modo), en una línea cada uno
-const DEMO_RANGE: Record<string, string> = { slunge: 'paso a un lado y baja', skater: 'de lado a lado, cayendo flexionado', squat: 'baja hasta casi sentarte', lunge: 'la rodilla de atrás casi al suelo', jsquat: 'sentadilla a fondo y salto', pushup: 'el pecho casi al suelo', pike: 'la cabeza casi al suelo, entre las manos', inchworm: 'la cabeza hasta la línea y vuelta a la salida', dips: 'baja hasta los codos en ángulo recto',
-  curl: 'sube hasta el hombro y baja del todo', curl2: 'sube hasta el hombro y baja del todo', press: 'brazos estirados del todo arriba', press2: 'brazos estirados del todo arriba', fraise: 'hasta la altura de los hombros', thruster: 'sentadilla a fondo y brazos estirados',
-  frontsq: 'sentadilla a fondo', swing: 'cadera bien atrás', chop: 'de arriba abajo, cruzando el cuerpo', dlrow: 'cadera atrás y espalda recta', plank1: 'cuerpo recto, sin girar la cadera', splank: 'cadera bien arriba', superman: 'brazos y piernas a la vez arriba', fpress: 'las pesas hasta el pecho',
-  row: 'el pecho hasta la barra', pullup: 'la barbilla por encima de la barra', abs: 'sube los hombros del suelo', flowbat: 'un golpe amplio y rápido', flowtai: 'las dos manos encima todo el paso', slam: 'a fondo y con fuerza', jump: 'salto con todo el cuerpo', combo: 'cada movimiento completo' };
+const DEMO_RANGE: Record<string, string> = {
+  squat: 'baja hasta casi sentarte', lunge: 'la rodilla casi al suelo', slunge: 'paso largo y bien abajo', skater: 'cae flexionando la pierna', jsquat: 'a fondo y con salto',
+  pushup: 'el pecho casi al suelo', pike: 'la cabeza casi al suelo', inchworm: 'la cabeza hasta la línea', dips: 'los codos a 90°', plank1: 'cuerpo recto, cadera quieta', splank: 'cadera bien arriba',
+  superman: 'brazos y piernas a la vez', fpress: 'las pesas hasta el pecho', curl: 'del todo arriba y abajo', curl2: 'del todo arriba y abajo', press: 'brazos estirados arriba', press2: 'brazos estirados arriba',
+  fraise: 'hasta los hombros', thruster: 'a fondo y brazos arriba', frontsq: 'sentadilla a fondo', swing: 'cadera bien atrás', chop: 'cruzando todo el cuerpo', dlrow: 'espalda recta', twist: 'gira del todo',
+  row: 'el pecho hasta la barra', pullup: 'la barbilla pasa la barra', abs: 'sube los hombros del suelo', flowbat: 'un golpe amplio y rápido', flowtai: 'las dos manos encima', slam: 'a fondo y con fuerza', jump: 'salto con todo el cuerpo', combo: 'cada movimiento completo',
+};
 /** Cómo sale una PERFECTA y el extra del ejercicio (o del modo), una línea cada uno. */
 export function demoTips(ex: string, mode: string, o: DemoOpts): { perfect: string; extra: string } {
-  const pt = o.perfectTime > 0 && !['hang', 'superman'].includes(ex) ? ` y sin prisa (${String(o.perfectTime).replace('.', ',')} s)` : '';
-  const perfect = ex === 'hang' ? 'Perfecta: quieto y colgado, sin balancearte.' : `Perfecta: ${DEMO_RANGE[ex] || 'recorrido completo'}${mode === 'touch' || mode === 'flow' ? '' : pt}.`;
+  const pt = o.perfectTime > 0 && !['hang', 'superman'].includes(ex) ? ', sin prisa' : ''; // (los segundos no dicen nada mientras lo haces)
+  const perfect = ex === 'hang' ? 'Perfecta: quieto y colgado, sin balancearte.' : `Perfecta: ${DEMO_RANGE[ex] || 'recorrido completo'}${mode === 'touch' || mode === 'flow' || (mode === 'arcs' && ex === 'abs') ? '' : pt}.`;
   let extra = '';
-  if (mode === 'combat') extra = ex === 'inchworm' ? 'Extra: al volver, una onda aleja a los bichos.' : ex === 'superman' ? 'Extra: aguanta de más: ×2, ×3, ×4; dispara al bajar.'
+  if (mode === 'combat') extra = ex === 'inchworm' ? 'Extra: al volver, una onda aleja a los bichos.' : ex === 'superman' ? 'Extra: aguanta de más, ×2, ×3, ×4; dispara al bajar.'
     : DEEP_EX.includes(ex) || ex === 'pushup' || ex === 'pike' ? 'Extra: aguanta abajo y el disparo carga ×2, ×3, ×4.' : o.perks ? 'Extra: entre oleadas eliges una mejora.' : '';
-  else if (mode === 'arcs') extra = 'Extra: 10 seguidos sin fallo, fiebre (puntos ×2).';
+  else if (mode === 'arcs') extra = ex === 'abs' ? 'Extra: sube de golpe y sale una onda.' : 'Extra: 10 seguidos sin fallo, fiebre (puntos ×2).';
   else if (mode === 'bars') extra = ex === 'hang' ? 'Extra: aguanta para cerrar el remolino.' : 'Extra: revienta pompas para más puntos.';
   else if (mode === 'touch') extra = 'Extra: vuelve a la postura entre toque y toque.';
-  else if (mode === 'flow') extra = ex === 'flowtai' ? 'Extra: en cada pulso, un latido si vas encima.' : 'Extra: 8 seguidas suben el multiplicador (hasta ×4).';
-  else if (mode === 'trek') extra = 'Extra: más rápida y más honda, más deprisa; esquiva y salta los retos.';
+  else if (mode === 'flow') extra = ex === 'flowtai' ? 'Extra: el mando vibra mientras vas encima.' : 'Extra: 8 seguidas suben el multiplicador (hasta ×4).';
+  else if (mode === 'trek') extra = 'Extra: más honda y rápida, más deprisa vas.';
   return { perfect, extra };
 }
 
@@ -235,14 +242,14 @@ export function demoTips(ex: string, mode: string, o: DemoOpts): { perfect: stri
  * 'robots' o 'mix'), lo que haces (what) y sus consejos (tips). */
 export function demoInfo(ex: string, mode: string, o: DemoOpts): { D: DemoDef; foesKind: string | null; what: string; tips: { perfect: string; extra: string } } {
   const D = DEMO[ex] || DEMO.squat;
-  const foesKind = mode === 'combat' ? (D.lowFly ? 'flyers' : D.spider ? 'spider' : o.foes) : null;
+  const foesKind = mode === 'combat' ? (D.flyers || D.sky ? 'flyers' : D.spider ? 'spider' : o.foes) : null;
   let what: string;
-  if (mode === 'arcs') what = 'Agáchate a tiempo para que el arco pase por encima de la cabeza.';
+  if (mode === 'arcs') what = ex === 'abs' ? 'Baja el río: túmbate bajo el puente, siéntate a por la fruta.' : 'Agáchate a tiempo: el arco pasa por encima de la cabeza.';
   else if (mode === 'bars') what = ex === 'hang' ? '' : 'Cada subida revienta con la cabeza la pompa que espera arriba.';
-  else if (mode === 'touch') what = 'Mete la cabeza por el hueco del aro cuando llegue.';
-  else if (mode === 'flow') what = ex === 'flowtai' ? 'Acompaña con cada mano su cinta, al ritmo de la música.' : 'Rompe al ritmo de la música las dianas de tu color con su bastón.';
-  else if (mode === 'trek' && ex === 'lunge') what = num('trekAuto') > 0 ? 'El sendero viene solo: en zancada, baja para agacharte, inclínate para apartarte y salta.' : 'Cada bajada de la zancada te empuja; cambia de pierna cuando te avise.';
-  else if (mode === 'trek') what = ex === 'pushup' && num('trekAuto') > 0 ? 'El sendero viene solo: en plancha, abajo para agacharte, escórate para apartarte y explosiva para saltar.' : ex === 'pushup' ? 'Cada flexión te empuja por el sendero; abajo, te agachas; explosiva, saltas.' : 'Cada repetición te empuja por el sendero; si paras, te paras.';
+  else if (mode === 'touch') what = ex === 'slam' || ex === 'combo' ? D.desc : 'Mete la cabeza por el hueco del aro cuando llegue.';
+  else if (mode === 'flow') what = D.desc;
+  else if (mode === 'trek' && ex === 'lunge') what = num('trekAuto') > 0 ? 'El sendero viene solo: baja, inclínate o salta para esquivar.' : 'Cada bajada te empuja; cambia de pierna cuando te avise.';
+  else if (mode === 'trek') what = ex === 'pushup' && num('trekAuto') > 0 ? 'El sendero viene solo: baja, escórate o salta para esquivar.' : ex === 'pushup' ? 'Cada flexión te empuja; una explosiva, un salto.' : 'Cada repetición te empuja por el sendero; si paras, te paras.';
   else {
     const foe = foesKind === 'flyers' ? 'al volador' : foesKind === 'spider' ? 'a la araña' : foesKind === 'mix' ? 'al enemigo' : D.tiny ? 'a la araña' : 'al robot';
     what = o.sword ? `Con la espada, corta ${foe} con un tajo amplio al subir.` : o.pistol ? `Cada repetición carga la pistola: dispara ${foe} con el gatillo.` : `Cada repetición lanza un rayo ${foe} más cercano.`;
@@ -250,19 +257,52 @@ export function demoInfo(ex: string, mode: string, o: DemoOpts): { D: DemoDef; f
   return { D, foesKind, what, tips: demoTips(ex, mode, o) };
 }
 
+/** Lo que ocupa la escena (arriba) del alto del cartel; debajo, el texto. */
+export const SCENE_K = 0.56;
+
 /** Pinta la caricatura del ejercicio ex en el modo mode, en el instante t (s), en un lienzo de W×H: la escena arriba (el
  * monigote, sus aparatos y lo que pasa en cada modo) y el texto abajo. */
 export function demoDraw(c: CanvasRenderingContext2D, W: number, H: number, ex: string, mode: string, t: number, o: DemoOpts): void {
-  const { D, foesKind, what } = demoInfo(ex, mode, o);
-  const P = D.P, cyc = Math.floor(t / P), u = (t % P) / P;
-  const fires = Array.isArray(D.fire) ? D.fire : [D.fire], lows = Array.isArray(D.low) ? D.low : D.low != null ? [D.low] : fires;
-  const srcs = Array.isArray(D.src) ? D.src : fires.map(() => D.src || 'chest');
+  demoBase(c, W, H, ex, mode, o);
+  demoScene(c, W, H * SCENE_K, ex, mode, t, o);
+}
+
+/** Lo que no se mueve: el fondo y, debajo de la escena, el ejercicio y el modo, lo que haces, cómo sale una PERFECTA y el extra.
+ * Todo entero, con la letra más grande que quepa (antes se cortaba con «…» y era tan pequeña que no se leía); si ni así, sin el
+ * extra. */
+export function demoBase(c: CanvasRenderingContext2D, W: number, H: number, ex: string, mode: string, o: DemoOpts): void {
+  const { D, what, tips: T } = demoInfo(ex, mode, o);
   c.save(); c.clearRect(0, 0, W, H);
   const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, DC.bg0); g.addColorStop(1, DC.bg1); c.fillStyle = g; rr(c, 0, 0, W, H, Math.round(H * 0.06)); c.fill();
   c.lineWidth = Math.max(2, H * 0.008); c.strokeStyle = 'rgba(60,240,198,.55)'; rr(c, 2, 2, W - 4, H - 4, Math.round(H * 0.06)); c.stroke();
-  // escena arriba, texto abajo
-  const capH = H * 0.32, sH = H - capH, high = D.door || (mode === 'bars' && ex === 'row') ? 2.5 : D.high || 2.05, s = sH / high, fy = sH * 0.94;
-  const X = (x: number) => W * (D.keys[0][1].hip[0] < -0.3 ? 0.42 : 0.3) + x * s, Y = (y: number) => fy - y * s;
+  c.textAlign = 'left'; c.textBaseline = 'top';
+  const tx = W * 0.045, tw = W * 0.91, y0 = H * (SCENE_K + 0.012), room = H * 0.965 - y0, h1 = Math.round(H * 0.08);
+  c.fillStyle = DC.teal; fitFont(c, demoTitle(ex, mode), tw, h1, '%px ' + FD); c.fillText(demoTitle(ex, mode), tx, y0);
+  const all: [string, string][] = [[mode !== 'combat' && what ? what : D.desc, DC.ink], [T.perfect, DC.teal], [T.extra, DC.gold]], ty = y0 + h1 * 1.22, left = room - h1 * 1.22;
+  for (const rows of [all, all.slice(0, 2)]) {
+    for (let fs = Math.round(H * 0.07); ; fs--) {
+      c.font = `500 ${fs}px ${FB}`;
+      const lines = rows.filter((r) => r[0]).flatMap(([txt, col]) => evenWrap(c, txt, tw).map((l): [string, string] => [l, col]));
+      const small = fs <= H * 0.052;
+      if (lines.length * fs * 1.17 > left && !(small && rows.length < 3)) { if (small) break; continue; }
+      lines.forEach(([l, col], i) => { c.fillStyle = col; c.fillText(l, tx, ty + i * fs * 1.17); });
+      c.restore();
+      return;
+    }
+  }
+}
+/** El título: el ejercicio y el modo. */
+export const demoTitle = (ex: string, mode: string): string => `${EX_NAMES[ex] || ex}${MODE_NAMES[mode] ? ' · ' + MODE_NAMES[mode] : ''}`;
+
+/** La escena, en un lienzo de W×sH (sin fondo: encima de `demoBase`). */
+export function demoScene(c: CanvasRenderingContext2D, W: number, sH: number, ex: string, mode: string, t: number, o: DemoOpts): void {
+  const { D, foesKind } = demoInfo(ex, mode, o);
+  const P = D.P, cyc = Math.floor(t / P), u = (t % P) / P;
+  const fires = Array.isArray(D.fire) ? D.fire : [D.fire], lows = Array.isArray(D.low) ? D.low : D.low != null ? [D.low] : fires;
+  const srcs = Array.isArray(D.src) ? D.src : fires.map(() => D.src || 'chest');
+  c.save();
+  const high = D.door || (mode === 'bars' && ex === 'row') ? 2.5 : D.high || 2.05, s = sH / high, fy = sH * 0.94;
+  const X = (x: number) => W * (D.x0 ?? (D.keys[0][1].hip[0] < -0.3 ? 0.42 : 0.3)) + x * s, Y = (y: number) => fy - y * s;
   c.strokeStyle = DC.floor; c.lineWidth = 3; c.beginPath(); c.moveTo(W * 0.04, fy); c.lineTo(W * 0.96, fy); c.stroke();
   const pose = demoPose(D, u), J = demoJoints(pose), lw = Math.max(3, s * 0.045);
   if (D.iwLine !== undefined) { const lit = u >= 0.5 && u < 0.96; c.strokeStyle = lit ? '#ffd166' : DC.teal; c.lineWidth = Math.max(3, s * 0.03); c.beginPath(); c.moveTo(X(D.iwLine) - s * 0.08, fy + 2); c.lineTo(X(D.iwLine) + s * 0.08, fy + 2); c.stroke(); } // la línea del suelo: donde llega la cabeza en la plancha
@@ -298,7 +338,9 @@ export function demoDraw(c: CanvasRenderingContext2D, W: number, H: number, ex: 
   const tgtPose = (i: number) => demoJoints(demoPose(D, lows[Math.min(i, lows.length - 1)]));
   // en Toques y Barras el objetivo se alcanza en la postura de esfuerzo (abajo en la sentadilla, arriba en la dominada)
   const ev = mode === 'touch' || mode === 'bars' ? lows : fires, ei = ev.findIndex((f) => f >= 0 && u >= f && u < f + 0.22);
-  if (mode === 'touch' || mode === 'bars') {
+  if (mode === 'flow') flowScene(c, X, Y, s, ex, u, t, J, D);
+  else if (mode === 'arcs' && ex === 'abs') riverScene(c, X, Y, s, u, t, tgtPose(0).head, lows[0]);
+  else if (mode === 'touch' || mode === 'bars') {
     const i = ev.findIndex((f) => u < f + 0.22); if (i >= 0 && ev[i] >= 0) {
       const h = tgtPose(i).head, k = clamp((u - (i ? ev[i - 1] + 0.22 : 0)) / Math.max(0.05, ev[i] - (i ? ev[i - 1] + 0.22 : 0)), 0, 1), popped = u >= ev[i];
       const x = mode === 'bars' ? h[0] + 0.05 : lerp(1.9, h[0], smooth(k)), y = mode === 'bars' ? h[1] + 0.06 : h[1];
@@ -324,10 +366,10 @@ export function demoDraw(c: CanvasRenderingContext2D, W: number, H: number, ex: 
     const prev = fires.filter((f) => f >= 0 && f <= u).length, nxt = fires.find((f) => f > u);
     const startU = prev ? fires[prev - 1] + 0.22 : 0, endU = nxt != null ? nxt : 1 + (fires[0] >= 0 ? fires[0] : 0);
     const k = clamp((u - startU) / Math.max(0.05, endU - startU), 0, 1), ex_ = sp ? 0.85 : fl ? 1.25 : 1.55;
-    const ePos: V2 = [lerp(2.6, ex_, k), sp ? 0.05 : fl ? (D.lowFly ? 0.55 : 1.45) : 0];
+    const fy0 = D.flyY ?? 1.45, ePos: V2 = D.sky && fl ? [lerp(J.head[0] + 0.5, J.head[0] + 0.16, k), lerp(2.6, fy0, k)] : [lerp(2.6, ex_, k), sp ? 0.05 : fl ? fy0 : 0];
     if (fi < 0) drawFoe(c, X, Y, s, ePos, fl ? 'flyer' : sp ? 'spider' : 'robot', t);
     if (fi >= 0) { // rayo y explosión
-      const p = (u - fires[fi]) / 0.22, kp = [lerp(2.6, ex_, 1), ePos[1]], src = srcs[fi] || 'chest';
+      const p = (u - fires[fi]) / 0.22, kp = D.sky && fl ? [J.head[0] + 0.16, fy0] : [lerp(2.6, ex_, 1), ePos[1]], src = srcs[fi] || 'chest';
       const sO: V2 = src === 'bar' ? [0.05 * TW_Z, 0.75 + (1.12 - 0.75) * TW_Z] : src === 'chest' ? [J.neck[0] + 0.18, J.neck[1] - 0.18] : (src === 'armB' ? J.armB[1] : J.armF[1]);
       const tgt = [kp[0], kp[1] + (fl ? 0 : sp ? 0.04 : 0.45)];
       if (o.sword && !fl && !sp) { c.strokeStyle = '#d8dcff'; c.lineWidth = s * 0.04; c.beginPath(); c.arc(X(sO[0]), Y(sO[1]), s * 0.55, -1.2, 0.9); c.stroke(); }
@@ -339,25 +381,16 @@ export function demoDraw(c: CanvasRenderingContext2D, W: number, H: number, ex: 
   // en Toques y Barras, el destello del acierto
   if ((mode === 'touch' || mode === 'bars') && ei >= 0) { const h = tgtPose(ei).head; c.strokeStyle = DC.gold; c.lineWidth = 3; c.globalAlpha = 1 - (u - ev[ei]) / 0.22; c.beginPath(); c.arc(X(h[0]), Y(h[1]), s * 0.25, 0, TAU); c.stroke(); c.globalAlpha = 1; }
   if (ex === 'hang') { c.fillStyle = DC.gold; c.font = `700 ${Math.round(sH * 0.12)}px ${FD}`; c.textAlign = 'right'; c.textBaseline = 'top'; c.fillText(`${Math.floor(t % 30)} s`, W * 0.94, sH * 0.06); }
-  // texto
-  c.textAlign = 'left'; c.textBaseline = 'top';
-  const tx = W * 0.05, tw = W * 0.9; let ty = sH + capH * 0.02;
-  const title = `${EX_NAMES[ex] || ex}${MODE_NAMES[mode] ? ' · ' + MODE_NAMES[mode] : ''}`;
-  c.fillStyle = DC.teal; c.font = `${Math.round(capH * 0.22)}px ${FD}`; fitFont(c, title, tw, Math.round(capH * 0.22), '%px ' + FD); c.fillText(title, tx, ty);
-  ty += capH * 0.27;
-  const fs = Math.round(capH * 0.145); c.font = `500 ${fs}px ${FB}`; c.fillStyle = DC.ink;
-  // fuera de Combate no hay disparos: se quitan de la descripción
-  const desc = mode === 'combat' ? D.desc : D.desc.split(/(?<=\.) /).filter((x) => !/dispar/i.test(x)).join(' ').replace(/[:,] [^.:,]*dispar[^.]*\./i, '.');
-  // lo que se hace (su primera frase), cómo sale PERFECTA y el extra del ejercicio: breve, una línea cada cosa
-  const T = demoTips(ex, mode, o), first = mode !== 'combat' && what ? what : desc.split(/(?<=\.) /)[0];
-  const rows: [string, string, number][] = [[first, DC.ink, T.extra ? 1 : 2], [T.perfect, DC.teal, 1], [T.extra, DC.gold, 1]];
-  for (const [txt, col, n] of rows) {
-    if (!txt) continue; c.fillStyle = col; const L = demoWrap(c, txt, tw); L.slice(0, n).forEach((line, k) => { if (k === n - 1 && L.length > n) line = line.replace(/\s*\S*$/, '…'); c.fillText(line, tx, ty); ty += fs * 1.16; });
-  }
   c.restore();
 }
 /** Parte un texto en líneas que quepan en w (con la letra que tenga c). */
 export function demoWrap(c: CanvasRenderingContext2D, text: string, w: number): string[] { const out: string[] = []; let line = ''; for (const word of text.split(' ')) { const tr = line ? line + ' ' + word : word; if (c.measureText(tr).width > w && line) { out.push(line); line = word; } else line = tr; } if (line) out.push(line); return out; }
+// En las mismas líneas, pero parejas (sin una palabra suelta en la última)
+function evenWrap(c: CanvasRenderingContext2D, text: string, w: number): string[] {
+  let L = demoWrap(c, text, w);
+  for (let k = w * 0.97; L.length > 1 && k > w * 0.5; k -= w * 0.03) { const M = demoWrap(c, text, k); if (M.length > L.length) break; L = M; }
+  return L;
+}
 // Rayo quebrado con brillo (su forma sale de la semilla: la misma en cada vuelta)
 function demoBolt(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, seed: number): void {
   let r = seed * 9301 + 49297; const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280 - 0.5; };
@@ -385,5 +418,52 @@ function drawFoe(c: CanvasRenderingContext2D, X: Map1, Y: Map1, s: number, p: V2
     c.fillStyle = '#4a4e60'; c.beginPath(); c.ellipse(X(x), Y(0.09), s * 0.09, s * 0.06, 0, 0, TAU); c.fill();
     c.fillStyle = DC.red; c.shadowColor = DC.red; c.shadowBlur = 8; c.beginPath(); c.arc(X(x - 0.05), Y(0.1), s * 0.018, 0, TAU); c.fill();
   }
+  c.restore();
+}
+// Flow: con bastones, un bastón de cada color y las dianas que llegan (y se rompen) y el triángulo al que agacharse; el taichí, las dos
+// cintas de hebras que llegan a las manos
+const FLOW_COL = ['#4aa8ff', '#ff9a3c'], TAI_COL = ['#ffe27a', '#d7a6ff'];
+function flowScene(c: CanvasRenderingContext2D, X: Map1, Y: Map1, s: number, ex: string, u: number, t: number, J: Joints, D: DemoDef): void {
+  c.save(); c.lineCap = 'round';
+  if (ex === 'flowtai') {
+    [J.armB[1], J.armF[1]].forEach((w, k) => {
+      c.strokeStyle = TAI_COL[k]; c.shadowColor = TAI_COL[k]; c.shadowBlur = 8; c.lineWidth = Math.max(1.5, s * 0.014);
+      for (let n = 0; n < 5; n++) {
+        const a = n - 2, y1 = w[1] + (k ? 0.25 : -0.1); c.globalAlpha = 0.55 + 0.45 * (n % 2); c.beginPath(); c.moveTo(X(w[0]), Y(w[1]));
+        for (let i = 1; i <= 24; i++) { const q = i / 24; c.lineTo(X(w[0] + q * 2.2), Y(lerp(w[1], y1, q) + Math.sin(q * 5.5 - t * 1.6 + k * 1.7) * 0.14 * q + a * 0.055 * q * Math.sin(q * 9 - t * 2 + a))); }
+        c.stroke();
+      }
+    });
+    c.restore();
+    return;
+  }
+  const tipOf = (a: [V2, V2]): V2 => { const [e, w] = a, dx = w[0] - e[0], dy = w[1] - e[1], l = Math.hypot(dx, dy) || 1; return [w[0] + (dx / l) * 0.62, w[1] + (dy / l) * 0.62]; };
+  [J.armB, J.armF].forEach((a, k) => { const w = a[1], p = tipOf(a); c.strokeStyle = FLOW_COL[k]; c.lineWidth = s * 0.05; c.beginPath(); c.moveTo(X(w[0]), Y(w[1])); c.lineTo(X(p[0]), Y(p[1])); c.stroke(); });
+  (Array.isArray(D.fire) ? D.fire : [D.fire]).forEach((f, i) => {
+    // (en el primer golpe baja el brazo de delante; en el segundo, el de detrás)
+    const k = 1 - i, at = tipOf(demoJoints(demoPose(D, f))[k ? 'armF' : 'armB']), q = (u - (f - 0.36)) / 0.36, p = (u - f) / 0.16;
+    if (q > 0 && q < 1) {
+      const x = lerp(2.5, at[0] + 0.06, q), y = at[1]; c.fillStyle = FLOW_COL[k]; c.shadowColor = FLOW_COL[k]; c.shadowBlur = 12;
+      c.beginPath(); c.arc(X(x), Y(y), s * 0.13, 0, TAU); c.fill(); c.beginPath(); c.moveTo(X(x) - s * 0.12, Y(y) + s * 0.05); c.lineTo(X(x), Y(y) + s * 0.3); c.lineTo(X(x) + s * 0.12, Y(y) + s * 0.05); c.fill(); c.shadowBlur = 0;
+    } else if (p >= 0 && p < 1) {
+      c.fillStyle = FLOW_COL[k]; c.globalAlpha = 1 - p;
+      for (let n = 0; n < 10; n++) { const a = (n * TAU) / 10 + i, r = 0.08 + p * 0.38; c.save(); c.translate(X(at[0] + Math.cos(a) * r), Y(at[1] + Math.sin(a) * r)); c.rotate(a + p * 4); c.fillRect(-s * 0.035, -s * 0.018, s * 0.07, s * 0.036); c.restore(); }
+      c.globalAlpha = 1;
+    }
+  });
+  const q = (u - 0.44) / 0.56;
+  if (q > 0) { const x = lerp(2.7, -1.1, q), yB = 0.12, yT = 1.5; c.strokeStyle = Math.abs(x - J.head[0]) < 0.45 ? '#7dff9a' : DC.gold; c.lineWidth = s * 0.045; c.lineJoin = 'round'; c.beginPath(); c.moveTo(X(x - 0.62), Y(yB)); c.lineTo(X(x + 0.62), Y(yB)); c.lineTo(X(x), Y(yT)); c.closePath(); c.stroke(); }
+  c.restore();
+}
+// Arcos con abdominales: el río, la balsa y la fruta a la que llevar la cabeza
+function riverScene(c: CanvasRenderingContext2D, X: Map1, Y: Map1, s: number, u: number, t: number, at: V2, hit: number): void {
+  c.save(); c.lineCap = 'round';
+  c.strokeStyle = '#8a6a44'; c.lineWidth = s * 0.07; c.beginPath(); c.moveTo(X(at[0] - 0.75), Y(0)); c.lineTo(X(at[0] + 1.25), Y(0)); c.stroke();
+  c.strokeStyle = 'rgba(90,190,255,.75)'; c.lineWidth = Math.max(2, s * 0.022); c.beginPath();
+  for (let i = 0; i <= 60; i++) { const x = -1.0 + i * 0.062, y = -0.045 + 0.015 * Math.sin(i * 0.9 + t * 5); if (i) c.lineTo(X(x), Y(y)); else c.moveTo(X(x), Y(y)); }
+  c.stroke();
+  const k = clamp(u / hit, 0, 1), p = (u - hit) / 0.2;
+  if (u < hit) { const x = lerp(2.4, at[0] + 0.12, k), y = at[1] + 0.02; c.fillStyle = '#ff5a4a'; c.beginPath(); c.arc(X(x), Y(y), s * 0.09, 0, TAU); c.fill(); c.strokeStyle = '#6fd66f'; c.lineWidth = s * 0.03; c.beginPath(); c.moveTo(X(x), Y(y + 0.08)); c.lineTo(X(x + 0.05), Y(y + 0.15)); c.stroke(); }
+  else if (p < 1) { c.fillStyle = DC.gold; c.globalAlpha = 1 - p; for (let n = 0; n < 12; n++) { const a = (n * TAU) / 12, r = p * 0.35; c.beginPath(); c.arc(X(at[0] + Math.cos(a) * r), Y(at[1] + Math.sin(a) * r), s * 0.025, 0, TAU); c.fill(); } }
   c.restore();
 }

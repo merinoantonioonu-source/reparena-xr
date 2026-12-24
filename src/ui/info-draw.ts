@@ -10,17 +10,39 @@ import { FB, FD, fitFont, rr } from './canvas-kit.js';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** El aviso breve (0,62 × 0,1 m): lo que pide hacer algo ya, en una píldora (RepArena: showToast). */
+/** Parte un texto en dos: por su « · » si lo tiene hacia el medio; si no, por el espacio que deja las dos mitades más parecidas. */
+export function halves(text: string): [string, string] | null {
+  const dot = text.indexOf(' · ');
+  if (dot > text.length * 0.2 && dot < text.length * 0.8) return [text.slice(0, dot), text.slice(dot + 3)];
+  let cut = -1;
+  for (let i = 0; i < text.length; i++) if (text[i] === ' ' && (cut < 0 || Math.abs(i - text.length / 2) < Math.abs(cut - text.length / 2))) cut = i;
+  return cut < 0 ? null : [text.slice(0, cut), text.slice(cut + 1)];
+}
+
+/** El aviso breve (0,8 × 0,16 m): lo que pide hacer algo ya, en una píldora a su medida; si en una línea quedaría pequeño, en dos
+ * (los largos, como el del triángulo de Flow, no se leían). */
 export function drawToast(c: Ctx, W: number, H: number, text: string, color: string): void {
   c.clearRect(0, 0, W, H);
-  rr(c, 4, 4, W - 8, H - 8, H / 2 - 4);
-  c.fillStyle = 'rgba(14,10,28,0.72)';
-  c.fill();
-  c.fillStyle = color;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitFont(c, text, W - 70, Math.round(H * 0.6), '%px ' + FD); // (lo más grande que quepa en su alto)
-  c.fillText(text, W / 2, H / 2 + 4);
+  const max = W - 70, one = fitFont(c, text, max, Math.round(H * 0.56), '%px ' + FD), two = one < H * 0.36 ? halves(text) : null;
+  if (!two) {
+    const w = Math.min(W - 8, c.measureText(text).width + H * 0.62), h = H * 0.84;
+    pill(c, W, H, w, h, h / 2);
+    c.fillStyle = color;
+    c.fillText(text, W / 2, H / 2 + H * 0.025);
+    return;
+  }
+  const fs = Math.min(...two.map((l) => fitFont(c, l, max, Math.round(H * 0.4), '%px ' + FD)));
+  c.font = `${fs}px ${FD}`;
+  pill(c, W, H, Math.min(W - 8, Math.max(...two.map((l) => c.measureText(l).width)) + H * 0.44), H - 8, H * 0.26);
+  c.fillStyle = color;
+  two.forEach((l, i) => c.fillText(l, W / 2, H / 2 + (i - 0.5) * fs * 1.08 + H * 0.02));
+}
+function pill(c: Ctx, W: number, H: number, w: number, h: number, r: number): void {
+  rr(c, (W - w) / 2, (H - h) / 2, w, h, r);
+  c.fillStyle = 'rgba(14,10,28,0.8)';
+  c.fill();
 }
 
 /** El aviso de lo que se hace mal, en el suelo (1,6 × 0,42 m): en una o dos líneas, lo más grande que quepa (RepArena: warnFloor). */
@@ -35,15 +57,9 @@ export function drawWarn(c: Ctx, W: number, H: number, text: string, color: stri
   c.fillStyle = color;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  const words = text.split(' ');
-  let lines = [text];
   c.font = `110px ${FD}`;
-  if (c.measureText(text).width > W - 90 && words.length > 1) {
-    // (partido por la palabra que deja las dos mitades más parecidas)
-    let best = 1;
-    for (let i = 1; i < words.length; i++) if (Math.abs(words.slice(0, i).join(' ').length - text.length / 2) < Math.abs(words.slice(0, best).join(' ').length - text.length / 2)) best = i;
-    lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
-  }
+  // (partido por su punto o por la palabra que deja las dos mitades más parecidas)
+  const lines = (c.measureText(text).width > W - 90 && halves(text)) || [text];
   const fs = Math.min(
     lines.length > 1 ? 92 : 120,
     ...lines.map((l) => {

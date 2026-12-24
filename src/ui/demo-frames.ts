@@ -1,5 +1,5 @@
 /**
- * Los dibujos de la caricatura, guardados (RepArena XR: tirones del menú principal en las gafas). La caricatura se repite
+ * Los dibujos de la escena de la caricatura, guardados (RepArena XR: tirones del menú principal en las gafas). La caricatura se repite
  * cada vuelta (`P` segundos; los enemigos mixtos, robots y voladores por turnos, cada dos): en vez de pintar el lienzo y
  * subirlo a la gráfica 12 veces por segundo, se pinta cada dibujo de la vuelta una sola vez (uno por fotograma, mientras se
  * ve) en su propia textura y luego solo se cambia cuál enseña el material. Con otro ejercicio u otro modo, se vuelven a pintar.
@@ -58,6 +58,7 @@ export class DemoFrames {
     if (this.done[i]) j = this.done.indexOf(false); // (el que toca ya está: se adelanta otro)
     if (j >= 0) {
       const f = this.cv[j];
+      f.ctx.clearRect(0, 0, this.W, this.H);
       paint(f.ctx, this.W, this.H, ((j + 0.5) / DEMO_FRAMES) * L);
       f.tex.needsUpdate = true;
       this.done[j] = true;

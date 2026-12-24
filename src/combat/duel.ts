@@ -16,7 +16,7 @@ export type DuelWhat = 'bolt' | 'arcs' | 'bubble' | 'diamond' | 'rings' | '';
 /** Una barra de la placa: su nombre, lo llena que va (0-1) y lo que pone a la derecha. */
 export type DuelBar = [string, number, string];
 
-/** El jefe de la ronda: su silueta (null: sin jefe, como los arcos o las amebas), su nombre, lo que hay que hacer y sus barras. */
+/** El jefe de la ronda: su silueta (null: sin jefe, como los arcos o los aros), su nombre, lo que hay que hacer y sus barras. */
 export interface DuelBoss {
   draw: DuelDraw | null;
   name: string;
@@ -53,7 +53,7 @@ export interface DuelEnv {
   foeTier: (k: string) => number;
   /** Un ajuste con la dificultad creciente (dv: arcSpeed, arcRate, barArrive). */
   dv: (key: string) => number;
-  /** La maza de Arcos (settings.arcMace) y lo que tardan en llegar las amebas (settings.tchArrive). */
+  /** La maza de Arcos (settings.arcMace) y lo que tardan en llegar los aros (settings.tchArrive). */
   arcMace: number;
   tchArrive: number;
   /** «Al fallo». */
@@ -92,7 +92,7 @@ export function duelBoss(e: DuelEnv): DuelBoss {
     return e.arcMace > 0 ? { draw: 'mace', name: 'La maza', note: 'Pasa por debajo', bars } : { draw: null, name: 'Los arcos', note: 'Agáchate a tiempo', bars };
   }
   if (e.mode === 'flow') return { draw: null, name: e.exercise === 'flowtai' ? 'Las cintas' : 'Las dianas', note: e.exercise === 'flowtai' ? 'Síguelas con las manos' : 'Rómpelas al ritmo', bars: [['Objetivos', 0.5, `${e.waveReps(0)}`], ['Ritmo', 0.5, 'la música'], ['Golpe', 0.05, 'sin vidas']] };
-  if (e.mode === 'touch') return { draw: null, name: 'Las amebas', note: 'Tócalas a tiempo', bars: [['Llegada', 1 - e.tchArrive / 8, `${e.tchArrive} s`], ['Objetivos', 0.5, `${e.waveReps(0)}`], ['Golpe', 0.34, '1 vida']] };
+  if (e.mode === 'touch') return { draw: null, name: 'Los aros de neón', note: 'Tócalos a tiempo', bars: [['Llegada', 1 - e.tchArrive / 8, `${e.tchArrive} s`], ['Objetivos', 0.5, `${e.waveReps(0)}`], ['Golpe', 0.34, '1 vida']] };
   if (e.bars) {
     if (e.exercise === 'hang') return { draw: 'tentacle', name: 'El remolino', note: 'Aguanta colgado', bars: [['Colgado', clamp(e.hangSecs(0) / 60, 0.1, 1), `${e.hangSecs(0)} s`], ['Golpe', 0.34, '1 vida']] };
     const r0 = e.waveReps(0), ba = e.dv('barArrive');

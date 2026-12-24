@@ -12,6 +12,10 @@ Cómo leerlo:
   avisa de lo que viene». Dos con matices: lo alto de Toques (`reach`) queda a unos 30° sobre los ojos, no 20 (a 20° no llegaba
   la mano estirada), y el swing y el peso muerto van al aviso breve (como los curls) en vez de a un panel a la altura del
   pecho (a 3 m de alto tapaba la boca de la compuerta). Las que tocaban REGLAS, apuntadas allí.
+- **Repasado en juego (24/12/2026)**: los de suelo, los fondos, Toques y Flow, jugados uno a uno con un cuerpo simulado en su postura.
+  Dónde va ya cada aviso, en `src/ui/view-slots.ts` (los huecos por postura) y `src/ui/board-spot.ts` (el marcador del suelo), con su
+  prueba (`tests/unit/view-pose.test.ts`): que se vea entero, derecho y sin tapar nada en las cinco posturas. Lo que sigue más abajo
+  es el inventario de antes de aplicarlo.
 
 ## 0. Lo común a todos (para no repetirlo en cada ficha)
 
