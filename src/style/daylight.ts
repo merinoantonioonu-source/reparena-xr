@@ -66,6 +66,13 @@ const PHOTOS: Record<string, Daylight> = {
   ocaso: D([1.1, 0.78, 0.55], [0.43, 0.36, 0.56], [1.07, 0.91, 0.78], [0.58, 0.49, 0.74], [0.08, 0.04, 0.02], 0.1),
 };
 
+/** El bosque de noche de Barras (colgado) y del taichí: luz de luna entre las copas, algo verdosa, y todo lo demás en una penumbra
+ * azulada donde los troncos de cerca se recortan contra la bruma. */
+export const GROVE_LIGHT: Daylight = D([0.3, 0.43, 0.55], [0.05, 0.085, 0.13], [0.8, 0.9, 1.1], [0.42, 0.47, 0.8], [0.055, 0.1, 0.21], 1, 0.6);
+/** De dónde viene esa luz (mirando a −Z): la luna, delante y algo a la izquierda; más de lado que ella, para que los troncos tengan su
+ * filo de luz y no solo su silueta. */
+export const GROVE_DIR: Readonly<RGB> = [-0.5, 0.75, -0.42];
+
 const SETS = ['land', 'landDark', 'fig', 'figDark', 'rim'] as const;
 
 /** Copia `a` en `out`. */

@@ -431,6 +431,61 @@ try {
   console.log('  ✓ Barras: pide colgarse de la barra');
   await page.evaluate(() => window.__rx.game.endRound(false, true));
   await until('Barras: el resumen', (s) => s.menu === 'summary' && s.phase === 'over', 20);
+  // colgado: el bosque de noche en lugar de la arena (y sin el aro de tu sitio), y el marcador, a un lado de donde miras aunque la barra
+  // esté girada en la habitación (nadie se cuelga: se da por colgado)
+  const grove = () => page.evaluate(() => {
+    const g = window.__rx.game, b = g.bars(), at = (id) => !!g.world.getSceneEntity(id)?.object3D?.visible, G = b.hang.grove.root, B = g.boardP.mesh.position, e = b.eq.xr.door;
+    const a = Math.atan2(e.x - B.x, e.z - B.z) - e.yaw;
+    return { night: b.nightForest, trees: G.visible ? G.children.filter((c) => c.visible).length : 0, scale: G.scale.x, floor: at('arena-floor'), gate: at('gate-center'), pad: at('player-pad'), side: Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 180) / Math.PI), light: window.__rx.snapshot().air.at };
+  });
+  await page.evaluate(() => {
+    const rx = window.__rx, b = rx.game.bars();
+    Object.assign(b.eq.xr.door, { x: 0.1, z: -0.15, yaw: 0.6, set: true }); // (girada; la cabeza, en el centro, queda detrás de ella)
+    rx.setSetting('exercise', 'hang');
+    rx.setSetting('hangPit', 'vortex');
+  });
+  await page.waitForTimeout(400);
+  await page.waitForFunction(() => { const G = window.__rx.game.bars().hang.grove; return G.ready && !G.job; }, null, { timeout: 60000 });
+  await page.evaluate(() => window.__rx.HOOKS.startRound());
+  await page.waitForFunction(() => window.__rx.game.bars().center()?.title === 'BARRA', null, { timeout: 20000 });
+  await page.evaluate(() => {
+    const b = window.__rx.game.bars();
+    b.bar.detect = () => {};
+    b.gripDone = true;
+    b.bar.mounted(b.env, b.out);
+    b.applyAll();
+  });
+  await page.waitForFunction(() => window.__rx.game.bars().nightForest && window.__rx.snapshot().air.at === 'night', null, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  const hung = await grove();
+  if (!hung.trees || hung.scale !== 1 || hung.floor || hung.gate || hung.pad || Math.abs(hung.side - 48) > 3) throw new Error('Barras, colgado: el bosque de noche o el marcador no están como deben: ' + JSON.stringify(hung));
+  await shot('10b-colgado');
+  console.log(`  ✓ Barras: colgado, el bosque de noche con el marcador a ${hung.side}° de donde miras`);
+  await page.evaluate(() => {
+    delete window.__rx.game.bars().bar.detect;
+    window.__rx.game.endRound(false, true);
+  });
+  await until('Barras, colgado: el resumen', (s) => s.menu === 'summary' && s.phase === 'over', 20);
+  // y en el taichí de Flow, el mismo bosque: con el aro de tu sitio y en calma
+  await page.evaluate(() => {
+    const rx = window.__rx;
+    rx.setSetting('mode', 'flow');
+    rx.setSetting('exercise', 'flowtai');
+    rx.game.flow().spanSession = true; // (los brazos ya medidos: aquí no hay manos)
+    rx.HOOKS.startRound();
+  });
+  await until('Flow: empieza el taichí', (s) => s.mode === 'flow' && s.phase === 'playing' && s.wave >= 1 && !s.between, 60);
+  await page.waitForTimeout(500);
+  const calm = await grove();
+  if (!calm.night || !calm.trees || calm.floor || calm.gate || !calm.pad) throw new Error('Flow, taichí: el bosque de noche no está como debe: ' + JSON.stringify(calm));
+  await shot('10c-taichi');
+  await page.evaluate(() => window.__rx.game.endRound(false, true));
+  await until('Flow: el resumen', (s) => s.menu === 'summary' && s.phase === 'over', 20);
+  await page.evaluate(() => window.__rx.setSetting('mode', 'combat'));
+  await page.waitForFunction(() => !window.__rx.game.bars().nightForest, null, { timeout: 20000 });
+  const day = await grove();
+  if (day.trees || !day.floor || !day.gate || !day.pad) throw new Error('al dejar el taichí no vuelve la arena: ' + JSON.stringify(day));
+  console.log('  ✓ Flow: el taichí, en el bosque de noche; al salir, vuelve la arena');
   // La Travesía de plataformas: un tramo corto (40 m, el mínimo) jugado como en el ordenador: la sentadilla (flecha abajo)
   // empuja, el avance nunca se para ante un obstáculo (el hueco se salta en marcha con Espacio al llegar a su borde; si no,
   // se tropieza y se sigue), las demás se pasan con Espacio (tronco), C (viga baja) y A/D (obstáculo a un lado), y el tramo

@@ -754,13 +754,24 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     marcador (la figura y los pasos), ni el aviso ni el sonido del combo, ni sonido en cada paso; lo que no sale, dicho con calma (en azul claro) y de vez en cuando.
 - **El taichí, sin oleadas** (pedido del usuario: «no tiene sentido que haya oleadas, porque no hay nada que ganar; debe ser
   continuo»): la coreografía sigue sin fin, figura tras figura, hasta que lo acabas desde la pausa. **En el bosque de noche**
-  (pedido del usuario: «el bosque de barra colgado, algo nemoroso que incite a la relajación»): el de Barras colgado, con su
+  (pedido del usuario: «el bosque de barra colgado, algo nemoroso que incite a la relajación»): el de Barras colgado (abajo), con su
   luna, sus árboles y su niebla, a tu alrededor. **El choque con la mano, como un chorro de agua** (pedido del usuario: «más
   luminoso, como si fuera un chorro de agua que choca contra la mano»): un resplandor que late en la mano y gotas de luz que
   salen en corona y caen.
 - Las cortinillas, provisionales (las de Toques) hasta que el usuario dé las suyas.
 
 **Barras**
+- **Colgado de la barra, el bosque de noche** (encargo del usuario del 23/12/2026: los troncos eran cilindros, las copas bolas con
+  manchas blancas y el suelo, de un solo color; es también el del taichí de Flow): un claro entre árboles, pinos, helechos y rocas de
+  verdad (los del kit de naturaleza), con **la luna llena delante**, entre las copas, sus rayos entrando a los lados, **niebla baja** que
+  corre entre los troncos, setas que lucen al pie de los árboles y hojas que caen de vez en cuando; el suelo, de tierra con musgo y
+  **hojarasca**, claro donde da la luna y oscuro bajo los árboles. **El charco y el remolino, parte de ese suelo**: el charco, agua
+  oscura de pantano con su orilla de barro, algas y burbujas, de la que salen los tentáculos (con sus ondas alrededor); el remolino, un
+  agujero de bordes rotos en la tierra, con barro que se escurre hacia dentro. Lo que hacen los tentáculos y el remolino, y cuándo, no
+  cambia. Con «Entorno distinto en cada partida», cada ronda, otro bosque.
+- **El marcador, siempre a un lado de donde miras** (Barras entero): colgado, a la izquierda de la barra (o a la derecha, lo que hayas
+  elegido); en el remo, a un lado de los pies. Antes iba con la arena y, según cómo estuviera la barra en la habitación, podía quedarte
+  a la espalda.
 - **La aventura en la cuerda del remo invertido** (pedido del usuario; elegido de las propuestas: «A con tramos de B»; plan en
   `docs/PLAN-BARRAS-CUERDA.md`): una opción de Barras («Remo invertido: aventura en la cuerda», *en pruebas*), con **una
   paralela o dos**. Cuelgas boca arriba de un cable y **cada remo es un tirón** (corregido por el usuario: «no un movimiento

@@ -1,7 +1,7 @@
 // La luz de cada hora y de cada tiempo en lo dibujado (src/style/daylight.ts): el paisaje cambia del todo; los enemigos, los obstáculos
 // y los avisos se leen tan bien como de día.
 import { describe, expect, it } from 'vitest';
-import { asLand, finalLight, landDir, lerpLight, lightFor, matte, newLight, NOON, photoLen, photoLight, setLight, shadeLen, type Daylight, type RGB } from '../../src/style/daylight.js';
+import { asLand, finalLight, GROVE_DIR, GROVE_LIGHT, landDir, lerpLight, lightFor, matte, newLight, NOON, photoLen, photoLight, setLight, shadeLen, type Daylight, type RGB } from '../../src/style/daylight.js';
 import type { Phase, Weather } from '../../src/env/sky-plan.js';
 
 const PHASES: Phase[] = ['dia', 'tarde', 'ocaso', 'noche', 'alba'], SKIES: Weather[] = ['claro', 'niebla', 'lluvia', 'nieve', 'tormenta'];
@@ -38,6 +38,15 @@ describe('la luz de cada hora', () => {
     expect(lum(lightFor('dia', 'claro').rim)).toBe(0);
   });
 
+  it('el bosque de noche de Barras y del taichí: el paisaje, a la luz de la luna; lo demás se lee como de día', () => {
+    expect(GROVE_LIGHT.night).toBe(1);
+    expect(lum(GROVE_LIGHT.land)).toBeLessThan(0.5 * lum(NOON.land));
+    expect(lum(GROVE_LIGHT.landDark)).toBeLessThan(0.35 * lum(GROVE_LIGHT.land));
+    expect(lum(GROVE_LIGHT.fig)).toBeGreaterThan(0.7 * lum(NOON.fig));
+    expect(lum(GROVE_LIGHT.figDark)).toBeGreaterThan(0.65 * lum(NOON.figDark));
+    expect(GROVE_DIR[1]).toBeGreaterThan(0.5); // (de arriba)
+    expect(GROVE_DIR[2]).toBeLessThan(0); // (y de delante, donde está la luna)
+  });
   it('nublado, menos luz y sombras más blandas; con tormenta, más oscuro que con lluvia', () => {
     const clear = lightFor('dia', 'claro'), rain = lightFor('dia', 'lluvia'), storm = lightFor('dia', 'tormenta');
     expect(lum(rain.land)).toBeLessThan(lum(clear.land));

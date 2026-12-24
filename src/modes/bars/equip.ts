@@ -155,6 +155,18 @@ export function eqWorld(e: FloorPose, lx: number, y: number, lz: number, out: Ve
   eqAxes(e, _eqa, _eqb);
   return out.set(e.x + _eqa.x * lx + _eqb.x * lz, y, e.z + _eqa.z * lx + _eqb.z * lz);
 }
+/** Lo que hay que girar el aparato para que su −Z sea tu «delante» (rad): en la barra de puerta, el lado al que miras colgado (tu cabeza,
+ * `p`, queda detrás de ella; justo debajo, lo dice tu mirada, `h`); bajo las paralelas, tus pies (`h`, lo alto de tu cabeza en
+ * horizontal: a lo largo de las dos o, con una, cruzado). Sin saber cómo estás (`p` y `h`, null), como quedan tus manos al agarrarla. */
+export function frontTurn(e: FloorPose, k: EqKind, one: boolean, p: Vector3 | null, h: Vector3 | null): number {
+  const lying = k === 'dip', cross = lying && one;
+  if (!p || !h) return cross ? -Math.PI / 2 : 0;
+  eqAxes(e, _eqa, _eqb);
+  const A = cross ? _eqa : _eqb, near = (p.x - e.x) * A.x + (p.z - e.z) * A.z, way = h.x * A.x + h.z * A.z, sure = Math.abs(way) > 0.2 * Math.hypot(h.x, h.z) + 1e-6;
+  // (¿tu cabeza, hacia el + de ese eje? tumbado manda cómo estás echado; en la barra, dónde está la cabeza)
+  const plus = lying ? (sure ? way > 0 : near >= 0) : Math.abs(near) > 0.04 ? near > 0 : !(sure && way > 0);
+  return cross ? (plus ? Math.PI / 2 : -Math.PI / 2) : plus ? 0 : Math.PI;
+}
 /** La altura de la barra que se agarra (RepArena: eqTopY: «Altura de la barra» o «Altura de las paralelas», en cm). */
 export const eqTopY = (k: EqKind, s: (key: string) => number): number => (k === 'dip' ? s('dipH') / 100 : s('doorH') / 100);
 

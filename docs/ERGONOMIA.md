@@ -242,7 +242,9 @@ Otros detalles de Barras:
 
 - **«Por los lados» (`barMix`, `schema.ts:214`)**: llegan en diagonal desde delante y a un lado (`targets.ts:216-224`); el comentario del
   código dice que se pensó «para no mirar a un costado». Está bien; el único riesgo es **el remo**, donde «delante» es hacia los pies.
-- **Marcador**: a un lado (C4); colgado de una barra no puedes girar el cuerpo. Los avisos de colocación y «¡CUÉLGATE!»
+- **Marcador**: a un lado (C4); colgado de una barra no puedes girar el cuerpo. **Hecho (24/12/2026)**: va con el aparato, a 48° de
+  donde miras colgado (tumbado, de los pies), esté como esté la barra en la habitación; antes iba con la arena y podía quedar a la
+  espalda. Los avisos de colocación y «¡CUÉLGATE!»
   salen en el centro de la vista (`game.ts:1102-1103`), bien.
 - **Tempo**: no hay choque; hay holgura (`barWait` 12 s; la ronda se adapta a la repetición).
 
