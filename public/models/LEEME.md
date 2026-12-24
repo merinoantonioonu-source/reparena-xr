@@ -2,21 +2,28 @@
 
 | Archivo | Qué es |
 | --- | --- |
-| `zombie_basic.glb` | **Zombi verde** (Ultimate Platformer Pack, de [Quaternius](https://quaternius.com), CC0): cuerpo, esqueleto, su textura y sus animaciones (reposo, andar, correr, puñetazo, ataque, recibir golpe y morir). El mismo archivo que usa RepArena. |
+| `zombie_basic.glb` | **Zombi verde** (Ultimate Platformer Pack, de [Quaternius](https://quaternius.com), CC0): cuerpo, esqueleto, su textura y sus animaciones (reposo, andar, correr, puñetazo, ataque, recibir golpe y morir). |
 | `zombie_chubby.glb` | **Zombi gordo**, del mismo pack. |
 
 Licencia: el Ultimate Platformer Pack trae su `License.txt`: CC0 1.0 (dominio público).
-| `zombie.glb`, `tex/zombie.png` | **Zombi** («Zombie», de Quaternius, 2017): cuerpo, esqueleto y sus animaciones (reposo, andar, correr, morder y arrastrarse), y su paleta de colores (32 × 32 px), que el juego le pone al cargarlo. El mismo de RepArena. |
+| `zombie.glb` | **Zombi** («Zombie», de Quaternius, 2017): cuerpo, esqueleto y sus animaciones (reposo, andar, correr, morder y arrastrarse). |
 | `raptor.glb` | **Velociraptor** (Dinosaur Animated Pack, Quaternius, CC0): cuerpo, esqueleto, colores y animaciones (reposo, andar, correr, saltar, atacar y morir). |
 | `piratas/*.glb` | **Piratas** (Pirate Kit, de Quaternius, CC0): el esqueleto, el capitán Barbarroja (con su loro) y los tiburones Sharky y Mako, con su arma en la mano y sus animaciones (reposo, andar, correr, tajo, puñetazo, saludo, recibir golpe y morir). |
 | `monstruitos/*.glb` | **Monstruitos** (Cute Animated Monsters, de Quaternius, CC0): demonio, demonio verde, cíclope, yeti, calavera, alien y alien alto, con su textura dentro y sus animaciones (reposo, andar, saltar, morder, recibir golpe y morir); los de las trampillas (`crab.glb` y `mushroom.glb`: cangrejo y seta) y los que vuelan (`bee.glb`, `bat.glb`, `cthulhu.glb` y `yellowdragon.glb`: abeja, murciélago, Cthulhu y dragón), con las suyas (volar, morder, recibir golpe y morir). |
 
-| `imp.glb`, `puglin.glb`, `tex/imp_color*.jpg`, `tex/puglin_color*.jpg` | **Diablillo** y **Puglin** (Bestiary · Dungeon Monsters Kit, de Quaternius): cuerpo y esqueleto, y sus tres colores (texturas reducidas a 1024 px). El lanzador es el mismo diablillo. |
+| `imp.glb`, `puglin.glb`, `tex/imp_color*.jpg`, `tex/puglin_color*.jpg` | **Diablillo** y **Puglin** (Bestiary · Dungeon Monsters Kit, de Quaternius): cuerpo y esqueleto, y sus tres colores (texturas reducidas a 1024 px). El lanzador es el mismo diablillo. Llevan dentro los gestos de la **Universal Animation Library** (Quaternius, CC0) puestos a su medida: andar, correr, puñetazos, tajos, gancho, lanzar, voltereta, recibir golpe, morir, bailar… |
 | `island.glb` | La **isla pirata** (Pirate Kit, de Quaternius, CC0): el muelle, las palmeras, los barcos, las casas y las peñas; con ellos se hacen la isla, el risco, las islas del cielo, la costa de la Travesía y la balsa y las rocas del río, y el cofre del descanso (`Chest_Closed` y `Chest_Gold`). |
-| `anims.glb` | Las animaciones de la **Universal Animation Library** (Quaternius, CC0), hechas para el esqueleto del diablillo y el puglin: andar, trotar, correr, puñetazos, tajos, gancho, lanzar, recibir golpe, morir, bailar… El juego las pasa a cada modelo al cargarlo (`src/combat/retarget.ts`). |
+| `piratas/armas.glb` | Las armas de los piratas sueltas (el sable del capitán y la espada del tiburón, del Pirate Kit, de Quaternius, CC0): las cuchillas que vuelan en Arcos. |
+| `monstruitos/oriental.glb` | El **dragón oriental** (el parapente y el vuelo de la Travesía). Hecho en este proyecto (`tests/enemigos/oriental.mjs`): no hay un modelo libre. |
+| `robots/*.glb` | Los **robots**: el Segador, el Destructor y el Coloso. Hechos en este proyecto (`tests/enemigos/robots.mjs` y `chapa.mjs`; sus gestos, `robots-gestos.mjs`). |
+| `tex/piel.webp` | El relieve de la piel de todos los enemigos (poros, placas y fibras), hecho en este proyecto (`tests/enemigos/piel.mjs`). |
+
+**Los enemigos están esculpidos** sobre los modelos de Quaternius y KayKit de arriba con `node tests/enemigos-glb.mjs [nombre…]`: las mismas
+criaturas, con más relieve, ojos con párpados, dientes, garras y manos donde había muñones, sus partes fundidas en una sola malla, algunos huesos
+más y una versión de lejos. Los originales, en el historial (el commit `BASE` de ese archivo). La licencia no cambia: la de cada paquete.
 
 Más licencias: los modelos y texturas del Bestiary están bajo la Quaternius Asset License (QAL) v1.0 (se pueden usar
-gratis en juegos y otros proyectos; los mismos que usa RepArena). La Universal Animation Library, CC0. el zombi, el Pirate Kit y Cute Animated Monsters no traen archivo de licencia; Quaternius publica sus packs
+gratis en juegos y otros proyectos). La Universal Animation Library, CC0. El zombi, el Pirate Kit y Cute Animated Monsters no traen archivo de licencia; Quaternius publica sus packs
 gratuitos como CC0 (dominio público). El Dinosaur Animated Pack, CC0.
 
 | `tentaculo.glb` | **Tentáculo** del charco de las barras (Pirate Kit, de Quaternius, CC0) con sus cuatro animaciones: reposo (`Tentacle_Idle`, se mece), pinchazo (`Poke`), latigazo (`Attack`) y barrido (`Attack2`). Convertido de su `.gltf` a `.glb`, sin simplificar (3.900 triángulos). Es el de RepArena. |
@@ -28,9 +35,8 @@ de los de Quaternius), que además hace la versión de lejos de lo que más pesa
 solo triángulos, sobre los mismos vértices). Si cambias uno de los dos archivos, vuelve a pasarlo y también `node tests/rock-tops.mjs`; las
 pruebas `far-models.test.ts` y `no-float.test.ts` avisan si no casan.
 
-Los retratos de cada enemigo para sus fichas del menú (`../retratos/*.png`, 128 px) salen de la hoja de RepArena
-(`models/retratos.png`, hecha con estos modelos por su `tests/retratos.js`), cortada una vez. Los de los esqueletos de KayKit
-(`skelminion`, `skelwarrior`, `skelmage`), con sus modelos, por `tests/retratos-xr.mjs`.
+Los retratos de cada enemigo para sus fichas del menú (`../retratos/*.png`, 192 px) se hacen con estos modelos y la piel del juego:
+`node tests/retratos-xr.mjs [nombre…]`. (Los de los drones y los avispones, que no se pueden elegir, son los de antes.)
 
 | `frutas.glb` | Las **frutas** de la Travesía (Food Kit, de [Kenney](https://kenney.nl), **CC0** 1.0, dominio público): manzana, plátano, cerezas, naranja, pera, fresa, piña, sandía, limón y uvas, cada una bajo un nodo de primer nivel con su nombre en inglés (`Apple`, `Banana`, `Cherries`, `Orange`, `Pear`, `Strawberry`, `Pineapple`, `Watermelon`, `Lemon`, `Grapes`), de colores lisos y sin texturas (unos 3.000 triángulos en total). Copiados de [m4gr3d/Godot-Android-Samples](https://github.com/m4gr3d/Godot-Android-Samples) (`apps/gltf_viewer/godot/gltfs/food_kit`) y unidos en un solo archivo con `tests/frutas-glb.mjs` (junta sus mallas y colores sin tocarlos; solo quita las extensiones VRM y «sin luz» y los UV, que sin texturas no hacen falta). |
 

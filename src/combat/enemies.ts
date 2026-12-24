@@ -776,6 +776,11 @@ export class EnemySystem extends createSystem(
     }
   }
 
+  /** ¿Es una máquina? (un golpe suena a chapa) */
+  isMachine(e: Entity): boolean {
+    return !!(e.object3D?.userData.rt as FoeRuntime | undefined)?.def?.machine;
+  }
+
   /**
    * Un puñetazo: lo aparta unos dist metros (lejos de ti y hacia donde iba el puño: un gancho lo echa de lado) y lo deja
    * aturdido stun segundos; si estaba atacando, le corta el golpe. No le quita vida.

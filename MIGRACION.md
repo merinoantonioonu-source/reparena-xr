@@ -184,7 +184,7 @@ npm run build          # la versión publicable, en dist/
   - [x] **PR D** · La hora, las sombras, el viento y el sonido, en todos los modos
   - [x] **PR E** · El bosque de noche de Barras (colgarse) y de Flow (taichí)
   - [x] **PR F** · Toques, Flow y los ejercicios de suelo
-  - [ ] **PR H** (antes del G; pedido del usuario a mitad del encargo) · Los enemigos, más reales, más dramáticos y más agresivos:
+  - [x] **PR H** (antes del G; pedido del usuario a mitad del encargo) · Los enemigos, más reales, más dramáticos y más agresivos:
     en su aspecto y en cómo se mueven
   - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
 
@@ -430,6 +430,32 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 ## Notas para el siguiente PR
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
+
+- **Los enemigos, más reales, más dramáticos y más agresivos** (PR H; pedido del usuario a mitad del encargo del 23/12/2026: «ahora parecen
+  todos muñecos articulados muy simples»). Las mismas criaturas, sobre los mismos modelos. Lo que hay que saber:
+  - **El taller** (`tests/enemigos-glb.mjs`, `tests/enemigos/`): los modelos de `public/models/` ya no se tocan a mano. Parte de los originales
+    (`git show BASE:…`), los alisa y esculpe, les añade lo que les faltaba (párpados, dientes, garras, brazos y patas donde había muñones), les
+    hornea en cada vértice `_HIDE` y el tinte, sus gestos (`gestos.mjs`, los de los monstruitos; `biblioteca.mjs`, los del diablillo y el
+    puglin; `robots-gestos.mjs`) y una malla de lejos. Todos los enemigos, un solo dibujo cada uno (más su contorno).
+  - **La piel** (`src/style/hide.ts`): un material `piel:<especie>` y una textura de relieve para todos (`tex/piel.webp`). El cómic la pone
+    sola. **El cuerpo vivo** (`src/style/flesh.ts`): encima de la animación, la mirada, el peso, la respiración, los muelles de lo que cuelga,
+    el temblor de rabia, los párpados y el golpe con su quemadura. Lo mueve `FleshSystem`, detrás de todos los modos.
+  - **Nada se atraviesa a sí mismo**: lo pidió el usuario al ver un brazo saliendo de una boca (lo causaban gestos nuevos de este mismo PR, y el
+    puglin y el diablillo ya lo hacían de antes). `roce.mjs` lo mide en cada gesto y `foe-selfhit.test.ts` lo vigila.
+  - **«Tiempo llegada» es de verdad**: el rozamiento de la física les quitaba 0,25 m/s y nadie contaba el túnel de la compuerta: con 14 s
+    tardaban de 20 a 36; ahora, de 13 a 17. En los rangos bajos se nota: aprietan más (el usuario puede subirlo en Ajustes).
+  - **Lo cerca que llega cada golpe**, medido en los 21 enemigos y sus jefes: ni bocas, ni manos, ni armas a menos de 23 cm del ojo (antes, las
+    garras del zombi a 12, el bastón del mago a 13 y el jefe cangrejo, dentro). Ver `room()` en `enemies.ts`.
+  - **Pruebas que cambiaron de umbral**: `flight-sky.test.ts` (los voladores del press de pecho muerden a menos de 0,5 m, no de 0,4: ya no
+    entran en la cara).
+  - **Fallos que había y ya no**: el cíclope y el demonio de la Travesía flotaban 1,2 m sobre la hierba (ahora, en su tablado); tras derrotar a un
+    jefe de la cuerda, los siguientes no salían nunca; la abeja y la piedra de la cuerda venían del techo, donde no se mira; las abejas de
+    Barras volaban de espaldas y se te metían en la cara; los voladores caídos rodaban como pelotas o quedaban en el aire; los jefes y casi
+    todos los enemigos de la Travesía no tenían voz; el combate en el cielo pasaba del tope de dibujos con el dragón oriental (219-264; ahora,
+    36-101); las copias hechas en el menú se compilaban sin el cómic y daban un tirón al salir.
+  - **Medido con el Chromium sin gafas** (dibujos y miles de triángulos por imagen): Combate con un grupo, 111-170 y 75-205; la cuerda, 56-78 y
+    156-240 (antes pedía 475-522 000); Travesía con enemigos o jefe, 31-86 y 230-374; el cielo del parapente, 36-101 y 313-362; volando con
+    jefe, 104-161 y 135-172; el río, 73-130 y 261-290; las abejas, 48-74 y 75-108. El tope sigue siendo 217 y 401 000. *Falta verlo en las gafas.*
 
 - **Toques, Flow y los ejercicios de suelo** (PR F del encargo del 23/12/2026). Se jugaron uno a uno en el navegador con un cuerpo
   simulado en su postura (tumbado, en plancha, de lado, en la silla). Lo que hay que saber:

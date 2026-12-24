@@ -22,7 +22,7 @@
 import { Vector3 } from 'three';
 import { clamp, smooth, type BanditEvent, type BanditsEnv, type P3 } from './env-foes.js';
 
-/** Las animaciones del bandido (de anims.glb, las de los monstruos: el mismo esqueleto). */
+/** Las animaciones del bandido (con los nombres de la Universal Animation Library). */
 export const TREK_BAND_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Dance_Loop', 'OverhandThrow', 'Hit_Chest', 'Hit_Head', 'Death01'] as const;
 export type BandClip = (typeof TREK_BAND_CLIPS)[number];
 

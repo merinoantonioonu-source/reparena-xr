@@ -2163,7 +2163,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const hp = this.tmpB.copy(hands[side].wrist).lerp(e.center(this.tmpA), 0.5);
     this.fx.sparks.burst(hp, 14, 0xffd98a, 2.5, 0.035);
     this.fx.flashes.at(hp, 0xfff0c0, 0.35, 0.08);
-    SND.squish(hp); // (RepArena: el puñetazo a un bicho; a un robot, el golpe metálico)
+    if (this.enemies.isMachine(e.entity)) SND.metalHit(hp); // (a un robot, chapa)
+    else SND.squish(hp);
     haptic(side, 0.9, 60);
     if (PUNCH.n <= 2) this.message('¡Golpe!', 0.6);
   };
