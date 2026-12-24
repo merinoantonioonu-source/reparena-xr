@@ -92,6 +92,20 @@ page.on('console', (m) => {
 });
 
 const snap = () => page.evaluate(() => window.__rx?.snapshot());
+/** En la página, `__run(s, fn)`: el juego avanza `s` segundos como mucho, a pasos fijos y sin pintar, hasta que `fn` diga que sí (devuelve
+ * si lo ha dicho). Para lo que dura un instante: en un ordenador lento (a uno o dos fotogramas por segundo) un solo paso se saltaba la
+ * caída del robot, o un arco apagaba la fiebre en mitad de su comprobación. */
+const stepper = () => page.evaluate(() => {
+  const w = window.__rx.game.world;
+  window.__run = (secs, fn, dt = 1 / 30) => {
+    let t = performance.now() / 1000;
+    for (let i = 0; i < secs / dt; i++) {
+      w.update(dt, (t += dt));
+      if (fn()) return true;
+    }
+    return false;
+  };
+});
 let last = null;
 async function until(what, cond, secs) {
   const t0 = Date.now();
@@ -117,6 +131,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}${BASE}`);
   await page.waitForFunction(() => !!window.__rx, null, { timeout: 90000 });
   await until('el juego carga y espera en el menú principal', (s) => s.phase === 'menu' && s.menu === 'lobby', 30);
+  await stepper();
   // la página (en el ordenador): sus apartados, el formulario de ajustes y los botones de entrar; «Probar en el ordenador»
   // enseña la escena y esconde la página
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -299,7 +314,9 @@ try {
   await page.waitForFunction(() => !window.__rx.sceneryOn(), null, { timeout: 10000 });
   // los otros modos: una ronda corta de Arcos y otra de Toques (sin manos: nadie toca, pero todo sale, se ve y se juzga)
   for (const [mode, ex, what] of [['arcs', 'squat', 'Arcos'], ['arcs', 'abs', 'Arcos con abdominales'], ['touch', 'slam', 'Toques']]) {
-    await page.evaluate(([m, e]) => { window.__rx.setSetting('lives', 0); window.__rx.setSetting('mode', m); window.__rx.setSetting('exercise', e); window.__rx.HOOKS.startRound(); }, [mode, ex]);
+    // (las vidas, después del modo —cada uno trae las suyas— y sin «Al fallo», que Arcos lleva de serie: quieto, a los tres golpes la
+    // ronda se acababa en mitad de las comprobaciones, y en un ordenador lento, siempre)
+    await page.evaluate(([m, e]) => { const set = window.__rx.setSetting; set('mode', m); set('exercise', e); set('toFail', 0); set('lives', 0); window.__rx.HOOKS.startRound(); }, [mode, ex]);
     // (los abdominales, en el río: sin tarjeta gráfica, su agua y su bosque hacen el juego más lento; más margen)
     await until(`${what}: empieza la oleada 1`, (s) => s.mode === mode && s.phase === 'playing' && s.wave >= 1, ex === 'abs' ? 90 : 30);
     await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length + g.arcs().abs.length > 0 : g.touch().entries.length > 0; }, mode, { timeout: 40000 });
@@ -325,21 +342,21 @@ try {
     }
     if (ex === 'squat') {
       // las cuchillas las lanza un robot que cae del cielo justo antes, la suelta y se va de un salto; luego no queda ninguno
-      await page.evaluate(() => {
-        const a = window.__rx.game.arcs(), T = a.throwers, step = T.step.bind(T), log = (window.__robot = []);
-        T.step = (...p) => {
-          step(...p);
-          const R = T.list.find((r) => r.drop.busy), st = R ? R.drop.st + (R.drop.rel > 0 ? '' : ', suelta') : 'nadie';
-          if (log[log.length - 1] !== st) log.push(st);
-        };
-        a.queue = a.queue.filter((q) => q.kind !== 'blade');
-        a.queue.unshift({ kind: 'blade', blade: 'spin', drop: 0, tilt: 0, hp: 1, gap: 1 });
+      const robot = await page.evaluate(() => {
+        const a = window.__rx.game.arcs(), log = [], q = a.queue.filter((e) => e.kind !== 'blade');
+        // (la cola, tres veces: que la ronda no se acabe en mitad de lo que sigue —la fiebre y el paisaje—)
+        a.queue = [{ kind: 'blade', blade: 'spin', drop: 0, tilt: 0, hp: 1, gap: 1 }, ...[0, 1, 2].flatMap(() => q.map((e) => ({ ...e })))];
         a.spawnT = 2.5;
+        window.__run(40, () => {
+          const R = a.throwers.list.find((r) => r.drop.busy), st = R ? R.drop.st + (R.drop.rel > 0 ? '' : ', suelta') : 'nadie';
+          if (log[log.length - 1] !== st) log.push(st);
+          return log.length > 2 && st === 'nadie';
+        });
+        return log;
       });
-      const robot = await page.waitForFunction(() => window.__robot.length > 2 && window.__robot[window.__robot.length - 1] === 'nadie' && window.__robot, null, { timeout: 40000 }).then((h) => h.jsonValue());
       const seen = robot.join(' → ').replace(/^nadie → /, '');
       if (seen !== 'fall → ground → ground, suelta → crouch, suelta → leap, suelta → nadie') throw new Error('el robot no cae, lanza y se va: ' + seen);
-      const left = await page.evaluate(() => { const a = window.__rx.game.arcs(); delete a.throwers.step; return { n: a.throwers.list.length, seen: a.throwers.list.filter((r) => r.root.visible || r.streak.visible || r.look).length }; });
+      const left = await page.evaluate(() => { const a = window.__rx.game.arcs(); return { n: a.throwers.list.length, seen: a.throwers.list.filter((r) => r.root.visible || r.streak.visible || r.look).length }; });
       if (left.n < 3 || left.seen) throw new Error('tras lanzar, los robots no se van: ' + JSON.stringify(left));
       console.log(`  ✓ ${what}: un robot cae del cielo, lanza la cuchilla y se va de un salto`);
       // la fiebre: la tormenta roja se cierra (el cielo, la niebla, la arena y lo dibujado) y, al acabar, todo vuelve a ser como era
@@ -350,13 +367,21 @@ try {
         return { storm: !!o('tormenta')?.visible, k: window.__rx.STORM.k, fog: sc.fog.color.getHexString(), thick: +sc.fog.density.toFixed(4), sand: o('arena-floor-plane').material.color.getHexString(), hills: o('valley-mountains').material.color.getHexString() };
       });
       const before = await look();
-      await page.evaluate(() => { const a = window.__rx.game.arcs(); a.arx.fever = true; a.setFever(true); window.__rx.STORM.k = 0.9; });
-      await page.waitForFunction(() => window.__rx.STORM.k > 0.97, null, { timeout: 20000 });
+      const closed = await page.evaluate(() => {
+        const a = window.__rx.game.arcs(), S = window.__rx.STORM;
+        // (si un arco te da mientras se cierra, la fiebre se acaba, como en el juego: se enciende otra vez)
+        return window.__run(20, () => { if (!a.arx.fever) { a.arx.fever = true; a.setFever(true); } return S.k > 0.97; });
+      });
       const red = await look();
+      if (!closed) throw new Error('la tormenta de la fiebre no se cierra: ' + JSON.stringify(red));
       if (!red.storm || red.fog === before.fog || red.sand === before.sand || red.thick <= before.thick) throw new Error('la tormenta de la fiebre no se ve: ' + JSON.stringify({ before, red }));
-      await page.evaluate(() => { const a = window.__rx.game.arcs(); a.arx.fever = false; a.setFever(false); window.__rx.STORM.k = 0.05; });
-      await page.waitForFunction(() => window.__rx.STORM.k === 0, null, { timeout: 30000 });
-      await page.waitForTimeout(300);
+      const gone = await page.evaluate(() => {
+        const a = window.__rx.game.arcs(), S = window.__rx.STORM;
+        a.arx.fever = false;
+        a.setFever(false);
+        return window.__run(30, () => S.k === 0) && window.__run(0.3, () => false) === false;
+      });
+      if (!gone) throw new Error('la tormenta de la fiebre no se va');
       const after = await look();
       if (JSON.stringify({ ...after, k: 0 }) !== JSON.stringify({ ...before, k: 0 })) throw new Error('la tormenta de la fiebre ha dejado algo teñido: ' + JSON.stringify({ before, after }));
       console.log(`  ✓ ${what}: la tormenta de la fiebre, y al acabar todo como estaba`);
@@ -639,6 +664,9 @@ try {
   console.log('Partida simulada: bien.');
 } catch (e) {
   console.error('Partida simulada: FALLO\n' + (e instanceof Error ? e.message : e));
+  // (cómo estaba la partida: si la ronda ya había acabado, si había un menú abierto…)
+  const S = await snap().catch(() => null);
+  if (S) console.error('la partida: ' + JSON.stringify({ mode: S.mode, ex: S.ex, phase: S.phase, wave: S.wave, menu: S.menu }));
   if (errors.length) console.error('errores en la página:\n' + errors.join('\n'));
   await shot('fallo');
 } finally {
