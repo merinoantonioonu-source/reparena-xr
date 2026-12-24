@@ -248,7 +248,7 @@ function outlMat(faceless: boolean, wind?: Sway): MeshBasicMaterial {
   return m;
 }
 // las normales promediadas por posición (para que el borde no se abra en los cantos)
-function outN(g: BufferGeometry): boolean {
+export function outN(g: BufferGeometry): boolean {
   if (g.attributes.aOutN) return true;
   const p = g.attributes.position, n = g.attributes.normal;
   if (!p || !n) return false;

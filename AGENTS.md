@@ -217,6 +217,7 @@ tabla de `README.md` dice qué hace cada archivo.
   ponerle `sway`, `stony`, `woody` o `leafTone` (lo hacen `swayCopy` y `asFigure`).
 - **Los kits** (`kitParts`, `src/env/scenery.ts`): la roca lleva su grano (`stony`), la madera su veta (`woody`, con `aGrain`) y las hojas su tono
   (`leafTone`, con `aLeaf`). `Part.far` es la versión de lejos (`src/env/far-models.ts`): lo que se ve a más de unos 20 m, con ella.
+  En un sitio, las piezas de pocas copias que comparten material se pintan juntas (`joinPieces`, `src/env/join.ts`).
 - **Lo que se oye de fondo** (`src/audio/ambience.ts`, puro): `EnvSystem` dice dónde estás, si es de noche, si llueve y cuánto sopla (`AROUND`);
   `bedMix`, a qué volumen va cada fondo, y `callOf`, quién canta.
 - **Sombras de contacto** (`src/style/foot-shadow.ts`): lo que anda pide la suya en cada fotograma con `footShadow(x, y, z, radio, k)`, y un

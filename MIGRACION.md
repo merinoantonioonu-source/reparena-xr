@@ -181,7 +181,7 @@ npm run build          # la versión publicable, en dist/
   - [x] **Limpieza** · Sin lo que solo servía con el juego antiguo
   - [x] **Los robots de Arcos y los voladores del río** (pedido del usuario a mitad del encargo) · Los robots caen del cielo,
     lanzan y se van de un salto; los voladores de los abdominales miran a tus ojos
-  - [ ] **PR D** · La hora, las sombras, el viento y el sonido, en todos los modos
+  - [x] **PR D** · La hora, las sombras, el viento y el sonido, en todos los modos
   - [ ] **PR E** · El bosque de noche de Barras (colgarse) y de Flow (taichí)
   - [ ] **PR F** · Toques, Flow y los ejercicios de suelo
   - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
@@ -428,6 +428,40 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 ## Notas para el siguiente PR
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
+
+- **La hora, las sombras, el viento y el sonido, en todos los modos** (PR D del encargo del 23/12/2026). Lo que hay que saber para lo
+  que venga después:
+  - **La luz** (`src/style/daylight.ts`, puro): el cómic no hacía caso de las luces de la escena, así que de noche solo cambiaba el
+    cielo. Ahora hay dos juegos de uniformes con el mismo sombreador: `COMIC.land` (los materiales con `asLand`, puesto **antes** de
+    que el cómic los prepare) y `COMIC.fig` (todo lo demás). `EnvSystem.stepLight` los llena en cada fotograma: nada recompila.
+    `finalLight` junta la hora con la tormenta roja (`COMIC.uTint`), el eclipse (`COMIC.uK`) y el relámpago. Con foto de fondo, la luz
+    de la foto (`photoLight`). El bosque de noche de Barras y el mapa llevan la de mediodía (`own`): **el PR E tiene que darle la suya
+    al bosque**. El cielo de la fortaleza, `arenaSky`.
+  - **Las sombras** (`src/style/foot-shadow.ts`): `foeShadow` y `bodyShadow`; no son sombras de verdad (la escena las tiene apagadas),
+    son manchas que se piden en cada fotograma y se pintan de una vez. `SHADE.on` es el ajuste «Sombras».
+  - **El viento** (`src/style/wind.ts`): `sway(material, cómo)`; el contorno de tinta se dobla con ello. Un material copiado pierde su
+    `onBeforeCompile` y sus `defines`: hay que volver a ponérselos.
+  - **El sonido** (`src/audio/ambience.ts`, puro): `AROUND` dice dónde estás y `bedMix` reparte los fondos. Los sonidos de fondo
+    grabados eran muy flojos: `levelGain` los iguala al cargarlos.
+  - **La textura de los kits**: `stony` (roca), `woody` (madera, con `aGrain`) y `leafTone` (hojas, con `aLeaf`), en el sombreador, sin
+    imágenes nuevas. Los modelos del bosque, aligerados (`tests/aligerar-modelos.mjs`: de 3,9 a 1,8 MB) y con versión de lejos
+    (`src/env/far-models.ts`, `Part.far`), que usa la Travesía a partir de 20 m.
+  - **Las luces de noche** (`src/env/lamps.ts`): los faroles, las velas y las calabazas del cementerio y las ventanas de las casas. Una
+    pieza nueva con luz, en `LAMPS`.
+  - **Las piezas sueltas, juntas** (`src/env/join.ts`): las de pocas copias que comparten material van en una sola malla
+    (`Scenery.place`); las que mece el viento y las que Arcos quita de la pasarela, no.
+  - **El río de los abdominales** usa el cielo del bosque (`Scenery.open`) y tiene orillas con lomas (`river-bank.ts`: `bankY`).
+  - **Fallos que había y ya no**: los mares de la isla, el risco, las islas del cielo, la Travesía y la cuerda llevaban la tormenta roja
+    puesta siempre (un `new Vector4()` nace con `w` = 1); el mar de la costa y el agua de la cuerda salían casi negros (sin
+    `#include <colorspace_fragment>`); las hojas y la hierba, del revés y amarillentas (`modelTexture`); manchas blancas en las hojas
+    (`matte`); los dos renglones del mensaje del marcador se pisaban; el tiempo del marcador empezaba en negativo; el panel de
+    indicaciones de los abdominales se quedaba puesto al acabar la ronda; las compuertas se veían en el río al venir de otro modo; el
+    barco pequeño de la isla iba por encima del agua; los pájaros y los búhos no se oían; en la Travesía, lo lejano salía rosa.
+  - Medido con el Chromium sin gafas, dibujos y triángulos por imagen, antes → ahora: bosque de Combate, 217 y 401 000 → 213 y 314 000;
+    isla, 235 y 344 000 → 195 y 343 000; cementerio, 260 y 199 000 → 207 y 199 000; aldea, 221 y 346 000 → 211 y 264 000; risco, 215 y 278 000 → 197 y 245 000;
+    Travesía por el bosque, 98 y 481 000 → 124 y 258 000; por el risco, 66 y 884 000 → 70 y 307 000; el combate en el cielo del parapente, 99 y 821 000 → 89 y
+    315 000. Ningún sitio pide más que el bosque de Combate de antes. *Falta verlo en las gafas* (sobre todo, que los enemigos se lean
+    de noche, el volumen de cada fondo y que el viento no maree).
 
 - **Los robots de Arcos caen del cielo** (pedido del usuario: corrían de espaldas; `src/modes/arcs/thrower-drop.ts`, puro, y
   `throwers.ts`): el robot no decide cuándo lanza. La cuchilla sale de su mano a la hora de antes (`bladeHold` s después de que

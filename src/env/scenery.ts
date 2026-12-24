@@ -5,7 +5,7 @@
  * `placement.ts` (de RepArena); aquí se carga, se pinta y se quita. La fortaleza de siempre es la escena de IWSDK.
  */
 import {
-  AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Object3D, Quaternion, RepeatWrapping,
+  AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, FrontSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Object3D, Quaternion, RepeatWrapping,
   RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, Vector4,
 } from '@iwsdk/core';
 import type { Material, Texture } from '@iwsdk/core';
@@ -18,6 +18,8 @@ import { blobR, blobTexture, groundLook } from '../modes/trek/ground-look.js';
 import { onTrack, trackSize } from '../modes/arcs/track-look.js';
 import { gateDecoPuts } from './gate-look.js';
 import { asWindow, lampMesh, lampSpots } from './lamps.js';
+import { JOIN_MAX, joinPieces, type Piece } from './join.js';
+import { outN } from '../style/comic.js';
 import { asLand, matte } from '../style/daylight.js';
 import { SHADE } from '../style/foot-shadow.js';
 import { sway, type Sway } from '../style/wind.js';
@@ -400,7 +402,7 @@ export class Scenery {
     const M = this.models(kind, P), L = kind === 'nature' ? natureLayout(D, op, gates, M, seed) : kind === 'island' ? islandLayout(D, gates, M, seed) : kind === 'cliff' ? cliffLayout(D, gates, M, seed) : kind === 'sky' ? skyLayout(D, gates, M, seed) : kind === 'cemetery' ? cemeteryLayout(D, gates, M, seed) : villageLayout(D, gates, M, seed);
     const plants = new Group();
     // (junto a cada compuerta, adornos del kit del sitio: src/env/gate-look.ts)
-    this.place(P, [...L.puts, ...gateDecoPuts(kind, gates, M.has)], plants, kind);
+    this.place(P, [...L.puts, ...gateDecoPuts(kind, gates, M.has)], plants, kind, D);
     const [ground, sea] = this.makeGround(kind, seed);
     plants.visible = ground.visible = false;
     if (sea) sea.visible = false;
@@ -519,7 +521,7 @@ export class Scenery {
     if (this.kind === 'island') this.sea.look(L, u.uSun.value as Vector3, this.fogBase() * L.fogK);
   }
 
-  private place(P: Record<string, Part[]>, puts: Put[], plants: Group, kind: SceneKind): void {
+  private place(P: Record<string, Part[]>, puts: Put[], plants: Group, kind: SceneKind, D: number): void {
     const by = new Map<string, Matrix4[]>(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
     for (const u of puts) {
       const m = new Matrix4().compose(p.set(u.x, u.y, u.z), q.setFromAxisAngle(UP, u.ry), s.setScalar(u.s));
@@ -527,16 +529,32 @@ export class Scenery {
       if (l) l.push(m);
       else by.set(u.n, [m]);
     }
-    for (const [n, list] of by)
+    // (las piezas de pocas copias, juntas por su material en una sola malla: menos dibujos; las que Arcos quita de la pasarela, no)
+    const loose = new Map<Material, Piece[]>(), lane = trackSize(D, 400);
+    for (const [n, all] of by)
       for (const part of P[n]) {
+        let list = all;
+        if (all.length <= JOIN_MAX && !part.mat.userData.sway) {
+          if (part.mat.side === FrontSide) outN(part.geo); // (su contorno, calculado una vez por modelo)
+          const L = loose.get(part.mat) ?? [];
+          list = [];
+          for (const m of all) onTrack(m.elements[12], m.elements[14], lane, 0.5) ? list.push(m) : L.push({ geo: part.geo, at: m });
+          loose.set(part.mat, L);
+          if (!list.length) continue;
+        }
         const im = new InstancedMesh(part.geo, part.mat, list.length);
         list.forEach((m, i) => im.setMatrixAt(i, m));
         im.instanceMatrix.needsUpdate = true;
         im.frustumCulled = false;
-        im.castShadow = !/Ship|Cliff/.test(n);
-        im.receiveShadow = true;
         plants.add(im);
       }
+    for (const [mat, L] of loose) {
+      if (!L.length) continue;
+      const o = new Mesh(joinPieces(L), mat);
+      o.frustumCulled = false;
+      o.userData.own = true;
+      plants.add(o);
+    }
     // las sombras de contacto (como en la Travesía): una suave bajo cada árbol, arbusto y roca, que las sombras de verdad solo
     // llegan a lo de cerca y, sin ellas, lo de alrededor parecía flotar sobre la hierba
     const sh = puts.filter((u) => shadeR(u.n) > 0);
