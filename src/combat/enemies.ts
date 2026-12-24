@@ -8,6 +8,8 @@
  * los lanza por el aire dando vueltas y caen al suelo como un cuerpo suelto. Encima, sus cuentas de vida (src/combat/life.ts).
  */
 import { robotGltf } from './robots.js';
+import { modelTexture } from '../style/tex-upload.js';
+import { bodyShadow, foeShadow } from '../style/foot-shadow.js';
 import { ELITE_COL, ELITES, SHIELD_HITS, SHIELD_POW, type Elite } from './elite.js';
 import {
   AdditiveBlending,
@@ -17,8 +19,6 @@ import {
   SphereGeometry,
   AnimationClip,
   MeshStandardMaterial,
-  NearestFilter,
-  SRGBColorSpace,
   AnimationMixer,
   AssetManager,
   createSystem,
@@ -156,10 +156,14 @@ interface Corpse {
   tiltTo: number;
   /** Lo que se levanta del suelo tumbado de espaldas (m: lo grueso del cuerpo, para que la espalda toque el suelo). */
   lift: number;
+  /** Su sombra: lo grueso del cuerpo (m) y sus huesos (sin los dedos: por dónde queda tendido). */
+  r: number;
+  bones: Object3D[];
   landed: boolean;
   t: number;
   fade: Material[] | null;
 }
+const FINGER = /thumb|index|middle|ring|pinky|finger/i;
 // el golpe (RepArena: windup 0,75 s, strike 0,18 s y lo que recoge, 0,5 s; luego retrocede de espaldas)
 const WINDUP = 0.75, STRIKE = 0.18, RECOVER = 0.5, BACK_V = 0.9;
 
@@ -262,7 +266,7 @@ export class EnemySystem extends createSystem(
       const g = new Group();
       g.name = 'caido';
       this.world.createTransformEntity(g);
-      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, landed: false, t: 0, fade: null });
+      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, r: 0.4, bones: [], landed: false, t: 0, fade: null });
     }
   }
 
@@ -307,9 +311,7 @@ export class EnemySystem extends createSystem(
     if (m) return m;
     const t = AssetManager.getTexture(id);
     if (!t) return null;
-    t.flipY = false;
-    t.colorSpace = SRGBColorSpace;
-    m = new MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0 });
+    m = new MeshStandardMaterial({ map: modelTexture(t), roughness: 0.85, metalness: 0 });
     this.texMats.set(id, m);
     return m;
   }
@@ -322,13 +324,7 @@ export class EnemySystem extends createSystem(
     // hacia donde va (RepArena: model.rotation.y = π; sin ella, andaban de espaldas)
     model.rotation.y = d.ual ? Math.PI : 0;
     const palette = d.palette ? AssetManager.getTexture(d.palette) : null;
-    if (palette) {
-      // (el zombi de 2017: sus colores, de una paleta pequeña, sin suavizar)
-      palette.flipY = false;
-      palette.colorSpace = SRGBColorSpace;
-      palette.magFilter = palette.minFilter = NearestFilter;
-      palette.generateMipmaps = false;
-    }
+    if (palette) modelTexture(palette, true); // (el zombi de 2017: sus colores, de una paleta pequeña, sin suavizar)
     const tint = d.tex ? this.texMat(d.tex[tex >= 0 ? tex % d.tex.length : Math.floor(Math.random() * d.tex.length)]) : null;
     model.traverse((o) => {
       const m = o as Mesh;
@@ -623,6 +619,9 @@ export class EnemySystem extends createSystem(
     C.fade = null;
     const death = rt.actions.get('death');
     C.anim = !!death;
+    C.r = d.r;
+    C.bones.length = 0;
+    for (const b of (rt.model.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined)?.skeleton.bones ?? []) if (!FINGER.test(b.name)) C.bones.push(b);
     if (death) {
       // su animación de morir: se desploma él solo, a ras del suelo
       const prev = rt.current ? rt.actions.get(rt.current as keyof FoeClips) : undefined;
@@ -685,6 +684,8 @@ export class EnemySystem extends createSystem(
       this.cq.setFromAxisAngle(this.up.set(0, 1, 0), C.yaw);
       g.quaternion.copy(this.cq).multiply(this.cq2.setFromAxisAngle(this.xAxis, C.tilt));
       if (C.anim) C.mixer?.update(dt);
+      // (su sombra, bajo el cuerpo tendido; se va con él)
+      bodyShadow(C.bones, C.r, C.landed ? 0 : g.position.y, C.t > CORPSE_T ? 1 - (C.t - CORPSE_T) / CORPSE_FADE : 1);
       if (C.t > CORPSE_T) {
         if (!C.fade) C.fade = fadeCopy(C.model); // (sin compilar nada nuevo: precompilado antes de la ronda)
         const a = Math.max(0, 1 - (C.t - CORPSE_T) / CORPSE_FADE);
@@ -875,6 +876,8 @@ export class EnemySystem extends createSystem(
       // sus gestos (amenazar, preparar y dar el golpe, retroceder, encajar) van a su ritmo (RepArena: pace, gd)
       const timer = (e.getValue(Foe, 'timer') ?? 0) + (state === FoeState.Walk || state === FoeState.Dead ? dt : dt * rt.pace) * (state === FoeState.Dead ? 1 : sl);
       e.setValue(Foe, 'timer', timer);
+      // su sombra en el suelo (saliendo de la tierra, crece con él; el que parpadea, sin ella mientras no se le ve)
+      if (rt.model.visible) foeShadow(o.position.x, o.position.z, rt.def.r * 1.8, o.position.y - rt.def.h / 2, (rt.riseT > 0 ? Math.max(0, 1 - rt.riseT / 1.2) : 1) * (rt.fade ? Math.max(0, 1 - (timer - 3.2) / 0.8) : 1));
       if (state === FoeState.Dead) {
         // tumbado un rato; luego se desvanece y desaparece
         if (timer > 3.2 && !rt.fade) {

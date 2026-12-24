@@ -12,6 +12,7 @@
  *   sombra propia (las sombras de verdad, para todo el paisaje, pedían demasiado a las gafas).
  */
 import { CanvasTexture, SRGBColorSpace, Vector3, Vector4, type MeshStandardMaterial } from '@iwsdk/core';
+import { NOISE_GLSL } from '../../style/rock-grain.js';
 import { GRASS_SAT, GROUND_FADE, PANO_HAZE } from './haze.js';
 
 export { blobR, hazeFog } from './haze.js';
@@ -27,13 +28,7 @@ varying vec3 vGn;
 float gLush = 0.0;
 #endif
 varying vec2 vGq;
-float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float gNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-`;
+${NOISE_GLSL}`;
 
 /** Lo del paisaje de Arcos (src/modes/arcs/land-look.ts): el color de la tierra de la foto (sRGB, 0 a 1; `w`, cuánto lo toma) y
  * dónde acaba la pasarela (x, m; 0, sin ella). */
@@ -92,6 +87,27 @@ export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: Groun
   };
   mat.customProgramCacheKey = () => (fade ? 'trek-ground' : 'scene-grass') + (extra ? '-land' : '');
   return haze;
+}
+
+/**
+ * Da grano a un suelo que solo tiene color (la ladera de la cuerda, src/modes/bars/rope-scene.ts: era una manta lisa): manchas de
+ * hierba más verde y más seca, y de cerca, el grano de la tierra. El dibujo va pegado a la malla (no patina al moverse con el mundo)
+ * y a lo empinado se estira hacia abajo, como los estratos.
+ */
+export function earthy<T extends MeshStandardMaterial>(mat: T): T {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vGp;\nvarying float vGd;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGp = position; vGd = -mvPosition.z;');
+    sh.fragmentShader = 'varying vec3 vGp;\nvarying float vGd;\n' + NOISE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    vec2 gp = vGp.xz + vGp.y * vec2(0.37, 0.21);
+    float n = gNoise(gp * 0.21) * 0.6 + gNoise(gp * 0.63 + 5.1) * 0.4, near = 1.0 - smoothstep(14.0, 46.0, vGd);
+    float green = smoothstep(0.02, 0.12, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
+    diffuseColor.rgb *= mix(vec3(0.9 + 0.2 * n), mix(vec3(0.72, 0.84, 0.7), vec3(1.2, 1.08, 0.78), smoothstep(0.25, 0.8, n)), green);
+    if (near > 0.0) diffuseColor.rgb *= 1.0 + near * (0.34 * (gNoise(gp * vec2(5.3, 4.1)) - 0.5) + 0.26 * (gNoise(gp * vec2(15.0, 11.0)) - 0.5));
+  }`);
+  };
+  mat.customProgramCacheKey = () => 'earthy-ground';
+  return mat;
 }
 
 /** Pone el horizonte de la foto `pano` en `out` (sRGB 0-1); sin foto conocida, el de `fog`. */

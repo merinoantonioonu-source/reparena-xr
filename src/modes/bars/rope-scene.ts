@@ -11,14 +11,17 @@
  * (`track`) que se desplaza cada fotograma: el suelo y el agua (mallas de la ronda, hechas al empezar), los árboles, las rocas,
  * los cofres y las estaciones (instancias, al cambiar de trozo) y los cables (cada fotograma, sin crear nada).
  */
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, Euler, ShaderMaterial, TorusGeometry, Vector3 } from '@iwsdk/core';
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, Euler, ShaderMaterial, TorusGeometry, Vector3 } from '@iwsdk/core';
 import { kitParts } from '../../env/scenery.js';
+import { asLand, matte } from '../../style/daylight.js';
 import { warmKeep } from '../../style/warm.js';
 import type { Put } from '../trek/plat/pieces.js';
 import { chestAt, chestMouth, CHEST, ROPE_CHUNK, ROPE_FOG, ROPE_MODELS, ropeDecoPuts, type RopeCourse } from './rope.js';
 import { ROPE_WORLDS, zoneWeight } from './rope-worlds.js';
+import { earthy } from '../trek/ground-look.js';
 import { CloudSea } from '../trek/cloud-sea.js';
 import { RopeWater } from './rope-water.js';
+import { fallMaterial, sharedWaterTexture } from '../arcs/river-water.js';
 
 /** Lo que se ve de la cuerda hacia delante y hacia atrás (m) y el largo de cada trozo de cable (m). */
 const AHEAD = 120, BEHIND = 30, SEG = 2;
@@ -36,21 +39,6 @@ function spread(a: number, b: number, d: number, far: number): number[] {
   for (let x = out[out.length - 1] + d, g = d * 2; x < b + far; x += g, g *= 1.35) out.push(x);
   return out;
 }
-/** El agua que cae: franjas claras que bajan deprisa por la cara de la roca, con espuma abajo y transparente por los bordes. */
-const FALL_VS = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const FALL_FS = `uniform float uT; varying vec2 vUv;
-float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-void main() {
-  // (el agua que cae: hilos que bajan deprisa, a distinta velocidad, con su transparencia; espuma blanca en el borde de arriba,
-  // donde rompe, y abajo, donde choca; los bordes, deshilachados)
-  vec2 p = vec2(vUv.x * 14.0, vUv.y * 3.0 + uT * 2.6);
-  float n = vnoise(p) * 0.55 + vnoise(p * vec2(2.3, 1.7) + 7.1) * 0.3 + vnoise(p * vec2(5.0, 3.1) - 2.3) * 0.15;
-  float edge = smoothstep(0.0, 0.14 + 0.08 * vnoise(vec2(vUv.y * 9.0 - uT, 1.0)), vUv.x) * smoothstep(1.0, 0.86 - 0.08 * vnoise(vec2(vUv.y * 9.0 - uT, 5.0)), vUv.x);
-  float foam = smoothstep(0.16, 0.0, vUv.y) + smoothstep(0.93, 1.0, vUv.y) * 0.8;
-  vec3 c = mix(vec3(0.42, 0.62, 0.72), vec3(0.95, 0.98, 1.0), clamp(n * 0.9 + foam, 0.0, 1.0));
-  gl_FragColor = vec4(c, edge * (0.5 + 0.45 * n) + foam * 0.35);
-}`;
 /** Con una paralela, lo que sube el cable sobre ella (m). */
 const PULLEY_UP = 0.32;
 
@@ -145,7 +133,7 @@ export class RopeScene {
     p.visible = false;
     this.frame.add(p);
     this.pulley = p;
-    this.fallMat = new ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: FALL_VS, fragmentShader: FALL_FS, transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false });
+    this.fallMat = fallMaterial(sharedWaterTexture(), 2.4, 4.5); // (las hebras de agua del río de los abdominales)
     warmKeep(new Mesh(new PlaneGeometry(1, 1), this.fallMat));
     this.built = true;
     if (this.course) this.buildWater(this.course);
@@ -193,7 +181,7 @@ export class RopeScene {
       this.track.remove(this.ground);
       this.ground.geometry.dispose();
     }
-    this.groundMat ??= new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true });
+    this.groundMat ??= earthy(matte(asLand(new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true }))));
     const hEnd = C.h(C.len), hs = spread(-60, hEnd + 40, GROUND_DH, FAR), us = spread(-GROUND_U, GROUND_U, GROUND_DU, FAR);
     const nh = hs.length, nu = us.length, pos = new Float32Array(nh * nu * 3), col = new Float32Array(nh * nu * 3), idx: number[] = [];
     for (let i = 0; i < nh; i++)

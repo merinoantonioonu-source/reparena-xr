@@ -22,6 +22,7 @@ import { on as isOn } from '../../core/values.js';
 import { kitParts } from '../../env/scenery.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
+import { sway, type Sway } from '../../style/wind.js';
 import { SERPENT_BOSS, SERPENT_SMALL, SerpentLook, type SerpentOpt } from './serpent-look.js';
 import { ISLE_SHADE, isleShades, PUFF_KINDS, puffCode } from './sky-shade.js';
 import { ISLE_BELLY, ISLE_BUSHES, ISLE_GROUND, ISLE_SLAB, ISLE_SLAB_Y, ISLE_TREES, PUFFS, SKY, SKY_KIND, SkyFight, SkyIsles, SkyPuffs, type SkyEv, type SkyIn, type SkyKind } from './sky-fight.js';
@@ -341,6 +342,8 @@ function leafy(m: Material, done: Map<Material, Material>): Material {
     const k = sm.clone();
     k.alphaTest = 0.3;
     k.alphaToCoverage = true;
+    k.defines = { ...sm.defines }; // (Three no copia ni esto ni el viento)
+    if (sm.userData.sway) sway(k, sm.userData.sway as Sway);
     comicPatch(k);
     done.set(m, k);
     c = k;

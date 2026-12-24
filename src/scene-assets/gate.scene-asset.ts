@@ -35,6 +35,7 @@ import type { Material, Object3D } from '@iwsdk/core';
 import { bevelBox } from './lib/hardsurface.js';
 import { wear, WEAR } from './lib/wear.js';
 import { GATE_GROUND, GATE_PARTS, groundAt, type GateLook } from '../env/gate-look.js';
+import { asLand } from '../style/daylight.js';
 
 /** Lo que cambia con el sitio (src/env/gate-look.ts; lo pone `setGateLook`): el barro de la base y su desgaste (`WEAR`, de todo
  * lo construido: lib/wear.ts), el material de cada parte (color lineal y cómo se dibuja; 0: tal cual) y la luz de la baliza.
@@ -110,7 +111,8 @@ function spotTexture(): DataTexture {
 // colores de cómic: claros y vivos, sin texturas de relieve (el sombreado de cómic usa el color)
 // (todos con su desgaste)
 // (cada material, la parte que es —GATE_PARTS: 0 pilar, 1 hoja, 2 bloque, 3 herraje, 4 tubo, 5 dintel— para vestirla con lo del sitio)
-const std = (color: number, part: number, k = 1): MeshStandardMaterial => wear(new MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 }), k, GATE_SKIN[part]);
+// (y todos, paisaje: con la luz de la hora)
+const std = (color: number, part: number, k = 1): MeshStandardMaterial => asLand(wear(new MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 }), k, GATE_SKIN[part]));
 const MAT = {
   steel: std(0x5f6f8f, 0),
   gun: std(0x4a556b, 3),
@@ -118,10 +120,10 @@ const MAT = {
   concrete: std(0xcdc5b6, 2, 1.2),
   door: std(0x8d9bb5, 1),
   doorBand: std(0x3b4458, 3),
-  hazardH: wear(new MeshStandardMaterial({ map: hazardTexture(8, 1), roughness: 0.7, metalness: 0 }), 0.7, GATE_SKIN[5]),
-  hazardV: wear(new MeshStandardMaterial({ map: hazardTexture(1, 5), roughness: 0.7, metalness: 0 }), 0.6, GATE_SKIN[3]),
+  hazardH: asLand(wear(new MeshStandardMaterial({ map: hazardTexture(8, 1), roughness: 0.7, metalness: 0 }), 0.7, GATE_SKIN[5])),
+  hazardV: asLand(wear(new MeshStandardMaterial({ map: hazardTexture(1, 5), roughness: 0.7, metalness: 0 }), 0.6, GATE_SKIN[3])),
   // la tierra pisada delante de la boca y la sombra de la base (su color, el del sitio: lo pone EnvSystem)
-  ground: new MeshStandardMaterial({ color: 0x6e4f33, alphaMap: groundTexture(), transparent: true, opacity: 0.55, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  ground: asLand(new MeshStandardMaterial({ color: 0x6e4f33, alphaMap: groundTexture(), transparent: true, opacity: 0.55, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
   glow: new MeshBasicMaterial({ color: 0xff3a24, toneMapped: false }),
   // por dentro, negra de verdad (sin luz ni niebla que la aclare) y dos velos de oscuridad: abierta, no se ve el fondo
   void: new MeshBasicMaterial({ color: 0x000000, fog: false }),

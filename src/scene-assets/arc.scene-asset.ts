@@ -16,15 +16,21 @@ import { ARC_PARTS, ARCS_LOOKS, type ArcsLook } from '../modes/arcs/track-look.j
 import { fieldMesh } from '../modes/arcs/wall-looks.js';
 import { Pieces } from './lib/pieces.js';
 import { wearOwn } from './lib/wear.js';
+import { asLand } from '../style/daylight.js';
 
 // ---------------------------------------------------------------- los materiales
 
 /** Lo que visten los marcos y las farolas (cada parte, `ARC_PARTS`: su color lineal y su dibujo). Lo pone `setArcsLook`. */
 const SKIN = ARC_PARTS.map(() => new Vector4(1, 1, 1, 0));
-let own: MeshStandardMaterial | null = null;
-/** El material de los marcos, las farolas y los demás obstáculos: uno para todos. */
+const newOwn = (): MeshStandardMaterial => wearOwn(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.15 }), 0.8, SKIN);
+let own: MeshStandardMaterial | null = null, post: MeshStandardMaterial | null = null;
+/** El material de los marcos y los demás obstáculos: uno para todos. */
 export function ownMaterial(): MeshStandardMaterial {
-  return (own ??= wearOwn(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.15 }), 0.8, SKIN));
+  return (own ??= newOwn());
+}
+/** El de las farolas: el mismo, pero de paisaje (con la luz de la hora; los obstáculos se leen siempre igual de bien). */
+export function postMaterial(): MeshStandardMaterial {
+  return (post ??= asLand(newOwn()));
 }
 /** Viste los arcos, las farolas y los obstáculos con lo del sitio (src/modes/arcs/track-look.ts). */
 export function setArcsLook(L: ArcsLook): void {

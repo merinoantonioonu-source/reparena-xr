@@ -6,7 +6,8 @@
  *  - el volumen de los efectos y el del ambiente (a 0 mientras suena Spotify), y los sonidos que has apagado en la página;
  *  - el tono, un poco distinto cada vez, para que no suenen siempre iguales;
  *  - el compresor de la mezcla: así se oía todo en RepArena (lo flojo, algo más fuerte; lo fuerte, sin saturar);
- *  - el ambiente de la arena, con golpes metálicos a lo lejos.
+ *  - el fondo de cada sitio (ambience.ts), que se funde con el del siguiente, con sus pájaros, gaviotas o búhos; y, en la fortaleza, golpes
+ *    metálicos a lo lejos.
  * Apaños a IWSDK (MIGRACION.md › Fallos de IWSDK): su sonido suelto (AudioUtils.createOneShot) no se coloca en su sitio ni
  * se borra al acabar, así que cada sonido tiene unas pocas fuentes fijas que se colocan al tocarlas; AudioSource no cambia
  * el tono, así que se les pone a sus voces (AudioPool); y fuera de la VR no abre el sonido: se abre con el primer toque.
@@ -15,6 +16,8 @@ import { AudioSource, AudioUtils, createSystem, DistanceModel, PlaybackMode, Vec
 import type { Entity } from '@iwsdk/core';
 import { store } from '../core/settings.js';
 import { num } from '../core/values.js';
+import { head } from '../input/hand-model.js';
+import { AROUND, BEDS, bedMix, CALLS, callOf, levelGain } from './ambience.js';
 import { HISS_PITCH, isOwn, SOUNDS, soundId, VOICE, VOICE_PITCH } from './catalog.js';
 import type { SoundSpec } from './catalog.js';
 
@@ -56,10 +59,10 @@ let sys: SoundSystem | null = null;
 export class SoundSystem extends createSystem({}, {}) {
   ctx: AudioContext | null = null;
   private src = new Map<string, Sources>();
-  private amb: Entity | null = null;
-  private ambName = 'ambiente-arena';
-  private ambOn = false;
-  private ambVol = 0;
+  /** Los fondos (uno por sonido de `BEDS`): el volumen que llevan, si suenan y lo que hay que subirlos para que se oigan igual. */
+  private readonly beds = BEDS.map((n) => ({ n: n as string, e: null as Entity | null, vol: 0, on: false, gain: 0 }));
+  private readonly mix: number[] = [];
+  private callT = 3;
   private clankT = 5 + Math.random() * 8;
   private at = new Vector3();
 
@@ -80,7 +83,6 @@ export class SoundSystem extends createSystem({}, {}) {
     }
     for (const n of PRE_FLAT) this.flat(n);
     for (const n of PRE_POS) this.ring(n);
-    this.amb = this.flat(this.ambName);
   }
 
   private slot(n: string): Sources {
@@ -174,24 +176,75 @@ export class SoundSystem extends createSystem({}, {}) {
   update(delta: number): void {
     const dt = Math.min(delta, 0.1);
     SOUND.running = this.ctx?.state === 'running';
-    if (!SOUND.running || !this.amb) return;
-    // el ambiente: suena desde que se abre el sonido; su volumen cambia despacio (a 0 con Spotify o si lo has apagado)
-    if (!this.ambOn) {
-      this.ambOn = true;
-      AudioUtils.play(this.amb);
-    }
-    const want = SOUND.music || OFF.has(this.ambName) ? 0 : num('ambient') / 100;
-    if (Math.abs(want - this.ambVol) > 1e-3) {
-      this.ambVol += (want - this.ambVol) * Math.min(1, dt / 0.4);
-      this.amb.setValue(AudioSource, 'volume', this.ambVol);
-    }
-    // golpes metálicos lejanos, cada 5 a 13 s, desde un sitio al azar a 25 m (RepArena, en la arena: AMBX.clank)
-    if ((this.clankT -= dt) <= 0) {
+    if (!SOUND.running) return;
+    this.stepBeds(dt);
+    this.stepCalls(dt);
+    // golpes metálicos lejanos, solo en la fortaleza: cada 5 a 13 s, desde un sitio al azar a 25 m
+    if (AROUND.at === 'arena' && (this.clankT -= dt) <= 0) {
       this.clankT = 5 + Math.random() * 8;
       const a = Math.random() * Math.PI * 2;
-      this.sound('metal-lejano', this.at.set(Math.cos(a) * 25, 2 + Math.random() * 6, Math.sin(a) * 25), 1, 1);
+      if (!SOUND.music) this.sound('metal-lejano', this.at.set(Math.cos(a) * 25, 2 + Math.random() * 6, Math.sin(a) * 25), 1, 1);
     }
   }
+
+  /** El fondo de donde estás (`AROUND`): cada uno va a su volumen poco a poco, así que uno se funde con otro; los que callan, parados.
+   * Con Spotify, o apagados, a cero. */
+  private stepBeds(dt: number): void {
+    bedMix(AROUND, this.mix);
+    const vol = SOUND.music ? 0 : num('ambient') / 100;
+    for (let i = 0; i < this.beds.length; i++) {
+      const b = this.beds[i];
+      let want = OFF.has(b.n) ? 0 : this.mix[i] * vol;
+      if (want > 0 && !b.e) b.e = this.flat(b.n); // (se carga la primera vez que hace falta)
+      if (!b.e) continue;
+      // (el de la fortaleza, tal cual; los demás, igualados en cuanto están cargados)
+      if (!b.gain) b.gain = b.n === 'ambiente-arena' ? 1 : level(b.e, 0);
+      if (!b.gain) want = 0;
+      if (want > 0 && !b.on) {
+        b.on = true;
+        AudioUtils.play(b.e);
+      }
+      // (callarse por Spotify, enseguida; de un sitio a otro, en un par de segundos)
+      const to = want * b.gain, d = to - b.vol;
+      if (d === 0) continue;
+      b.vol = Math.abs(d) < 1e-3 ? to : b.vol + d * Math.min(1, dt / (vol > 0 ? 0.9 : 0.4));
+      b.e.setValue(AudioSource, 'volume', b.vol);
+      if (b.vol === 0 && b.on) {
+        b.on = false;
+        AudioUtils.stop(b.e);
+      }
+    }
+  }
+
+  /** Los pájaros, las gaviotas o los búhos de donde estás: de uno en uno, cada vez desde un sitio distinto alrededor de ti. */
+  private stepCalls(dt: number): void {
+    const who = callOf(AROUND);
+    if (!who || (this.callT -= dt) > 0) return;
+    const C = CALLS[who], a = Math.random() * Math.PI * 2, r = C.far[0] + Math.random() * (C.far[1] - C.far[0]);
+    // (su archivo, igualado: la primera vez, cargarlo y esperar a que esté)
+    if (!this.callGain[who]) this.callGain[who] = level(this.ring(C.file).ring[0], C.peak);
+    if (!this.callGain[who]) {
+      this.callT = 0.5;
+      return;
+    }
+    this.callT = C.every[0] + Math.random() * (C.every[1] - C.every[0]);
+    this.at.set(head.p.x + Math.sin(a) * r, C.up[0] + Math.random() * (C.up[1] - C.up[0]), head.p.z + Math.cos(a) * r);
+    SND[who](this.at, this.callGain[who]);
+  }
+  private readonly callGain: Record<string, number> = {};
+
+  /** Lo que suena ahora de fondo, con su volumen (para las pruebas). */
+  bedsNow(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const b of this.beds) if (b.on) out[b.n] = Math.round(b.vol * 1000) / 1000;
+    return out;
+  }
+}
+
+// lo que hay que subirle a un archivo (levelGain): 0 mientras no está cargado
+function level(e: Entity, peak: number): number {
+  const buf = e.getValue(AudioSource, '_buffer') as AudioBuffer | undefined;
+  return buf ? levelGain(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), peak) : 0;
 }
 
 // el compresor de la mezcla de RepArena (audioInit)
@@ -259,8 +312,8 @@ export function playSound(n: string, at: Vector3 | null = null, gain = 1, rate =
 }
 
 /** Para las pruebas: si suena, cuántas veces ha sonado cada uno y cuántas fuentes tienen ya su archivo cargado. */
-export function soundState(): { running: boolean; played: Record<string, number>; loaded: [number, number] } {
-  return { running: SOUND.running, played: SOUND.played, loaded: sys ? sys.loaded() : [0, 0] };
+export function soundState(): { running: boolean; played: Record<string, number>; loaded: [number, number]; beds: Record<string, number> } {
+  return { running: SOUND.running, played: SOUND.played, loaded: sys ? sys.loaded() : [0, 0], beds: sys ? sys.bedsNow() : {} };
 }
 
 /** Spotify suena o se para (PR 22): mientras suena, el ambiente se calla del todo. */
@@ -344,15 +397,15 @@ export const SND = {
   swordSlice: (at: Vector3, laser: boolean): void => playSound(blade('espada-corte', laser), at),
   engulf: (at: Vector3): void => playSound('remolino-engulle', at),
   vortexClose: (at: Vector3): void => playSound('remolino-cierra', at),
-  // el ambiente de cada entorno (con Spotify, o sin ambiente, los pájaros se callan)
-  owl: (at: Vector3): void => {
-    if (!ambMute()) playSound('buho', at);
+  // lo que canta en cada sitio (con Spotify, o sin ambiente, se callan; `gain`, lo que se sube su archivo)
+  owl: (at: Vector3, gain = 1): void => {
+    if (!ambMute()) playSound('buho', at, gain);
   },
-  bird: (at: Vector3): void => {
-    if (!ambMute()) playSound('pajaro', at);
+  bird: (at: Vector3, gain = 1): void => {
+    if (!ambMute()) playSound('pajaro', at, gain);
   },
-  gull: (at: Vector3): void => {
-    if (!ambMute()) playSound('gaviota', at);
+  gull: (at: Vector3, gain = 1): void => {
+    if (!ambMute()) playSound('gaviota', at, gain);
   },
   creak: (at: Vector3): void => playSound('crujido', at),
   /** Las tablas del camino al levantarse de ellas un arco (flojo: suena a cada uno). */

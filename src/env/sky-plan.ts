@@ -61,7 +61,8 @@ const BASE: Record<Phase, SkyLook> = {
   dia: { top: 0x5294e0, hor: 0xc7e0ee, sunY: 0.62, sun: 0xfff2dc, sunI: 1, fill: 0xffffff, fillI: 1, fog: 0xc4dcea, fogK: 1, cloud: 0.4, stars: 0, rain: 0, snow: 0, storm: 0 },
   tarde: { top: 0x4a86d0, hor: 0xe8d8b0, sunY: 0.32, sun: 0xffe0b0, sunI: 0.95, fill: 0xfff0dc, fillI: 0.95, fog: 0xd8d6c4, fogK: 1, cloud: 0.45, stars: 0, rain: 0, snow: 0, storm: 0 },
   ocaso: { top: 0x3b4f8f, hor: 0xff9a5c, sunY: 0.05, sun: 0xff8a50, sunI: 0.62, fill: 0xd8a0b0, fillI: 0.75, fog: 0xe0a888, fogK: 1.15, cloud: 0.5, stars: 0.1, rain: 0, snow: 0, storm: 0 },
-  noche: { top: 0x0b1230, hor: 0x2b3a66, sunY: 0.5, sun: 0x9fb4ff, sunI: 0.38, fill: 0x5868a8, fillI: 0.55, fog: 0x1c2440, fogK: 1.25, cloud: 0.3, stars: 1, rain: 0, snow: 0, storm: 0 },
+  // (el cielo se pinta sin pasar por el lineal: sale más oscuro que estos números. Con los de antes, negro del todo)
+  noche: { top: 0x35426c, hor: 0x596990, sunY: 0.5, sun: 0x9fb4ff, sunI: 0.38, fill: 0x5868a8, fillI: 0.55, fog: 0x1c2440, fogK: 1.25, cloud: 0.3, stars: 1, rain: 0, snow: 0, storm: 0 },
   alba: { top: 0x6f8fc9, hor: 0xf2c7a6, sunY: 0.12, sun: 0xffc89a, sunI: 0.78, fill: 0xe8d6e6, fillI: 0.85, fog: 0xe6cdb8, fogK: 1.1, cloud: 0.4, stars: 0.05, rain: 0, snow: 0, storm: 0 },
 };
 

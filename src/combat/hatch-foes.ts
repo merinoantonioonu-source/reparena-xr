@@ -20,6 +20,7 @@ import { GAME, HOOKS } from '../core/state.js';
 import { hands, type Side } from '../input/hand-model.js';
 import { haptic } from '../input/hand-system.js';
 import { diagEvent } from '../core/diag.js';
+import { foeShadow } from '../style/foot-shadow.js';
 
 const SIDES: Side[] = ['left', 'right'];
 
@@ -405,6 +406,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
         o.scale.setScalar(rt.foe.s * Math.max(0.001, k));
         if (rt.foe.pos.y > 0) rt.foe.pos.y = Math.max(0, rt.foe.pos.y - dt * 2);
         o.position.y = rt.foe.pos.y;
+        foeShadow(o.position.x, o.position.z, rt.foe.radius * 1.5, rt.foe.pos.y, k);
         if (timer > 1.9) this.remove(e);
         continue;
       }
@@ -423,6 +425,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
       if (f.evBite) HOOKS.playerHit(rt.str);
       this.place(rt, o);
       this.anim(rt);
+      if (f.pos.y > -0.05 * f.s) foeShadow(o.position.x, o.position.z, f.radius * 1.5, f.pos.y);
     }
   }
 }

@@ -16,9 +16,23 @@
  *
  * Las cascadas, igual: el mismo ruido, estirado hacia abajo y en dos capas que caen a distinto paso, con los bordes deshechos
  * y la espuma al pie. Sin contorno de tinta. Cada fotograma solo cambian sus uniformes (sin crear nada).
+ *
+ * Con la hora y el tiempo de la oleada: refleja su cielo (`RIVER_SKY`, que pone EnvSystem) y lo ilumina su luz (`COMIC.land`).
  */
-import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RGBAFormat, RepeatWrapping, ShaderMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
+import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RGBAFormat, RepeatWrapping, ShaderMaterial, UnsignedByteType, Vector3, Vector4 } from '@iwsdk/core';
+import { COMIC } from '../../style/comic.js';
 import { BANK, RIVER } from './river-bank.js';
+
+/** El cielo que refleja el río y su bruma (los de siempre, al mediodía; con cada hora, los pone EnvSystem), el brillo del sol o de la
+ * luna y la tormenta roja de la fiebre (su niebla y cuánta hay). */
+export const RIVER_DAY = { uSky: 0x6f9cc8, uHorizon: 0xb4c8cc, uFog: 0xcfe4ee } as const;
+export const RIVER_SKY = {
+  uSky: { value: new Color(RIVER_DAY.uSky) },
+  uHorizon: { value: new Color(RIVER_DAY.uHorizon) },
+  uFog: { value: new Color(RIVER_DAY.uFog) },
+  uGlint: { value: new Vector3(1, 0.94, 0.82) },
+  uStorm: { value: new Vector4(0, 0, 0, 0) },
+};
 
 const N = 256;
 /** Lo que se exagera la pendiente al guardarla en el mapa (para no perder detalle en 8 bits). */
@@ -139,6 +153,9 @@ uniform vec3 uTrees;
 uniform vec3 uFog;
 uniform float uDens;
 uniform vec3 uSun;
+uniform vec3 uGlint;
+uniform vec3 uLit;
+uniform vec4 uStorm;
 varying vec3 vW;
 varying vec2 vR;
 ${BANK_GLSL}
@@ -160,16 +177,16 @@ void main() {
   // el reflejo: el cielo y, rasante, los árboles de la orilla (más mirando de lado)
   vec3 sky = mix(uHorizon, uSky, smoothstep(0.02, 0.55, R.y));
   float trees = smoothstep(0.42, 0.05, R.y) * (0.6 + 0.4 * smoothstep(0.1, 0.7, abs(R.x)));
-  vec3 refl = mix(sky, uTrees, trees * 0.9);
+  vec3 refl = mix(sky, uTrees * uLit, trees * 0.9);
   // lo hondo y la orilla (poco fondo): lo que falta para la orilla de este lado
   float e = bankX(p.y - uScroll, sign(p.x + 1e-4)) - abs(p.x);
   vec3 body = mix(uDeep, uShallow, smoothstep(1.8, 0.0, e));
-  body *= 0.85 + 2.5 * clamp(dot(s, vec2(0.3, 0.6)), -0.1, 0.25);
+  body *= (0.85 + 2.5 * clamp(dot(s, vec2(0.3, 0.6)), -0.1, 0.25)) * uLit;
   vec3 col = mix(body, refl, fres);
   // el sol: el destello fino y uno ancho y suave
   vec3 H = normalize(uSun + V);
   float nh = max(dot(n, H), 0.0);
-  col += vec3(1.0, 0.94, 0.82) * (pow(nh, 700.0) * 3.5 + pow(nh, 70.0) * 0.12);
+  col += uGlint * (pow(nh, 700.0) * 3.5 + pow(nh, 70.0) * 0.12);
   // la espuma: donde lame la orilla, alrededor de la balsa (más al remar) y en hebras que bajan con la corriente
   float fn = texture2D(uN, p / vec2(0.9, 1.7) + uO2).b, fl = texture2D(uN, p / vec2(1.4, 11.0) + uO1).b;
   float edge = smoothstep(0.55, 0.0, e) * smoothstep(0.3, 0.75, fn + 0.25);
@@ -177,10 +194,13 @@ void main() {
   float rd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
   float raft = smoothstep(0.22 + 0.3 * uSurge, 0.0, rd) * smoothstep(0.0, 0.04, rd) * smoothstep(0.45, 0.8, fn + 0.25 * uSurge);
   float streak = smoothstep(0.78, 0.92, fl) * 0.22 * (1.0 - smoothstep(25.0, 70.0, d));
-  col = mix(col, vec3(0.9, 0.94, 0.95), clamp(edge + raft * 0.8 + streak, 0.0, 0.92));
+  col = mix(col, vec3(0.9, 0.94, 0.95) * mix(vec3(1.0), uLit, 0.85), clamp(edge + raft * 0.8 + streak, 0.0, 0.92));
   // la niebla
   float f = 1.0 - exp(-pow(d * uDens, 2.0));
-  gl_FragColor = vec4(mix(col, uFog, f), 1.0);
+  col = mix(col, uFog, f);
+  // (en la tormenta roja, el agua la refleja: oscura, con brasas en lo claro y, a lo lejos, su niebla)
+  col = mix(col, mix(vec3(0.03, 0.002, 0.002) + vec3(0.5, 0.05, 0.03) * dot(col, vec3(0.3, 0.5, 0.2)), uStorm.rgb, smoothstep(20.0, 70.0, d)), uStorm.a);
+  gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -212,10 +232,9 @@ export class RiverWater {
         uRaft: { value: [0, -0.85, 0.85, 1.6] },
         uDeep: { value: new Color(0x0f3a34) },
         uShallow: { value: new Color(0x4d5a3a) },
-        uSky: { value: new Color(0x6f9cc8) },
-        uHorizon: { value: new Color(0xb4c8cc) },
+        ...RIVER_SKY,
+        uLit: COMIC.land.sun,
         uTrees: { value: new Color(0x23402a) },
-        uFog: { value: new Color(0xcfe4ee) },
         uDens: { value: 0.008 },
         uSun: { value: new Vector3(0.3, 0.55, -0.78).normalize() },
       },
@@ -283,26 +302,30 @@ void main() {
 const FALL_FRAG = /* glsl */ `
 uniform sampler2D uN;
 uniform float uT;
+uniform vec3 uLit;
+uniform vec2 uK;
 varying vec2 vUv;
 varying vec2 vL;
 void main() {
-  // dos capas que caen a distinto paso, estiradas hacia abajo (las hebras de agua)
-  float a = texture2D(uN, vec2(vL.x / 0.7, vL.y / 3.2 + uT * 0.55)).b;
-  float b = texture2D(uN, vec2(vL.x / 0.28 + 0.37, vL.y / 1.3 + uT * 1.25)).b;
+  // dos capas que caen a distinto paso, estiradas hacia abajo (las hebras de agua; uK, lo gordas y largas que son)
+  vec2 q = vL / uK;
+  float a = texture2D(uN, vec2(q.x / 0.7, q.y / 3.2 + uT * 0.55)).b;
+  float b = texture2D(uN, vec2(q.x / 0.28 + 0.37, q.y / 1.3 + uT * 1.25)).b;
   float streak = smoothstep(0.42, 0.85, a * 0.6 + b * 0.55);
   // los bordes, deshechos; abajo, la espuma que salta
   float ed = smoothstep(0.0, 0.14 + 0.08 * b, vUv.x) * smoothstep(1.0, 0.86 - 0.08 * a, vUv.x);
   float foot = smoothstep(0.22, 0.0, vUv.y) * (0.6 + 0.4 * b);
-  vec3 col = mix(vec3(0.55, 0.72, 0.78), vec3(0.97, 0.99, 1.0), clamp(streak + foot, 0.0, 1.0));
+  vec3 col = mix(vec3(0.55, 0.72, 0.78), vec3(0.97, 0.99, 1.0), clamp(streak + foot, 0.0, 1.0)) * mix(vec3(1.0), uLit, 0.8); // (con la luz de la hora)
   float alpha = (0.42 + 0.48 * streak + 0.4 * foot) * ed * smoothstep(1.0, 0.95, vUv.y);
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
   #include <colorspace_fragment>
 }`;
 
-/** El material de las cascadas (uno, compartido: lo que corre es su reloj, `uT`). */
-export function fallMaterial(tex: DataTexture): ShaderMaterial {
+/** El material de las cascadas (uno, compartido: lo que corre es su reloj, `uT`). `kx`, `ky`: las hebras, más gordas y más largas (las
+ * cascadas altas, que se ven de lejos). */
+export function fallMaterial(tex: DataTexture, kx = 1, ky = 1): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { uN: { value: tex }, uT: { value: 0 } },
+    uniforms: { uN: { value: tex }, uT: { value: 0 }, uLit: COMIC.land.sun, uK: { value: [kx, ky] } },
     vertexShader: FALL_VERT,
     fragmentShader: FALL_FRAG,
     transparent: true,

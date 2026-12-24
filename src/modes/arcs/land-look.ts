@@ -14,6 +14,7 @@ import type { Material, Texture } from '@iwsdk/core';
 import { groundTexture, kitParts, type Part } from '../../env/scenery.js';
 import { STORM_FOG } from '../../env/storm.js';
 import { COMIC, comicScan } from '../../style/comic.js';
+import { asLand, matte } from '../../style/daylight.js';
 import { warmKeep } from '../../style/warm.js';
 import { blobR, blobTexture, groundLook, hazeRGB } from '../trek/ground-look.js';
 import { LAND, LAND_LOOKS, LAND_MODELS, LAND_X, hillAt, landAt, landFog, landLook, landPuts, type LandPut, type Tint } from './land.js';
@@ -84,7 +85,7 @@ export class LandScene {
     this.made = true;
     this.makeGround();
     // (el arbusto rojo del kit, con las hojas verdes de los árboles: entre las fotos, un matorral granate no pegaba)
-    const green = kit.CommonTree_4?.find((p) => /Leaves/.test(p.mat.name))?.mat;
+    const green = kit.Bush_Common_Flowers?.find((p) => /Leaves/.test(p.mat.name))?.mat;
     for (const n of LAND_MODELS) {
       const parts: Part[] | undefined = kit[n];
       if (!parts) continue;
@@ -139,7 +140,7 @@ export class LandScene {
     g.setIndex(idx);
     this.tex = groundTexture('nature');
     this.tex.repeat.set(1, 1);
-    const mat = new MeshStandardMaterial({ map: this.tex, roughness: 1, metalness: 0 });
+    const mat = matte(asLand(new MeshStandardMaterial({ map: this.tex, roughness: 1, metalness: 0 })));
     this.haze = groundLook(mat, true, { soil: this.soil, lane: this.lane, tint: COMIC.uTint });
     this.ground = new Mesh(g, mat);
     this.ground.name = 'paisaje-suelo';

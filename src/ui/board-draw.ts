@@ -124,19 +124,31 @@ function fuse(c: Ctx, W: number, H: number, k: number, comic: boolean): void {
 }
 
 // una frase grande a la derecha; si no cabe a buen tamaño, en dos líneas (RepArena: boardSay)
-function say(c: Ctx, t: string, col: string, x: number, y: number, maxW: number, size: number): void {
+function say(c: Ctx, t: string, col: string, x: number, y: number, maxW: number, size: number, two?: [number, number]): void {
   c.textAlign = 'right';
   c.textBaseline = 'middle';
-  const fs = fitFont(c, t, maxW, size, '%px ' + FD);
-  if (fs >= 56 || t.indexOf(' ') < 0) {
+  if (!wraps(c, t, maxW, size)) {
+    fitFont(c, t, maxW, size, '%px ' + FD);
     glowText(c, t, x, y, col, 12);
     return;
   }
+  // (en dos líneas, dentro de su hueco —`two`, de arriba abajo—: se pisaban con las líneas de debajo)
+  const max = Math.min(size, 72, two ? (two[1] - two[0]) / 2.08 : 72);
+  if (two) y = (two[0] + two[1]) / 2;
   const sp = [...t.matchAll(/ /g)].map((m) => m.index ?? 0), mid = t.length / 2, cut = sp.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a));
-  const l1 = t.slice(0, cut), l2 = t.slice(cut + 1), f2 = Math.min(fitFont(c, l1, maxW, Math.min(size, 72), '%px ' + FD), fitFont(c, l2, maxW, Math.min(size, 72), '%px ' + FD));
+  const l1 = t.slice(0, cut), l2 = t.slice(cut + 1), f2 = Math.min(fitFont(c, l1, maxW, max, '%px ' + FD), fitFont(c, l2, maxW, max, '%px ' + FD));
   c.font = `${f2}px ${FD}`;
-  glowText(c, l1, x, y - f2 * 0.58, col, 12);
-  glowText(c, l2, x, y + f2 * 0.58, col, 12);
+  const g = two ? 0.52 : 0.58;
+  glowText(c, l1, x, y - f2 * g, col, 12);
+  glowText(c, l2, x, y + f2 * g, col, 12);
+}
+/** ¿Hacen falta dos líneas para que la frase se lea a buen tamaño? */
+function wraps(c: Ctx, t: string, maxW: number, size: number): boolean {
+  return t.indexOf(' ') >= 0 && fitFont(c, t, maxW, size, '%px ' + FD) < 56;
+}
+/** Dónde va la primera de las `n` líneas bajo la frase grande: si la frase ocupa dos, lo más abajo que quepan. */
+export function linesTop(n: number, msg: boolean, two: boolean): number {
+  return !msg ? 214 : two ? 354 - (n - 1) * 46 : 262;
 }
 
 function stopwatch(c: Ctx, x: number, y: number, r: number, col: string): void {
@@ -295,17 +307,18 @@ export function drawBoard(c: Ctx, W: number, H: number, v: BoardView): void {
   }
   // a la derecha, un solo hueco para lo que pasa ahora, y sus líneas
   const lines = v.lines.filter(Boolean);
-  if (v.msg) say(c, v.msg, v.msgCol, RX, lines.length ? 196 : 250, 560, lines.length ? 72 : 84);
+  const size = lines.length ? 72 : 84, two = !!v.msg && lines.length > 0 && wraps(c, v.msg, 560, size), y0 = linesTop(lines.length, !!v.msg, two);
+  if (v.msg) say(c, v.msg, v.msgCol, RX, lines.length ? 196 : 250, 560, size, two ? [141, y0 - 23] : undefined);
   lines.forEach((t, i) => {
     c.textAlign = 'right';
     c.fillStyle = i === 0 && v.line0Gold ? BC.gold : BC.ink;
     fitFont(c, t, 560, 40, '600 %px ' + FB);
-    c.fillText(t, RX, (v.msg ? 262 : 214) + i * 46);
+    c.fillText(t, RX, y0 + i * 46);
   });
   // abajo a la derecha, el rango: su nombre y su galón
   c.textAlign = 'right';
   fitFont(c, v.rank, 300, 50, '%px ' + FD);
   const tw = c.measureText(v.rank).width;
   glowText(c, v.rank, RX, 404, BC.gold, 8);
-  drawRank(c, v.rankIdx, RX - tw - 50, 400, 76, BC.gold);
+  drawRank(c, v.rankIdx, RX - tw - 46, 406, 64, BC.gold); // (sin rozar la última línea)
 }

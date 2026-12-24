@@ -22,10 +22,12 @@
  */
 import { BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector3, type DataTexture, type Material, type Object3D, type ShaderMaterial } from '@iwsdk/core';
 import { kitParts } from '../../env/scenery.js';
+import { asFigure } from '../../style/comic.js';
+import { asLand, matte } from '../../style/daylight.js';
 import { HOOKS } from '../../core/state.js';
 import { layPole, put, rockFit, standPole, type Put } from '../trek/plat/pieces.js';
 import { BANK_MAX, bankX, RIVER } from './river-bank.js';
-import { fallMaterial, RiverWater, waterTexture } from './river-water.js';
+import { fallMaterial, RiverWater, sharedWaterTexture } from './river-water.js';
 
 export { RIVER };
 
@@ -76,8 +78,9 @@ type KitName = 'nature' | 'island' | 'food';
 const rnd = (s: number): (() => number) => () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
 
 /** Las piezas de un kit puestas como dice `P` (en el marco del río: x a un lado, y arriba, −z hacia delante), en `g`. Sin
- * instancias: para los retos, que son pocos (las mallas comparten las geometrías y los materiales del kit). */
-export function putMeshes(P: Put, g: Group): boolean {
+ * instancias: para los retos, que son pocos (las mallas comparten las geometrías y los materiales del kit). `land`: es paisaje (la
+ * balsa: de noche se oscurece con el río); un reto, no: se ve igual de bien a cualquier hora. */
+export function putMeshes(P: Put, g: Group, land = false): boolean {
   const parts = kitParts(P.kit as KitName)?.[P.n];
   if (!parts) return false;
   const holder = new Group();
@@ -85,7 +88,7 @@ export function putMeshes(P: Put, g: Group): boolean {
   holder.rotation.set(P.rx, P.ry, P.rz, 'XYZ');
   holder.scale.set(P.sx, P.sy, P.sz);
   for (const p of parts) {
-    const m = new Mesh(p.geo, p.mat);
+    const m = new Mesh(p.geo, land ? p.mat : asFigure(p.mat));
     m.castShadow = false;
     holder.add(m);
   }
@@ -161,7 +164,7 @@ export class RiverScene {
     this.root.name = 'rio';
     this.root.visible = false;
     this.root.add(this.banks);
-    this.tex = waterTexture();
+    this.tex = sharedWaterTexture();
     this.fallMat = fallMaterial(this.tex);
   }
 
@@ -180,7 +183,7 @@ export class RiverScene {
     this.water = new RiverWater((BANK_MAX + 1) * 2, 230, -80, this.tex);
     this.root.add(this.water.mesh);
     // las orillas: el ribazo de barro y la hierba de cada lado, irregulares; corren con el bosque (se repiten cada trozo)
-    const bankMat = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide });
+    const bankMat = matte(asLand(new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide })));
     for (const sd of [-1, 1]) {
       const m = new Mesh(bankStrip(sd, 2 * RIVER.tile, -4 * RIVER.tile), bankMat);
       m.receiveShadow = true;
@@ -220,12 +223,12 @@ export class RiverScene {
     logs.position.z = (RAFT.z0 + RAFT.z1) / 2;
     for (let i = 0; i < RAFT.logs; i++) {
       const u = (i - (RAFT.logs - 1) / 2) * RAFT.gap;
-      putMeshes(layPole(-u, 0, RAFT.top - D, len - 0.15 * Math.abs(Math.sin(i * 2.3)), RAFT.th), logs);
+      putMeshes(layPole(-u, 0, RAFT.top - D, len - 0.15 * Math.abs(Math.sin(i * 2.3)), RAFT.th), logs, true);
     }
     this.raft.add(logs);
     for (const z of [RAFT.z0 - 0.35, RAFT.z1 + 0.35]) {
       const cross = new Group();
-      putMeshes(layPole(-z, 0, RAFT.top - D - 0.1, RAFT_HW * 2 + 0.25, 0.5), cross);
+      putMeshes(layPole(-z, 0, RAFT.top - D - 0.1, RAFT_HW * 2 + 0.25, 0.5), cross, true);
       this.raft.add(cross);
     }
     this.root.add(this.raft);

@@ -191,7 +191,7 @@ export function islandLayout(D: number, gates: Gate[], M: Models, seed = 0): { p
   const dx = 3.5;
   for (let i = 0; i < 7; i++) add(i === 4 ? 'Dock_Broken' : 'Dock', dx, ISL_SHORE - 3 + i * 2.6, 1, 0, 0, -0.75);
   for (let i = 0; i < 4; i++) for (const s of [-1, 1]) add('Dock_Pole', dx + s * 1.2, ISL_SHORE - 2 + i * 4.3, 1, 0, 0, -0.75);
-  add('ShipSmall', dx + 5, ISL_SHORE + 13, 1.1, Math.PI * 0.55);
+  add('ShipSmall', dx + 5, ISL_SHORE + 13, 1.1, Math.PI * 0.55, 0, -0.42); // (su casco, hasta la línea de flotación: se posaba encima del agua)
   add('ShipLarge', -18, ISL_SHORE + 26, 1.3, Math.PI * 0.35);
   add('ShipLarge', 34, 30, 1.0, -Math.PI * 0.2);
   return { puts, solids };

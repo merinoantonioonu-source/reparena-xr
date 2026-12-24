@@ -4,10 +4,12 @@
  *
  * Un plano grande bajo el muelle, quieto bajo tus pies como el césped del bosque: lo que se mueve es su dibujo, que corre y
  * gira con el mundo (`uOff` y el giro del plano: los del sendero), para que no patine bajo lo apoyado. A lo lejos, la niebla del tramo.
- * Sin contorno de tinta. Todo hecho al empezar: cada fotograma solo cambian sus uniformes.
+ * Sin contorno de tinta. Todo hecho al empezar: cada fotograma solo cambian sus uniformes. Con la luz del paisaje (`COMIC.land`: al
+ * atardecer, más cálida) y, como el río de los abdominales, con sus colores pasados a los de la pantalla (sin eso salía casi negro).
  */
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from '@iwsdk/core';
 import { SEA_Y } from './plat/pieces.js';
+import { COMIC } from '../../style/comic.js';
 import { sharedWaterTexture, WATER_GLSL } from '../arcs/river-water.js';
 
 /** Lo grande que es (m); a qué altura queda bajo las tablas, `SEA_Y` (pieces.ts: lo usan también el muelle y los islotes). */
@@ -33,6 +35,7 @@ uniform vec3 uDeep;
 uniform vec3 uFog;
 uniform float uDens;
 uniform vec3 uSun;
+uniform vec3 uLit;
 varying vec2 vP;
 varying vec3 vW;
 ${WATER_GLSL}
@@ -47,19 +50,20 @@ void main() {
   vec3 R = reflect(-V, n);
   vec3 sky = mix(uHorizon, uSky, smoothstep(0.02, 0.55, R.y));
   // lo hondo, azul verdoso, más claro donde la ola se levanta
-  vec3 body = uDeep * (0.85 + 2.5 * clamp(dot(s, vec2(0.3, 0.6)), -0.1, 0.25));
+  vec3 body = uDeep * (0.85 + 2.5 * clamp(dot(s, vec2(0.3, 0.6)), -0.1, 0.25)) * uLit;
   vec3 col = mix(body, sky, fres);
   // el sol: el destello fino y uno ancho y suave
   vec3 H = normalize(uSun + V);
   float nh = max(dot(n, H), 0.0);
   col += vec3(1.0, 0.94, 0.82) * (pow(nh, 700.0) * 3.5 + pow(nh, 70.0) * 0.12);
   // la espuma: hebras en las crestas que se deshacen
-  float fl = texture2D(uN, p / 5.0 + vec2(0.2, 0.1) * uT / 5.0).b;
+  float fl = texture2D(uN, p / 5.0 + vec2(0.2, 0.1) * uT / 5.0).b, ff = texture2D(uN, p / 1.5 - vec2(0.05, 0.12) * uT).b;
   float crest = smoothstep(0.1, 0.22, dot(s, vec2(0.3, 0.6)));
-  col = mix(col, vec3(0.9, 0.94, 0.95), clamp(crest * smoothstep(0.5, 0.9, fl) * 0.7 + smoothstep(0.84, 0.94, fl) * 0.12 * (1.0 - smoothstep(25.0, 70.0, d)), 0.0, 0.8));
+  col = mix(col, vec3(0.9, 0.94, 0.95) * mix(vec3(1.0), uLit, 0.85), clamp(crest * smoothstep(0.5, 0.9, fl) * 0.7 + smoothstep(0.62, 0.9, fl * 0.62 + ff * 0.38) * 0.16 * (1.0 - smoothstep(25.0, 70.0, d)), 0.0, 0.8));
   // la niebla del tramo
   float f = 1.0 - exp(-pow(d * uDens, 2.0));
   gl_FragColor = vec4(mix(col, uFog, f), 1.0);
+  #include <colorspace_fragment>
 }`;
 
 export class Sea {
@@ -78,6 +82,7 @@ export class Sea {
         uFog: { value: new Color(0xcfe4ee) },
         uDens: { value: 0.008 },
         uSun: { value: new Vector3(0.3, 0.45, -0.84).normalize() },
+        uLit: COMIC.land.sun,
       },
       vertexShader: VERT,
       fragmentShader: FRAG,

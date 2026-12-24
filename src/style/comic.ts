@@ -12,6 +12,8 @@
  */
 import { BackSide, BufferAttribute, Color, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, Vector4 } from '@iwsdk/core';
 import type { BufferGeometry, Material, MeshStandardMaterial, Object3D, Texture } from '@iwsdk/core';
+import { swayInto, type Sway } from './wind.js';
+import { stony } from './rock-grain.js';
 
 interface ComicState {
   on: boolean;
@@ -20,16 +22,28 @@ interface ComicState {
   key: () => string;
 }
 
+/** De qué color y de dónde viene la luz de lo dibujado: al sol, a la sombra (violácea, no negra), el filo de luna y su dirección. */
+interface ComicLight {
+  sun: { value: Color };
+  shadow: { value: Color };
+  rim: { value: Color };
+  dir: { value: Vector3 };
+}
+const comicLight = (): ComicLight => ({ sun: { value: new Color(1, 1, 1) }, shadow: { value: new Color().setRGB(0.6, 0.56, 0.86) }, rim: { value: new Color(0, 0, 0) }, dir: { value: new Vector3(-0.45, 0.8, 0.4).normalize() } });
+
 export const COMIC = {
   mats: new Set<MeshStandardMaterial>(),
   st: new WeakMap<Material, ComicState>(),
   ol: new WeakMap<Object3D, Mesh | null>(),
-  uL: { value: new Vector3(-0.45, 0.8, 0.4).normalize() },
+  /** La luz de la hora y del tiempo (src/style/daylight.ts; la pone EnvSystem), en dos juegos: el paisaje (los materiales con
+   * `asLand`), que cambia del todo, y las figuras (todo lo demás: enemigos, obstáculos, armas…), que se leen siempre bien. El
+   * sombreador es el mismo: solo cambia de qué juego lee sus uniformes. */
+  land: comicLight(),
+  fig: comicLight(),
   uK: { value: 1.08 },
   /** Un tinte para todo lo dibujado (la tormenta roja de la fiebre: src/env/storm.ts): el color y, antes, cuánto se apaga lo
    * verde y lo azul (0 a 1: sin esto, la hierba seguía verde). Blanco y 0, ninguno. */
   uTint: { value: new Vector4(1, 1, 1, 0) },
-  uShadow: { value: new Color().setRGB(0.6, 0.56, 0.86) },
   on: true,
 };
 
@@ -38,7 +52,7 @@ const COMIC_OUT = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmis
 // (COMIC_SOFT: un degradado redondeado en vez del corte duro; COMIC_CHAR: los personajes con esqueleto, corte suave para
 // que el relieve de la cara se lea, sin el brillo plano ni el rayado, que les deformaban la cara; y a todo, un poco de luz
 // dentro de cada tono y un degradado de abajo arriba, para que los planos grandes no queden de un solo color; COMIC_MATE lo
-// define el sombreador de lo que no brilla: la roca)
+// define lo que no brilla —la roca, las hojas, la tierra: `matte`— y COMIC_SHINE, cuánto brilla lo demás)
 const COMIC_LIGHT = `
 	vec3 cL = normalize( ( viewMatrix * vec4( uComicL, 0.0 ) ).xyz );
 	float cD = dot( normal, cL );
@@ -50,10 +64,16 @@ const COMIC_LIGHT = `
 		float cLit = smoothstep( 0.0, 0.035, cD );
 	#endif
 	vec3 cBase = diffuseColor.rgb; float cLum = dot( cBase, vec3( 0.299, 0.587, 0.114 ) ); cBase = max( mix( vec3( cLum ), cBase, 1.3 ), 0.0 );
-	vec3 cCol = mix( cBase * uComicShadow, cBase, cLit ) * ( 0.9 + 0.13 * clamp( cD, 0.0, 1.0 ) );
-	#ifndef COMIC_CHAR
+	vec3 cCol = cBase * mix( uComicShadow, uComicSun, cLit ) * ( 0.9 + 0.13 * clamp( cD, 0.0, 1.0 ) );
+	#ifdef COMIC_CHAR
+		float cRim = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+		cCol += uComicRim * cRim * cRim * ( 0.45 + 0.55 * clamp( dot( normal, viewMatrix[ 1 ].xyz ) + 0.35, 0.0, 1.0 ) ); // (de noche, el filo de la luna, más por arriba)
+	#else
 		#ifndef COMIC_MATE
-		float cSp = smoothstep( 0.9, 0.93, dot( reflect( - cL, normal ), normalize( vViewPosition ) ) ) * cLit; cCol += vec3( 0.3 ) * cSp;
+		#ifndef COMIC_SHINE
+		#define COMIC_SHINE 0.3
+		#endif
+		float cSp = smoothstep( 0.9, 0.93, dot( reflect( - cL, normal ), normalize( vViewPosition ) ) ) * cLit; cCol += COMIC_SHINE * uComicSun * cSp;
 		#endif
 		vec3 cW = transpose( mat3( viewMatrix ) ) * ( - vViewPosition ) + cameraPosition;
 		cCol *= mix( 0.8, 1.07, smoothstep( -0.2, 3.4, cW.y ) );
@@ -69,12 +89,13 @@ export function comicFragment(src: string, soft: boolean, char: boolean): string
   if (soft) f = '#define COMIC_SOFT\n' + f;
   else if (char) f = '#define COMIC_CHAR\n' + f;
   for (const inc of ['lights_physical_fragment', 'lights_fragment_begin', 'lights_fragment_maps', 'lights_fragment_end', 'aomap_fragment']) f = f.replace(`#include <${inc}>`, '');
-  return 'uniform vec3 uComicL;\nuniform float uComicK;\nuniform vec3 uComicShadow;\nuniform vec4 uComicTint;\n' + f.replace(COMIC_OUT, COMIC_LIGHT);
+  return 'uniform vec3 uComicL;\nuniform float uComicK;\nuniform vec3 uComicSun;\nuniform vec3 uComicShadow;\n' + (char && !soft ? 'uniform vec3 uComicRim;\n' : '') + 'uniform vec4 uComicTint;\n' + f.replace(COMIC_OUT, COMIC_LIGHT);
 }
-function comicShader(sh: { fragmentShader: string; uniforms: Record<string, unknown> }, soft: boolean, char: boolean): void {
+function comicShader(sh: { fragmentShader: string; uniforms: Record<string, unknown> }, soft: boolean, char: boolean, land: boolean): void {
   const f = comicFragment(sh.fragmentShader, soft, char);
   if (!f) return;
-  Object.assign(sh.uniforms, { uComicL: COMIC.uL, uComicK: COMIC.uK, uComicShadow: COMIC.uShadow, uComicTint: COMIC.uTint });
+  const L = land ? COMIC.land : COMIC.fig;
+  Object.assign(sh.uniforms, { uComicL: L.dir, uComicK: COMIC.uK, uComicSun: L.sun, uComicShadow: L.shadow, uComicRim: L.rim, uComicTint: COMIC.uTint });
   sh.fragmentShader = f;
 }
 
@@ -95,7 +116,7 @@ export function comicPatch(m: MeshStandardMaterial): void {
   const st = S, prevKey = m.customProgramCacheKey.bind(m);
   st.wrap = function (this: MeshStandardMaterial, sh, r) {
     prev.call(this, sh as never, r as never);
-    if (st.on) comicShader(sh, !!this.userData.comicSoft, !!this.userData.comicChar);
+    if (st.on) comicShader(sh, !!this.userData.comicSoft, !!this.userData.comicChar, !!this.userData.comicLand);
   };
   st.key = function (this: MeshStandardMaterial) {
     return prevKey() + (st.on ? (this.userData.comicSoft ? '|comicsoft' : this.userData.comicChar ? '|comicchar' : '|comic') : '');
@@ -186,8 +207,9 @@ function texAvg(t: Texture): Color | null {
 // de la cara y la llenaba de manchas negras; aOutK lo apaga allí). El grosor es fijo en la pantalla hasta OUTL.d metros
 // y, más lejos, fijo en el mundo (cada vez más fino). Y solo en el borde de verdad: donde la cara mira hacia ti, nada
 export const OUTL = { w: { value: 0.006 }, d: { value: 2.5 }, mats: new Map<string, MeshBasicMaterial>() };
-function outlMat(faceless: boolean): MeshBasicMaterial {
-  const k = faceless ? 'f' : 'n';
+// (`wind`: el de lo que mece el viento —los troncos, las palmeras—, que se dobla con ello)
+function outlMat(faceless: boolean, wind?: Sway): MeshBasicMaterial {
+  const k = (faceless ? 'f' : 'n') + (wind ? ':' + wind : '');
   const have = OUTL.mats.get(k);
   if (have) return have;
   const m = new MeshBasicMaterial({ color: new Color('#1b1222'), side: BackSide, toneMapped: false });
@@ -215,8 +237,9 @@ function outlMat(faceless: boolean): MeshBasicMaterial {
 	float oL = length( oD );
 	gl_Position.xy += oD / max( oL, 1e-4 ) * smoothstep( 0.03, 0.3, oL ) * uOutW * oK * min( gl_Position.w, uOutD );`,
       );
+    if (wind) swayInto(sh, wind);
   };
-  m.customProgramCacheKey = () => 'comic-outline2' + (faceless ? 'f' : '');
+  m.customProgramCacheKey = () => 'comic-outline2' + (faceless ? 'f' : '') + (wind ? 'w' : '');
   OUTL.mats.set(k, m);
   return m;
 }
@@ -282,13 +305,13 @@ function outlAdd(mesh: Mesh): void {
     so.bindMode = sm.bindMode;
     o = so;
   } else if ((mesh as InstancedMesh).isInstancedMesh) {
-    const im = mesh as InstancedMesh, io = new InstancedMesh(im.geometry, outlMat(false), im.instanceMatrix.count);
+    const im = mesh as InstancedMesh, io = new InstancedMesh(im.geometry, outlMat(false, mt.userData.sway as Sway | undefined), im.instanceMatrix.count);
     io.instanceMatrix = im.instanceMatrix;
     io.onBeforeRender = () => {
       io.count = im.count;
     };
     o = io;
-  } else o = new Mesh(mesh.geometry, outlMat(false));
+  } else o = new Mesh(mesh.geometry, outlMat(false, mt.userData.sway as Sway | undefined));
   o.name = 'ink-outline';
   o.userData.isOutline = true;
   o.frustumCulled = mesh.frustumCulled;
@@ -334,6 +357,22 @@ export function comicApply(on: boolean, root: Object3D, skip: SkipTest): void {
   COMIC.on = on;
   comicScan(root, skip);
   for (const m of COMIC.mats) comicSet(m, on);
+}
+
+/** El material de un kit, pero de figura: los retos hechos con sus piezas (el puente, las rocas del paso…) se leen igual de bien a
+ * cualquier hora y el viento no los mece. Una copia por material, con el mismo sombreador. */
+const FIGS = new WeakMap<Material, Material>();
+export function asFigure(src: Material): Material {
+  let m = FIGS.get(src);
+  if (!m) {
+    FIGS.set(src, (m = src.clone()));
+    m.userData.comicLand = false;
+    delete m.userData.sway; // (el viento no va en la copia)
+    m.defines = { ...src.defines }; // (Three no los copia: lo mate, `matte`)
+    if (m.userData.stony) stony(m as MeshStandardMaterial); // (ni el grano de la roca)
+    if ((m as MeshStandardMaterial).isMeshStandardMaterial) comicPatch(m as MeshStandardMaterial);
+  }
+  return m;
 }
 
 /**

@@ -712,7 +712,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (!B) return;
     const N = nWaves(), playing = GAME.phase === 'playing', rush = this.rw?.rush;
     const teal = '#3cf0c6', gold = '#ffd166', minus = (t: string): string => t.replace(/−/g, '-');
-    const t = playing ? this.clock - GAME.startTime : 0, d = new Date(), hr = pulse().board();
+    const t = playing ? Math.max(0, this.clock - GAME.startTime) : 0, d = new Date(), hr = pulse().board();
     // el rosco: fuera, la oleada (en el descanso, la cuenta atrás) con la muesca de tu récord; dentro, la racha
     let k = this.waveTarget ? Math.min(1, this.waveDone / this.waveTarget) : 0;
     if (this.resting && num('rest') > 0) k = Math.max(0, Math.min(1, 1 - this.restT / num('rest')));

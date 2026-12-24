@@ -17,6 +17,7 @@ export interface SoundSpec {
 const S = (ref = 1.5, roll = 1): SoundSpec => ({ ref, roll });
 const LOOP: SoundSpec = { ref: 1, roll: 1.2, loop: true };
 const AMB: SoundSpec = { ref: 1.5, roll: 1, loop: true, amb: true };
+const FAR = (ref: number): SoundSpec => ({ ref, roll: 1, amb: true }); // (del ambiente, desde un sitio: un pájaro, un golpe a lo lejos)
 
 /** La voz de cada uno (RepArena, VOICE_FILES): su rugido, su siseo y su ataque al lanzarse. */
 export const VOICE: Record<'roar' | 'hiss' | 'whoosh', Record<string, string>> = {
@@ -41,9 +42,9 @@ export const SOUNDS: Record<string, SoundSpec> = {
   carga: S(), 'carga-nivel': S(), perfecta: S(), 'a-medias': S(), fallo: S(), combo: S(), pitido: S(), oleada: S(), victoria: S(),
   derrota: S(), clic: S(), tic: S(),
   // ambiente
-  trueno: S(), 'metal-lejano': S(6), buho: S(6), gaviota: S(5), pajaro: S(4), crujido: S(3),
+  trueno: S(), 'metal-lejano': FAR(6), buho: FAR(6), gaviota: FAR(5), pajaro: FAR(4), crujido: S(3),
   // en bucle
-  'ambiente-arena': AMB, 'ambiente-bosque': AMB, 'ambiente-naturaleza': AMB, 'ambiente-isla': AMB,
+  'ambiente-arena': AMB, 'ambiente-bosque': AMB, 'ambiente-naturaleza': AMB, 'ambiente-isla': AMB, rio: AMB, lluvia: AMB,
   'zumbido-dron': LOOP, 'zumbido-avispa': LOOP, 'espada-laser-zumbido': LOOP, 'espada-cargada': LOOP, remolino: LOOP, 'arco-zumbido': LOOP, viento: LOOP,
 };
 // las voces: los rugidos se oyen a 3 m; los siseos, a 0,6; el ataque al lanzarse, a 0,8 (la calavera, con su rugido)

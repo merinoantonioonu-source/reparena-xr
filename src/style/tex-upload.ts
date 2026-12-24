@@ -12,7 +12,7 @@
  *    mientras pinta) siguen como siempre.
  *  - Lo que se tira antes de subirse (`dispose`) se olvida: subirlo lo volvería a crear en la tarjeta gráfica.
  */
-import { Texture } from '@iwsdk/core';
+import { NearestFilter, SRGBColorSpace, Texture } from '@iwsdk/core';
 import type { Scene, WebGLRenderer } from '@iwsdk/core';
 
 const PEND = new Set<Texture>();
@@ -34,6 +34,23 @@ function isPicture(img: unknown): boolean {
     (typeof OffscreenCanvas !== 'undefined' && img instanceof OffscreenCanvas) ||
     (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap)
   );
+}
+
+/**
+ * Prepara una imagen del catálogo para un modelo: sin darle la vuelta y con su color de verdad (`flat`: una paleta pequeña, sin
+ * suavizar). Si ya estaba subida —`texUploadHook` la sube en cuanto carga—, se vuelve a subir: cambiar estos campos después no la
+ * cambia en la tarjeta gráfica y, según lo que tardase cada imagen en cargar, las hojas y la hierba salían del revés y amarillentas.
+ */
+export function modelTexture(t: Texture, flat = false): Texture {
+  if (!t.flipY && t.colorSpace === SRGBColorSpace) return t;
+  t.flipY = false;
+  t.colorSpace = SRGBColorSpace;
+  if (flat) {
+    t.magFilter = t.minFilter = NearestFilter;
+    t.generateMipmaps = false;
+  }
+  t.needsUpdate = true;
+  return t;
 }
 
 /** Engancha la subida al pintado de la escena (una vez, al arrancar). */
