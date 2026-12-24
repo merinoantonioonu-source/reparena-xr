@@ -5,15 +5,29 @@
  * `placement.ts` (de RepArena); aquí se carga, se pinta y se quita. La fortaleza de siempre es la escena de IWSDK.
  */
 import {
-  AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Object3D, Quaternion, RepeatWrapping,
+  AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, FrontSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Object3D, Quaternion, RepeatWrapping,
   RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, Vector4,
 } from '@iwsdk/core';
 import type { Material, Texture } from '@iwsdk/core';
 import { cemeteryLayout, CLIFF_EDGE, cliffLayout, hillH, ISL_SHORE, islandLayout, natureLayout, rng, SKY_EDGE, skyLayout, villageLayout, type Gate, type Models, type Put } from './placement.js';
+import { FAR_MODELS } from './far-models.js';
 import { CloudSea } from '../modes/trek/cloud-sea.js';
+import { ShoreSea } from './shore-sea.js';
+import { warmKeep } from '../style/warm.js';
 import { blobR, blobTexture, groundLook } from '../modes/trek/ground-look.js';
 import { onTrack, trackSize } from '../modes/arcs/track-look.js';
 import { gateDecoPuts } from './gate-look.js';
+import { asWindow, lampMesh, lampSpots } from './lamps.js';
+import { JOIN_MAX, joinPieces, type Piece } from './join.js';
+import { outN } from '../style/comic.js';
+import { asLand, matte } from '../style/daylight.js';
+import { SHADE } from '../style/foot-shadow.js';
+import { sway, type Sway } from '../style/wind.js';
+import { stony } from '../style/rock-grain.js';
+import { grainOf, woody } from '../style/wood-grain.js';
+import { leafOf, leafTone, type LeafKind } from '../style/leaf-tone.js';
+import { modelTexture } from '../style/tex-upload.js';
+import { SKY_NIGHT_GLSL } from '../scene-assets/lib/sky-glsl.js';
 
 // (lo que mide la sombra de contacto de cada modelo: los de la Travesía y, además, las palmeras de la isla)
 const shadeR = (n: string): number => blobR(n) || (n.startsWith('PalmTree') ? 1.5 : 0);
@@ -26,6 +40,13 @@ const TAU = Math.PI * 2;
 const UP = new Vector3(0, 1, 0);
 
 // el material del modelo → [textura, con transparencia (hojas, flores), por las dos caras]
+/** Cómo mece el viento cada material del bosque (src/style/wind.ts); los que no están, quietos. */
+const NAT_SWAY: Record<string, Sway> = { Bark_NormalTree: 'bark', Bark_DeadTree: 'dead', Leaves_NormalTree: 'leaf', Leaves_Pine: 'leaf', Leaves_TwistedTree: 'bush', Leaves: 'low', Flowers: 'low', Grass: 'low' };
+/** Lo que se mece de otra forma que su material, por modelo: el arbusto con flores (sus hojas son las de los árboles), las palmeras y los
+ * árboles del cementerio (comparten el material con el resto de su kit). */
+const NODE_SWAY = (kind: string, node: string): Sway | '' => (kind === 'nature' ? (node === 'Bush_Common_Flowers' ? 'bush' : '') : kind === 'island' ? (/^Palm/.test(node) ? 'palm' : '') : kind === 'cemetery' ? (/^tree_pine/.test(node) ? 'pine' : /^tree_/.test(node) ? 'dead' : '') : '');
+/** El tono de lo que tiene hojas (src/style/leaf-tone.ts). */
+const NAT_LEAF: Record<string, LeafKind> = { Leaves_NormalTree: 'crown', Leaves_Pine: 'crown', Leaves_TwistedTree: 'bush', Leaves: 'low', Grass: 'low', Flowers: 'petal' };
 const NAT_TEX: Record<string, [string, boolean?, boolean?]> = {
   Bark_NormalTree: ['bark_tree'], Bark_DeadTree: ['bark_dead'], Leaves_NormalTree: ['leaves_tree', true], Leaves_Pine: ['leaves_pine', true], Leaves_TwistedTree: ['leaves_bush', true],
   Leaves: ['leaves', true], Flowers: ['flowers', true], Grass: ['grass', false, true], Mushrooms: ['mushrooms'], Rocks: ['rocks'],
@@ -34,6 +55,8 @@ const NAT_TEX: Record<string, [string, boolean?, boolean?]> = {
 export interface Part {
   geo: BufferGeometry;
   mat: Material;
+  /** La versión de lejos (a partir de unos 20 m), con los mismos vértices y muchos menos triángulos; sin ella, `geo` vale para todo. */
+  far?: BufferGeometry;
 }
 
 // Atributos comprimidos (enteros normalizados) → números con decimales, para poder colocar cada pieza en su sitio
@@ -48,58 +71,43 @@ function natFloat(a: BufferAttribute): BufferAttribute {
 }
 
 /** El cielo de día: azul arriba, claro en el horizonte, nubes blandas que pasan despacio y el resplandor del sol. Con la hora y
- * el tiempo (src/env/sky-plan.ts): sus colores, el sol, lo nublado, las estrellas de noche y el fogonazo del relámpago; con el
- * mar de nubes (`uSea`), lo de debajo del horizonte es suyo. */
+ * el tiempo (src/env/sky-plan.ts): sus colores, el sol, lo nublado, de noche las estrellas y la luna, y el fogonazo del relámpago; con
+ * el mar de nubes (`uSea`), lo de debajo del horizonte es suyo. A ras del horizonte se funde con la neblina (`uHaze`, su color en la
+ * pantalla): sin eso, el borde del campo se recortaba contra el cielo, sobre todo de noche. */
 function daySky(): ShaderMaterial {
   return new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { time: { value: 0 }, uTop: { value: new Color(0x5294e0) }, uHor: { value: new Color(0xc7e0ee) }, uSun: { value: new Vector3(-0.5, 0.62, 0.6).normalize() }, uSunCol: { value: new Color(0xfff2dc) }, uCloud: { value: 0.4 }, uStars: { value: 0 }, uFlash: { value: 0 }, uSea: { value: 0 } },
+    uniforms: { time: { value: 0 }, uTop: { value: new Color(0x5294e0) }, uHor: { value: new Color(0xc7e0ee) }, uSun: { value: new Vector3(-0.5, 0.62, 0.6).normalize() }, uSunCol: { value: new Color(0xfff2dc) }, uCloud: { value: 0.4 }, uStars: { value: 0 }, uFlash: { value: 0 }, uSea: { value: 0 }, uHaze: { value: new Vector4(0.77, 0.86, 0.92, 0) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float time, uCloud, uStars, uFlash, uSea; uniform vec3 uTop, uHor, uSun, uSunCol; varying vec3 vP;
+    fragmentShader: `uniform float time, uCloud, uStars, uFlash, uSea; uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uHaze; varying vec3 vP;
+${SKY_NIGHT_GLSL}
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x), f.y); }
 float fbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*vnoise(p); p*=2.03; a*=0.5; } return v; }
 void main(){
   vec3 d = normalize(vP); float h = d.y;
-  if (uSea > 0.5 && h < 0.03) discard; // (el mar de nubes, debajo)
+  if (uSea > 0.5 && h < -0.06) discard; // (el mar de nubes, debajo; en la franja del horizonte, el cielo: sin él, asomaba el de la fortaleza)
   vec3 c = mix(uHor, uTop, smoothstep(-0.02, 0.6, h));
   vec2 uv = d.xz / (max(h, 0.0) + 0.25) * 1.2 + vec2(time*0.006, time*0.002);
   float cl = smoothstep(0.75 - 0.45 * uCloud, 0.95 - 0.3 * uCloud, fbm(uv)) * smoothstep(0.0, 0.15, h);
-  vec3 cloudCol = mix(vec3(1.0), uHor, 0.35) * (0.55 + 0.45 * dot(uTop + uHor, vec3(0.3)));
+  float s = max(dot(d, uSun), 0.0), veil = 1.0 - 0.8 * smoothstep(0.7, 1.0, uCloud), nt = clamp(uStars, 0.0, 1.0);
+  // (las nubes, del color del cielo que las rodea; de noche, oscuras y azuladas; hacia el sol, encendidas)
+  vec3 cloudCol = mix(vec3(1.0), uHor, 0.35) * (0.55 + 0.45 * dot(uTop + uHor, vec3(0.3))) * mix(vec3(1.0), vec3(0.34, 0.4, 0.56), nt);
+  cloudCol += uSunCol * pow(s, 5.0) * 0.3 * veil * (1.0 - nt);
   c = mix(c, cloudCol, cl * (0.55 + 0.35 * uCloud));
-  float s = max(dot(d, uSun), 0.0), veil = 1.0 - 0.8 * smoothstep(0.7, 1.0, uCloud);
-  c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18) * veil;
-  // de noche, estrellas (donde no hay nubes)
-  vec2 sp = floor(d.xz / (h + 0.3) * 140.0); float st = step(0.996, hash(sp)) * smoothstep(0.05, 0.3, h) * (1.0 - cl);
-  c += vec3(0.9, 0.95, 1.0) * st * uStars * (0.6 + 0.4 * sin(time * 2.0 + hash(sp) * 40.0));
+  c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18) * veil * (1.0 - nt);
+  // de noche, las estrellas y la luna (donde no hay nubes; la luna las enciende por el borde)
+  if (nt > 0.01) {
+    c += skStars(d, time) * nt * (1.0 - cl);
+    vec4 m = skMoon(d, uSun);
+    c += (m.rgb * (1.0 - 0.85 * cl) + vec3(0.5, 0.6, 0.9) * m.a * (0.7 + 0.6 * cl)) * nt * veil * smoothstep(-0.02, 0.03, h);
+  }
+  c = mix(c, uHaze.rgb, uHaze.a * (1.0 - smoothstep(0.0, 0.16, h)) * (0.4 + 0.6 * (1.0 - smoothstep(0.0, 0.05, h))));
   c += vec3(0.75, 0.8, 1.0) * uFlash * (0.6 + 0.4 * cl); // (el relámpago)
   gl_FragColor = vec4(c, 1.0);
 }`,
-  });
-}
-
-/** El mar: del turquesa de la orilla al azul profundo, con olas, brillos del sol y espuma en la orilla. */
-function seaMaterial(): ShaderMaterial {
-  return new ShaderMaterial({
-    fog: false,
-    uniforms: { time: { value: 0 }, shore: { value: ISL_SHORE }, uStorm: { value: new Vector4() } },
-    vertexShader: `uniform float time; varying vec2 vXZ; varying float vR;
-void main(){ vec3 p = position; vXZ = (modelMatrix * vec4(p, 1.0)).xz; vR = length(p.xy);
-  p.z += (sin(vXZ.x * 0.35 + time * 1.1) + sin(vXZ.y * 0.27 - time * 0.8)) * 0.06 * smoothstep(20.0, 40.0, vR);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform float time, shore; uniform vec4 uStorm; varying vec2 vXZ; varying float vR;
-void main(){
-  float w = sin(vXZ.x * 1.3 + time * 1.7) * sin(vXZ.y * 1.1 - time * 1.3) + sin((vXZ.x + vXZ.y) * 2.7 + time * 2.3) * 0.4;
-  vec3 c = mix(vec3(0.22, 0.78, 0.76), vec3(0.04, 0.27, 0.48), smoothstep(shore, shore + 22.0, vR));
-  c += vec3(0.9, 0.95, 1.0) * smoothstep(1.1, 1.35, w) * 0.35;
-  float foam = smoothstep(shore + 1.4, shore, vR) * (0.55 + 0.45 * sin(time * 1.2 + vR * 2.0));
-  c = mix(c, vec3(0.95, 0.97, 0.95), clamp(foam, 0.0, 1.0) * 0.8);
-  c = mix(c, vec3(0.75, 0.87, 0.92), smoothstep(45.0, 130.0, vR));
-  // (en la tormenta roja, el agua la refleja)
-  c = mix(c, mix(vec3(0.2, 0.03, 0.03) + vec3(0.62, 0.16, 0.12) * pow(dot(c, vec3(0.3, 0.5, 0.2)), 2.0), uStorm.rgb, smoothstep(25.0, 75.0, vR)), uStorm.a);
-  gl_FragColor = vec4(c, 1.0); }`,
   });
 }
 
@@ -188,11 +196,14 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
     for (const [n, [f, alpha, both]] of Object.entries(NAT_TEX)) {
       const t = AssetManager.getTexture(`nature-${f}`) as Texture | undefined;
       if (!t) return null; // (aún cargando las texturas)
-      t.flipY = false;
-      t.colorSpace = SRGBColorSpace;
+      modelTexture(t);
       const m = new MeshStandardMaterial({ map: t, roughness: 1, metalness: 0, alphaTest: alpha ? 0.5 : 0, side: alpha || both ? DoubleSide : 0 });
       m.name = n;
-      mats[n] = m;
+      if (n !== 'Mushrooms') matte(m, n === 'Rocks' ? 0.1 : 0);
+      if (NAT_SWAY[n]) sway(m, NAT_SWAY[n]);
+      if (NAT_LEAF[n]) leafTone(m, NAT_LEAF[n]);
+      if (n === 'Leaves_TwistedTree') m.color.setRGB(0.67, 8.2, 5.8); // (el arbusto rojo, de otoño: su textura es de un rojo de semáforo)
+      mats[n] = asLand(m); // (paisaje: con la luz de la hora, src/style/daylight.ts)
     }
   }
   gltf.scene.updateMatrixWorld(true);
@@ -210,14 +221,49 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
       if (!mats[key]) {
         // mate, como pintado (sin brillos de metal)
         mats[key] = kind !== 'nature' ? new MeshStandardMaterial({ map: src.map || null, color: src.color, roughness: 0.95, metalness: 0, vertexColors: !!m.geometry.attributes.color }) : src;
+        if (kind !== 'food') asLand(mats[key]); // (las frutas y la comida se cogen: se leen siempre bien)
+        if (key === 'Window') asWindow(mats[key] as MeshStandardMaterial); // (se encienden al anochecer)
       }
-      parts.push({ geo, mat: mats[key] });
+      const w = NODE_SWAY(kind, node.name), wood = kind === 'island' && WOODEN.test(node.name);
+      if (kind === 'nature' && NAT_LEAF[key]) geo.setAttribute('aLeaf', new BufferAttribute(leafOf(geo.attributes.position.array, geo.index?.array), 4, true));
+      if (wood) geo.setAttribute('aGrain', new BufferAttribute(grainOf(geo.attributes.position.array, geo.index?.array), 4));
+      const F = FAR_MODELS[kind]?.[node.name]?.[parts.length];
+      const own = (tag: string, of: () => Material): Material => (mats[`${key}:${tag}`] ??= of()); // (una copia por aspecto, compartida)
+      const mat = w ? own(w, () => swayCopy(mats[key], w))
+        : kind === 'island' && ROCKY.test(node.name) ? own('roca', () => stony(matte(copyOf(mats[key]) as MeshStandardMaterial)))
+          : wood && key !== 'Window' ? own('madera', () => woody(matte(copyOf(mats[key]) as MeshStandardMaterial, 0.08))) : mats[key];
+      parts.push({ ...(F ? { far: farGeo(geo, F) } : {}), geo, mat });
     });
     out[node.name] = parts;
   }
   KIT_PARTS[kind] = out;
   return out;
 }
+
+/** La versión de lejos de una pieza: sus mismos vértices con los triángulos de `far-models.ts` (base64). */
+function farGeo(geo: BufferGeometry, b64: string): BufferGeometry {
+  const s = atob(b64), idx = new Uint16Array(s.length / 2), out = new BufferGeometry();
+  for (let i = 0; i < idx.length; i++) idx[i] = s.charCodeAt(2 * i) | (s.charCodeAt(2 * i + 1) << 8);
+  for (const k of Object.keys(geo.attributes)) out.setAttribute(k, geo.attributes[k]);
+  out.setIndex(new BufferAttribute(idx, 1));
+  return out;
+}
+
+/** Una copia de un material de los kits. */
+function copyOf(m: Material): Material {
+  const c = m.clone();
+  c.defines = m.defines ? { ...m.defines } : undefined; // (Three no los copia)
+  return c;
+}
+/** El mismo material, mecido por el viento de otra forma. */
+const swayCopy = (m: Material, w: Sway): Material => {
+  const c = sway(copyOf(m), w), k = m.userData.leaf as LeafKind | undefined;
+  return k ? leafTone(c as MeshStandardMaterial, k === 'crown' && w === 'bush' ? 'bush' : k) : c;
+};
+/** Las peñas del kit de la isla: llevan su grano (src/style/rock-grain.ts). */
+const ROCKY = /^(Cliff|Rock_)/;
+/** Lo de madera de ese kit: cada tabla, con su veta (src/style/wood-grain.ts). */
+const WOODEN = /^(Dock|Barrel|Bucket|Chest|Ship|House|Sawmill)/;
 
 /** Un entorno ya montado: sus árboles y rocas (instancias), su suelo, su mar y lo que no se puede atravesar. */
 interface Built {
@@ -241,7 +287,7 @@ export class Scenery {
   /** El mar de nubes del risco y de las islas en el cielo (el de la Travesía). */
   private readonly clouds = new CloudSea();
   private readonly sky = daySky();
-  private readonly sea = seaMaterial();
+  private readonly sea = new ShoreSea(ISL_SHORE);
   private readonly blobTex = blobTexture();
   private skyMesh: Mesh;
   /** Los montados (por su clave: sitio, compuertas, foto y semilla) y el que se ve. */
@@ -251,7 +297,6 @@ export class Scenery {
   private builtTail = '';
   private readonly foot = new Map<string, number>();
   private savedFog: { color: Color; density: number } | null = null;
-  private birdT = 3;
   /** Los círculos de lo que no se puede atravesar (troncos, rocas, arbustos), para quien los quiera. */
   solids: { x: number; z: number; r: number }[] = [];
 
@@ -261,6 +306,10 @@ export class Scenery {
     this.skyMesh.userData.noInk = true;
     this.root.add(this.skyMesh, this.clouds.mesh);
     this.root.visible = false;
+    // (compilados en el menú: con el viaje por portales, la isla o el risco pueden salir por primera vez en plena ronda)
+    warmKeep(this.sea.mesh());
+    warmKeep(lampMesh([{ x: 0, y: 0, z: 0, s: 1, kind: 0 }])!);
+    warmKeep(this.clouds.copy());
   }
 
   // ---------------------------------------------------------------- cargar los modelos
@@ -318,7 +367,12 @@ export class Scenery {
   // ---------------------------------------------------------------- poner y quitar
   /** Tira un entorno montado (sus instancias y su suelo; los modelos y sus materiales, compartidos, se quedan). */
   private drop(b: Built): void {
-    for (const c of [...b.plants.children]) (c as InstancedMesh).dispose?.();
+    for (const c of [...b.plants.children] as InstancedMesh[]) {
+      c.dispose?.();
+      if (!c.userData.own) continue;
+      c.geometry.dispose(); // (la de las sombras y la de las luces son de este entorno)
+      if (c.userData.own === 'mat') (c.material as Material).dispose();
+    }
     this.root.remove(b.plants, b.ground);
     b.ground.geometry.dispose();
     const gm = b.ground.material as MeshStandardMaterial;
@@ -348,7 +402,7 @@ export class Scenery {
     const M = this.models(kind, P), L = kind === 'nature' ? natureLayout(D, op, gates, M, seed) : kind === 'island' ? islandLayout(D, gates, M, seed) : kind === 'cliff' ? cliffLayout(D, gates, M, seed) : kind === 'sky' ? skyLayout(D, gates, M, seed) : kind === 'cemetery' ? cemeteryLayout(D, gates, M, seed) : villageLayout(D, gates, M, seed);
     const plants = new Group();
     // (junto a cada compuerta, adornos del kit del sitio: src/env/gate-look.ts)
-    this.place(P, [...L.puts, ...gateDecoPuts(kind, gates, M.has)], plants, kind);
+    this.place(P, [...L.puts, ...gateDecoPuts(kind, gates, M.has)], plants, kind, D);
     const [ground, sea] = this.makeGround(kind, seed);
     plants.visible = ground.visible = false;
     if (sea) sea.visible = false;
@@ -362,6 +416,30 @@ export class Scenery {
   /** Lo deja montado para luego, sin enseñarlo (el viaje por portales, en el menú: uno cada vez). Devuelve si ya lo está. */
   prepare(kind: SceneKind, D: number, op: boolean, gates: Gate[], seed = 0): boolean {
     return !!this.build(kind, D, op, gates, seed);
+  }
+
+  /** ¿Solo el cielo, con su hora y su niebla? (lo de abajo lo pone otro: el río de los abdominales) */
+  private bare = false;
+  /** Solo el cielo del bosque, para quien pone su propio suelo; `yaw`, por dónde sale el sol. */
+  open(yaw: number): void {
+    if (this.cur) {
+      this.cur.plants.visible = this.cur.ground.visible = false;
+      if (this.cur.sea) this.cur.sea.visible = false;
+      this.cur = null;
+    }
+    this.bare = this.skyMesh.visible = true;
+    this.kind = 'nature';
+    this.solids = [];
+    this.sunYaw = yaw;
+    SHADE.edge = Infinity;
+    this.reveal();
+  }
+  /** Lo enseña (y guarda la niebla que había, para devolverla). */
+  private reveal(): void {
+    if (this.root.visible) return;
+    this.root.visible = true;
+    const sc = this.scene as { fog: FogExp2 | null };
+    if (sc.fog) this.savedFog = { color: sc.fog.color.clone(), density: sc.fog.density };
   }
 
   /** Lo pone (si ya cargó): `D`, la distancia de las compuertas; `op`, con fondo realista (bosque); `gates`, dónde están. Devuelve si ya se ve. */
@@ -382,11 +460,9 @@ export class Scenery {
       if (b.sea) b.sea.visible = true;
       b.plants.visible = !this.liteOn;
     }
-    if (!this.root.visible) {
-      this.root.visible = true;
-      const sc = this.scene as { fog: FogExp2 | null };
-      if (sc.fog) this.savedFog = { color: sc.fog.color.clone(), density: sc.fog.density };
-    }
+    SHADE.edge = kind === 'cliff' ? CLIFF_EDGE : kind === 'sky' ? SKY_EDGE : Infinity; // (más allá, el vacío: sin sombras)
+    this.bare = false;
+    this.reveal();
     // la niebla clara de cada sitio
     const sc = this.scene as { fog: FogExp2 | null };
     if (sc.fog && !this.looked) {
@@ -399,12 +475,17 @@ export class Scenery {
   /** La niebla de cada sitio (la del mar de nubes, más ligera: se ve lejos). */
   fogBase(): number {
     const k = this.kind;
+    if (this.bare) return 0.009;
     return k === 'island' ? 0.009 : k === 'cliff' || k === 'sky' ? 0.007 : k === 'cemetery' ? 0.022 : 0.014;
   }
 
   /** ¿Está puesta la hora y el tiempo de la oleada? (entonces la niebla la pone ella) */
   private looked = false;
   private readonly sunDir = new Vector3();
+  /** Hacia dónde está el sol (o, de noche, la luna): `up`, lo alto que va (0, en el horizonte); `yaw`, girado de su sitio. */
+  sunAt(up: number, yaw: number): Vector3 {
+    return this.sunDir.set(-0.5, Math.max(0.02, up) * 1.2, 0.6).normalize().applyAxisAngle(UP, yaw);
+  }
   /** Hacia dónde sale el sol (rad; cada partida, otro con la semilla). */
   private sunYaw = 0;
 
@@ -420,13 +501,16 @@ export class Scenery {
       u.uCloud.value = 0.4;
       u.uStars.value = 0;
       u.uFlash.value = 0;
+      (u.uHaze.value as Vector4).w = 0;
       return;
     }
     (u.uTop.value as Color).setHex(L.top);
     (u.uHor.value as Color).setHex(L.hor);
     (u.uSunCol.value as Color).setHex(L.sun);
     // (el sol, bajo al alba y al ocaso; de noche, la luna)
-    (u.uSun.value as Vector3).copy(this.sunDir.set(-0.5, Math.max(0.02, L.sunY) * 1.2, 0.6).normalize().applyAxisAngle(UP, this.sunYaw));
+    (u.uSun.value as Vector3).copy(this.sunAt(L.sunY, this.sunYaw));
+    // (la neblina, tal cual sale en la pantalla: el cielo se pinta sin pasar por el lineal)
+    (u.uHaze.value as Vector4).set(((L.fog >> 16) & 255) / 255, ((L.fog >> 8) & 255) / 255, (L.fog & 255) / 255, 1);
     u.uCloud.value = L.cloud;
     u.uStars.value = L.stars;
     u.uFlash.value = flash;
@@ -434,9 +518,10 @@ export class Scenery {
       sc.fog.color.setHex(L.fog);
       sc.fog.density = this.fogBase() * L.fogK;
     }
+    if (this.kind === 'island') this.sea.look(L, u.uSun.value as Vector3, this.fogBase() * L.fogK);
   }
 
-  private place(P: Record<string, Part[]>, puts: Put[], plants: Group, kind: SceneKind): void {
+  private place(P: Record<string, Part[]>, puts: Put[], plants: Group, kind: SceneKind, D: number): void {
     const by = new Map<string, Matrix4[]>(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
     for (const u of puts) {
       const m = new Matrix4().compose(p.set(u.x, u.y, u.z), q.setFromAxisAngle(UP, u.ry), s.setScalar(u.s));
@@ -444,16 +529,32 @@ export class Scenery {
       if (l) l.push(m);
       else by.set(u.n, [m]);
     }
-    for (const [n, list] of by)
+    // (las piezas de pocas copias, juntas por su material en una sola malla: menos dibujos; las que Arcos quita de la pasarela, no)
+    const loose = new Map<Material, Piece[]>(), lane = trackSize(D, 400);
+    for (const [n, all] of by)
       for (const part of P[n]) {
+        let list = all;
+        if (all.length <= JOIN_MAX && !part.mat.userData.sway) {
+          if (part.mat.side === FrontSide) outN(part.geo); // (su contorno, calculado una vez por modelo)
+          const L = loose.get(part.mat) ?? [];
+          list = [];
+          for (const m of all) onTrack(m.elements[12], m.elements[14], lane, 0.5) ? list.push(m) : L.push({ geo: part.geo, at: m });
+          loose.set(part.mat, L);
+          if (!list.length) continue;
+        }
         const im = new InstancedMesh(part.geo, part.mat, list.length);
         list.forEach((m, i) => im.setMatrixAt(i, m));
         im.instanceMatrix.needsUpdate = true;
         im.frustumCulled = false;
-        im.castShadow = !/Ship|Cliff/.test(n);
-        im.receiveShadow = true;
         plants.add(im);
       }
+    for (const [mat, L] of loose) {
+      if (!L.length) continue;
+      const o = new Mesh(joinPieces(L), mat);
+      o.frustumCulled = false;
+      o.userData.own = true;
+      plants.add(o);
+    }
     // las sombras de contacto (como en la Travesía): una suave bajo cada árbol, arbusto y roca, que las sombras de verdad solo
     // llegan a lo de cerca y, sin ellas, lo de alrededor parecía flotar sobre la hierba
     const sh = puts.filter((u) => shadeR(u.n) > 0);
@@ -469,8 +570,12 @@ export class Scenery {
       im.frustumCulled = false;
       im.renderOrder = -1;
       im.userData.noInk = true;
+      im.userData.own = 'mat';
       plants.add(im);
     }
+    // los faroles, las velas y las calabazas talladas: su luz
+    const lamps = lampMesh(lampSpots(puts));
+    if (lamps) plants.add(lamps);
   }
 
   /** El suelo de cada sitio (hierba, arena o roca; en el risco y la isla del cielo, hasta el borde, y más allá el vacío) y, en
@@ -486,7 +591,7 @@ export class Scenery {
       for (let i = 0; i < a.count; i++) a.setZ(i, hillH(a.getX(i), -a.getY(i), seed));
       geo.computeVertexNormals();
     }
-    const gm = new MeshStandardMaterial({ map: groundTexture(tex), roughness: 1, metalness: 0 });
+    const gm = matte(asLand(new MeshStandardMaterial({ map: groundTexture(tex), roughness: 1, metalness: 0 })));
     // (la hierba, como la de la Travesía: menos chillona y con manchas grandes más verdes y más secas, que no se repiten)
     if (tex === 'nature') groundLook(gm, false);
     const ground = new Mesh(geo, gm);
@@ -496,12 +601,7 @@ export class Scenery {
     ground.receiveShadow = true;
     ground.userData.noInk = true;
     let sea: Mesh | null = null;
-    if (kind === 'island') {
-      sea = new Mesh(new RingGeometry(ISL_SHORE - 1.5, 140, 96, 8), this.sea);
-      sea.rotation.x = -Math.PI / 2;
-      sea.position.y = 0.01;
-      sea.userData.noInk = true;
-    }
+    if (kind === 'island') sea = this.sea.mesh();
     return [ground, sea];
   }
 
@@ -536,6 +636,7 @@ export class Scenery {
   hide(): void {
     if (!this.root.visible) return;
     this.root.visible = false;
+    SHADE.edge = Infinity;
     const sc = this.scene as { fog: FogExp2 | null };
     if (sc.fog && this.savedFog) {
       sc.fog.color.copy(this.savedFog.color);
@@ -545,7 +646,7 @@ export class Scenery {
   /** La tormenta roja de la fiebre (src/env/storm.ts): el mar y el mar de nubes la reflejan (`fog`, su niebla en pantalla, 0 a 1) y,
    * entera (`k` = 1), el cielo de siempre no se pinta: lo tapa. */
   storm(k: number, fog: { r: number; g: number; b: number }): void {
-    (this.sea.uniforms.uStorm.value as Vector4).set(fog.r, fog.g, fog.b, k);
+    (this.sea.mat.uniforms.uStorm.value as Vector4).set(fog.r, fog.g, fog.b, k);
     this.clouds.storm(fog, k);
     this.skyMesh.visible = k < 0.995;
   }
@@ -559,21 +660,20 @@ export class Scenery {
     return this.root.visible;
   }
 
-  /** Cada fotograma: el cielo y el mar se mueven (el cielo, siempre centrado en ti) y, de vez en cuando, canta un pájaro o grita una gaviota. */
-  update(dt: number, t: number, head: Vector3, bird: (at: Vector3, island: boolean, night: boolean) => void): void {
+  /** El sitio que se ve. */
+  get site(): SceneKind | '' {
+    return this.root.visible ? this.kind : '';
+  }
+
+  /** Cada fotograma: el cielo y el mar se mueven (el cielo, siempre centrado en ti). */
+  update(t: number, head: Vector3): void {
     if (!this.root.visible) return;
     this.sky.uniforms.time.value = t % 600;
-    this.sea.uniforms.time.value = t % 600;
+    this.sea.mat.uniforms.uT.value = t % 3600;
     // el mar de nubes, en el risco y las islas (y el cielo deja ver lo de debajo del horizonte)
     const cloudy = this.kind === 'cliff' || this.kind === 'sky';
     this.sky.uniforms.uSea.value = cloudy ? 1 : 0;
     this.clouds.update(cloudy, t, (this.scene as { fog: FogExp2 | null }).fog?.color.getHex() ?? 0xc8d6e4);
     this.skyMesh.position.set(head.x, 0, head.z);
-    this.birdT -= dt;
-    if (this.birdT <= 0) {
-      const isl = this.kind === 'island', a = TAU * Math.random(), r = isl ? 12 + Math.random() * 18 : 8 + Math.random() * 10;
-      this.birdT = isl ? 3 + Math.random() * 6 : 2.5 + Math.random() * 4.5;
-      bird(new Vector3(Math.sin(a) * r, (isl ? 5 : 3) + Math.random() * (isl ? 7 : 4), -Math.cos(a) * r), isl, this.kind === 'cemetery');
-    }
   }
 }

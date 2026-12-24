@@ -38,6 +38,11 @@ import { thermalTexture } from './thermal-tex.js';
 import { CloudSea } from './cloud-sea.js';
 import { Sea } from './sea.js';
 import { groundTexture, kitParts, type Part } from '../../env/scenery.js';
+import { asLand, matte } from '../../style/daylight.js';
+import { foeShadow } from '../../style/foot-shadow.js';
+import { GUST } from '../../style/wind.js';
+import { ROCK_AT } from '../../style/rock-grain.js';
+import type { Where } from '../../audio/ambience.js';
 import { warmKeep } from '../../style/warm.js';
 import { LOOK_BOSS, LOOK_CANNON, LOOK_FIRE, LOOK_SPIT, Missile, type MissileLook } from '../../style/missile-fx.js';
 import { looks, looksTick } from '../../style/missile-look.js';
@@ -62,6 +67,8 @@ const FLY_PAD = 8;
 const SETTLE_T = 0.35, SINK_BACK = 1.5;
 /** Las sombras de contacto que caben (una por árbol, arbusto o roca a la vista). */
 const BLOB_CAP = 420;
+/** A partir de aquí (m), los modelos van en su versión de lejos (`Part.far`): lo que cambia es de un par de píxeles. */
+const FAR_AT = 20;
 const CAP_DOCK = 120, CAP_PIECE = 160, CAP_CLIFF = 240, CAP_DECO = 96, CAP_FOOD = 24;
 /** El césped de debajo: lo que mide y cada cuánto se repite su dibujo (m). */
 const GROUND_SIZE = 260, GROUND_CELL = 4;
@@ -191,6 +198,8 @@ interface Batch {
   ims: InstancedMesh[];
   n: number;
   cap: number;
+  /** Las de lejos (de `FAR_AT` m en adelante), con muchos menos triángulos; null si el modelo no las tiene. */
+  far: Batch | null;
 }
 
 /** Lo que pasa con una pieza tras chocar (el barril sale despedido a un lado) o al esfumarse el cofre. */
@@ -219,6 +228,9 @@ const armOf = (h: Hand): { ok: boolean; x: number; y: number; z: number } => ({
 const EYE_FADE = 0.45, EYE_GONE = 0.12;
 
 const NECK = new Vector3();
+
+/** Cómo suena cada suelo (`Where`). */
+const PLACE_OF: Record<FloorStyle, Where> = { dock: 'nature', cliff: 'cliff', sky: 'sky', coast: 'island' };
 
 export class TrekSystem extends createSystem({}) {
   readonly runner: Runner;
@@ -461,7 +473,7 @@ export class TrekSystem extends createSystem({}) {
     // (en una rejilla de 4 m: con las cuestas, el césped ondula con el sendero; ver groundHills)
     const g = new PlaneGeometry(GROUND_SIZE, GROUND_SIZE, GROUND_SIZE / GROUND_CELL, GROUND_SIZE / GROUND_CELL);
     g.rotateX(-Math.PI / 2);
-    const gm = new MeshStandardMaterial({ map: this.groundTex, roughness: 1, metalness: 0 });
+    const gm = matte(asLand(new MeshStandardMaterial({ map: this.groundTex, roughness: 1, metalness: 0 })));
     this.groundHaze = groundLook(gm); // (manchas grandes que no se repiten y, a lo lejos, el horizonte de la foto)
     this.ground = new Mesh(g, gm);
     this.ground.position.y = GROUND_Y;
@@ -801,7 +813,11 @@ export class TrekSystem extends createSystem({}) {
     return tramoDeco(i, this.runner.worldLen);
   }
 
-  /** ¿El punto s del sendero es del risco? (Cambia en cada portal.) */
+  /** El sitio donde estás, para lo que se oye (src/audio/ambience.ts): el bosque, el risco, las islas o la costa. */
+  get place(): Where {
+    return PLACE_OF[this.floorAt(this.runner.dist)];
+  }
+  /** El suelo del punto s del sendero: el del bosque, el del risco… (Cambia en cada portal.) */
   private floorAt(s: number): FloorStyle {
     return WORLDS[this.runner.worldAt(s) % WORLDS.length].floor;
   }
@@ -1007,6 +1023,7 @@ export class TrekSystem extends createSystem({}) {
     this.lights = null;
     this.biome = 0;
     this.turnPano(0); // (los demás modos, con el fondo derecho)
+    ROCK_AT.value.w = 0;
     this.pano = TREK_BIOMES[0].pano;
     this.wind.visible = false;
     (this.wind.material as MeshBasicMaterial).opacity = 0; // (al volver, sin estelas que se apagan)
@@ -1021,17 +1038,17 @@ export class TrekSystem extends createSystem({}) {
     if (!isl || !nat || !food) return false;
     const add = (kit: Kit, n: string, parts: Part[] | undefined, cap: number, shadow: boolean): void => {
       if (!parts || this.batches.has(`${kit}:${n}`)) return;
-      const ims = parts.map((p) => {
-        const im = new InstancedMesh(p.geo, p.mat, cap);
+      const make = (far: boolean): InstancedMesh[] => parts.map((p) => {
+        const im = new InstancedMesh((far && p.far) || p.geo, p.mat, cap);
         im.count = 0;
         im.frustumCulled = false;
         im.castShadow = shadow;
         im.receiveShadow = true;
         this.root.add(im);
-        warmKeep(new InstancedMesh(p.geo, p.mat, 1)); // (se compila en el menú: sin tirón al salir la primera)
+        if (!far) warmKeep(new InstancedMesh(p.geo, p.mat, 1)); // (se compila en el menú: sin tirón al salir la primera)
         return im;
       });
-      this.batches.set(`${kit}:${n}`, { ims, n: 0, cap });
+      this.batches.set(`${kit}:${n}`, { ims: make(false), n: 0, cap, far: parts.some((p) => p.far) ? { ims: make(true), n: 0, cap, far: null } : null });
     };
     add('island', 'Dock', isl.Dock, CAP_DOCK, false);
     // (las piezas: lo que use pieces.ts de cada kit, KIT_MODELS; el resto del bosque, para el paisaje)
@@ -1499,7 +1516,10 @@ export class TrekSystem extends createSystem({}) {
       this.root.position.sub(this.pivot).applyQuaternion(this.root.quaternion).add(this.pivot);
     } else if (this.root.quaternion.w !== 1) this.root.quaternion.identity();
     this.hNow = R.grades.length ? R.heightAt(d) : 0; // (las cuestas: lo alto del sendero bajo tus pies)
-    for (const b of this.batches.values()) b.n = 0;
+    for (const b of this.batches.values()) {
+      b.n = 0;
+      if (b.far) b.far.n = 0;
+    }
     this.blobN = 0;
     // el muelle (recalculado al avanzar un tramo de tablas o al montar otro tramo del recorrido)
     const s0 = Math.floor((d - BACK) / DOCK_LEN) * DOCK_LEN;
@@ -1594,11 +1614,13 @@ export class TrekSystem extends createSystem({}) {
     for (let i = gi; i < this.goldGlow.length; i++) this.goldGlow[i].visible = false;
     this.drawFly(lite);
     this.flyLook.update(R.fly && !R.mapMode && !lite && GAME.phase === 'playing', num('flyGauges') > 0, R, (s, u, out) => R.tk.bend(s, u, out), (s) => this.gy(s), this.calibRef, this.clock);
-    for (const b of this.batches.values())
-      for (const im of b.ims) {
-        im.count = b.n;
-        im.instanceMatrix.needsUpdate = true;
-      }
+    for (const B of this.batches.values())
+      for (let b: Batch | null = B; b; b = b.far)
+        for (const im of b.ims) {
+          im.visible = b.n > 0; // (sin ninguna, ni se pinta)
+          im.count = b.n;
+          im.instanceMatrix.needsUpdate = b.n > 0;
+        }
     this.blobs.count = this.blobN;
     this.blobs.instanceMatrix.needsUpdate = true;
     // el césped: centrado en ti, con su dibujo donde le toca en el sendero (gira y corre con el mundo)
@@ -1606,6 +1628,7 @@ export class TrekSystem extends createSystem({}) {
     this.ground.rotation.y = F.th;
     this.ground.position.x = -R.uShift; // (en una bifurcación, el césped también se desplaza: no patina bajo lo apoyado)
     this.groundTex.offset.set(F.x / GROUND_CELL, -F.z / GROUND_CELL);
+    ROCK_AT.value.set(F.x + F.c * R.uShift, F.z + F.s * R.uShift, F.th, 1); // (y el grano de la roca, pegado al sendero)
     const B = tramoBiome(this.biome, R.worldLen);
     this.ocean.update(!LITE.on && !R.mapMode && this.floorAt(d) === 'coast', this.clock, F.x, F.z, F.th, -R.uShift, this.fogHex, B.dens, B.dusk);
     // (las cuestas: el mar, a su altura de siempre: subiendo, se ve más abajo; y el césped, ondulando con el sendero)
@@ -1639,11 +1662,13 @@ export class TrekSystem extends createSystem({}) {
 
   /** Una instancia: el modelo `u` en (s, u.u + du) del sendero, a su escala por `k`; `roll`, lo que vuelca (el barril). */
   private put(u: Put, s: number, du: number, k: number, roll = 0, p?: Piece, spin = 0, bob = 0, pitch = false, near = false): void {
-    const b = this.batches.get(`${u.kit}:${u.n}`);
-    if (!b || b.n >= b.cap) return;
+    let b = this.batches.get(`${u.kit}:${u.n}`);
+    if (!b) return;
     // (el giro propio del modelo, en el orden de pieces.ts, y encima el del sendero en ese punto)
     // (en una bifurcación, todo se desplaza a un lado para que tu rama quede bajo tus pies)
     const ry = this.runner.tk.bend(s, u.u + du - this.runner.uShift, this.bp);
+    if (b.far && (u.plain || this.bp.x * this.bp.x + this.bp.z * this.bp.z > FAR_AT * FAR_AT)) b = b.far;
+    if (b.n >= b.cap) return;
     this.e.set(u.rx, u.ry + spin, u.rz + roll * (p && p.side ? -p.side : 1) * 1.4);
     this.q.setFromEuler(this.e);
     // (el suelo, en una cuesta, cabecea con ella: sin escalones entre un trozo y el siguiente)
@@ -1797,9 +1822,13 @@ export class TrekSystem extends createSystem({}) {
       r.root.visible = !lite;
       const u = (p.k === 'side' ? p.side * CRAB_U : p.k === 'quake' || p.k === 'fire' ? p.side * ASIDE_U : 0) + r.dir * r.off + p.lane * FORK_U - this.runner.uShift;
       const ry = this.runner.tk.bend(p.at + p.walk, u, this.bp);
-      r.root.position.set(this.bp.x, y + this.gy(p.at + p.walk), this.bp.z);
+      const gy = this.gy(p.at + p.walk);
+      r.root.position.set(this.bp.x, y + gy, this.bp.z);
       r.root.quaternion.setFromAxisAngle(this.up, ry);
-      if (!lite) r.mixer.update(dt);
+      if (lite) continue;
+      r.mixer.update(dt);
+      // (su sombra en las tablas; los de al lado del camino, sin ella: ahí el suelo queda más abajo)
+      if (Math.abs(u + this.runner.uShift) < 1.3 && !this.runner.fly) foeShadow(this.bp.x, this.bp.z, (fly ? 0.36 : 0.42) * k, y, k, gy + this.runner.dip);
     }
   }
 
@@ -1948,7 +1977,9 @@ export class TrekSystem extends createSystem({}) {
       const ry = this.runner.tk.bend(s, -this.runner.uShift, this.bp);
       b.root.position.set(this.bp.x, y + this.gy(s), this.bp.z);
       b.root.quaternion.setFromAxisAngle(this.up, ry);
-      if (!lite) b.mixer.update(dt);
+      if (lite) continue;
+      b.mixer.update(dt);
+      foeShadow(this.bp.x, this.bp.z, 0.95 * b.root.scale.x, y, 1, this.gy(s) + this.runner.dip);
     }
     // lo que lanza: crece en su mano mientras echa el brazo atrás y vuela hasta donde estaba tu cabeza (la baja, rodando por
     // el suelo), con su estela
@@ -2197,6 +2228,7 @@ export class TrekSystem extends createSystem({}) {
         if (Math.random() < 0.3) V.bits(this.at, 1, 0.04, 1, 1, PAL.slime, 0.9, 0.2);
       }
     }
+    if (gust) GUST.push = 1; // (los pinos y la hierba se tumban con ella)
     if (gust && !this.gustOn) SND.whoosh(head.p, 'arc');
     this.gustOn = gust;
     // las rocas que caen: de lo alto de la pared (a la izquierda) a su lado del camino, girando; al llegar, se rompen

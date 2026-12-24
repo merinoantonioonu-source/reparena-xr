@@ -21,6 +21,13 @@ export function bankX(z: number, sd: number): number {
   return x;
 }
 
+/** Lo que sube el terreno (m, sobre `RIVER.bank`) a `out` m del agua: el ribazo, la hierba llana y, detrás, las lomas del bosque, que
+ * suben y bajan a lo largo (también se repiten con el trozo). Lo que crece se apoya en él (nada flota). */
+export function bankY(z: number, sd: number, out: number): number {
+  const a = (2 * Math.PI * z) / RIVER.tile, P = BANK.ph[sd > 0 ? 0 : 1], k = Math.max(0, Math.min(1, (out - 3) / 42));
+  return 0.06 * Math.max(0, Math.min(1, out / 2.2)) + 7.5 * k ** 1.5 * (0.78 + 0.22 * Math.sin(a + P[2]) + 0.14 * Math.sin(3 * a + P[1]));
+}
+
 /** Lo más cerca y lo más lejos que llega la orilla (m). */
 export const BANK_MIN = RIVER.w / 2 - BANK.amp[0] - BANK.amp[1] - BANK.amp[2];
 export const BANK_MAX = RIVER.w / 2 + BANK.amp[0] + BANK.amp[1] + BANK.amp[2];

@@ -57,6 +57,8 @@ export interface Put {
   tag?: number;
   /** Las islas: el centro (a lo largo) del trozo de suelo al que pertenece (lo que sube, baja o se hunde, se mueve entero). */
   seg?: number;
+  /** Casi tapado (la roca de debajo del camino): siempre en su versión de lejos, con menos triángulos. */
+  plain?: boolean;
 }
 /** La marca de la fruta dorada de encima de una plataforma (se deja de pintar al cogerla). */
 export const GOLD_TAG = 99;
@@ -191,7 +193,9 @@ export function cliffFloorPuts(s0: number, s1: number, holes: ReadonlyArray<read
     // las tablas. En la cornisa, apenas sobresale del camino: que se vea estrecha
     out.push(rockFit('island', 'Cliff1', -W - (thin ? 0.6 : 1.3), right + (thin ? 0.25 : 1.3), -0.45, 0.03, c0 - e0, c1 + e1, R() < 0.5));
     // la cara del risco, debajo
-    out.push(rockFit('island', 'Cliff1', -W - 0.35, right + (thin ? 0.1 : 0.5), -CLIFF_DEPTH, -0.3, c0 - e0, c1 + e1, R() < 0.5));
+    const face = rockFit('island', 'Cliff1', -W - 0.35, right + (thin ? 0.1 : 0.5), -CLIFF_DEPTH, -0.3, c0 - e0, c1 + e1, R() < 0.5);
+    face.plain = true;
+    out.push(face);
   }
   return out;
 }
@@ -239,7 +243,7 @@ export function skyFloorPuts(s0: number, s1: number, holes: ReadonlyArray<readon
     const seg = (c0 + c1) / 2, deep = 2.5 + R() * 3, wide = 0.4 + R() * 0.5;
     const cap = rockFit('island', 'Cliff1', -W - 0.9, W + 0.9, -0.45, 0.03, c0 - e0, c1 + e1, R() < 0.5);
     cap.seg = seg;
-    out.push(cap, hangFit('Cliff3', -W - wide, W + wide, -0.3, -0.3 - deep, c0 - e0 * 0.6, c1 + e1 * 0.6, { seg, ry: R() < 0.5 ? Math.PI : 0 }));
+    out.push(cap, hangFit('Cliff3', -W - wide, W + wide, -0.3, -0.3 - deep, c0 - e0 * 0.6, c1 + e1 * 0.6, { seg, ry: R() < 0.5 ? Math.PI : 0, plain: true }));
   }
   return out;
 }

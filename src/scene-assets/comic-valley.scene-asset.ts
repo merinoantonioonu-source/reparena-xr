@@ -14,6 +14,7 @@ import { BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, 
 import { mulberry } from './arena.scene-asset.js';
 import { duneH } from '../env/desert.js';
 import { NOISE_GLSL } from './lib/noise.js';
+import { asLand } from '../style/daylight.js';
 
 const TAU = Math.PI * 2;
 
@@ -208,7 +209,7 @@ function rockArch(k: Kit, a: number, r: number, w: number, h: number, P: string[
 
 /** El material de la roca y la piedra: caras planas con el color de cada vértice y, dibujado encima, lo de la roca viva. */
 function rockMaterial(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 });
+  const m = asLand(new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float aRock;\nvarying float vRk;\nvarying vec3 vRp, vRn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRk = aRock;\n  vRp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vRn = normal;');
     sh.fragmentShader = `#define COMIC_MATE\nvarying float vRk;\nvarying vec3 vRp, vRn;\n${NOISE_GLSL}` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>

@@ -594,6 +594,32 @@ No las cambies sin preguntarle.
   fauna en lugar de los marcados en Rivales: robots y diablillos en la fortaleza; zombis verdes, puglins, raptores y el
   demonio verde en el bosque; piratas en la isla; calaveras, demonios, yetis y cíclopes en el risco; aliens y demonios en las
   islas del cielo; zombis, calaveras y el lanzador en la aldea; y sus voladores. «Qué enemigos salen» sigue mandando.
+- **La hora, las sombras, el viento y el sonido, en todos los modos** (encargo del usuario del 23/12/2026):
+  - **La hora y el tiempo se notan en todo lo dibujado** («Hora y tiempo con las oleadas»; antes, de noche solo cambiaba el
+    cielo): por la tarde y al ocaso, los árboles, la hierba, el suelo y las compuertas se doran; de noche, azul de luna, con
+    luna y estrellas; nublado, gris y sin sombras duras; con tormenta, casi a oscuras, y cada relámpago lo aclara todo un
+    instante. **Los enemigos, los obstáculos, lo que se coge y los avisos se leen tan bien como de día**: toman algo del tono de
+    la hora, casi no se oscurecen y, de noche, llevan un filo de luna que los recorta. También en **la fortaleza** (su cielo
+    era siempre de mediodía), en Flow con bastones, en Arcos y en los rápidos del río. Con un fondo realista la foto no cambia
+    de hora: lo dibujado toma la luz de la foto (dorada, en las del sol bajo). A la luz de la luna, los colores del paisaje se
+    apagan (la hierba verde vivo y las calabazas chillonas en plena noche no se creían).
+  - **Al oscurecer se encienden las luces**: en el cementerio, los faroles, las farolas, las velas y las calabazas talladas, cada
+    uno con su resplandor, que tiembla un poco, y su charco de luz cálida en el suelo; en la aldea y en la isla, las ventanas de
+    las casas. También en el eclipse y con tormenta.
+  - **Cada enemigo, su sombra en el suelo** (también los que salen de las trampillas, los de la Travesía y los caídos): bajo sus
+    pies; en los que vuelan, redonda, justo debajo y más tenue y más ancha cuanto más alto, que así dice dónde está. Con el sol
+    bajo se alargan; nublado, no. «Sombras» las quita.
+  - **El viento mece las hojas, la hierba y las palmeras**, a rachas que cruzan el campo; más en el risco y en las islas del
+    cielo, más con lluvia y mucho más con tormenta. En pausa, quieto. Lo que es un reto no se mece.
+  - **Cada sitio suena a lo que es**: la isla y la costa, a olas (y gaviotas); los demás sitios al aire libre, a brisa y
+    pájaros; de noche —y siempre en el cementerio y en el bosque de noche—, a grillos y viento, con búhos en vez de pájaros; el
+    río, a agua que corre; y los golpes metálicos, solo en la fortaleza. **La lluvia se oye.** Al cambiar de sitio o de hora, un
+    sonido se funde con el otro. Con Spotify, el ambiente sigue a cero.
+  - **La roca, la madera y las hojas, con textura** (antes, de un color liso): la roca, con estratos, musgo en lo llano y
+    grietas de cerca; las tablas, con su veta y sus nudos, cada una de un tono; las copas de los árboles, oscuras por dentro y
+    claras por fuera, y cada árbol de un verde algo distinto. El arbusto rojo, de otoño.
+  - **El río de los abdominales, con su bosque**: la orilla de barro, la hierba en lomas que suben, un bosque detrás y el cielo de
+    la hora (antes, el de la fortaleza sobre una franja verde).
 - Fondos realistas (fotos de Poly Haven en `models/fondos/`, ver su `LEEME.md`): en la Travesía, uno por tramo; en los
   demás modos, «Fondo realista» (Opciones → Entorno, 7 para elegir). Solo paisajes abiertos, al fondo con el bosque de cómic
   delante: los de bosque por dentro, ciudad y playa se quitaron (lo cercano se veía plano, de cartón). En Arcos, con

@@ -21,11 +21,14 @@
  * momento, cabecea y salpica a los lados). Hecho una vez y reutilizado.
  */
 import { BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector3, type DataTexture, type Material, type Object3D, type ShaderMaterial } from '@iwsdk/core';
-import { kitParts } from '../../env/scenery.js';
+import { groundTexture, kitParts } from '../../env/scenery.js';
+import { asFigure } from '../../style/comic.js';
+import { asLand, matte } from '../../style/daylight.js';
 import { HOOKS } from '../../core/state.js';
 import { layPole, put, rockFit, standPole, type Put } from '../trek/plat/pieces.js';
-import { BANK_MAX, bankX, RIVER } from './river-bank.js';
-import { fallMaterial, RiverWater, waterTexture } from './river-water.js';
+import { groundLook } from '../trek/ground-look.js';
+import { BANK_MAX, bankX, bankY, RIVER } from './river-bank.js';
+import { fallMaterial, RiverWater, sharedWaterTexture } from './river-water.js';
 
 export { RIVER };
 
@@ -76,8 +79,9 @@ type KitName = 'nature' | 'island' | 'food';
 const rnd = (s: number): (() => number) => () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
 
 /** Las piezas de un kit puestas como dice `P` (en el marco del río: x a un lado, y arriba, −z hacia delante), en `g`. Sin
- * instancias: para los retos, que son pocos (las mallas comparten las geometrías y los materiales del kit). */
-export function putMeshes(P: Put, g: Group): boolean {
+ * instancias: para los retos, que son pocos (las mallas comparten las geometrías y los materiales del kit). `land`: es paisaje (la
+ * balsa: de noche se oscurece con el río); un reto, no: se ve igual de bien a cualquier hora. */
+export function putMeshes(P: Put, g: Group, land = false): boolean {
   const parts = kitParts(P.kit as KitName)?.[P.n];
   if (!parts) return false;
   const holder = new Group();
@@ -85,7 +89,7 @@ export function putMeshes(P: Put, g: Group): boolean {
   holder.rotation.set(P.rx, P.ry, P.rz, 'XYZ');
   holder.scale.set(P.sx, P.sy, P.sz);
   for (const p of parts) {
-    const m = new Mesh(p.geo, p.mat);
+    const m = new Mesh(p.geo, land ? p.mat : asFigure(p.mat));
     m.castShadow = false;
     holder.add(m);
   }
@@ -93,28 +97,23 @@ export function putMeshes(P: Put, g: Group): boolean {
   return true;
 }
 
-/** El ribazo de un lado (`sd`): una cinta a lo largo del trozo que se repite (de `z0` a `z1`), del barro bajo el agua a la
- * hierba de lo alto; sus colores, en cada vértice (barro junto al agua, hierba más allá). */
+/** Lo que mide el dibujo de la hierba (m) y cuántas veces cabe en el trozo que se repite. */
+const GRASS_CELL = 4, GRASS_N = RIVER.tile / GRASS_CELL;
+/** El terreno de un lado (`sd`): del barro de bajo el agua al ribazo, la hierba y las lomas (`bankY`), a lo largo del trozo que se
+ * repite (de `z0` a `z1`); en cada vértice, cuánto es hierba (0, barro). */
+const BANK_COLS: ReadonlyArray<readonly [out: number, y: number, grass: number]> = [[-0.45, RIVER.water - 0.14, 0], [0.12, RIVER.bank - 0.02, 0.12], [0.9, 0, 0.7], [2.2, 0, 1], [5, 0, 1], [9, 0, 1], [14, 0, 1], [20, 0, 1], [28, 0, 1], [38, 0, 1], [52, 0, 1]];
 function bankStrip(sd: number, z0: number, z1: number): BufferGeometry {
-  // (de lado: bajo el agua, el borde, el barro y la hierba hasta lejos; cada fila, a lo largo)
-  const cols: ReadonlyArray<readonly [number, number, number]> = [
-    [-0.45, RIVER.water - 0.14, 0],
-    [0.12, RIVER.bank - 0.02, 0],
-    [0.9, RIVER.bank + 0.03, 1],
-    [2.2, RIVER.bank + 0.06, 1],
-    [60, RIVER.bank + 0.06, 1],
-  ];
-  const mud = new Color(0x5e4a33), grass = new Color(0x5f8f3a), c = new Color(), step = 0.8, rows = Math.round((z0 - z1) / step) + 1;
-  const P: number[] = [], C: number[] = [], I: number[] = [];
+  const step = 0.8, rows = Math.round((z0 - z1) / step) + 1, P: number[] = [], G: number[] = [], T: number[] = [], I: number[] = [];
   for (let r = 0; r < rows; r++) {
     const z = z0 - r * step, e = bankX(z, sd);
-    for (const [dx, y, k] of cols) {
-      P.push(sd * (dx >= 60 ? dx : e + dx), y, z);
-      c.copy(mud).lerp(grass, k);
-      C.push(c.r, c.g, c.b);
+    for (const [out, y, k] of BANK_COLS) {
+      const x = sd * (e + out);
+      P.push(x, out > 0.5 ? RIVER.bank + bankY(z, sd, out) : y, z);
+      G.push(k);
+      T.push(x / GRASS_CELL, z / GRASS_CELL);
     }
   }
-  const W = cols.length;
+  const W = BANK_COLS.length;
   for (let r = 0; r < rows - 1; r++)
     for (let i = 0; i < W - 1; i++) {
       const a = r * W + i, b = a + 1, d = a + W, e = d + 1;
@@ -123,11 +122,15 @@ function bankStrip(sd: number, z0: number, z1: number): BufferGeometry {
     }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new Float32BufferAttribute(C, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(T, 2));
+  g.setAttribute('aBank', new Float32BufferAttribute(G, 1));
   g.setIndex(I);
   g.computeVertexNormals();
   return g;
 }
+
+/** Lo que en el kit viene gigante (un helecho de 9 m, una mata de 4), a su tamaño. */
+const LOW_K: Record<string, number> = { Fern_1: 0.42, Plant_1_Big: 0.42, Flower_3_Group: 0.4, Grass_Common_Tall: 0.7 };
 
 export class RiverScene {
   readonly root = new Group();
@@ -161,7 +164,7 @@ export class RiverScene {
     this.root.name = 'rio';
     this.root.visible = false;
     this.root.add(this.banks);
-    this.tex = waterTexture();
+    this.tex = sharedWaterTexture();
     this.fallMat = fallMaterial(this.tex);
   }
 
@@ -180,7 +183,10 @@ export class RiverScene {
     this.water = new RiverWater((BANK_MAX + 1) * 2, 230, -80, this.tex);
     this.root.add(this.water.mesh);
     // las orillas: el ribazo de barro y la hierba de cada lado, irregulares; corren con el bosque (se repiten cada trozo)
-    const bankMat = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide });
+    const grass = groundTexture('nature');
+    grass.repeat.set(1, 1);
+    const bankMat = matte(asLand(new MeshStandardMaterial({ map: grass, roughness: 1, metalness: 0, side: DoubleSide })));
+    groundLook(bankMat, false, undefined, GRASS_N); // (la hierba del bosque de Combate, con barro junto al agua)
     for (const sd of [-1, 1]) {
       const m = new Mesh(bankStrip(sd, 2 * RIVER.tile, -4 * RIVER.tile), bankMat);
       m.receiveShadow = true;
@@ -189,10 +195,10 @@ export class RiverScene {
       this.banks.add(m);
     }
     // el bosque de un trozo de orilla, repetido tres veces a lo largo (lo que corre es el grupo entero)
-    const L = RIVER.tile, list: Put[] = [];
+    const L = RIVER.tile, list: Put[] = [], far: Put[] = [];
     const TREES = ['CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Pine_2', 'Pine_4', 'Pine_5'];
     const LOW = ['Bush_Common', 'Bush_Common_Flowers', 'Fern_1', 'Plant_1_Big', 'Plant_7_Big', 'Grass_Common_Tall', 'Grass_Wispy_Tall', 'Flower_3_Group'];
-    const ROCKS = ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'];
+    const ROCKS = ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'], FAR_TREES = ['Pine_2', 'Pine_4', 'CommonTree_4', 'Pine_5', 'CommonTree_3'];
     // (tres trozos: de 120 m por delante a 40 por detrás; tan ligero como el bosque de Combate, regla del usuario; cada cosa,
     // a su distancia de la orilla de ese sitio)
     for (let k = -2; k <= 0; k++) {
@@ -200,11 +206,13 @@ export class RiverScene {
       const at = (z: number): number => z + k * L;
       for (let i = 0; i < 12; i++) {
         const sd = R2() < 0.5 ? -1 : 1, s = 0.75 + R2() * 0.45, z = at(-R2() * L);
-        list.push(put('nature', TREES[Math.floor(R2() * TREES.length)], -z, sd * (bankX(z, sd) + 3 + R2() * 14), RIVER.bank + 0.04, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
+        const n = TREES[Math.floor(R2() * TREES.length)], out = 3 + R2() * 14;
+        list.push(put('nature', n, -z, sd * (bankX(z, sd) + out), RIVER.bank + bankY(z, sd, out) - 0.03 - 0.01 * out, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
       }
       for (let i = 0; i < 16; i++) {
         const sd = R2() < 0.5 ? -1 : 1, s = 0.5 + R2() * 0.5, z = at(-R2() * L);
-        list.push(put('nature', LOW[Math.floor(R2() * LOW.length)], -z, sd * (bankX(z, sd) + 1 + R2() * 6), RIVER.bank + 0.03, { ry: R2() * 6.28, sx: s, sy: s, sz: s }));
+        const n = LOW[Math.floor(R2() * LOW.length)], out = 1 + R2() * 6, k = s * (LOW_K[n] ?? 1);
+        list.push(put('nature', n, -z, sd * (bankX(z, sd) + out), RIVER.bank + bankY(z, sd, out) - 0.01 - 0.01 * out, { ry: R2() * 6.28, sx: k, sy: k, sz: k }));
       }
       // (rocas en la orilla, medio en el agua: los rápidos)
       for (let i = 0; i < 5; i++) {
@@ -213,6 +221,15 @@ export class RiverScene {
       }
     }
     this.instance(list);
+    // en las lomas, el bosque de detrás (con los modelos ligeros: están lejos): el río va por un bosque, no por un prado
+    for (let k = -2; k <= 0; k++) {
+      const R3 = rnd(23);
+      for (let i = 0; i < 16; i++) {
+        const sd = i % 2 ? 1 : -1, s = 0.95 + R3() * 0.6, z = -((i + R3()) / 16) * L, out = 20 + R3() * 24, n = FAR_TREES[Math.floor(R3() * FAR_TREES.length)];
+        far.push(put('nature', n, -(z + k * L), sd * (bankX(z, sd) + out), RIVER.bank + bankY(z, sd, out) - 0.35, { ry: R3() * 6.28, sx: s, sy: s, sz: s }));
+      }
+    }
+    this.instance(far, true);
     // la balsa: troncos (los postes del muelle) a lo largo, uno junto a otro, con su cara de arriba a ras del suelo de la sala
     // (medio hundidos en el agua) y dos travesaños debajo; quieta bajo ti
     const D = 0.366 * RAFT.th, len = RAFT.z0 - RAFT.z1, logs = new Group();
@@ -220,12 +237,12 @@ export class RiverScene {
     logs.position.z = (RAFT.z0 + RAFT.z1) / 2;
     for (let i = 0; i < RAFT.logs; i++) {
       const u = (i - (RAFT.logs - 1) / 2) * RAFT.gap;
-      putMeshes(layPole(-u, 0, RAFT.top - D, len - 0.15 * Math.abs(Math.sin(i * 2.3)), RAFT.th), logs);
+      putMeshes(layPole(-u, 0, RAFT.top - D, len - 0.15 * Math.abs(Math.sin(i * 2.3)), RAFT.th), logs, true);
     }
     this.raft.add(logs);
     for (const z of [RAFT.z0 - 0.35, RAFT.z1 + 0.35]) {
       const cross = new Group();
-      putMeshes(layPole(-z, 0, RAFT.top - D - 0.1, RAFT_HW * 2 + 0.25, 0.5), cross);
+      putMeshes(layPole(-z, 0, RAFT.top - D - 0.1, RAFT_HW * 2 + 0.25, 0.5), cross, true);
       this.raft.add(cross);
     }
     this.root.add(this.raft);
@@ -257,8 +274,8 @@ export class RiverScene {
     return true;
   }
 
-  /** El bosque de las orillas, con instancias: un modelo, una malla por pieza con todas sus copias. */
-  private instance(list: Put[]): void {
+  /** El bosque de las orillas, con instancias: un modelo, una malla por pieza con todas sus copias (`light`: los modelos de lejos). */
+  private instance(list: Put[], light = false): void {
     const by = new Map<string, Put[]>();
     for (const P of list) {
       const key = `${P.kit}:${P.n}`;
@@ -269,7 +286,7 @@ export class RiverScene {
       const [kit, n] = key.split(':') as [KitName, string], parts = kitParts(kit)?.[n];
       if (!parts) continue;
       for (const p of parts) {
-        const im = new InstancedMesh(p.geo as BufferGeometry, p.mat as Material, puts.length);
+        const im = new InstancedMesh((light && p.far) || p.geo, p.mat as Material, puts.length);
         puts.forEach((P, i) => {
           this.e.set(P.rx, P.ry, P.rz);
           this.q.setFromEuler(this.e);

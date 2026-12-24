@@ -13,7 +13,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4 } from '@iwsdk/core';
 import type { Material } from '@iwsdk/core';
 import { arcsLook, lampAt, ROAD, TRACK, TRACK_LOOP, trackSize, type ArcsLook, type TrackSize } from '../modes/arcs/track-look.js';
-import { ownMaterial } from './arc.scene-asset.js';
+import { postMaterial } from './arc.scene-asset.js';
 import { Pieces } from './lib/pieces.js';
 import { COMIC } from '../style/comic.js';
 
@@ -47,6 +47,7 @@ uniform vec4 uTk; // (lo largo de cada lámina, de qué es, franja de peligro, m
 uniform vec4 uTm; // (farolas: x, cada cuánto y su fase; el principio de la cinta)
 uniform float uTs, uTp, uTd, uTf, uTo; // (uTo: 1, el camino por el paisaje: los bordillos también corren)
 uniform vec4 uTi;
+uniform vec3 uTg; // (la luz de la hora)
 float tHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float tNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -110,7 +111,9 @@ void trackColor(inout vec3 col) {
     vec2 l = vec2(ax - uTm.x, (fract((p.y - uTm.z) / uTm.y + 0.5) - 0.5) * uTm.y);
     float d = length(l);
     c *= 1.0 - 0.55 * (1.0 - smoothstep(0.08, 0.24, d));
-    glow += uTL * uTp * 0.22 * exp(-d * d / 0.16);
+    // (de noche, el charco se abre y alumbra: es la luz que hay)
+    float dark = 1.0 - clamp(dot(uTg, vec3(0.34)), 0.0, 1.0);
+    glow += uTL * uTp * (0.22 + 0.16 * dark) * exp(-d * d / (0.16 + 0.75 * dark));
     // la sombra de la compuerta al salir y la de la plataforma, que está encima
     c *= mix(0.45, 1.0, smoothstep(0.0, 0.9, p.y - uTm.w));
     c *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.14, max(ax - ${TRACK.padW.toFixed(2)}, abs(p.y) - ${TRACK.padD.toFixed(2)})));
@@ -140,7 +143,8 @@ void trackColor(inout vec3 col) {
   } else c = uTE * 0.4;
   // (en la fiebre, el suelo enrojece; y lo que no es luz, tan claro como el día y con el tinte de la tormenta)
   c = mix(c, vec3(dot(c, vec3(0.45, 0.4, 0.15))) * vec3(1.9, 0.42, 0.3), uTf * 0.45);
-  col = c * uTd / 1.08 * uTi.rgb + glow;
+  // (la pasarela está alumbrada: de noche oscurece, pero menos que el campo)
+  col = c * uTd / 1.08 * uTi.rgb * mix(uTg, vec3(1.0), 0.22) + glow;
 }
 `;
 
@@ -277,7 +281,7 @@ export function createArcTrack(): ArcTrackParts {
   const U = {
     uTA: { value: new Color() }, uTB: { value: new Color() }, uTE: { value: new Color() }, uTL: { value: new Color(0x3cf0c6) },
     uTk: { value: new Vector4(0.25, 0, 1, 1.75) }, uTm: { value: new Vector4(1.58, 2.4, 0, -10) },
-    uTs: { value: 0 }, uTp: { value: 0.8 }, uTd: COMIC.uK, uTi: COMIC.uTint, uTf: { value: 0 }, uTo: { value: 0 },
+    uTs: { value: 0 }, uTp: { value: 0.8 }, uTd: COMIC.uK, uTi: COMIC.uTint, uTg: COMIC.land.sun, uTf: { value: 0 }, uTo: { value: 0 },
   };
   const mat = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   mat.onBeforeCompile = (sh) => {
@@ -304,7 +308,7 @@ export function createArcTrack(): ArcTrackParts {
   };
   // (una malla por cada forma de farola, alta y baja: se enseñan las del sitio)
   const pair = (g: { body: BufferGeometry; light: BufferGeometry }): [InstancedMesh, InstancedMesh] => {
-    const p: [InstancedMesh, InstancedMesh] = [inst(g.body, ownMaterial(), 'lamp-body'), inst(g.light, lightMat, 'lamp-light')];
+    const p: [InstancedMesh, InstancedMesh] = [inst(g.body, postMaterial(), 'lamp-body'), inst(g.light, lightMat, 'lamp-light')];
     p[1].userData.noInk = true;
     p[0].count = MAX_LAMPS; // (el contorno se prepara con todas)
     return p;

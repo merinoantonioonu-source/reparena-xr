@@ -4,7 +4,8 @@
  */
 import { createSystem } from '@iwsdk/core';
 import { GAME } from '../core/state.js';
-import { FootShadows } from './foot-shadow.js';
+import { num } from '../core/values.js';
+import { FootShadows, SHADE } from './foot-shadow.js';
 import { vfx } from './vfx.js';
 
 export class VfxSystem extends createSystem({}) {
@@ -18,6 +19,7 @@ export class VfxSystem extends createSystem({}) {
 
   update(dt: number): void {
     if (!GAME.paused) vfx().update(Math.min(dt, 0.1));
-    this.shadows.flush(GAME.paused);
+    SHADE.on = num('shadows') > 0;
+    this.shadows.flush(GAME.paused && SHADE.on); // (en pausa se quedan las que había; quitadas en la pausa, se van ya)
   }
 }

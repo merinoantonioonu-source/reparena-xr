@@ -92,6 +92,20 @@ page.on('console', (m) => {
 });
 
 const snap = () => page.evaluate(() => window.__rx?.snapshot());
+/** En la página, `__run(s, fn)`: el juego avanza `s` segundos como mucho, a pasos fijos y sin pintar, hasta que `fn` diga que sí (devuelve
+ * si lo ha dicho). Para lo que dura un instante: en un ordenador lento (a uno o dos fotogramas por segundo) un solo paso se saltaba la
+ * caída del robot, o un arco apagaba la fiebre en mitad de su comprobación. */
+const stepper = () => page.evaluate(() => {
+  const w = window.__rx.game.world;
+  window.__run = (secs, fn, dt = 1 / 30) => {
+    let t = performance.now() / 1000;
+    for (let i = 0; i < secs / dt; i++) {
+      w.update(dt, (t += dt));
+      if (fn()) return true;
+    }
+    return false;
+  };
+});
 let last = null;
 async function until(what, cond, secs) {
   const t0 = Date.now();
@@ -117,6 +131,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}${BASE}`);
   await page.waitForFunction(() => !!window.__rx, null, { timeout: 90000 });
   await until('el juego carga y espera en el menú principal', (s) => s.phase === 'menu' && s.menu === 'lobby', 30);
+  await stepper();
   // la página (en el ordenador): sus apartados, el formulario de ajustes y los botones de entrar; «Probar en el ordenador»
   // enseña la escena y esconde la página
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -139,6 +154,15 @@ try {
   await page.keyboard.press('Enter');
   await until('EMPEZAR: empieza la ronda y se quita el menú', (s) => s.phase === 'playing' && s.wave <= 1 && s.menu === 'none', 15);
   await until('sale el primer enemigo, con sus cuentas de vida encima', (s) => s.foes.length > 0 && s.life > 0, 90);
+  // las sombras: una bajo cada enemigo, y «Sombras» las quita
+  const shades = () => page.evaluate(() => { let o = window.__rx.game.root ?? window.__rx.game.world.scene; while (o.parent) o = o.parent; const m = o.getObjectByName('sombras-de-contacto'); return m.visible ? m.count : 0; });
+  const lit = await shades();
+  await page.evaluate(() => window.__rx.setSetting('shadows', 0));
+  await page.waitForTimeout(500);
+  const unlit = await shades();
+  await page.evaluate(() => window.__rx.setSetting('shadows', 1));
+  if (!(lit >= 1) || unlit) throw new Error(`las sombras de los enemigos: ${lit} con «Sombras» y ${unlit} sin ella`);
+  console.log(`  ✓ las sombras: ${lit} bajo los enemigos, y el ajuste las quita`);
   await page.keyboard.down('ArrowDown');
   await until('al bajar, la bola carga el disparo', (s) => s.charge >= 1 && s.ballOn, 30);
   await until('aguantando abajo, la carga sube a ×2', (s) => s.charge >= 2, 60);
@@ -264,12 +288,35 @@ try {
     await page.evaluate((e) => window.__rx.setSetting('scenery', e), k);
     await page.waitForFunction(() => window.__rx.sceneryOn(), null, { timeout: 60000 });
     console.log(`  ✓ entorno de día: ${k === 'nature' ? 'el bosque' : 'la isla pirata'}`);
+    // cada sitio suena a lo que es: el fondo de la fortaleza se funde con el suyo
+    const bed = k === 'nature' ? 'ambiente-naturaleza' : 'ambiente-isla';
+    await until(`suena a lo que es (${bed}), y no a la fortaleza`, (s) => s.sound.beds[bed] > 0 && !s.sound.beds['ambiente-arena'], 30);
   }
+  // la hora: en la oleada 4 es de noche. El paisaje se oscurece de verdad, los enemigos se leen casi igual, cantan los grillos y, en
+  // pausa, el viento se para
+  await page.evaluate(() => { const rx = window.__rx; rx.setSetting('envVary', 0); rx.setSetting('cbTravel', 0); rx.setSetting('scenery', 'nature'); rx.setSetting('lives', 0); });
+  await until('otra vez en el bosque (el sitio se cambia en el menú)', (s) => s.air.at === 'nature', 30);
+  await page.evaluate(() => window.__rx.HOOKS.startRound());
+  const noon = await until('el bosque a mediodía', (s) => s.phase === 'playing' && s.wave === 1 && s.air.at === 'nature' && s.air.hour === 'dia' && s.air.calm, 60);
+  await page.evaluate(() => { window.__rx.GAME.wave = 4; });
+  const night = await until('de noche en la oleada 4, con sus grillos', (s) => s.air.hour === 'noche' && s.air.calm && s.sound.beds['ambiente-bosque'] > 0, 60);
+  if (!(night.air.land < 0.4 * noon.air.land && night.air.fig > 0.75 * noon.air.fig)) throw new Error('de noche, el paisaje no se oscurece o los enemigos no se leen: ' + JSON.stringify({ noon: noon.air, night: night.air }));
+  await shot('10-noche');
+  await page.evaluate(() => window.__rx.HOOKS.pause());
+  const w0 = await until('en pausa', (s) => s.menu !== 'none', 10);
+  await page.waitForTimeout(700);
+  const w1 = await snap();
+  if (w1.air.wind !== w0.air.wind || w0.air.wind === night.air.wind) throw new Error('el viento no se para en pausa (o no soplaba): ' + JSON.stringify([night.air.wind, w0.air.wind, w1.air.wind]));
+  console.log('  ✓ la hora se nota en lo dibujado, los enemigos se leen y el viento se para en pausa');
+  await page.evaluate(() => window.__rx.game.endRound(false, true));
+  await until('de noche en el bosque: el resumen', (s) => s.menu === 'summary' && s.phase === 'over', 20);
   await page.evaluate(() => window.__rx.setSetting('scenery', 'arena'));
   await page.waitForFunction(() => !window.__rx.sceneryOn(), null, { timeout: 10000 });
   // los otros modos: una ronda corta de Arcos y otra de Toques (sin manos: nadie toca, pero todo sale, se ve y se juzga)
   for (const [mode, ex, what] of [['arcs', 'squat', 'Arcos'], ['arcs', 'abs', 'Arcos con abdominales'], ['touch', 'slam', 'Toques']]) {
-    await page.evaluate(([m, e]) => { window.__rx.setSetting('lives', 0); window.__rx.setSetting('mode', m); window.__rx.setSetting('exercise', e); window.__rx.HOOKS.startRound(); }, [mode, ex]);
+    // (las vidas, después del modo —cada uno trae las suyas— y sin «Al fallo», que Arcos lleva de serie: quieto, a los tres golpes la
+    // ronda se acababa en mitad de las comprobaciones, y en un ordenador lento, siempre)
+    await page.evaluate(([m, e]) => { const set = window.__rx.setSetting; set('mode', m); set('exercise', e); set('toFail', 0); set('lives', 0); window.__rx.HOOKS.startRound(); }, [mode, ex]);
     // (los abdominales, en el río: sin tarjeta gráfica, su agua y su bosque hacen el juego más lento; más margen)
     await until(`${what}: empieza la oleada 1`, (s) => s.mode === mode && s.phase === 'playing' && s.wave >= 1, ex === 'abs' ? 90 : 30);
     await page.waitForFunction((m) => { const g = window.__rx.game; return m === 'arcs' ? g.arcs().obstacles.length + g.arcs().arcs.length + g.arcs().abs.length > 0 : g.touch().entries.length > 0; }, mode, { timeout: 40000 });
@@ -285,24 +332,31 @@ try {
       }, null, { timeout: 60000 }).then((h) => h.jsonValue());
       if (bugs.some((b) => b.off > 6 || b.x < 0)) throw new Error('los voladores del río no te miran, o quedan tras el panel: ' + JSON.stringify(bugs));
       console.log(`  ✓ ${what}: los voladores miran a tus ojos`);
+      // el río: su bosque, su sonido y nada de la fortaleza a la vista (ni sus compuertas)
+      const river = await page.evaluate(() => {
+        const rx = window.__rx, see = (id) => !!rx.game.world.getSceneEntity(id)?.object3D?.visible;
+        return { fort: ['gate-left', 'gate-center', 'gate-right', 'arena-floor', 'comic-valley', 'comic-clouds'].filter(see), at: rx.snapshot().air.at, hint: rx.game.arcs().hints.root.visible };
+      });
+      if (river.fort.length || river.at !== 'river') throw new Error('en el río se ve algo de la fortaleza, o no suena a río: ' + JSON.stringify(river));
+      console.log(`  ✓ ${what}: el río, con su bosque y sin nada de la fortaleza`);
     }
     if (ex === 'squat') {
       // las cuchillas las lanza un robot que cae del cielo justo antes, la suelta y se va de un salto; luego no queda ninguno
-      await page.evaluate(() => {
-        const a = window.__rx.game.arcs(), T = a.throwers, step = T.step.bind(T), log = (window.__robot = []);
-        T.step = (...p) => {
-          step(...p);
-          const R = T.list.find((r) => r.drop.busy), st = R ? R.drop.st + (R.drop.rel > 0 ? '' : ', suelta') : 'nadie';
-          if (log[log.length - 1] !== st) log.push(st);
-        };
-        a.queue = a.queue.filter((q) => q.kind !== 'blade');
-        a.queue.unshift({ kind: 'blade', blade: 'spin', drop: 0, tilt: 0, hp: 1, gap: 1 });
+      const robot = await page.evaluate(() => {
+        const a = window.__rx.game.arcs(), log = [], q = a.queue.filter((e) => e.kind !== 'blade');
+        // (la cola, tres veces: que la ronda no se acabe en mitad de lo que sigue —la fiebre y el paisaje—)
+        a.queue = [{ kind: 'blade', blade: 'spin', drop: 0, tilt: 0, hp: 1, gap: 1 }, ...[0, 1, 2].flatMap(() => q.map((e) => ({ ...e })))];
         a.spawnT = 2.5;
+        window.__run(40, () => {
+          const R = a.throwers.list.find((r) => r.drop.busy), st = R ? R.drop.st + (R.drop.rel > 0 ? '' : ', suelta') : 'nadie';
+          if (log[log.length - 1] !== st) log.push(st);
+          return log.length > 2 && st === 'nadie';
+        });
+        return log;
       });
-      const robot = await page.waitForFunction(() => window.__robot.length > 2 && window.__robot[window.__robot.length - 1] === 'nadie' && window.__robot, null, { timeout: 40000 }).then((h) => h.jsonValue());
       const seen = robot.join(' → ').replace(/^nadie → /, '');
       if (seen !== 'fall → ground → ground, suelta → crouch, suelta → leap, suelta → nadie') throw new Error('el robot no cae, lanza y se va: ' + seen);
-      const left = await page.evaluate(() => { const a = window.__rx.game.arcs(); delete a.throwers.step; return { n: a.throwers.list.length, seen: a.throwers.list.filter((r) => r.root.visible || r.streak.visible || r.look).length }; });
+      const left = await page.evaluate(() => { const a = window.__rx.game.arcs(); return { n: a.throwers.list.length, seen: a.throwers.list.filter((r) => r.root.visible || r.streak.visible || r.look).length }; });
       if (left.n < 3 || left.seen) throw new Error('tras lanzar, los robots no se van: ' + JSON.stringify(left));
       console.log(`  ✓ ${what}: un robot cae del cielo, lanza la cuchilla y se va de un salto`);
       // la fiebre: la tormenta roja se cierra (el cielo, la niebla, la arena y lo dibujado) y, al acabar, todo vuelve a ser como era
@@ -313,13 +367,21 @@ try {
         return { storm: !!o('tormenta')?.visible, k: window.__rx.STORM.k, fog: sc.fog.color.getHexString(), thick: +sc.fog.density.toFixed(4), sand: o('arena-floor-plane').material.color.getHexString(), hills: o('valley-mountains').material.color.getHexString() };
       });
       const before = await look();
-      await page.evaluate(() => { const a = window.__rx.game.arcs(); a.arx.fever = true; a.setFever(true); window.__rx.STORM.k = 0.9; });
-      await page.waitForFunction(() => window.__rx.STORM.k > 0.97, null, { timeout: 20000 });
+      const closed = await page.evaluate(() => {
+        const a = window.__rx.game.arcs(), S = window.__rx.STORM;
+        // (si un arco te da mientras se cierra, la fiebre se acaba, como en el juego: se enciende otra vez)
+        return window.__run(20, () => { if (!a.arx.fever) { a.arx.fever = true; a.setFever(true); } return S.k > 0.97; });
+      });
       const red = await look();
+      if (!closed) throw new Error('la tormenta de la fiebre no se cierra: ' + JSON.stringify(red));
       if (!red.storm || red.fog === before.fog || red.sand === before.sand || red.thick <= before.thick) throw new Error('la tormenta de la fiebre no se ve: ' + JSON.stringify({ before, red }));
-      await page.evaluate(() => { const a = window.__rx.game.arcs(); a.arx.fever = false; a.setFever(false); window.__rx.STORM.k = 0.05; });
-      await page.waitForFunction(() => window.__rx.STORM.k === 0, null, { timeout: 30000 });
-      await page.waitForTimeout(300);
+      const gone = await page.evaluate(() => {
+        const a = window.__rx.game.arcs(), S = window.__rx.STORM;
+        a.arx.fever = false;
+        a.setFever(false);
+        return window.__run(30, () => S.k === 0) && window.__run(0.3, () => false) === false;
+      });
+      if (!gone) throw new Error('la tormenta de la fiebre no se va');
       const after = await look();
       if (JSON.stringify({ ...after, k: 0 }) !== JSON.stringify({ ...before, k: 0 })) throw new Error('la tormenta de la fiebre ha dejado algo teñido: ' + JSON.stringify({ before, after }));
       console.log(`  ✓ ${what}: la tormenta de la fiebre, y al acabar todo como estaba`);
@@ -345,6 +407,7 @@ try {
     }
     await page.evaluate(() => window.__rx.game.endRound(false, true));
     await until(`${what}: el resumen`, (s) => s.menu === 'summary' && s.phase === 'over', 20);
+    if (ex === 'abs' && (await page.evaluate(() => window.__rx.game.arcs().hints.root.visible))) throw new Error('el panel de indicaciones del río se queda puesto al acabar');
   }
   // la tinta de los contornos (un material para todo el juego) sigue negra: el zombi, al ponerse su paleta, la repintaba y todos
   // los contornos salían de colores
@@ -601,6 +664,9 @@ try {
   console.log('Partida simulada: bien.');
 } catch (e) {
   console.error('Partida simulada: FALLO\n' + (e instanceof Error ? e.message : e));
+  // (cómo estaba la partida: si la ronda ya había acabado, si había un menú abierto…)
+  const S = await snap().catch(() => null);
+  if (S) console.error('la partida: ' + JSON.stringify({ mode: S.mode, ex: S.ex, phase: S.phase, wave: S.wave, menu: S.menu }));
   if (errors.length) console.error('errores en la página:\n' + errors.join('\n'));
   await shot('fallo');
 } finally {

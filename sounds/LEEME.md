@@ -118,12 +118,12 @@ el de serie, para reconocerlo.
 
 | Archivo | Cuándo suena |
 | --- | --- |
-| `trueno` | Los truenos lejanos de la arena. |
-| `metal-lejano` | Golpes metálicos lejanos de la arena. |
-| `buho` | Un búho en el bosque. |
-| `gaviota` | Una gaviota que grita sobre el mar (Entorno: Isla pirata), cada pocos segundos y desde un sitio distinto. |
-| `pajaro` | Un pájaro que canta en el bosque de día (Entorno: Bosque), cada pocos segundos y desde un sitio distinto. |
-| `crujido` | Crujidos de ramas en el bosque. |
+| `trueno` | Los truenos: tras cada relámpago de una oleada con tormenta (en todos los sitios) y en la tormenta roja de la fiebre de Arcos. |
+| `metal-lejano` | Golpes metálicos lejanos: solo en la fortaleza, cada 5 a 13 segundos. |
+| `buho` | Un búho, de noche y en vez de los pájaros, donde hay árboles: el bosque, la aldea, el risco, las islas del cielo, el cementerio, el río y el bosque de noche (colgado de la barra y en el taichí). |
+| `gaviota` | Una gaviota que grita sobre el mar, de día (la isla pirata y la costa de la Travesía), cada pocos segundos y desde un sitio distinto. |
+| `pajaro` | Un pájaro que canta, de día y si no llueve, en todos los sitios al aire libre menos la fortaleza y la isla, cada pocos segundos y desde un sitio distinto. |
+| `crujido` | Un crujido: un esqueleto que sale de la tierra, el cable de la aventura en la cuerda (Barras) cuando se tensa y los arcos que se levantan del camino (Arcos por el paisaje). |
 
 ## Sonidos continuos (se repiten en bucle)
 
@@ -131,10 +131,12 @@ Que el final empalme con el principio sin corte. Pueden durar varios segundos.
 
 | Archivo | Cuándo suena |
 | --- | --- |
-| `ambiente-arena` | Fondo de la arena (realidad virtual). |
-| `ambiente-bosque` | Fondo del bosque (viento, grillos…). |
-| `ambiente-isla` | Fondo de la isla pirata (Entorno: Isla pirata): las olas que rompen y se retiran, y la brisa. |
-| `ambiente-naturaleza` | Fondo del bosque de día (Entorno ▸ → Entorno: Bosque): brisa entre las hojas. |
+| `ambiente-arena` | Fondo de la fortaleza, y solo de ella. |
+| `ambiente-bosque` | Los grillos y el viento de la noche: el cementerio y el bosque de noche (colgado de la barra y en el taichí), siempre; los demás sitios con árboles, cuando anochece. |
+| `ambiente-isla` | Las olas que rompen y se retiran, y la brisa: la isla pirata y la costa de la Travesía. |
+| `ambiente-naturaleza` | La brisa entre las hojas: el bosque, la aldea, el risco, las islas del cielo, la Travesía, el río, con un fondo realista y volando sobre el mapa. Más fuerte cuanto más viento hace. |
+| `rio` | El agua que corre, en los rápidos del río (los abdominales de Arcos). |
+| `lluvia` | La lluvia, en las oleadas en que llueve y en las de tormenta. |
 | `zumbido-dron` | Vuelo de drones, bombarderos y nodrizas (cada uno con su tono). |
 | `zumbido-avispa` | Vuelo de avispones, avispas y la reina (cada uno con su tono). |
 | `espada-laser-zumbido` | Zumbido de la espada láser (sube de tono y volumen al moverla). |
@@ -146,6 +148,10 @@ Que el final empalme con el principio sin corte. Pueden durar varios segundos.
 Consejos: los efectos, cortos (menos de 2 s, salvo `caida-foso`, `victoria` y `derrota`), sin silencio al
 principio y en mono. Cada vez que suenan se varía un poco el tono para que no se repitan iguales. Ajusta tú el
 volumen del archivo: el juego lo pone tal cual (con su posición en el espacio, si la tiene).
+
+Los fondos (los `ambiente-*` menos el de la fortaleza, `rio` y `lluvia`) y el pájaro, la gaviota y el búho, en cambio, los
+iguala el juego para que todos se oigan parecido: da igual lo fuerte que estén grabados. Al cambiar de sitio o de hora, uno se
+funde con el otro en un par de segundos; con Spotify, callan todos.
 
 El juego no les añade eco (RepArena se lo ponía): si lo quieres, que lo lleve el archivo (los de serie lo llevan
 grabado). Y todos pasan por el compresor de la mezcla, como en RepArena: lo flojo se oye algo más fuerte y lo fuerte no

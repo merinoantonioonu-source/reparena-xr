@@ -7,6 +7,7 @@
  * Mientras vuelan no tienen cuerpo de física (en RepArena no chocaban con los de tierra); al caer, una esfera dinámica.
  */
 import { fadeCopy } from '../style/comic.js';
+import { foeShadow } from '../style/foot-shadow.js';
 import { AnimationAction, AnimationMixer, AssetManager, createSystem, DoubleSide, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState } from './components.js';
 import { FLAP_HZ, Flight, type FlyEnv, type FlyGate } from './flight.js';
@@ -211,6 +212,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       rt.mixer.update(dt * sl);
       if (e.getValue(Foe, 'state') === FoeState.Dead) {
         this.dead(e, o, rt, dt);
+        foeShadow(o.position.x, o.position.z, 0.34, o.position.y, rt.fade?.length ? rt.fade[0].opacity : 1);
         continue;
       }
       const f = rt.flight;
@@ -247,6 +249,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
         }
       }
       rt.buzz?.set(f.pos);
+      if (!f.sky) foeShadow(f.pos.x, f.pos.z, 0.4, f.pos.y); // (su sombra en el suelo: más tenue cuanto más alto; dice a qué distancia está)
       // si sale volando muy lejos (un empujón), se quita
       if (Math.abs(f.pos.x) > 40 || Math.abs(f.pos.z) > 40) this.remove(e);
     }
