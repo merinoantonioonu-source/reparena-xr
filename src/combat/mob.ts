@@ -9,8 +9,20 @@ import { AnimationMixer, AssetManager, LoopOnce, LoopRepeat, type AnimationActio
 import { fleshOf, type Act, type Flesh } from '../style/flesh.js';
 import { FLAP_HZ } from './flight.js';
 
-/** Los gestos que no todos tienen: el suyo más parecido. */
-const ALT: Record<string, string> = { Smash: 'Bite_Front', Attack: 'Bite_Front', Attack2: 'Bite_Front', Roar: 'Jump', Run: 'Walk' };
+/** Los gestos que no todos tienen: los suyos más parecidos (los piratas llaman a los suyos de otra forma: el tajo, `Sword`; amenazar con el
+ * brazo en alto, `Wave`). */
+const ALT: Record<string, string[]> = {
+  Smash: ['Bite_Front', 'Sword'],
+  Attack: ['Bite_Front', 'Sword'],
+  Attack2: ['Bite_Front', 'Punch'],
+  Bite_Front: ['Attack', 'Sword'],
+  Roar: ['Jump', 'Wave'],
+  Jump: ['Wave'],
+  Run: ['Walk'],
+  HitRecieve: ['HitReact'],
+};
+/** Cuándo llega cada golpe (parte de su gesto): el resto, recogerse. */
+const HIT: Record<string, number> = { Attack: 0.53, Attack2: 0.53, Smash: 0.55, Bite_Front: 0.53, Sword: 0.42, Punch: 0.4 };
 
 export class Mob {
   readonly mixer: AnimationMixer;
@@ -50,7 +62,13 @@ export class Mob {
   }
 
   private find(name: string): AnimationAction | null {
-    return this.acts.get(name) ?? this.acts.get(ALT[name] ?? '') ?? null;
+    const a = this.acts.get(name);
+    if (a) return a;
+    for (const n of ALT[name] ?? []) {
+      const b = this.acts.get(n);
+      if (b) return b;
+    }
+    return null;
   }
   /** Lo que dura un gesto suyo (s). */
   length(name: string): number {
@@ -85,6 +103,28 @@ export class Mob {
     if (from && from !== a) a.crossFadeFrom(from, fade, false);
     this.once = a;
     this.hold = hold;
+    this.warp = null;
+  }
+
+  /** Un golpe con su amago, que llega justo dentro de `wait` segundos: echa el brazo atrás, aguanta ahí en tensión y lo suelta de golpe
+   * (a paso igual, un aviso largo parecía a cámara lenta). */
+  strike(name: string, wait: number): void {
+    const a = this.find(name);
+    if (!a) return;
+    const c = a.getClip(), hit = c.duration * (HIT[c.name] ?? 0.5);
+    if (wait <= hit * 0.8) {
+      // (sin tiempo para el amago: de una vez, a tiempo)
+      this.play(name, hit / Math.max(0.08, wait));
+      return;
+    }
+    this.play(name, 0);
+    this.warp = { a, hit, wait, t: 0 };
+  }
+  private warp: { a: AnimationAction; hit: number; wait: number; t: number } | null = null;
+
+  /** ¿En pleno gesto de los de una vez? */
+  get busy(): boolean {
+    return !!this.once;
   }
 
   /** Le dan (hacia dónde iba, con qué fuerza y dónde): se encoge. */
@@ -108,8 +148,19 @@ export class Mob {
   }
 
   update(dt: number): void {
+    const W = this.warp;
+    if (W) {
+      // el amago: enseguida arriba y ahí, casi quieto, hasta que lo suelta en un instante
+      W.t += dt;
+      const snap = Math.min(0.2, W.wait * 0.3), top = W.hit * 0.62, k = W.t / (W.wait - snap);
+      if (W.t >= W.wait) {
+        W.a.time = W.hit;
+        W.a.timeScale = 1;
+        this.warp = null;
+      } else W.a.time = k < 1 ? top * (1 - (1 - k) ** 2.5) : top + (W.hit - top) * ((W.t - W.wait + snap) / snap) ** 1.6;
+    }
     const a = this.once;
-    if (a && !this.hold && a.time >= a.getClip().duration - 0.14 * Math.abs(a.timeScale)) {
+    if (a && !this.hold && !this.warp && a.time >= a.getClip().duration - 0.14 * Math.abs(a.timeScale)) {
       // (acabando el gesto, se funde con el de fondo)
       this.once = null;
       this.loop?.reset().setLoop(LoopRepeat, Infinity).play().crossFadeFrom(a, 0.14, false);
@@ -122,6 +173,7 @@ export class Mob {
     this.mixer.stopAllAction();
     this.loop = this.once = null;
     this.hold = false;
+    this.warp = null;
     this.body?.reset();
   }
 }

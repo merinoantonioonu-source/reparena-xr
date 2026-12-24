@@ -371,6 +371,11 @@ export const SND = {
     const n = VOICE.hiss[who];
     if (n) playSound(n, at, 1, syn(n, (HISS_PITCH[who] ?? 1) / s));
   },
+  /** La voz de cualquiera del catálogo, rugido o siseo, a su tono (k: por debajo de 1, más grave y más grande; por encima, un quejido). */
+  cry: (at: Vector3, who: string, k = 1): void => {
+    if (VOICE.roar[who]) SND.roar(at, (VOICE_PITCH[who] ?? 1.4) * k, who);
+    else SND.hiss(at, 1 / k, who);
+  },
   skitter: (at: Vector3, s = 1): void => playSound('patas-arana', at, 1, syn('patas-arana', 1 / Math.sqrt(s))),
   squish: (at: Vector3): void => playSound('aplastar', at),
   zap: (at: Vector3): void => playSound('chispazo', at),

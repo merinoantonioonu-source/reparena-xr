@@ -12,7 +12,7 @@
  * vista (de 20 m detrás a 88 m delante), sin crear objetos. La partida (GameSystem) lo engancha como Arcos: `begin`,
  * `startWave`, `waveLeft`, `rep`, `hud`, `end` y `clear`.
  */
-import { AdditiveBlending, BackSide, BufferAttribute, DoubleSide, ShaderMaterial, SphereGeometry, TorusGeometry, CircleGeometry, AnimationMixer, AssetManager, BoxGeometry, CanvasTexture, Color, createSystem, CylinderGeometry, DataTexture, DomeTexture, Euler, Group, InstancedMesh, LinearFilter, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RGBAFormat, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, BackSide, BufferAttribute, DoubleSide, ShaderMaterial, SphereGeometry, TorusGeometry, CircleGeometry, BoxGeometry, CanvasTexture, Color, createSystem, CylinderGeometry, DataTexture, DomeTexture, Euler, Group, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RGBAFormat, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
 import { bodyDir, headRoll } from '../../input/body-dir.js';
 import { FB } from '../../core/flybox.js';
 import { calRows } from '../../core/move-cal.js';
@@ -21,7 +21,7 @@ import { FlyLook } from './fly-look.js';
 import { blobR, blobTexture, groundLook, hazeFog, hazeRGB } from './ground-look.js';
 import { mapWanted } from './map/map-key.js';
 import { playSound } from '../../audio/sound.js';
-import type { AnimationAction, DirectionalLight, FogExp2, HemisphereLight, Object3D, SkinnedMesh } from '@iwsdk/core';
+import type { DirectionalLight, FogExp2, HemisphereLight, Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { diagEvent } from '../../core/diag.js';
 import { dv, setSetting, store, waveReps, nWaves, rankIdx } from '../../core/settings.js';
@@ -34,12 +34,12 @@ import { hands, head, headFwd, type Hand } from '../../input/hand-model.js';
 import { Wings } from './wings.js';
 import { Vapor } from './vapor.js';
 import { FlyFoesLook, type FfTarget } from './fly-foes-look.js';
+import { BOSS_H, FOE_LOOK, lookOf, TrekFoes } from './trek-foes.js';
 import { thermalTexture } from './thermal-tex.js';
 import { CloudSea } from './cloud-sea.js';
 import { Sea } from './sea.js';
 import { groundTexture, kitParts, type Part } from '../../env/scenery.js';
 import { asLand, matte } from '../../style/daylight.js';
-import { foeShadow } from '../../style/foot-shadow.js';
 import { GUST } from '../../style/wind.js';
 import { ROCK_AT } from '../../style/rock-grain.js';
 import type { Where } from '../../audio/ambience.js';
@@ -52,9 +52,9 @@ import { DAY_GHOST, daySeed, dayGhost, scapeFor, tramoSeed } from './plat/daily.
 import { trekFavor } from './plat/course.js';
 import { MoveLog } from '../../core/adapt.js';
 import { scapeSeed, setScape, SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
-import { PORTAL_AT, tramoBiome, tramoDeco, worldEnd, worldStart, WORLDS, type FloorStyle } from './plat/worlds.js';
+import { tramoBiome, tramoDeco, worldEnd, worldStart, WORLDS, type FloorStyle } from './plat/worlds.js';
 import { Runner, TREASURE_KEYS, tramoLen, type PlatEnd } from './plat/runner.js';
-import { PAW_U, RING_R, UPDRAFT_W, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, FOE_WALK, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos } from './plat/types.js';
+import { PAW_U, RING_R, UPDRAFT_W, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos } from './plat/types.js';
 
 /** Lo que se pinta por detrás de ti (m) y lo que más se ve por delante (m, entre la niebla). */
 const BACK = 20, AHEAD = PLAT_SEE + 8;
@@ -73,36 +73,6 @@ const CAP_DOCK = 120, CAP_PIECE = 160, CAP_CLIFF = 240, CAP_DECO = 96, CAP_FOOD 
 /** El césped de debajo: lo que mide y cada cuánto se repite su dibujo (m). */
 const GROUND_SIZE = 260, GROUND_CELL = 4;
 
-/** Los enemigos: su modelo del catálogo, lo que mide su modelo (m, a escala 1), lo alto que se ven (m: la seta, por la
- * rodilla, para pisarla; el cangrejo, bajo y ancho, a un lado) y su voz. Cuántos de cada uno se preparan. */
-const FOE_LOOK = {
-  foe: { asset: 'foe-mushroom', nat: 2.07, h: 0.6, voice: 'mushroom', pool: 5 },
-  side: { asset: 'foe-crab', nat: 1.57, h: 0.42, voice: 'crab', pool: 5 },
-  // (los nuevos: la abeja y el murciélago en picado, la calavera que bota, el cíclope y el demonio, a un lado)
-  bee: { asset: 'foe-bee', nat: 1.9, h: 0.6, voice: 'bee', pool: 3 },
-  bat: { asset: 'foe-bat', nat: 1.75, h: 0.6, voice: 'bat', pool: 3 },
-  skull: { asset: 'foe-skull', nat: 1.55, h: 0.5, voice: 'skull', pool: 3 },
-  quake: { asset: 'foe-cyclops', nat: 1.67, h: 1.6, voice: 'cyclops', pool: 2 },
-  fire: { asset: 'foe-demon', nat: 1.62, h: 1.4, voice: 'demon', pool: 2 },
-  // (en las islas, el que lanza la bola de fuego es un dragón que vuela a un lado: no hay suelo donde ponerse)
-  dragon: { asset: 'foe-dragon', nat: 1.65, h: 1.3, voice: 'dragon', pool: 2 },
-  // (en la costa: los piratas de Quaternius; el tiburón pirata llega corriendo y el esqueleto, a un lado)
-  sharky: { asset: 'foe-sharky', nat: 1.56, h: 1.56, voice: 'sharky', pool: 2 },
-  mako: { asset: 'foe-mako', nat: 1.59, h: 1.59, voice: 'mako', pool: 2 },
-  skeleton: { asset: 'foe-skeleton', nat: 1.5, h: 1.5, voice: 'skeleton', pool: 3 },
-} as const;
-type Look = keyof typeof FOE_LOOK;
-const LOOKS = Object.keys(FOE_LOOK) as Look[];
-/** El aspecto de una pieza que es un enemigo (o null): la abeja o el murciélago, según su `n`. */
-const lookOf = (p: Piece): Look | null => (p.k === 'dive' ? (p.n >= 2 ? (p.n === 2 ? 'sharky' : 'mako') : p.n % 2 ? 'bat' : 'bee') : p.k === 'side' && p.n === 1 ? 'skeleton' : p.k === 'fire' && p.n ? 'dragon' : p.k === 'foe' || p.k === 'side' || p.k === 'skull' || p.k === 'quake' || p.k === 'fire' ? p.k : null);
-/** Las animaciones que los piratas (y el Capitán) llaman de otra forma: el mordisco es su tajo de espada, el salto, su
- * puñetazo, y el golpe recibido, su `HitReact`. Se añaden con el nombre de los monstruitos (lo que ya haya, se queda). */
-const CLIP_ALIAS: Record<string, string> = { Bite_Front: 'Sword', Jump: 'Punch', HitRecieve: 'HitReact' };
-function aliasClips(acts: Map<string, AnimationAction>): void {
-  for (const [k, v] of Object.entries(CLIP_ALIAS)) if (!acts.has(k) && acts.has(v)) acts.set(k, acts.get(v)!);
-}
-/** Los que vuelan (sin andar: aletean). */
-const FLY: readonly Look[] = ['bee', 'bat'];
 /** El destello al cruzar un portal (s) y lo que mide el portal (m: el radio del aro). */
 const FLASH_T = 0.9, PORTAL_R = 2.1; // (el portal del vuelo, más grande: se vuela más deprisa)
 /** El muro de nubes del portal (m: de lado a lado y de arriba abajo, centrado en el aro). */
@@ -112,47 +82,13 @@ const WAVE_POOL = 2, FIRE_POOL = 2, FIRE_ARC = 1.3, SPIT_ARC = 0.25;
 /** La cresta de la onda del cíclope: las rocas de cada fila (dos: la que revienta delante y la que se hunde detrás), lo que
  * se separan las filas (m) y lo que sube la de delante (m). */
 const WAVE_ROCKS = 7, WAVE_ROW = 0.38, WAVE_UP = 0.24;
-/** Lo que dura cada gesto que no se repite (s): morder, chafarse (y lo que tarda en esfumarse la seta pisada). */
-const BITE_T = 0.9, SQUASH_T = 0.18, DIE_T = 1.3;
-
-/** Un enemigo hecho (se reutiliza): su modelo con sus animaciones, la pieza que es ahora y lo que está haciendo. */
-interface FoeRig {
-  kind: Look;
-  root: Group;
-  model: Object3D;
-  mixer: AnimationMixer;
-  acts: Map<string, AnimationAction>;
-  cur: string;
-  p: Piece | null;
-  /** Lo que hace: andar o esperar (según la pieza), morder (te ha mordido o, el cangrejo esquivado, al aire) o chafarse. */
-  act: 'live' | 'bite' | 'miss' | 'die' | 'spit';
-  t: number;
-  /** Apartado a un lado tras morder (m) y hacia dónde. */
-  off: number;
-  dir: number;
-}
-
-/** El jefe del mundo: lo alto que se ve (m: más que tú), lo que dura su salto hacia atrás tras tu supersalto (s) y lo alto
- * que sube en él (m), lo que tarda en esfumarse derrotado (s) y lo alto que rueda la baja (m). */
-const BOSS_H = 2, LEAP_T = 0.75, LEAP_UP = 1.4, BOSS_FADE = 2.2, ROLL_D = 0.45;
-/** Un jefe hecho (uno de cada, reutilizado): su modelo y lo que hace. */
-interface BossRig {
-  root: Group;
-  mixer: AnimationMixer;
-  acts: Map<string, AnimationAction>;
-  cur: string;
-  p: Piece | null;
-  /** Su salto hacia atrás (de dónde a dónde del sendero, y cuánto lleva: −1 sin salto), mareado, derrotado (s desde). */
-  from: number;
-  to: number;
-  leapT: number;
-  dizzy: boolean;
-  dieT: number;
-  starT: number;
-}
+/** Lo que mide la bola baja del jefe, que rueda por el suelo (m). */
+const ROLL_D = 0.45;
 /** Lo que lanza el jefe, en el aire: qué es, de dónde a dónde (en la arena), lo que lleva, lo que tarda en soltarlo y en llegar. */
 interface BossShotFx {
   on: boolean;
+  /** De quién es. */
+  p: Piece | null;
   shot: BossShot;
   from: Vector3;
   to: Vector3;
@@ -292,15 +228,11 @@ export class TrekSystem extends createSystem({}) {
   /** El paisaje del tramo de ahora (índice de TREK_BIOMES) y las luces de la escena (con las de antes, para devolverlas). */
   private biome = 0;
   private lights: { sun: DirectionalLight | null; fill: HemisphereLight | null; sunC: Color; sunI: number; fillC: Color; fillI: number } | null = null;
-  /** Los enemigos hechos (libres o con su pieza) y cuál lleva cada pieza (por su id). */
-  private readonly rigs: FoeRig[] = [];
-  private readonly rigOf = new Map<number, FoeRig>();
-  private foesReady = false;
-  /** Los jefes (uno de cada) y lo que lanzan (una piedra hecha al cargar los kits, reutilizada). */
-  private readonly bossRigs: BossRig[] = [];
-  private bossReady = false;
+  /** Los enemigos y los jefes: lo que se ve de ellos (src/modes/trek/trek-foes.ts). */
+  private foes!: TrekFoes;
+  private readonly eyeAt = new Vector3();
   private rock: Group | null = null;
-  private readonly shotFx: BossShotFx = { on: false, shot: 'high', from: new Vector3(), to: new Vector3(), t: 0, wind: 1, dur: 1 };
+  private readonly shotFx: BossShotFx = { on: false, p: null, shot: 'high', from: new Vector3(), to: new Vector3(), t: 0, wind: 1, dur: 1 };
   /** Las estelas del turbo y las alas de planear. */
   private wind!: InstancedMesh;
   /** Las estelas de vapor del vuelo (van contigo, en la habitación). */
@@ -467,6 +399,14 @@ export class TrekSystem extends createSystem({}) {
     HOOKS.flyCoach = () => this.runner.coachAgain();
     this.world.createTransformEntity(this.root);
     this.root.visible = false;
+    this.foes = new TrekFoes({
+      root: this.root,
+      runner: this.runner,
+      calibRef: () => this.calibRef,
+      eye: () => this.eyeAt.set(head.p.x, head.p.y - this.root.position.y, head.p.z),
+      gy: (s) => this.gy(s),
+      world3: (at, out) => this.world3(at, out),
+    });
     // el césped de debajo de la pasarela: su dibujo corre y gira con el mundo (no patina bajo lo apoyado)
     this.groundTex = groundTexture('nature');
     this.groundTex.repeat.set(GROUND_SIZE / GROUND_CELL, GROUND_SIZE / GROUND_CELL);
@@ -858,7 +798,7 @@ export class TrekSystem extends createSystem({}) {
     const R = this.runner, nx = R.live.find((p) => !p.judged);
     // (para la partida simulada, que juega por lo que ve aquí y no por esperas: si lo que viene aún anda hacia ti —`walk`, con
     // su paso, `foeV`— y, del jefe, cuánto hace que avisó —`t`—, cuándo llega lo que lanza —`hit`— y sus mareos sin golpe)
-    return { next: nx ? { k: nx.k, rel: +(nx.at + nx.walk - R.dist).toFixed(2), side: nx.side, walk: +nx.walk.toFixed(2) } : null, foeV: R.foeV, dist: +R.dist.toFixed(2), v: +R.v.toFixed(2), turbo: R.tk.turbo, stop: R.stop?.k ?? '', energy: +R.energy.toFixed(2), superT: +R.superT.toFixed(1), plank: R.moves.plank, lev: +R.lev.toFixed(2), hop: !!R.hop, chest: R.chest?.tramo ?? -1, passed: R.passed, hits: R.hits, live: R.live.map((p) => p.k), ends: R.ends.map((e) => Math.round(e)), keys: R.keys, fruits: R.fruits, biome: this.biome, pano: this.pano, foes: this.rigs.filter((r) => r.p && r.root.visible).map((r) => `${r.kind}:${r.cur}`), wind: this.wind.visible, ghost: R.ghostDiff(), last: this.last && { medal: this.last.medal?.[0] ?? null, dist: this.last.dist }, boss: R.fight ? { phase: R.fight.phase, shot: R.fight.shot, got: R.fight.p.got, t: +R.fight.t.toFixed(2), hit: R.bossWind + BOSS_FLY, misses: R.fight.misses } : null, bosses: R.bosses, world: R.world };
+    return { next: nx ? { k: nx.k, rel: +(nx.at + nx.walk - R.dist).toFixed(2), side: nx.side, walk: +nx.walk.toFixed(2) } : null, foeV: R.foeV, dist: +R.dist.toFixed(2), v: +R.v.toFixed(2), turbo: R.tk.turbo, stop: R.stop?.k ?? '', energy: +R.energy.toFixed(2), superT: +R.superT.toFixed(1), plank: R.moves.plank, lev: +R.lev.toFixed(2), hop: !!R.hop, chest: R.chest?.tramo ?? -1, passed: R.passed, hits: R.hits, live: R.live.map((p) => p.k), ends: R.ends.map((e) => Math.round(e)), keys: R.keys, fruits: R.fruits, biome: this.biome, pano: this.pano, foes: this.foes.seen(), wind: this.wind.visible, ghost: R.ghostDiff(), last: this.last && { medal: this.last.medal?.[0] ?? null, dist: this.last.dist }, boss: R.fight ? { phase: R.fight.phase, shot: R.fight.shot, got: R.fight.p.got, t: +R.fight.t.toFixed(2), hit: R.bossWind + BOSS_FLY, misses: R.fight.misses } : null, bosses: R.bosses, world: R.world };
   }
 
   /** Al acabar la ronda (`score`, tus puntos): la medalla, los metros, las frutas y, si llegaste más lejos que nunca (y no es
@@ -891,9 +831,7 @@ export class TrekSystem extends createSystem({}) {
     this.knock.clear();
     this.gone.clear();
     this.floorS0 = NaN;
-    for (const r of this.rigs) this.freeRig(r);
-    this.rigOf.clear();
-    for (const b of this.bossRigs) this.freeBoss(b);
+    this.foes.clear();
     for (const S of this.spits) {
       S.p = null;
       S.m.stop();
@@ -925,8 +863,7 @@ export class TrekSystem extends createSystem({}) {
     }
     if (!this.active) this.activate();
     if (!this.ready) this.ready = this.build();
-    if (!this.foesReady) this.foesReady = this.buildFoes();
-    if (!this.bossReady) this.bossReady = this.buildBoss();
+    this.foes.prepare();
     // (sobre el mapa, la ciudad en vez del recorrido: lo de la Travesía, escondido)
     this.root.visible = !this.runner.mapMode;
     if (GAME.paused) return;
@@ -942,8 +879,8 @@ export class TrekSystem extends createSystem({}) {
     this.applyEvents();
     this.stepAnims(dt);
     this.draw();
-    this.drawFoes(dt);
-    this.drawBoss(dt);
+    this.foes.update(dt);
+    this.stepShot(dt);
     this.stepSpits(dt);
     this.stepWind(dt);
     {
@@ -1099,8 +1036,8 @@ export class TrekSystem extends createSystem({}) {
       case 'show':
         // (volando sobre el recorrido, el cofre no se ve: se pasa el portal y sus premios salen delante de ti)
         if (e.p.k === 'chest' && R.flyGate) this.looks.set(e.p.id, []);
-        else if (e.p.k === 'boss') this.takeBoss(e.p);
-        else if (lookOf(e.p)) this.takeRig(e.p);
+        else if (e.p.k === 'boss') this.foes.takeBoss(e.p);
+        else if (lookOf(e.p)) this.foes.take(e.p);
         else this.looks.set(e.p.id, piecePuts(e.p, this.calibRef, []));
         break;
       case 'hide': {
@@ -1109,20 +1046,18 @@ export class TrekSystem extends createSystem({}) {
         this.looks.delete(e.p.id);
         this.knock.delete(e.p.id);
         this.gone.delete(e.p.id);
-        const r = this.rigOf.get(e.p.id);
-        if (r) this.freeRig(r);
+        this.foes.drop(e.p);
         for (const w of this.waves) if (w.p === e.p) w.p = null;
-        const b = this.bossRigs.find((x) => x.p === e.p);
-        if (b) this.freeBoss(b);
         break;
       }
       case 'boss':
-        this.bossEv(e.p, e.act, e.from, e.to);
+        this.foes.bossEv(e.p, e.act, e.from, e.to);
         break;
       case 'bthrow': {
         // el jefe echa el brazo atrás (el aviso) y lanza: la alta y la del cuerpo, desde arriba; la baja, rodando por el suelo
         const F = this.shotFx, low = e.shot === 'low';
         F.on = true;
+        F.p = e.p;
         F.shot = e.shot;
         F.t = 0;
         F.wind = e.wind;
@@ -1134,9 +1069,8 @@ export class TrekSystem extends createSystem({}) {
         this.world3({ s: e.p.at + BOSS_Z - 0.5, u: low || pr ? 0 : 0.35, y: low ? ROLL_D / 2 : pr ? 0.35 : BOSS_H * 0.8 }, F.from);
         // (cada jefe, lo suyo: el Yeti, nieve; el Demonio verde, fuego verde; el Alien alto, plasma)
         this.bossFx.setLook(LOOK_BOSS[e.p.n % LOOK_BOSS.length]);
-        const b = this.bossRigs.find((x) => x.p === e.p);
-        if (b) this.bossClip(b, 'Bite_Front', true);
-        SND.hiss(F.from, 1.1, BOSSES[e.p.n % BOSSES.length].voice);
+        this.foes.bossThrow(e.p, e.shot, e.wind);
+        SND.cry(F.from, BOSSES[e.p.n % BOSSES.length].voice, 0.95);
         break;
       }
       case 'bdodge': {
@@ -1148,6 +1082,7 @@ export class TrekSystem extends createSystem({}) {
             // (a 1,3 m, delante: más cerca, el fogonazo llenaría la vista)
             const at = this.v.copy(F.from).sub(F.to).setLength(1.3).add(F.to);
             this.bossFx.hit(at);
+            this.foes.bossGloat(e.p);
           }
         }
         F.on = false;
@@ -1156,7 +1091,7 @@ export class TrekSystem extends createSystem({}) {
       case 'wake': {
         // la seta, el cangrejo, la calavera o el picado echan a andar (o a volar) hacia ti: su voz
         const L = FOE_LOOK[lookOf(e.p) ?? 'foe'];
-        SND.hiss(this.world3({ s: e.p.at + e.p.walk, u: e.p.k === 'side' ? e.p.side * CRAB_U : 0, y: 0.3 }, this.at), 1, L.voice);
+        SND.cry(this.world3({ s: e.p.at + e.p.walk, u: e.p.k === 'side' ? e.p.side * CRAB_U : 0, y: 0.3 }, this.at), L.voice);
         break;
       }
       case 'ff': {
@@ -1232,9 +1167,9 @@ export class TrekSystem extends createSystem({}) {
         break;
       }
       case 'slam': {
-        // el cíclope golpea el suelo (salta y cae): su voz y, al caer, la onda
-        this.rigAct(e.p, 'spit');
-        SND.hiss(this.world3({ s: e.p.at, u: e.p.side * ASIDE_U, y: 1 }, this.at), 1.4, FOE_LOOK.quake.voice);
+        // el cíclope golpea el suelo con los dos puños: su voz y, al caer, la onda
+        this.foes.act(e.p, 'spit');
+        SND.cry(this.world3({ s: e.p.at, u: e.p.side * ASIDE_U, y: 1 }, this.at), FOE_LOOK.quake.voice, 0.8);
         const w = this.waves.find((x) => !x.p);
         if (w) {
           w.p = e.p;
@@ -1257,8 +1192,8 @@ export class TrekSystem extends createSystem({}) {
           S.pos.copy(S.from);
           S.m.charge(S.pos, 0.05);
         }
-        this.rigAct(e.p, 'spit');
-        SND.hiss(this.world3({ s: e.p.at + e.p.walk, u: e.p.side * (fire ? ASIDE_U : CRAB_U), y: 0.3 }, this.at), 1.2, FOE_LOOK[lookOf(e.p) ?? 'side'].voice);
+        this.foes.act(e.p, 'spit');
+        SND.cry(this.world3({ s: e.p.at + e.p.walk, u: e.p.side * (fire ? ASIDE_U : CRAB_U), y: 0.3 }, this.at), FOE_LOOK[lookOf(e.p) ?? 'side'].voice, 0.9);
         break;
       }
       case 'spat': {
@@ -1360,15 +1295,15 @@ export class TrekSystem extends createSystem({}) {
           if (e.p.k === 'slap') SND.squish(this.world3({ s: e.p.at, u: e.p.side * PAW_U, y: 0.1 }, this.at));
         }
         // la seta pisada se chafa; el cangrejo y la calavera esquivados muerden el aire; el picado esquivado sigue de largo
-        if (e.t === 'pass' && (e.p.k === 'foe' || e.p.k === 'side' || e.p.k === 'skull' || e.p.k === 'dive')) this.rigAct(e.p, e.p.k === 'foe' ? 'die' : 'miss');
+        if (e.t === 'pass' && (e.p.k === 'foe' || e.p.k === 'side' || e.p.k === 'skull' || e.p.k === 'dive')) this.foes.act(e.p, e.p.k === 'foe' ? 'die' : 'miss');
         break;
       case 'hit':
         this.diag('hit', e.p);
         const lk = lookOf(e.p);
         if (lk) {
           // te muerde (y se aparta a un lado: nunca se atraviesa)
-          if (e.p.k !== 'quake' && e.p.k !== 'fire') this.rigAct(e.p, 'bite');
-          SND.hiss(this.world3({ s: e.p.at + e.p.walk, u: e.p.k === 'side' ? e.p.side * CRAB_U : 0, y: 0.3 }, this.at), 1, FOE_LOOK[lk].voice);
+          if (e.p.k !== 'quake' && e.p.k !== 'fire') this.foes.act(e.p, 'bite');
+          SND.cry(this.world3({ s: e.p.at + e.p.walk, u: e.p.k === 'side' ? e.p.side * CRAB_U : 0, y: 0.3 }, this.at), FOE_LOOK[lk].voice, 0.85);
         }
         break;
       case 'vanish':
@@ -1687,300 +1622,9 @@ export class TrekSystem extends createSystem({}) {
     b.n++;
   }
 
-  // ---------------------------------------------------------------- los enemigos
+  // ---------------------------------------------------------------- lo que lanza el jefe
 
-  /** Los enemigos, en cuanto sus modelos estén cargados: los suyos de cada uno (`pool`), escondidos hasta que salga su pieza (y
-   * precompilados en el menú: sin tirón al salir el primero). */
-  private buildFoes(): boolean {
-    // (¿ya están? sin copiarlos: getGLTF copia el modelo entero si no se le pide el compartido)
-    for (const kind of LOOKS) if (!AssetManager.getGLTF(FOE_LOOK[kind].asset, { shared: true })) return false;
-    for (const kind of LOOKS) {
-      const L = FOE_LOOK[kind];
-      // los suyos para el juego y uno más, escondido, para precompilarlo igual que ellos (con su sombra) en el menú
-      for (let i = 0; i <= L.pool; i++) {
-        const gltf = AssetManager.getGLTF(L.asset)!, model = gltf.scene, root = new Group();
-        root.name = `travesia-${kind}-${i}`;
-        model.scale.setScalar(L.h / L.nat);
-        model.traverse((o) => {
-          const m = o as Mesh;
-          if (!m.isMesh) return;
-          m.castShadow = true;
-          if ((o as SkinnedMesh).isSkinnedMesh) m.frustumCulled = false; // (animado, se sale de su caja de reposo)
-        });
-        if (i === L.pool) {
-          warmKeep(model);
-          break;
-        }
-        root.add(model);
-        root.visible = false;
-        this.root.add(root);
-        const mixer = new AnimationMixer(model), acts = new Map<string, AnimationAction>();
-        for (const c of gltf.animations) acts.set(c.name, mixer.clipAction(c));
-      aliasClips(acts);
-        aliasClips(acts);
-        this.rigs.push({ kind, root, model, mixer, acts, cur: '', p: null, act: 'live', t: 0, off: 0, dir: 1 });
-      }
-    }
-    // (las piezas que salieron antes de tener los modelos)
-    for (const p of this.runner.live) if (lookOf(p) && !this.rigOf.has(p.id)) this.takeRig(p);
-    return true;
-  }
-
-  /** Un enemigo libre para la pieza p (si no hay, no se ve: con los de cada uno no pasa). */
-  private takeRig(p: Piece): void {
-    if (this.rigOf.has(p.id)) return;
-    const kind = lookOf(p);
-    const r = this.rigs.find((x) => x.kind === kind && !x.p);
-    if (!r) return;
-    r.p = p;
-    r.act = 'live';
-    r.t = r.off = 0;
-    r.dir = p.k === 'side' ? p.side || 1 : p.id % 2 ? 1 : -1;
-    r.root.visible = true;
-    r.root.scale.set(1, 1, 1);
-    this.rigOf.set(p.id, r);
-    this.clip(r, FLY.includes(r.kind) || r.kind === 'dragon' ? 'Flying' : 'Idle');
-  }
-
-  private freeRig(r: FoeRig): void {
-    if (r.p) this.rigOf.delete(r.p.id);
-    r.p = null;
-    r.root.visible = false;
-    r.mixer.stopAllAction();
-    r.cur = '';
-  }
-
-  /** Lo que hace el enemigo de la pieza p a partir de ahora. */
-  private rigAct(p: Piece, act: FoeRig['act']): void {
-    const r = this.rigOf.get(p.id);
-    if (!r) return;
-    r.act = act;
-    r.t = 0;
-    // (escupir: el cangrejo se encabrita y el cíclope salta para golpear el suelo; el demonio echa el brazo y lanza)
-    this.clip(r, act === 'die' ? 'Death' : act === 'spit' ? (r.kind === 'fire' || r.kind === 'dragon' ? 'Bite_Front' : 'Jump') : 'Bite_Front', true);
-  }
-
-  /** Su animación (con un fundido corto); `once`, sin repetir y quieta al acabar. */
-  private clip(r: FoeRig, name: string, once = false): void {
-    if (r.cur === name) return;
-    const a = r.acts.get(name);
-    if (!a) return;
-    const prev = r.cur ? r.acts.get(r.cur) : null;
-    a.reset();
-    a.setLoop(once ? LoopOnce : LoopRepeat, once ? 1 : Infinity);
-    a.clampWhenFinished = once;
-    a.fadeIn(0.15).play();
-    prev?.fadeOut(0.15);
-    r.cur = name;
-  }
-
-  /** Cada fotograma: dónde está cada enemigo (en su sitio del sendero, andando hacia ti), de cara a ti, y su gesto. */
-  private drawFoes(dt: number): void {
-    const lite = LITE.on;
-    for (const r of this.rigs) {
-      const p = r.p;
-      if (!p) continue;
-      r.t += dt;
-      // (andan solo en pleno tramo: entre tramos, el recorrido está quieto y ellos también)
-      const fly = FLY.includes(r.kind), hover = r.kind === 'dragon';
-      if (r.act === 'live') this.clip(r, fly || hover ? 'Flying' : p.woke && p.walk > 0 && GAME.phase === 'playing' && !GAME.between && !GAME.paused ? 'Walk' : 'Idle');
-      else if ((r.act === 'bite' || r.act === 'miss' || r.act === 'spit') && r.t > BITE_T && !(fly && p.judged)) {
-        r.act = 'live';
-        this.clip(r, fly || hover ? 'Flying' : 'Idle');
-      }
-      // tras morderte se aparta a un lado (fuera de la pasarela: nunca lo atraviesas); el cíclope y el demonio ya están a un lado
-      // (el tiburón pirata, que llega por el centro, también se aparta tras su tajo, le des o no: nunca te atraviesa)
-      if ((r.act === 'bite' || (r.act === 'live' && p.ok === false) || ((r.kind === 'sharky' || r.kind === 'mako') && p.judged)) && r.kind !== 'quake' && r.kind !== 'fire' && r.kind !== 'dragon') r.off = Math.min(0.9, r.off + dt * 2);
-      let k = 1, y = 0;
-      if (fly) {
-        // en picado: baja desde lo alto mientras se acerca, hasta la altura de tu cabeza al llegar; pasado (o tras picarte),
-        // sigue de largo hacia arriba y se esfuma
-        // (en plancha llega rasante todo el camino: bajando desde lo alto no se le veía con la cabeza hacia el suelo)
-        y = this.calibRef - 0.35 + (this.runner.prone ? 0.3 : 1.6) * Math.min(1, p.walk / FOE_WALK);
-        if (p.judged) {
-          y += 2.2 * r.t;
-          k = Math.max(0, 1 - r.t / 0.6);
-          if (k <= 0) {
-            this.freeRig(r);
-            continue;
-          }
-          r.root.scale.setScalar(k);
-        }
-      } else if (r.kind === 'skull' && p.woke && !p.judged) y = 0.28 * Math.abs(Math.sin(this.clock * 6 + p.id)); // (botando)
-      else if (hover) y = 0.9 + 0.22 * Math.sin(this.clock * 2.3 + p.id); // (el dragón, en el aire junto al camino, subiendo y bajando)
-      if (r.act === 'die') {
-        // la seta pisada: se chafa y, al rato, se esfuma
-        const sq = Math.min(1, r.t / SQUASH_T);
-        r.root.scale.set(1 + 0.35 * sq, Math.max(0.2, 1 - 0.8 * sq), 1 + 0.35 * sq);
-        if (r.t > DIE_T) k = Math.max(0, 1 - (r.t - DIE_T) / 0.5);
-        if (k <= 0) {
-          this.freeRig(r);
-          continue;
-        }
-        if (k < 1) r.root.scale.multiplyScalar(k);
-      }
-      r.root.visible = !lite;
-      const u = (p.k === 'side' ? p.side * CRAB_U : p.k === 'quake' || p.k === 'fire' ? p.side * ASIDE_U : 0) + r.dir * r.off + p.lane * FORK_U - this.runner.uShift;
-      const ry = this.runner.tk.bend(p.at + p.walk, u, this.bp);
-      const gy = this.gy(p.at + p.walk);
-      r.root.position.set(this.bp.x, y + gy, this.bp.z);
-      r.root.quaternion.setFromAxisAngle(this.up, ry);
-      if (lite) continue;
-      r.mixer.update(dt);
-      // (su sombra en las tablas; los de al lado del camino, sin ella: ahí el suelo queda más abajo)
-      if (Math.abs(u + this.runner.uShift) < 1.3 && !this.runner.fly) foeShadow(this.bp.x, this.bp.z, (fly ? 0.36 : 0.42) * k, y, k, gy + this.runner.dip);
-    }
-  }
-
-  // ---------------------------------------------------------------- el jefe del mundo
-
-  /** Los jefes (uno de cada, en cuanto estén cargados; precompilados en el menú) y la piedra que lanzan. */
-  private buildBoss(): boolean {
-    const isl = kitParts('island');
-    if (!isl) return false;
-    for (const B of BOSSES) if (!AssetManager.getGLTF(B.asset, { shared: true })) return false;
-    for (const B of BOSSES) {
-      const gltf = AssetManager.getGLTF(B.asset)!, model = gltf.scene, root = new Group();
-      root.name = `travesia-jefe-${B.voice}`;
-      model.scale.setScalar(BOSS_H / B.nat);
-      model.traverse((o) => {
-        const m = o as Mesh;
-        if (!m.isMesh) return;
-        m.castShadow = true;
-        if ((o as SkinnedMesh).isSkinnedMesh) m.frustumCulled = false;
-      });
-      root.add(model);
-      root.visible = false;
-      this.root.add(root);
-      warmKeep(AssetManager.getGLTF(B.asset)!.scene);
-      const mixer = new AnimationMixer(model), acts = new Map<string, AnimationAction>();
-      for (const c of gltf.animations) acts.set(c.name, mixer.clipAction(c));
-      this.bossRigs.push({ root, mixer, acts, cur: '', p: null, from: 0, to: 0, leapT: -1, dizzy: false, dieT: -1, starT: 0 });
-    }
-    for (const p of this.runner.live) if (p.k === 'boss') this.takeBoss(p);
-    return true;
-  }
-
-  private takeBoss(p: Piece): void {
-    const b = this.bossRigs[p.n % BOSSES.length];
-    if (!b || b.p === p) return;
-    b.p = p;
-    b.leapT = b.dieT = -1;
-    b.dizzy = false;
-    b.root.scale.set(1, 1, 1);
-    b.root.visible = true;
-    this.bossClip(b, 'Idle');
-  }
-
-  private freeBoss(b: BossRig): void {
-    b.p = null;
-    b.root.visible = false;
-    b.mixer.stopAllAction();
-    b.cur = '';
-  }
-
-  /** Su animación (como la de los enemigos): `once`, sin repetir y quieta al acabar. */
-  private bossClip(b: BossRig, name: string, once = false): void {
-    const a = b.acts.get(name);
-    if (!a || (b.cur === name && !once)) return;
-    const prev = b.cur && b.cur !== name ? b.acts.get(b.cur) : null;
-    a.reset();
-    a.setLoop(once ? LoopOnce : LoopRepeat, once ? 1 : Infinity);
-    a.clampWhenFinished = once;
-    a.fadeIn(0.15).play();
-    prev?.fadeOut(0.15);
-    b.cur = name;
-  }
-
-  /** Lo que hace el jefe: ruge al empezar, se marea (tambaleándose, con estrellas), se recupera, recibe tu supersalto (y
-   * salta hacia atrás) o cae derrotado (salta, muere y se esfuma). */
-  private bossEv(p: Piece, act: string, from?: number, to?: number): void {
-    const b = this.bossRigs.find((x) => x.p === p);
-    const at = this.world3({ s: p.at + BOSS_Z, u: 0, y: BOSS_H }, this.at);
-    const voice = BOSSES[p.n % BOSSES.length].voice;
-    if (act === 'start' || act === 'wake') {
-      SND.hiss(at, 1.4, voice);
-      if (b) {
-        b.dizzy = false;
-        this.bossClip(b, 'Jump', true);
-      }
-      return;
-    }
-    if (act === 'dizzy') {
-      if (b) {
-        b.dizzy = true;
-        this.bossClip(b, 'HitRecieve');
-      }
-      HOOKS.sparks(at, 14, 0xffe14a);
-      return;
-    }
-    // tu supersalto le cae encima: un golpe de polvo y chispas sobre su cabeza, y salta hacia atrás (o, derrotado, salta y muere)
-    HOOKS.sparks(at, 20, 0xffd166);
-    vfx().puffs(at, 8, 0.2, 0.9, PAL.dust, 1.2, 0.4, 3, 0.6);
-    SND.hiss(at, 1.5, voice);
-    if (!b || from === undefined || to === undefined) return;
-    b.dizzy = false;
-    b.from = from;
-    b.to = to;
-    b.leapT = 0;
-    if (act === 'die') b.dieT = 0;
-    this.bossClip(b, 'HitRecieve', true);
-  }
-
-  /** Cada fotograma: el jefe en su sitio (o en su salto hacia atrás), de cara a ti; y lo que lanza. */
-  private drawBoss(dt: number): void {
-    const lite = LITE.on;
-    for (const b of this.bossRigs) {
-      const p = b.p;
-      if (!p) continue;
-      let s = p.at + BOSS_Z, y = 0;
-      if (b.leapT >= 0) {
-        b.leapT += dt / LEAP_T;
-        const k = Math.min(1, b.leapT);
-        s = b.from + (b.to - b.from) * k * k * (3 - 2 * k);
-        y = LEAP_UP * 4 * k * (1 - k);
-        if (k >= 1) {
-          b.leapT = -1;
-          // al caer, el suelo retumba: un anillo de polvo y piedras (el jefe pesa)
-          if (!lite) {
-            const at = this.world3({ s, u: 0, y: 0.05 }, this.at), V = vfx();
-            V.shockRing(at, 1.2);
-            V.bits(at, 12, 0.06, 3.5, 1, PAL.debris);
-          }
-          if (b.dieT < 0) this.bossClip(b, 'Idle');
-          else this.bossClip(b, 'Death', true);
-        }
-      } else if (b.dieT >= 0) s = b.to;
-      if (b.dieT >= 0) {
-        b.dieT += dt;
-        const k = Math.max(0, 1 - Math.max(0, b.dieT - BOSS_FADE) / 0.6);
-        b.root.scale.setScalar(Math.max(0.01, k));
-        if (k <= 0) {
-          HOOKS.sparks(this.world3({ s, u: 0, y: 0.8 }, this.at), 24, 0xe8e4dc);
-          this.freeBoss(b);
-          continue;
-        }
-      }
-      // mareado: estrellas que le giran sobre la cabeza
-      if (b.dizzy && !lite) {
-        b.starT += dt;
-        if (b.starT > 0.45) {
-          b.starT = 0;
-          const a = this.clock * 4;
-          this.runner.tk.bend(s, 0.35 * Math.cos(a) - this.runner.uShift, this.bp);
-          HOOKS.sparks(this.at.set(this.bp.x, BOSS_H + 0.25 + this.runner.dip + this.gy(s), this.bp.z + 0.35 * Math.sin(a)), 4, 0xffe14a);
-          // (en plancha, también a sus pies: es lo que se ve con la cabeza hacia el suelo)
-          if (this.runner.prone) HOOKS.sparks(this.at.set(this.bp.x, 0.15 + this.runner.dip + this.gy(s), this.bp.z + 0.35 * Math.sin(a)), 4, 0xffe14a);
-        }
-      }
-      b.root.visible = !lite;
-      const ry = this.runner.tk.bend(s, -this.runner.uShift, this.bp);
-      b.root.position.set(this.bp.x, y + this.gy(s), this.bp.z);
-      b.root.quaternion.setFromAxisAngle(this.up, ry);
-      if (lite) continue;
-      b.mixer.update(dt);
-      foeShadow(this.bp.x, this.bp.z, 0.95 * b.root.scale.x, y, 1, this.gy(s) + this.runner.dip);
-    }
+  private stepShot(dt: number): void {
     // lo que lanza: crece en su mano mientras echa el brazo atrás y vuela hasta donde estaba tu cabeza (la baja, rodando por
     // el suelo), con su estela
     const F = this.shotFx, M = this.bossFx;
@@ -1995,6 +1639,8 @@ export class TrekSystem extends createSystem({}) {
     if (GAME.paused) return;
     F.t += dt;
     if (F.t < F.wind) {
+      // (en sus manos; en plancha, a sus pies, que es donde se mira)
+      if (F.p && !this.runner.prone) this.foes.bossHand(F.p, F.shot === 'low', F.from);
       M.charge(F.from, F.t / F.wind);
       return;
     }
@@ -2008,6 +1654,7 @@ export class TrekSystem extends createSystem({}) {
 
   /** De dónde sale el escupitajo: la boca del cangrejo (en la arena). */
   private spitFrom(p: Piece, out: Vector3): Vector3 {
+    if (this.foes.spitFrom(p, out)) return out;
     // (la bola de fuego, de la mano en alto del demonio, a un lado de la pasarela)
     if (p.k === 'fire') return this.world3({ s: p.at - 0.2, u: p.side * (ASIDE_U - 0.3), y: 1.5 }, out);
     return this.world3({ s: p.at + p.walk - 0.15, u: p.side * CRAB_U, y: 0.3 }, out);

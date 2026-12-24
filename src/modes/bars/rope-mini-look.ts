@@ -120,8 +120,8 @@ export class RopeMiniLook {
         this.a.copy(p);
         vfx().puffs(this.a, 10, 0.4, 0.9, B.kind === 'yeti' ? PAL.snow : PAL.dust, 0.9, 0.5, 2, 0.6);
         SND.stomp(this.a);
-        SND.roar(this.a, 0.75, B.kind);
-      } else if (st === 'wind') m.play(B.shot === 'ball' ? 'Attack' : 'Smash', (B.shot === 'ball' ? 0.5 : 0.52) / BOSS.wind);
+        SND.cry(this.a, B.kind, 0.72);
+      } else if (st === 'wind') m.strike(B.shot === 'ball' ? 'Attack' : 'Smash', BOSS.wind);
       else if (st === 'fly') SND.whoosh(M.from, 'throw');
       else if (st === 'dizzy') m.go('Idle', 0.55);
       else if (st === 'rest') m.go('Idle', 1.2);
@@ -135,7 +135,7 @@ export class RopeMiniLook {
       if (this.hitsSeen >= 0 && B.hits > this.hitsSeen && B.st !== 'down') {
         m.hurt(this.a.copy(F.fwd), 3);
         this.shake(0.6);
-        SND.roar(p, 1.3, B.kind);
+        SND.cry(p, B.kind, 1.1);
       }
       this.hitsSeen = B.hits;
     }

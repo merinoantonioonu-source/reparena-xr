@@ -242,7 +242,7 @@ export class RopeFoesLook {
         B.did = mark;
         B.m.play('Bite_Front', 1.5);
         B.m.body?.roar(0.4);
-        if (j === 0) SND.roar(p, 1.25, 'bat');
+        if (j === 0) SND.cry(p, 'bat', 1.1);
       }
     }
     return any;
@@ -267,7 +267,7 @@ export class RopeFoesLook {
     if (n >= 0 && K.did !== mark) {
       K.did = mark;
       K.m.play('Bite_Front', 1.15);
-      if (n % 2 === 0) SND.hiss(K.g.getWorldPosition(this.b), 0.8, 'crab');
+      if (n % 2 === 0) SND.cry(K.g.getWorldPosition(this.b), 'crab', 1.2);
     }
     K.m.feel(T.st === 'done' ? 0.3 : Math.min(1, 0.4 + k * 0.6), n >= 0 ? 'strike' : 'run');
     K.g.visible = true;
@@ -359,11 +359,11 @@ export class RopeFoesLook {
         M.roar(0.95, true);
         V.shockRing(at, 2.2, pal, 16);
         SND.stomp(at);
-      } else if (step === 1) M.play('Smash', 0.52 / (TRIAL.windUp - 0.55));
+      } else if (step === 1) M.strike('Smash', TRIAL.windUp - 0.55);
       else if (step === 2) {
         M.play(T.ok ? 'Smash' : 'Jump', T.ok ? 1.25 : 1.6);
         M.body?.roar(0.8);
-        SND.roar(at, T.ok ? 0.75 : 1.2, k);
+        SND.cry(at, k, T.ok ? 0.7 : 1);
       } else V.puffs(at, 8, 0.9, 1.2, pal, 1.2, 1, 2, 0.6);
     }
     M.feel(step === 2 ? 1 : 0.75, step === 1 ? (T.t < throwAt - 0.1 ? 'windup' : 'strike') : '');

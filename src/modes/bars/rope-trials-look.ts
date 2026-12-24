@@ -199,7 +199,7 @@ export class RopeTrialsLook {
       if (on && B.did !== T.id) {
         B.did = T.id;
         B.m.play('Bite_Front', 1.3);
-        if (i === 1) SND.roar(p, 1.2, 'bee');
+        if (i === 1) SND.cry(p, 'bee', 1.1);
       }
     }
     return true;

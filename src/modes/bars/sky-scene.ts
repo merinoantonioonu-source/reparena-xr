@@ -10,12 +10,13 @@
  * pies, e inclinado hacia tu vista lo que diga «Parapente: inclinación del mapa» (`MAPPILOT.pitch`). Las bolas y los rayos,
  * en la sala (ahí viven sus partículas). Hecho al empezar y reutilizado: en plena pelea no se crea nada.
  */
-import { AdditiveBlending, AnimationMixer, AssetManager, BackSide, BufferAttribute, CanvasTexture, CircleGeometry, Color, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector3, Vector4, type AnimationAction, type BufferGeometry, type Material, type PerspectiveCamera, type Scene, type SkinnedMesh } from '@iwsdk/core';
+import { AdditiveBlending, AssetManager, BackSide, BufferAttribute, CanvasTexture, CircleGeometry, Color, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector3, Vector4, type BufferGeometry, type Material, type PerspectiveCamera, type Scene } from '@iwsdk/core';
 import { comicPatch } from '../../style/comic.js';
 import { SND } from '../../audio/sound.js';
 import { Bolts, type Lightning } from '../../combat/bolt.js';
 import { LockLines, type LockTarget } from '../../combat/lockline.js';
 import { FOE_DEF } from '../../combat/foes.js';
+import { Winged } from '../../combat/winged.js';
 import { boltColor, POW_COL } from '../../combat/fx.js';
 import { HOOKS, MAPPILOT, MAPVIEW } from '../../core/state.js';
 import { on as isOn } from '../../core/values.js';
@@ -358,13 +359,10 @@ function leafy(m: Material, done: Map<Material, Material>): Material {
 interface Critter {
   kind: SkyKind;
   g: Group;
-  mixer: AnimationMixer | null;
+  /** Uno del catálogo: su cuerpo y cómo se mueve en el aire (src/combat/winged.ts). */
+  W: Winged | null;
   /** El dragón oriental (cuerpo y cabeza por piezas; `g`, su cabeza). */
   serp: SerpentLook | null;
-  fly: AnimationAction | null;
-  bite: AnimationAction | null;
-  hit: AnimationAction | null;
-  die: AnimationAction | null;
   /** El volador al que está puesto (su id; 0, libre) y lo que lleva girado al caer. */
   id: number;
   spin: number;
@@ -417,6 +415,9 @@ export class SkyScene {
   private readonly qInv = new Quaternion();
   private readonly v = new Vector3();
   private readonly w = new Vector3();
+  /** De un volador a ti y hacia dónde va si se lanza (en el cielo). */
+  private readonly to = new Vector3();
+  private readonly dive = new Vector3();
   private readonly sc = new Vector3();
   private readonly ax = new Vector3();
   private readonly gaze = new Vector3();
@@ -543,37 +544,14 @@ export class SkyScene {
   private critter(kind: SkyKind): Critter {
     const so = SERPENT[kind];
     if (so) return this.serpent(kind, so);
-    const d = FOE_DEF[kind], gltf = AssetManager.getGLTF(d.asset)!, model = gltf.scene, g = new Group();
-    const nat = d.h / d.k, S = SKY_KIND[kind].size;
-    model.scale.setScalar(S / nat);
-    model.position.y = -S * d.ctr;
-    model.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (m.isSkinnedMesh) m.frustumCulled = false;
-    });
-    g.add(model);
-    g.visible = false;
+    const S = SKY_KIND[kind].size, W = Winged.make(kind, S)!, g = W.g;
     this.frame.add(g);
-    const mixer = new AnimationMixer(model), clip = (n: string) => gltf.animations.find((c) => c.name === n);
-    const act = (n: string, loop: boolean): AnimationAction | null => {
-      const c = clip(n);
-      if (!c) return null;
-      const A = mixer.clipAction(c);
-      if (loop) {
-        A.setLoop(LoopRepeat, Infinity);
-        A.play();
-      } else {
-        A.setLoop(LoopOnce, 1);
-        A.clampWhenFinished = true;
-      }
-      return A;
-    };
     // (la diana: su centro, en la sala; viva mientras está puesto a un volador que vuela)
     const lock = {
       scale: 1,
       live: false,
       radius: S / 2,
-      root: model as Object3D,
+      root: W.root,
       get alive(): boolean {
         return lock.live;
       },
@@ -582,7 +560,7 @@ export class SkyScene {
       },
       center: (out: Vector3): Vector3 => g.getWorldPosition(out),
     };
-    return { kind, g, mixer, serp: null, fly: act(d.clips.walk, true), bite: act(d.clips.attack, false), hit: act(d.clips.hit, false), die: act(d.clips.death, false), id: 0, spin: 0, lock };
+    return { kind, g, W, serp: null, id: 0, spin: 0, lock };
   }
 
   // un dragón oriental: su cabeza es `g` (la diana va a ella) y el cuerpo lo rehace `SerpentLook` en cada fotograma
@@ -603,14 +581,7 @@ export class SkyScene {
       },
       center: (out: Vector3): Vector3 => g.getWorldPosition(out),
     };
-    return { kind, g, mixer: null, serp: S, fly: null, bite: null, hit: null, die: null, id: 0, spin: 0, lock };
-  }
-
-  // un gesto de una vez (atacar, recibir, caer), saliendo del vuelo
-  private gesture(C: Critter, A: AnimationAction | null): void {
-    if (!A) return;
-    A.reset().play();
-    if (C.fly) A.crossFadeFrom(C.fly, 0.12, false);
+    return { kind, g, W: null, serp: S, id: 0, spin: 0, lock };
   }
 
   /** Otra ronda: desde el principio (el cielo, alrededor). */
@@ -803,14 +774,13 @@ export class SkyScene {
         if (!C) continue;
         C.id = f.id;
         C.spin = 0;
-        C.fly?.reset().play();
+        C.W?.reset();
         if (C.serp) {
           C.g.position.set(f.x, f.y, f.z);
           C.serp.reset(F.x, F.y, F.z);
         }
       }
       C.g.visible = true;
-      C.mixer?.update(dt);
       C.g.position.set(f.x, f.y, f.z);
       if (C.serp) {
         // el dragón oriental: la cabeza mira hacia donde va (y, quieto, hacia ti) y el cuerpo la sigue serpenteando
@@ -822,13 +792,12 @@ export class SkyScene {
         S.update(dt, F.x, F.y, F.z, F.fwdX(), F.fwdZ(), f.st === 'wind' || f.st === 'lunge' || (f.kind === 'boss' && f.salvo > 0) ? 1 : 0);
         continue;
       }
-      // de cara a ti (lanzado, hacia donde va); derribado, dando vueltas
-      const lx = f.st === 'lunge' ? f.vx : F.x - f.x, lz = f.st === 'lunge' ? f.vz : F.z - f.z;
-      C.g.rotation.set(0, Math.atan2(lx, lz), 0);
-      if (f.st === 'fall') {
-        C.spin += dt * 5;
-        C.g.rotation.z = C.spin;
-      }
+      if (!C.W) continue;
+      // uno del catálogo: su cuerpo, según lo que hace (tras pasar de largo, da la vuelta y vuelve a su sitio)
+      this.to.set(F.x - f.x, F.y - f.y, F.z - f.z);
+      const st = f.st === 'lunge' ? 'strike' : f.st, lunge = st === 'strike';
+      const left = lunge ? this.to.dot(this.dive.set(f.vx, f.vy, f.vz)) / SKY.lungeV ** 2 : 9;
+      C.W.step(dt, st, f.t, SKY.windup, this.to, lunge ? this.dive : null, SKY_KIND[f.kind].act === 'spit', 0.55, 1 - f.hp / f.hpMax, left);
     }
     // la diana (la de Combate) en el que miras: es al que va el disparo
     for (const C of this.critters) C.lock.live = false;
@@ -887,14 +856,16 @@ export class SkyScene {
     if (E.k === 'wind' || E.k === 'boss') {
       // (la voz, cerca de ti hacia donde está: a 20-30 m apenas se oiría)
       this.toRoom(E.x, E.y, E.z, this.v);
-      const C = this.critters.find((c) => c.id === E.id);
-      if (C && E.k === 'wind') this.gesture(C, C.bite);
-      if (E.kind) SND.roar(this.near(this.v), E.kind === 'boss' ? 0.8 : 1, SKY_KIND[E.kind].voice);
+      if (E.kind) SND.cry(this.near(this.v), SKY_KIND[E.kind].voice, E.kind === 'boss' ? 0.75 : 0.9);
     } else if (E.k === 'fire' || E.k === 'lunge') SND.whoosh(this.near(this.toRoom(E.x, E.y, E.z, this.v)), E.k === 'fire' ? 'throw' : 'flyer');
     else if (E.k === 'heart') HOOKS.sparks(this.near(this.toRoom(E.x, E.y, E.z, this.v)), 30, 0xff4f7b);
     else if (E.k === 'hit' || E.k === 'kill') {
       const C = this.critters.find((c) => c.id === E.id), at = this.toRoom(E.x, E.y, E.z, this.v);
-      if (C) this.gesture(C, E.k === 'kill' ? C.die : C.hit);
+      if (C?.W) {
+        this.dive.copy(at).sub(this.toRoom(F.x, F.y, F.z, this.w)).normalize();
+        C.W.hurt(this.dive, E.k === 'kill' ? 4 : 2, at);
+        if (E.k === 'kill') C.W.burst();
+      }
       HOOKS.sparks(at, E.k === 'kill' ? 26 : 10, E.k === 'kill' ? 0xffd166 : 0x9fe8ff);
       SND.boltHit(this.near(at), E.k === 'kill' ? 2 : 0);
     } else if (E.k === 'blast') {

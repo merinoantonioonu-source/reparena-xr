@@ -207,7 +207,7 @@ export const PAL = {
   slime: [C(0x8ae03a), C(0x4a9a18)],
   debris: [C(0x4a3c30), C(0x3a2e24)],
 } as const;
-type Pal = readonly [Color, Color];
+export type Pal = readonly [Color, Color];
 
 export class Vfx {
   readonly group = new Group();

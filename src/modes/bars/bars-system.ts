@@ -762,10 +762,10 @@ export class BarsSystem extends createSystem({}) {
       const tr = e.tr, k = tr.kind;
       if (e.t === 'start') {
         if (k === 'swarm' || k === 'rock' || k === 'gust') SND.whoosh(head.p);
-        else if (k === 'bats') SND.roar(head.p, 1, 'bat');
-        else if (k === 'bee') SND.roar(head.p, 1, 'bee');
-        else if (k === 'crab') SND.hiss(head.p, 1, 'crab');
-        else if (k === 'shooter') SND.roar(head.p, 0.8, shooterOf(R.course, tr));
+        else if (k === 'bats') SND.cry(head.p, 'bat');
+        else if (k === 'bee') SND.cry(head.p, 'bee');
+        else if (k === 'crab') SND.cry(head.p, 'crab');
+        else if (k === 'shooter') SND.cry(head.p, shooterOf(R.course, tr), 0.8);
         else if (k === 'onehand') SND.zap(head.p);
         else if (k === 'slow' || k === 'midhold') SND.creak(head.p);
       } else if (e.t === 'pass') {
@@ -833,8 +833,8 @@ export class BarsSystem extends createSystem({}) {
     for (const e of B.ev) {
       if (e.t === 'appear') {
         HOOKS.say(bossAppear(who), '#ff8a3d', 2.4, true);
-        SND.roar(head.p, 0.7, who);
-      } else if (e.t === 'wind') SND.roar(head.p, 0.9, who);
+        SND.cry(head.p, who, 0.7);
+      } else if (e.t === 'wind') SND.cry(head.p, who, 0.9);
       else if (e.t === 'throw') SND.whoosh(head.p);
       else if (e.t === 'dodge') {
         this.bossLook.dodged();

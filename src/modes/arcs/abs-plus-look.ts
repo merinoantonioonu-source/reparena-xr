@@ -18,17 +18,20 @@
  *
  * Todo hecho la primera vez que hace falta (o al cargar sus modelos) y reutilizado: en plena ronda no se crea nada.
  */
-import { AdditiveBlending, AnimationMixer, AssetManager, CircleGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, LoopOnce, LoopRepeat, Mesh, MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UnsignedByteType, Vector3, type AnimationAction, type Object3D, type SkinnedMesh } from '@iwsdk/core';
+import { AdditiveBlending, AssetManager, CircleGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { Bolts } from '../../combat/bolt.js';
 import { boltColor } from '../../combat/fx.js';
 import { FOE_DEF } from '../../combat/foes.js';
+import { Mob } from '../../combat/mob.js';
+import { Winged, type Air } from '../../combat/winged.js';
 import { HOOKS } from '../../core/state.js';
 import type { LockTarget } from '../../combat/lockline.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
+import { PAL, vfx } from '../../style/vfx.js';
 import { warmKeep } from '../../style/warm.js';
 import type { AbsBody } from './abs.js';
-import { ABOSS, ABSX, type AbsBoss, type AbsBugs, type AbsMeteor, type AbsShield, type AbsSnake } from './abs-plus.js';
+import { ABOSS, ABSX, type AbossState, type AbsBoss, type AbsBugs, type AbsMeteor, type AbsShield, type AbsSnake } from './abs-plus.js';
 import { fieldMaterial, fieldMesh } from './wall-looks.js';
 
 const ease = (k: number): number => 1 - (1 - k) * (1 - k);
@@ -66,30 +69,24 @@ export interface AbsBugTarget extends LockTarget {
 
 interface Critter {
   kind: 'bee' | 'bat';
+  /** Su cuerpo y cómo se mueve en el aire (src/combat/winged.ts). */
+  W: Winged;
   g: Group;
-  model: Object3D;
-  mixer: AnimationMixer;
-  fly: AnimationAction | null;
-  bite: AnimationAction | null;
-  hit: AnimationAction | null;
-  die: AnimationAction | null;
   owner: AbsBugs | null;
   i: number;
   st: string;
   id: number;
+  /** Reventado: hacia dónde sale despedido (m/s) y si ya ha caído al agua. */
+  v: Vector3;
+  wet: boolean;
 }
 
 interface BossLook {
   g: Group;
-  mixer: AnimationMixer;
-  idle: AnimationAction | null;
-  bite: AnimationAction | null;
-  hurt: AnimationAction | null;
-  die: AnimationAction | null;
-  jump: AnimationAction | null;
-  ball: MissileKind;
-  size: number;
+  m: Mob;
 }
+/** Lo que tarda el jefe en caer de su salto (s; el resto de su llegada, ruge). */
+const BOSS_LAND = 0.7;
 
 /** Los jefes, por oleadas: su modelo, su tamaño (m) y lo que lanza. */
 const BOSSES: { foe: string; h: number; ball: MissileKind; size: number }[] = [
@@ -126,7 +123,11 @@ export class AbsPlusLook {
   private readonly bosses: (BossLook | null)[] = [];
   private bossFx!: Missile;
   private bossK = 0;
-  private bossShotSeen = -1;
+  /** El momento de la pelea que ya ha empezado a hacer (cada gesto, una vez), los golpes que lleva y si, derrotado, ya se ha hundido. */
+  private bossSt: AbossState | 'land' = 'off';
+  private bossHits = 0;
+  private bossSunk = false;
+  private readonly a = new Vector3();
   private starT = 0;
   private readonly bossFrom = new Vector3();
   private readonly bossTo = new Vector3();
@@ -319,7 +320,7 @@ export class AbsPlusLook {
           return C.id;
         },
         radius: 0.25,
-        root: C.model,
+        root: C.W.root,
         lockScale: 0.7,
         center: (out: Vector3): Vector3 => C.g.getWorldPosition(out),
       };
@@ -330,36 +331,9 @@ export class AbsPlusLook {
   }
 
   private critter(kind: 'bee' | 'bat'): Critter {
-    const d = FOE_DEF[kind], gltf = AssetManager.getGLTF(d.asset)!, model = gltf.scene, g = new Group(), S = 0.5;
-    model.scale.setScalar(S / (d.h / d.k));
-    model.position.y = -S * d.ctr;
-    model.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (m.isSkinnedMesh) m.frustumCulled = false;
-    });
-    g.add(model);
-    g.visible = false;
-    this.root.add(g);
-    const mixer = new AnimationMixer(model), act = (n: string, loop: boolean): AnimationAction | null => {
-      const c = gltf.animations.find((x) => x.name === n);
-      if (!c) return null;
-      const A = mixer.clipAction(c);
-      if (loop) {
-        A.setLoop(LoopRepeat, Infinity);
-        A.play();
-      } else {
-        A.setLoop(LoopOnce, 1);
-        A.clampWhenFinished = true;
-      }
-      return A;
-    };
-    return { kind, g, model, mixer, fly: act(d.clips.walk, true), bite: act(d.clips.attack, false), hit: act(d.clips.hit, false), die: act(d.clips.death, false), owner: null, i: 0, st: '', id: 0 };
-  }
-
-  private gesture(C: Critter, A: AnimationAction | null): void {
-    if (!A) return;
-    A.reset().play();
-    if (C.fly) A.crossFadeFrom(C.fly, 0.12, false);
+    const W = Winged.make(kind, 0.5)!;
+    this.root.add(W.g);
+    return { kind, W, g: W.g, owner: null, i: 0, st: '', id: 0, v: new Vector3(), wet: false };
   }
 
   /** ¿Hay bichos libres para este reto? Y cógelos (mezclando abejas y murciélagos). */
@@ -370,49 +344,61 @@ export class AbsPlusLook {
     G.bugs.forEach((_, i) => {
       const C = free[i];
       Object.assign(C, { owner: G, i, st: '', id: this.nextId++ });
-      C.fly?.reset().play();
-      C.g.scale.setScalar(1);
+      C.W.reset();
     });
     return true;
   }
   stepBugs(G: AbsBugs, dt: number, eye: Vector3, arenaDepth: number): void {
     for (const C of this.critters) {
       if (C.owner !== G) continue;
-      const B = G.bugs[C.i], k = G.t - B.st0;
-      C.mixer.update(dt);
+      const B = G.bugs[C.i], k = G.t - B.st0, P = C.g.position;
       if (B.st !== C.st) {
         C.st = B.st;
         const at = C.g.getWorldPosition(this.v);
-        if (B.st === 'wind') {
-          this.gesture(C, C.bite);
-          SND.roar(at, 1, C.kind);
-        } else if (B.st === 'bite') SND.whoosh(at, 'flyer');
+        if (B.st === 'wind') SND.cry(at, C.kind);
+        else if (B.st === 'bite') SND.whoosh(at, 'flyer');
         else if (B.st === 'down') {
-          this.gesture(C, C.die);
+          // la onda lo revienta: sale despedido, lejos de ti, dando tumbos, y cae al río
+          C.v.copy(P).sub(eye).normalize().multiplyScalar(5.5);
+          C.v.y = Math.max(1.5, C.v.y + 2.5);
+          C.wet = false;
+          C.W.hurt(this.a.copy(C.v).normalize(), 4, at);
+          C.W.burst(0.8);
           HOOKS.sparks(at, 20, 0xffd166);
         }
       }
-      C.g.visible = B.st !== 'gone' && !(B.st === 'down' && k > 1.2);
+      C.g.visible = B.st !== 'gone' && !(B.st === 'down' && C.wet);
       if (!C.g.visible) continue;
-      const P = C.g.position;
+      // dónde muerde: delante de tu cara, sin metérsete en ella
+      const away = this.a.set(B.x - eye.x, B.y - eye.y, B.z - eye.z).setLength(0.6).add(eye), left = B.x < eye.x ? -1 : 1;
       if (B.st === 'in') {
         // (desde el fondo, de lo alto, frenando al llegar)
         const e = ease(Math.min(1, G.t / ABSX.bugsIn));
         P.set(B.x * 2 + (B.x - B.x * 2) * e, 2.8 + (B.y - 2.8) * e, -arenaDepth + 1 + (B.z + arenaDepth - 1) * e);
-      } else if (B.st === 'wait') P.set(B.x + 0.06 * Math.sin(G.t * 1.7 + C.i), B.y + 0.05 * Math.sin(G.t * 2.3 + C.i * 2), B.z);
+      } else if (B.st === 'wait') P.set(B.x + 0.11 * Math.sin(G.t * 1.7 + C.i), B.y + 0.07 * Math.sin(G.t * 2.3 + C.i * 2), B.z + 0.06 * Math.sin(G.t * 1.3 + C.i));
       else if (B.st === 'wind') P.set(B.x, B.y + 0.15 * ease(Math.min(1, k / 0.8)), B.z - 0.3 * ease(Math.min(1, k / 0.8)));
       else if (B.st === 'bite') {
-        // (a tu cara y, tras morder, se va por arriba)
-        const e = Math.min(1, k / 0.35);
-        if (k < 0.35) P.set(B.x + (eye.x - B.x) * e, B.y + (eye.y + 0.05 - B.y) * e, B.z - 0.3 + (eye.z - 0.25 - B.z + 0.3) * e);
-        else P.y += dt * 4;
+        // (a tu cara, la dentellada y, tras morder, se va por un lado y por arriba)
+        const e = Math.min(1, k / 0.3) ** 1.6;
+        if (k < 0.45) P.set(B.x + (away.x - B.x) * e, B.y + 0.15 + (away.y - B.y - 0.15) * e, B.z - 0.3 + (away.z - B.z + 0.3) * e);
+        else {
+          P.x += left * 2.6 * dt;
+          P.y += 3.4 * dt;
+          P.z -= 1.6 * dt;
+        }
       } else if (B.st === 'down') {
-        P.y = Math.max(0.1, P.y - dt * (1 + k * 6));
-        C.g.rotation.z += dt * 6;
+        C.v.y -= 9.8 * dt;
+        P.addScaledVector(C.v, dt);
+        if (P.y < -0.1) {
+          C.wet = true;
+          HOOKS.sparks(this.v.copy(P).setY(-0.05), 18, 0xbfe8ff);
+          SND.splash(this.v);
+        }
       }
       // (a tus ojos, también hacia abajo: tumbado estás más bajo que ellos y, mirando de frente, parecía que miraban al cielo; tras
       // morder, se van como iban)
-      if (B.st !== 'down' && !(B.st === 'bite' && k > 0.3)) C.g.lookAt(eye);
+      const st: Air = B.st === 'down' ? 'fall' : B.st === 'wait' ? 'hold' : B.st === 'bite' ? (k < 0.45 ? 'strike' : 'leave') : B.st === 'gone' ? 'leave' : B.st;
+      C.W.step(dt, st, k, 0.8, this.v.copy(eye).sub(P), null, false, 0.65, 0, 0.3 - k);
     }
   }
   /** El rayo da a un bicho (`absBug`): ¿derribado? */
@@ -420,7 +406,7 @@ export class AbsPlusLook {
     const C = this.critters.find((c) => c.id === id && c.owner);
     if (!C || !C.owner) return false;
     const down = C.owner.shoot(C.i, dmg);
-    if (!down) this.gesture(C, C.hit);
+    if (!down) C.W.hurt(this.v.set(0, 0, -1), 2);
     return down;
   }
 
@@ -429,35 +415,14 @@ export class AbsPlusLook {
   private bossOf(i: number): BossLook | null {
     const have = this.bosses[i];
     if (have) return have;
-    const K = BOSSES[i], d = FOE_DEF[K.foe], gltf = AssetManager.getGLTF(d.asset);
-    if (!gltf) return null;
-    const model = gltf.scene, g = new Group();
-    model.scale.setScalar(K.h / (d.h / d.k));
-    model.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (m.isSkinnedMesh) m.frustumCulled = false;
-      if ((m as unknown as Mesh).isMesh) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.side = DoubleSide;
-    });
-    g.add(model);
+    const K = BOSSES[i], d = FOE_DEF[K.foe], m = Mob.make(d.asset, K.h / (d.h / d.k));
+    if (!m) return null;
+    const g = new Group();
+    g.add(m.model);
     g.visible = false;
     this.root.add(g);
-    const mixer = new AnimationMixer(model), act = (n: string, loop: boolean): AnimationAction | null => {
-      const c = gltf.animations.find((x) => x.name === n);
-      if (!c) return null;
-      const A = mixer.clipAction(c);
-      A.setLoop(loop ? LoopRepeat : LoopOnce, loop ? Infinity : 1);
-      A.clampWhenFinished = !loop;
-      return A;
-    };
-    const B: BossLook = { g, mixer, idle: act('Idle', true), bite: act('Bite_Front', false), hurt: act('HitRecieve', false), die: act('Death', false), jump: act('Jump', false), ball: K.ball, size: K.size };
-    B.idle?.play();
-    this.bosses[i] = B;
-    return B;
-  }
-  private bossPlay(B: BossLook, a: AnimationAction | null): void {
-    if (!a) return;
-    a.reset().play();
-    if (B.idle && a !== B.idle) a.crossFadeFrom(B.idle, 0.12, false);
+    m.go('Idle');
+    return (this.bosses[i] = { g, m });
   }
 
   /** Qué jefe sale en la oleada `wave` (1, 2, 3…). */
@@ -469,50 +434,87 @@ export class AbsPlusLook {
 
   /** Cada fotograma: el jefe (J), tu cabeza y tu cuerpo. */
   stepBoss(J: AbsBoss, dt: number, eye: Vector3, body: AbsBody, standY = 0): void {
-    const B = this.bossOf(this.bossK);
+    const B = this.bossOf(this.bossK), K = BOSSES[this.bossK];
     for (const x of this.bosses) if (x && x !== B) x.g.visible = false;
     this.bossFx.update(dt);
     if (!B) return;
     const show = J.st !== 'off' && !(J.st === 'down' && J.t > 3);
     B.g.visible = show;
     if (!show) {
+      this.bossSt = 'off';
       this.bossFx.stop();
       return;
     }
-    B.mixer.update(dt);
-    const z = eye.z - ABOSS.dist;
+    const m = B.m, k = J.t, z = eye.z - ABOSS.dist;
+    // llega de un salto desde lo alto de la cascada y cae a plomo en su roca (el agua salta); derrotado, se desploma y se hunde
+    const st = J.st === 'intro' && k >= BOSS_LAND ? 'land' : J.st;
     let y = standY;
-    if (J.st === 'intro') {
-      const e = Math.min(1, J.t / ABOSS.intro);
-      y = standY + 8 * (1 - e) * (1 - e);
-      if (J.t < dt * 2) this.bossPlay(B, B.jump);
-    } else if (J.st === 'down') {
-      if (J.t < dt * 2) this.bossPlay(B, B.die);
-      y = standY - Math.max(0, J.t - 1.5) * 0.8;
-    }
+    if (st === 'intro') y += 9 * (1 - (k / BOSS_LAND) ** 2);
+    else if (st === 'down') y -= Math.max(0, k - 1.3) ** 2 * 1.1;
     B.g.position.set(0, y, z);
     B.g.lookAt(this.v.set(eye.x, y, eye.z));
-    if (J.st === 'dizzy') {
-      B.g.rotateZ(Math.sin(J.t * 3) * 0.15);
+    if (st !== this.bossSt) {
+      const was = this.bossSt;
+      this.bossSt = st;
+      const at = this.a.set(0, standY, z);
+      if (st === 'intro') {
+        m.reset();
+        m.go('Idle');
+        m.play('Jump', 0.9);
+        this.bossHits = 0;
+      } else if (st === 'land') {
+        m.roar(ABOSS.intro - BOSS_LAND - 0.15, true);
+        vfx().puffs(at, 12, 0.6, 1, K.ball === 'snow' ? PAL.snow : PAL.frost, 1.3, 0.9, 2, 0.5);
+        HOOKS.sparks(at, 40, 0xbfe8ff);
+        SND.stomp(at);
+        SND.splash(at);
+        SND.cry(this.v.set(0, 2, z), K.foe, 0.7);
+      } else if (st === 'wind') {
+        // (la baja, de un puñetazo de los dos brazos: rueda hacia ti; las otras, de un zarpazo)
+        m.strike(J.shot === 'low' ? 'Smash' : 'Attack', ABOSS.wind);
+        SND.cry(this.v.set(0, 2, z), K.foe, 0.95);
+      } else if (st === 'dizzy') m.go('Idle', 0.55);
+      else if (st === 'rest') {
+        m.go('Idle', 1.2);
+        if (was === 'dizzy' && J.hits === this.bossHits) {
+          // (se ha recuperado: vuelve a amenazarte)
+          m.roar(0.7, true);
+          SND.cry(this.v.set(0, 2, z), K.foe, 0.8);
+        }
+      } else if (st === 'down') {
+        m.hurt(this.v.set(0, 0, -1), 4);
+        m.play('Death', 1, true);
+        SND.cry(this.v.set(0, 2, z), K.foe, 0.6);
+        this.bossSunk = false;
+      }
+      this.bossHits = J.hits;
+    }
+    if (st === 'dizzy') {
+      B.g.rotateZ(Math.sin(k * 3) * 0.15);
+      B.g.rotateX(Math.sin(k * 2.1) * 0.07);
       this.starT -= dt;
       if (this.starT <= 0) {
         this.starT = 0.4;
-        HOOKS.sparks(this.v.set(0, standY + BOSSES[this.bossK].h + 0.2, z), 6, 0xfff27a);
+        HOOKS.sparks(this.v.set(0, standY + K.h + 0.2, z), 6, 0xfff27a);
       }
+    } else if (st === 'down' && k > 1.7 && !this.bossSunk) {
+      this.bossSunk = true;
+      HOOKS.sparks(this.v.set(0, 0, z + 0.4), 50, 0xbfe8ff);
+      SND.splash(this.v);
     }
-    // lo que lanza: crece en su mano al echarse atrás, vuela hacia ti y sigue de largo
-    const hand = this.bossFrom.set(0.35, standY + BOSSES[this.bossK].h * 0.7, z + 0.4);
+    const wounds = J.hits / Math.max(1, J.nHits);
+    m.feel(0.6 + 0.4 * wounds, st === 'wind' ? (k < ABOSS.wind - 0.12 ? 'windup' : 'strike') : st === 'fly' && k < 0.25 ? 'strike' : st === 'dizzy' ? 'dizzy' : st === 'down' && k > 0.3 ? 'dead' : '', st === 'down' ? 1 : 0.8 * wounds);
+    m.update(dt);
+    // lo que lanza: crece en sus manos al echarse atrás, sale de ellas, vuela hacia ti y sigue de largo
+    const hand = this.bossFrom;
     if (J.st === 'wind') {
-      if (this.bossShotSeen !== J.thrown + J.hits * 10) {
-        this.bossShotSeen = J.thrown + J.hits * 10;
-        this.bossPlay(B, B.bite);
-        SND.roar(this.v.set(0, 2, z), 1.4, BOSSES[this.bossK].foe);
-      }
-      this.bossFx.charge(hand, J.t / ABOSS.wind);
-      const ty = J.shotY(body);
-      this.bossTo.set(J.shot === 'side' ? J.aimX : eye.x, ty, eye.z);
+      B.g.updateMatrixWorld(true);
+      if (!m.body?.hands(hand, J.shot === 'low')) hand.set(0.35, standY + K.h * 0.7, z + 0.4);
+      hand.y += 0.2;
+      this.bossFx.charge(hand, k / ABOSS.wind);
+      this.bossTo.set(J.shot === 'side' ? J.aimX : eye.x, J.shotY(body), eye.z);
     } else if (J.st === 'fly') {
-      const e = J.t / ABOSS.fly;
+      const e = k / ABOSS.fly;
       if (J.shot === 'low') {
         // (la baja rueda por el suelo, botando)
         const yy = this.bossTo.y + Math.abs(Math.sin(e * 9)) * 0.12 * (1 - e) + (hand.y - this.bossTo.y) * Math.max(0, 1 - e * 4);
@@ -529,8 +531,8 @@ export class AbsPlusLook {
     this.bossFx.hit(this.v.set(eye.x, eye.y + 0.1, eye.z - 1.1), true);
   }
   bossHurt(): void {
-    const B = this.bosses[this.bossK];
-    if (B) this.bossPlay(B, B.hurt);
+    this.bosses[this.bossK]?.m.hurt(this.v.set(0, 0, -1), 3);
+    SND.cry(this.bossAt(this.v), BOSSES[this.bossK].foe, 1.1);
   }
 
   // ---------------------------------------------------------------- soltar
@@ -553,7 +555,6 @@ export class AbsPlusLook {
     for (const C of this.critters) if (C.owner === c) {
       C.owner = null;
       C.g.visible = false;
-      C.g.rotation.set(0, 0, 0);
       C.id = 0;
     }
   }

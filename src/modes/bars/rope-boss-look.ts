@@ -103,7 +103,7 @@ export class RopeBossLook {
         this.rear = 0;
       } else if (st === 'here') {
         m.roar(0.95);
-        SND.roar(D.position, 0.6, 'dragon');
+        SND.cry(D.position, 'dragon', 0.7);
       } else if (st === 'wind') {
         m.flap('dragon', 0.9);
         m.body?.roar(BOSS.wind + 0.3);
@@ -115,7 +115,7 @@ export class RopeBossLook {
       else if (st === 'down') {
         m.flap('dragon', 1.1);
         m.hurt(F.up, 4);
-        SND.roar(D.position, 1.15, 'dragon');
+        SND.cry(D.position, 'dragon', 1.2);
       }
       if (was === 'off' && st !== 'intro') this.hitsSeen = B.hits;
     }
@@ -124,7 +124,7 @@ export class RopeBossLook {
       if (B.st !== 'down') {
         m.hurt(F.up, 3);
         D.position.addScaledVector(F.up, 0.9);
-        SND.roar(D.position, 1, 'dragon');
+        SND.cry(D.position, 'dragon', 1.1);
       }
     }
     const wounds = B.hits / Math.max(1, B.nHits);
