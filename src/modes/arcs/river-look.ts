@@ -25,7 +25,7 @@ import { groundTexture, kitParts } from '../../env/scenery.js';
 import { asFigure } from '../../style/comic.js';
 import { asLand, matte } from '../../style/daylight.js';
 import { HOOKS } from '../../core/state.js';
-import { layPole, put, rockFit, standPole, type Put } from '../trek/plat/pieces.js';
+import { layPole, put, putTop, rockFit, standPole, type Put } from '../trek/plat/pieces.js';
 import { groundLook } from '../trek/ground-look.js';
 import { BANK_MAX, bankX, bankY, RIVER } from './river-bank.js';
 import { fallMaterial, RiverWater, sharedWaterTexture } from './river-water.js';
@@ -40,6 +40,8 @@ export const RAFT = { logs: 8, th: 1, gap: 0.2, z0: 0.7, z1: -2.4, top: 0.0 } as
 export const RAFT_HW = (RAFT.logs * RAFT.gap) / 2;
 /** La palada: lo que corre de más el río al remar (m/s), lo que tarda en apagarse (s) y lo que sube la proa como mucho (rad). */
 const SURGE = { v: 1.6, tau: 0.7, prow: 0.075 } as const;
+/** Dónde pone los pies el jefe en su roca (m: a un lado y hacia atrás). */
+const FEET = [[-0.5, -0.1], [0.5, -0.1], [0, 0], [-0.5, 0.2], [0.5, 0.2]] as const;
 /** La liana: de orilla a orilla (medio largo, m), lo que sube hasta sus árboles (m), su grosor (m) y las hormigas de cada una. */
 export const LIANA = { half: BANK_MAX + 1.2, up: 1.8, r: 0.035, ants: 44 } as const;
 /** La altura de la liana a un lado `x` (m sobre su punto más bajo). */
@@ -419,16 +421,19 @@ export class RiverScene {
   }
 
   /** La gran cascada del final de cada oleada: un risco con el agua cayendo de lo alto, detrás del jefe (en `z`), y la roca en
-   * la que se planta el jefe (su cara de arriba en `top`). */
-  bigFall(z: number, top: number, g: Group): void {
+   * la que se planta el jefe (su cara de arriba, hacia `top`). Devuelve a qué altura queda la roca bajo sus pies: la de verdad
+   * (con una de picos, los pies le quedaban en el aire). */
+  bigFall(z: number, top: number, g: Group): number {
     // (el jefe, en su roca, en `z`; el risco con la cascada, detrás de él)
-    putMeshes(rockFit('nature', 'Rock_Medium_1', -1.1, 1.1, RIVER.water - 0.3, top, -1, 1), g);
+    const rock = rockFit('island', 'Rock_5', -1.35, 1.35, RIVER.water - 0.3, top, -1.2, 1.2);
+    putMeshes(rock, g);
     putMeshes(rockFit('island', 'Cliff3', -10, 10, RIVER.water - 0.5, 9, 3, 9), g);
     const sheet = new Mesh(new PlaneGeometry(4, 9 - RIVER.water), this.fallMat);
     sheet.position.set(0, (9 + RIVER.water) / 2, -2.9);
     sheet.userData.noInk = true;
     g.add(sheet);
     g.position.z = z;
+    return Math.min(...FEET.map(([x, s]) => putTop(rock, s, x) ?? top)) - 0.05; // (los pies, algo hundidos: nunca en el aire)
   }
 
   /** Una fruta que salta del agua (los toques): la de cada reto, de lado `size` (m). */

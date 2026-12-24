@@ -844,6 +844,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   con la carga aguantada (×2 o más)** le da; a la tercera, derrotado y se va. Si no le das mareado, se recupera; tras dos veces,
   vale cualquier remo (la pelea siempre se acaba). Si te da una bola, se rompe la racha, sin vidas. **El paisaje, ligero**: lo
   que se ve a la vez no pide más que el bosque de Combate (unos 50 árboles y 50 plantas).
+  **Lo que va hacia tu cara sale de donde miras** (24/12/2026): colgado no se mira al techo, sino hacia los pies, algo por encima del
+  horizonte; el juego aprende hacia dónde miras y de ahí vienen la piedra (con su reguero de polvo) y la abeja; los jefes del cable se
+  inclinan hacia ti (antes solo se les veía la barriga).
 - **El parapente del remo invertido** (pedido del usuario: «una mezcla de barra y travesía: el uso de las paralelas para
   emular que el usuario va en una especie de parapente y va volando por los mapas en función de qué brazo flexiona»; elegidos
   la postura 1 y estos mandos; «Remo invertido: parapente sobre el mapa», *en pruebas*): cuelgas boca arriba de las paralelas,
@@ -1399,6 +1402,28 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Los personajes geométricos hechos a mano gustaron poco: para enemigos nuevos, mejor modelos de Quaternius. **Salvo los
   robots de RepArena** (pedido del usuario, que los había aplazado): vuelven tal cual (el Segador, el Destructor y el Coloso
   de jefe), hechos de piezas como allí y con las animaciones de la biblioteca, en Combate y como lanzadores en Arcos.
+  **De máquina de verdad** (24/12/2026, con el pedido de más realismo en los enemigos): los mismos tres y con la misma figura, de
+  chapa gastada, con cilindros, cables, bulones y óxido, y con gestos de máquina (secos, con retemblor) en vez de los de persona.
+- **Los enemigos, de verdad** (pedido del usuario: «dieras más realismo a los enemigos, tanto en aspecto como en movimiento. Ahora
+  parecen todos muñecos articulados muy simples, y no sé si tú sabrías cómo darles más dramatismo, agresividad y realismo»). Son las
+  mismas criaturas, sobre los mismos modelos y en estilo Cómic: ninguna es nueva.
+  - **El aspecto**: piel con poros, arrugas y escamas, hueso con vetas, tela arrugada, metal rayado y chapa desconchada; ojos con
+    párpados y pupila; dientes sueltos y encías, garras, cuernos con anillos; y brazos y piernas donde los monstruitos tenían muñones.
+    Los robots (abajo), la misma figura con cilindros, cables y óxido. El dragón oriental, un solo cuerpo de escamas.
+  - **El movimiento**: te miran a la cara (la cabeza y los ojos), respiran, pesan al arrancar, frenar y girar, las orejas y las colas van
+    detrás, los pies pisan y levantan polvo, y el disparo los sacude y los quema donde les da.
+  - **El genio**: al salir te ven y rugen; se encorvan y aprietan el paso; a media distancia algunos amagan; se enfurecen (ojos
+    encendidos, temblor, grietas de brasa) cuando los hieres, cuando cae uno a su lado o cuando es el último; pegan con un brazo, con el
+    otro o con los dos, echándose encima. **Llegan cuando dice «Tiempo llegada»** (antes, de 1,4 a 2,5 veces más tarde).
+  - **Nada atraviesa su propio cuerpo** (pedido del usuario: «en una captura veo que el brazo sale de la boca (como si atravesara su
+    cuerpo), lo cual es antinatural»; «ten cuidado con… todos los bichos y enemigos en general»): ni un brazo, ni una pata, ni un ala, ni
+    un arma; una prueba lo mide en cada gesto (`tests/unit/foe-selfhit.test.ts`).
+  - **Ni se te mete en la cara**: ninguna boca, mano ni arma pasa por dentro de tu cabeza al golpear; se quedan delante de los ojos (los
+    más grandes, un palmo y medio), y los voladores muerden ahí mismo y se apartan volando.
+  - **Caen de verdad**: con peso, golpe y polvo; los voladores, dando una voltereta y estrellándose contra el suelo; los robots, a
+    chispazos y echando humo negro. Lo que muere se queda tendido en el suelo y se deshace.
+  - Igual en todos los modos: Combate, las trampillas, la Travesía a pie y volando, el río, la cuerda, el parapente y las abejas de
+    Barras (que te miran, vienen de donde miras colgado y pican delante de los ojos).
 - **Lo que lanzan los enemigos y sus ondas, realistas** (pedido del usuario: primero «muy básico», luego «tosco: mucho más
   realista»): partículas con textura de humo que giran, crecen y cambian de color con la edad (el fuego, de blanco a
   amarillo, naranja y rojo; el humo, de oscuro a gris claro), no puntos de luz. Las piedras del lanzador (Combate), meteoros
@@ -1428,7 +1453,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   aleteo.
 - Cada enemigo tiene resistencia, fuerza y dureza en la tabla del desarrollador; los nuevos entran solos en ella.
 - En el menú, cada enemigo es una ficha con su retrato (de su modelo), su nombre, su resistencia y su fuerza. Un enemigo
-  nuevo: añádelo a `FOE_PIC` (`src/00_core.js`) y rehaz `models/retratos.png` con `node tests/retratos.js`.
+  nuevo: añádelo a `FOE_PIC` (`src/core/catalog.ts`) y hazle el suyo con `node tests/retratos-xr.mjs nombre`.
 
 **Paneles y avisos en las gafas**
 - Ningún panel puede tapar lo que viene hacia el jugador. Los avisos tampoco tapan el marcador ni los menús (pedido del

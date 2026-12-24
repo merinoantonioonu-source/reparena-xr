@@ -1,7 +1,8 @@
 /**
  * Cómo se mueven los de tierra, como en RepArena (src/70_game.js: el constructor de Robot, su paso 'walk' y dodgeStep):
- *  - el ritmo de la marcha: acechan andando y, en los últimos metros, cargan corriendo; en total tardan lo que pide «Tiempo
- *    llegada» (gaitPlan);
+ *  - el ritmo de la marcha: salen de la compuerta con decisión, acechan andando y, en los últimos metros, cargan corriendo; en
+ *    total tardan lo que pide «Tiempo llegada» (gaitPlan). Nunca van a paso de tortuga: si les sobra tiempo, andan a su paso y se
+ *    paran en guardia entre medias;
  *  - su forma de moverse (Ajustes → Cada enemigo: move_*), una de las marcadas: recto, zigzag, a rachas o esquivas. Con
  *    «velocidad al desplazarse» (spd_*) por encima del 100 % van más deprisa, pero llegan igual: lo que les sobra lo gastan
  *    de lado a lado (zigzag) o parados en guardia (recto y a rachas);
@@ -26,18 +27,26 @@ export interface GaitPlan {
   vMove: number;
 }
 
+/** Lo que mide el túnel de la compuerta (m): se sale de un tirón, a su paso. */
+export const TUNNEL = 2.4;
+
 /** El ritmo de su marcha (RepArena: el constructor de Robot). D: lo que tiene hasta su puesto; W: «Tiempo llegada»
- * (s); speedF: lo rápido que es su clase; travel: «velocidad al desplazarse» (1 = la justa para llegar a tiempo). */
-export function gaitPlan(D: number, W: number, speedF: number, heavy: boolean, travel: number): GaitPlan {
+ * (s); speedF: lo rápido que es su clase; travel: «velocidad al desplazarse» (1 = la justa para llegar a tiempo); stride: su paso
+ * natural (m/s: más despacio, los pies patinarían y parecería a cámara lenta). */
+export function gaitPlan(D: number, W: number, speedF: number, heavy: boolean, travel: number, stride = 0): GaitPlan {
   const T = Math.max(2, W / speedF - (W >= 10 ? 1.2 : 0));
-  const chargeD = Math.min(3.2, D * 0.4);
-  let vRun = clamp((2.2 * D) / T, 1.0, 3.2) * (heavy ? 0.85 : 1);
+  // (acechan despacio y embisten de lejos y a toda carrera: en total tardan lo mismo)
+  const chargeD = Math.min(3.8, D * 0.42);
+  let vRun = clamp((3 * D) / T, 1.5, 3.8) * (heavy ? 0.85 : 1);
   const walkV = (): number => Math.max(0.05, (D - chargeD) / Math.max(T * 0.4, T - chargeD / vRun));
   let vWalk = walkV();
   vRun = Math.max(vRun, Math.min(5, vWalk * travel * 1.2));
   vWalk = walkV();
   if (vWalk > vRun) vRun = vWalk * 1.3;
-  return { chargeD, vWalk, vRun, vMove: vWalk * travel };
+  const vMove = Math.max(vWalk * travel, Math.min(stride, vRun * 0.9)), rest = D - chargeD;
+  // (lo que gana saliendo del túnel a su paso, y no al que haría falta, se lo toma acechando: en total, lo mismo)
+  if (stride > 0 && vMove > vWalk && rest > TUNNEL + 0.4) vWalk = (rest - TUNNEL) / (rest / vWalk - TUNNEL / vMove);
+  return { chargeD, vWalk, vRun, vMove };
 }
 
 /** La rapidez de sus gestos (pace_*, en %; los jefes, algo más pausados) y la de desplazarse (spd_*, en %). */
@@ -93,7 +102,8 @@ export class Gait {
       this.zigPh += (dt * Math.PI) / half;
       lat = clamp(Math.sin(this.zigPh) * 2.5, -1, 1) * L * wantV;
     } else if (free) {
-      const C = this.style === 'straight' ? 2.6 : this.style === 'bursts' ? 1.4 : 1.8;
+      // (cuanto más le sobra, más largos los ratos: unos pasos, se planta a mirarte, y otra vez)
+      const C = (this.style === 'straight' ? 2.6 : this.style === 'bursts' ? 1.4 : 1.8) * clamp(extra / 2, 1, 1.5);
       this.burstT = (this.burstT + dt) % C;
       wantV *= this.burstT < C / extra ? extra : 0;
     }

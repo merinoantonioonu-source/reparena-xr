@@ -3,12 +3,15 @@
  * y beastFlyer): salen por el hueco de una compuerta, vuelan hacia ti con su vuelo errático (src/combat/flight.ts, el de
  * RepArena tal cual), batiendo las alas siempre a su ritmo (FLAP_HZ), se echan atrás y se lanzan a morderte (te quitan su
  * fuerza en vidas), y luego se alejan y vuelven. Zumban mientras vuelan. Un disparo los empuja; el último los mata: estallan
- * en una nube de baba y caen al suelo como un cuerpo suelto (la física de IWSDK), y luego se desvanecen.
+ * en una nube de baba y caen al suelo (dónde, lo dice la física de IWSDK; cómo, `sprawl`: una voltereta, el golpe y tendidos, con su
+ * peso en el suelo), y luego se desvanecen.
  * Mientras vuelan no tienen cuerpo de física (en RepArena no chocaban con los de tierra); al caer, una esfera dinámica.
  */
 import { fadeCopy } from '../style/comic.js';
 import { foeShadow } from '../style/foot-shadow.js';
-import { AnimationAction, AnimationMixer, AssetManager, createSystem, DoubleSide, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
+import { fleshOf, type Flesh } from '../style/flesh.js';
+import { PAL, vfx } from '../style/vfx.js';
+import { AnimationAction, AnimationMixer, AssetManager, createSystem, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, Quaternion, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState } from './components.js';
 import { FLAP_HZ, Flight, type FlyEnv, type FlyGate } from './flight.js';
 import { devFoe, FOE_DEF } from './foes.js';
@@ -34,8 +37,17 @@ interface FlyRt {
   /** Muerto: el empujón que le toca al caer (cuando la física ya tiene su cuerpo) y el desvanecerse. */
   launch: Vector3 | null;
   fade: Material[] | null;
+  /** Cómo cae: la voltereta que da (hacia dónde, lo que lleva girado y lo deprisa que gira), de qué postura sale y en cuál queda, y lo
+   * que lleva en el suelo (s; −1, aún cayendo). */
+  fall: { axis: Vector3; a: number; w: number; from: Quaternion; to: Quaternion; land: number } | null;
+  /** Su cuerpo vivo (src/style/flesh.ts) y el humo que va dejando al caer (s). */
+  flesh: Flesh | null;
+  smoke: number;
 }
 
+const TURN = 2 * Math.PI;
+/** Lo que se levanta tendido para que la espalda se apoye en el suelo y no se hunda (m, a tamaño 1): al dragón le asoman las púas. */
+const LIE: Record<string, number> = { bee: 0.02, dragon: 0.04 };
 const ICHOR = 0x525c0f; // (la baba de los bichos de RepArena: fx.ichor)
 
 export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe] } }, {}) {
@@ -48,7 +60,9 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
   private az = new Vector3();
   private m4 = new Matrix4();
   private manip = { force: [0, 0, 0] as [number, number, number], linearVelocity: [0, 0, 0] as [number, number, number], angularVelocity: [0, 0, 0] as [number, number, number] };
-  private wingMats = new Set<Material>();
+  private readonly wound = new Vector3();
+  private readonly qa = new Quaternion();
+  private readonly qb = new Quaternion();
 
   // (los blancos y las cuentas de vida son los de todos los enemigos: los lleva su sistema, que se registra antes)
   init(): void {
@@ -88,12 +102,6 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     model.traverse((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
-      // las alas se ven por los dos lados (RepArena: DoubleSide); el material es el del modelo, el mismo para todos los suyos
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (!this.wingMats.has(mat)) {
-        this.wingMats.add(mat);
-        mat.side = DoubleSide;
-        mat.needsUpdate = true;
-      }
       m.castShadow = true;
       if ((o as SkinnedMesh).isSkinnedMesh) m.frustumCulled = false;
     });
@@ -111,7 +119,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const e = this.world.createTransformEntity(root);
     const str = devFoe('f:' + kind).str;
     const target = new FoeTarget(e, root, flight.radius, 0, hp, (0.34 * flight.K.scale + 0.12) * (tiny ? 0.42 : 1), true);
-    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound('zumbido-dron', 0.55, 130 / 135), target, launch: null, fade: null };
+    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound('zumbido-dron', 0.55, 130 / 135), target, launch: null, fade: null, fall: null, flesh: fleshOf(model), smoke: 0 };
     root.userData.fly = rt;
     this.enemies.targets.push(target);
     e.addComponent(Flyer, { kind });
@@ -127,6 +135,10 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const knock = (num('knockback') >= 0 ? num('knockback') : 100) / 100;
     const alive = rt.flight.hit(dmg, perfect, Math.max(1, Math.min(4, pow)), GAME.head, dir, knock);
     e.setValue(Foe, 'hp', Math.max(0, rt.flight.hp)); // (el campo no admite negativos)
+    // (la quemadura, donde da el rayo: del lado de donde viene)
+    const f = rt.flight, at = this.wound.set(f.pos.x - dir.x * f.radius * 0.8, f.pos.y + (Math.random() - 0.5) * f.radius, f.pos.z - dir.z * f.radius * 0.8);
+    rt.flesh?.hit(dir, pow, at);
+    if (rt.flesh) vfx().puffs(at, 2, 0.06, 0.9, PAL.smoke, 0.12, 0.3, 3.2, 0.4);
     if (alive) return;
     this.kill(e, rt, dir, pow);
   }
@@ -142,6 +154,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const c = this.p.copy(rt.flight.pos), big = !!rt.flight.K.boss;
     e.setValue(Foe, 'state', FoeState.Dead);
     e.setValue(Foe, 'timer', 0);
+    if (rt.flesh) rt.flesh.act = 'dead';
     rt.buzz?.stop();
     rt.buzz = null;
     HOOKS.sparks(c, big ? 30 : 18, ICHOR);
@@ -154,14 +167,24 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       rt.death.clampWhenFinished = true;
       rt.death.play();
     }
-    const kb = 1.2 + 0.5 * pow;
+    const kb = 1.2 + 0.5 * pow, R = e.object3D!;
     if (rt.flight.sky) {
       // (bajando del cielo, encima de ti: cae a un lado, nunca sobre tu cara)
       const sx = c.x - GAME.head.x, s = Math.abs(sx) > 0.05 ? Math.sign(sx) : Math.random() < 0.5 ? -1 : 1;
       rt.launch = new Vector3(s * (2.4 + 0.3 * pow), 0.6, 0.4 * (c.z - GAME.head.z));
     } else rt.launch = new Vector3(dir.x * kb, 1.2, dir.z * kb);
+    // (da una vuelta de espaldas en lo que tarda en caer y queda tendido, mirando hacia donde miraba)
+    const from = R.quaternion.clone().multiply(rt.body.quaternion), f = this.look.set(0, 0, 1).applyQuaternion(from), L = rt.launch;
+    rt.fall = {
+      axis: new Vector3(L.z, 0, -L.x).normalize(),
+      a: 0,
+      w: (2 * Math.PI) / Math.max(0.35, (L.y + Math.sqrt(L.y * L.y + 19.6 * Math.max(0, c.y - rt.flight.radius))) / 9.8),
+      from,
+      to: new Quaternion().setFromAxisAngle(this.ax.set(0, 1, 0), Math.atan2(f.x, f.z)),
+      land: -1,
+    };
     e.addComponent(PhysicsShape, { shape: PhysicsShapeType.Sphere, dimensions: [rt.flight.radius, 0, 0], density: 40, friction: 0.6, restitution: 0.25 });
-    e.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: 0.3, angularDamping: 0.8 });
+    e.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: 0.3, angularDamping: 20 }); // (el giro que se ve lo pone `sprawl`)
   }
 
   /** Al acabar la ronda: los que quedan se desvanecen. */
@@ -217,7 +240,19 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       }
       const f = rt.flight;
       f.step(dt * sl, env);
-      if (f.evRoar) SND.roar(f.pos, VOICE_PITCH[rt.kind] ?? 1.4, rt.kind);
+      if (f.evRoar) {
+        SND.roar(f.pos, VOICE_PITCH[rt.kind] ?? 1.4, rt.kind);
+        rt.flesh?.roar(0.5);
+      }
+      if (rt.flesh) {
+        // (su genio: al echarse atrás se le encienden los ojos y bate las alas más deprisa; herido, ya no se calma)
+        const hurt = 1 - Math.max(0, f.hp) / rt.maxHp, L = rt.flesh;
+        L.wounds = hurt;
+        L.rage = Math.max(0.55 * hurt, f.windT > 0 ? 1 : 0);
+        L.act = f.windT > 0 ? (f.windT < 0.45 ? 'windup' : 'strike') : '';
+        L.glow = f.gateOut || f.sky || f.tiny ? 0.35 : 1.6; // (en lo oscuro de la compuerta, los ojos encendidos)
+      }
+      if (rt.fly) rt.fly.timeScale = (FLAP_HZ[rt.kind] ?? 3) * (rt.fly.getClip().duration || 1.125) * (f.windT > 0 ? 1.5 : 1);
       if (f.evWhoosh) SND.whoosh(f.pos);
       if (f.evBite) HOOKS.playerHit(rt.str);
       // de cara a ti (a medias en altura), alabeado al virar y balanceándose un poco
@@ -264,11 +299,15 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       m.linearVelocity[0] = rt.launch.x;
       m.linearVelocity[1] = rt.launch.y;
       m.linearVelocity[2] = rt.launch.z;
-      m.angularVelocity[0] = rt.launch.z * 4;
-      m.angularVelocity[1] = 1;
-      m.angularVelocity[2] = -rt.launch.x * 4;
+      m.angularVelocity[0] = m.angularVelocity[1] = m.angularVelocity[2] = 0;
       e.addComponent(PhysicsManipulation, m);
       rt.launch = null;
+    }
+    this.sprawl(o, rt, dt);
+    // (cae dejando humo)
+    if (rt.flesh && timer < 1.1 && (rt.smoke += dt) > 0.05) {
+      rt.smoke = 0;
+      vfx().puffs(o.position, 1, 0.1 * o.scale.x, 0.9, PAL.smoke, 0.08, 0.2, 2.8, 0.4);
     }
     if (timer > 3.2 && !rt.fade) {
       rt.fade = fadeCopy(o); // (sin compilar nada nuevo: precompilado antes de la ronda)
@@ -278,5 +317,30 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       for (const m of rt.fade) m.opacity = k;
       if (k <= 0 || o.position.y < -5) this.remove(e);
     }
+  }
+
+  /** Cómo se ve caer: da una voltereta en el aire, se estampa (polvo y golpe), se balancea un instante y queda tendido con todo su peso en el
+   * suelo, nunca hundido ni flotando. (La física mueve una bola: aquí se le quita su giro al cuerpo y se baja hasta apoyarlo.) */
+  private sprawl(o: Object3D, rt: FlyRt, dt: number): void {
+    const F = rt.fall, S = o.scale.y;
+    if (!F) return;
+    if (F.land < 0) {
+      F.a = Math.min(TURN, F.a + F.w * dt);
+      if (!rt.launch && o.position.y < rt.flight.radius + 0.04) {
+        F.land = 0;
+        SND.thud(o.position, 0.55 * S);
+        vfx().puffs(this.wound.copy(o.position).setY(0.05), 7, 0.15 * S, 0.9, PAL.dust, 0.6, 0.15, 3, 0.45);
+      }
+    } else {
+      F.land += dt;
+      F.a += (TURN - F.a) * (1 - Math.exp(-dt * 16));
+    }
+    const k = F.a / TURN, rock = F.land < 0 ? 0 : 0.22 * Math.exp(-6 * F.land) * Math.sin(17 * F.land);
+    this.qa.copy(F.from).slerp(F.to, k * k * (3 - 2 * k)).premultiply(this.qb.setFromAxisAngle(F.axis, F.a + rock));
+    this.qb.copy(o.quaternion).invert();
+    rt.body.quaternion.copy(this.qb).multiply(this.qa);
+    // (tendido, su suelo es el de su modelo)
+    const d = FOE_DEF[rt.kind], down = F.land < 0 ? 0 : (d.h * d.ctr + (LIE[rt.kind] ?? 0.01)) * S - o.position.y;
+    rt.body.position.set(0, (down * Math.min(1, Math.max(0, F.land) / 0.07)) / S, 0).applyQuaternion(this.qb);
   }
 }

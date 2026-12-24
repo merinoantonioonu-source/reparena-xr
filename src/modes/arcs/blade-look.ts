@@ -7,19 +7,21 @@
  * rayitas de velocidad), que gira con la hoja. Antes era un disco entero de luz lisa, que el usuario veía como «un círculo
  * blanco sólido» sin sensación de movimiento.
  */
-import { AssetManager, Box3, BufferAttribute, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3, type Object3D } from '@iwsdk/core';
+import { AssetManager, Box3, BufferAttribute, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, RingGeometry, Vector3, Vector4 } from '@iwsdk/core';
+import { OWN_PARTS, wearOwn } from '../../scene-assets/lib/wear.js';
 import { comicScan } from '../../style/comic.js';
 import { warmKeep } from '../../style/warm.js';
 import { BLADE_R, type BladeKind } from './blades.js';
 
 /** De dónde sale cada hoja: el recurso del catálogo y el nodo de su modelo. */
 const SRC: Record<BladeKind, [string, string]> = {
-  spin: ['foe-captain', 'Weapon_Cutlass'],
-  wheel: ['foe-sharky', 'Weapon_Sword_2'],
+  spin: ['pirate-arms', 'Weapon_Cutlass'],
+  wheel: ['pirate-arms', 'Weapon_Sword_2'],
   sweep: ['island-kit', 'Anchor'],
 };
 
 const protos = new Map<BladeKind, Object3D>();
+let ANCHOR: MeshStandardMaterial | null = null;
 let discGeo: RingGeometry | null = null;
 // (blanca y algo azulada, con su transparencia en cada vértice: sumando luz, sobre la arena clara apenas se veía)
 const discMat = new MeshBasicMaterial({ color: 0xeaf6ff, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false });
@@ -55,6 +57,13 @@ function proto(kind: BladeKind): Object3D | null {
   blade.position.set(0, 0, 0);
   blade.rotation.set(0, 0, 0);
   blade.scale.set(1, 1, 1);
+  // (el ancla del kit es de un color liso: de hierro viejo, con su óxido y su contorno)
+  if (kind === 'sweep') {
+    ANCHOR ??= wearOwn(new MeshStandardMaterial({ name: 'ancla', color: 0xffffff, roughness: 0.6, metalness: 0.2, flatShading: true }), 0.28, Array.from({ length: OWN_PARTS }, () => new Vector4(0.13, 0.14, 0.17, 4))); // (con todo el desgaste, a ras de suelo salía entera de barro)
+    blade.traverse((o) => {
+      if ((o as Mesh).isMesh) (o as Mesh).material = ANCHOR!;
+    });
+  }
   blade.updateMatrixWorld(true);
   const box = new Box3().setFromObject(blade), size = box.getSize(new Vector3()), c = box.getCenter(new Vector3());
   // (el eje más largo, a X; luego, centrada y a su tamaño)

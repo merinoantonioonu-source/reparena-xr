@@ -9,31 +9,38 @@
  */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, NormalBlending, Points, RGBAFormat, ShaderMaterial, UnsignedByteType } from '@iwsdk/core';
 import type { Vector3 } from '@iwsdk/core';
+import { COMIC } from './comic.js';
 import { warmKeep } from './warm.js';
 
-const VERT = `attribute float size; attribute float age; attribute float rot; attribute vec3 c0; attribute vec3 c1; attribute float amax;
-  varying float vAge; varying float vRot; varying vec3 vC0; varying vec3 vC1; varying float vA;
+const VERT = `attribute float size; attribute float age; attribute float rot; attribute vec3 c0; attribute vec3 c1; attribute float amax; attribute float low;
+  varying float vAge; varying float vRot; varying vec3 vC0; varying vec3 vC1; varying float vA; varying vec3 vH;
   void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float dc = -mv.z;
     vAge = age; vRot = rot; vC0 = c0; vC1 = c1;
+    // (lo alto que esta del suelo, y cuanto sube y baja cada trozo de la bocanada, que mira siempre a la camara)
+    vH = vec3(position.y - low + 0.01, size * viewMatrix[1][1], 0.04 + 0.22 * size);
     // (lejos de los ojos: las grandes, antes; regla de las gafas)
     vA = amax * smoothstep(0.15 + size * 1.5, 0.45 + size * 3.0, dc);
     gl_Position = projectionMatrix * mv; gl_PointSize = size * 900.0 / max(dc, 0.05);
     if (dc < 0.12 || age < 0.0 || age >= 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`;
+// (se funde con el suelo que toca: si no, la bocanada se veia cortada en linea recta)
+const SOFT = `float hf = smoothstep(0.0, vH.z, vH.x + (0.5 - gl_PointCoord.y) * vH.y);`;
 const ROT = `vec2 q = gl_PointCoord - 0.5; float cs = cos(vRot), sn = sin(vRot); q = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) + 0.5;
   vec4 t = texture2D(map, q);`;
 // la luz: el centro más caliente (hacia blanco) mientras es joven; se apaga al envejecer
-const FRAG_LIGHT = `uniform sampler2D map; varying float vAge; varying float vRot; varying vec3 vC0; varying vec3 vC1; varying float vA;
-  void main(){ ${ROT}
+const FRAG_LIGHT = `uniform sampler2D map; varying float vAge; varying float vRot; varying vec3 vC0; varying vec3 vC1; varying float vA; varying vec3 vH;
+  void main(){ ${ROT} ${SOFT}
     vec3 c = mix(vC0, vC1, smoothstep(0.0, 0.85, vAge));
     c = mix(c, vec3(1.0), pow(t.r, 3.0) * (1.0 - vAge) * 0.6);
-    float a = t.a * smoothstep(0.0, 0.08, vAge) * pow(1.0 - vAge, 1.4) * vA;
+    float a = t.a * smoothstep(0.0, 0.08, vAge) * pow(1.0 - vAge, 1.4) * vA * hf;
     gl_FragColor = vec4(c * a * (0.6 + 0.8 * t.r), a); }`;
-// la materia: se aclara por arriba (como iluminada desde el cielo) y se deshace al final
-const FRAG_MATTER = `uniform sampler2D map; varying float vAge; varying float vRot; varying vec3 vC0; varying vec3 vC1; varying float vA;
-  void main(){ ${ROT}
-    vec3 c = mix(vC0, vC1, smoothstep(0.0, 1.0, vAge)) * (0.72 + 0.4 * t.r) * (0.9 + 0.2 * (1.0 - gl_PointCoord.y));
-    float a = t.a * smoothstep(0.0, 0.12, vAge) * (1.0 - smoothstep(0.55, 1.0, vAge)) * vA;
-    gl_FragColor = vec4(c, a); }`;
+// la materia: se aclara por arriba (como iluminada desde el cielo), toma la luz de la hora y se deshace al final
+const FRAG_MATTER = `uniform sampler2D map; uniform vec3 uSun; varying float vAge; varying float vRot; varying vec3 vC0; varying vec3 vC1; varying float vA; varying vec3 vH;
+  void main(){ ${ROT} ${SOFT}
+    vec3 c = mix(vC0, vC1, smoothstep(0.0, 1.0, vAge)) * (0.72 + 0.4 * t.r) * (0.9 + 0.2 * (1.0 - gl_PointCoord.y)) * mix(vec3(1.0), uSun, 0.85);
+    float a = t.a * smoothstep(0.0, 0.12, vAge) * (1.0 - smoothstep(0.55, 1.0, vAge)) * vA * hf;
+    gl_FragColor = vec4(c, a);
+    #include <colorspace_fragment>
+  }`;
 
 /** La bocanada: un borde deshilachado con ruido (fbm) y grumos dentro; en rojo, el brillo interior; en alfa, la forma. */
 function puffTex(): DataTexture {
@@ -115,7 +122,8 @@ class Pool {
     g.setAttribute('c0', new BufferAttribute(this.c0, 3));
     g.setAttribute('c1', new BufferAttribute(this.c1, 3));
     g.setAttribute('amax', new BufferAttribute(this.amax, 1));
-    const m = new ShaderMaterial({ uniforms: { map: { value: map } }, transparent: true, depthWrite: false, blending: add ? AdditiveBlending : NormalBlending, toneMapped: false, vertexShader: VERT, fragmentShader: frag });
+    g.setAttribute('low', new BufferAttribute(this.low, 1));
+    const m = new ShaderMaterial({ uniforms: { map: { value: map }, uSun: COMIC.land.sun }, transparent: true, depthWrite: false, blending: add ? AdditiveBlending : NormalBlending, toneMapped: false, vertexShader: VERT, fragmentShader: frag });
     this.pts = new Points(g, m);
     this.pts.frustumCulled = false;
     this.pts.renderOrder = add ? 10 : 9;
@@ -176,7 +184,7 @@ class Pool {
       this.rot[i] += this.spin[i] * dt;
     }
     const g = this.pts.geometry.attributes;
-    g.position.needsUpdate = g.size.needsUpdate = g.age.needsUpdate = g.rot.needsUpdate = g.c0.needsUpdate = g.c1.needsUpdate = g.amax.needsUpdate = true;
+    g.position.needsUpdate = g.size.needsUpdate = g.age.needsUpdate = g.rot.needsUpdate = g.c0.needsUpdate = g.c1.needsUpdate = g.amax.needsUpdate = g.low.needsUpdate = true;
     if (!any) this.alive--;
   }
 }
@@ -199,7 +207,7 @@ export const PAL = {
   slime: [C(0x8ae03a), C(0x4a9a18)],
   debris: [C(0x4a3c30), C(0x3a2e24)],
 } as const;
-type Pal = readonly [Color, Color];
+export type Pal = readonly [Color, Color];
 
 export class Vfx {
   readonly group = new Group();

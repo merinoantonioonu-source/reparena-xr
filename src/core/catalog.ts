@@ -17,7 +17,7 @@ export const FOE_GATE: [string, string][] = [['robot', 'Robots'], ['imp', 'Diabl
 export const FOE_HATCH: [string, string][] = [['spider', 'Arañas'], ['crab', 'Cangrejo'], ['mushroom', 'Seta'], ['skull', 'Calavera']];
 export const FOE_FLY: [string, string][] = [['drone', 'Drones'], ['hornet', 'Avispones'], ['bee', 'Abeja'], ['bat', 'Murciélago'], ['cthulhu', 'Cthulhu'], ['dragon', 'Dragón (jefe)']];
 export const PIRATE_GATE = ['skeleton', 'captain', 'sharky', 'mako']; // los piratas (Pirate Kit)
-// Sus retratos, en este orden, en models/retratos.png (hechos con sus modelos; un enemigo nuevo sale sin retrato hasta rehacer la hoja)
+// Los que tienen retrato (public/retratos/<nombre>.png: hechos con sus modelos, `node tests/retratos-xr.mjs [nombre…]`)
 export const FOE_PIC = ['robot', 'imp', 'puglin', 'thrower', 'zombie', 'zgreen', 'zchubby', 'raptor', 'skeleton', 'captain', 'sharky', 'mako', 'demon', 'greendemon', 'cyclops', 'yeti', 'skull', 'alien', 'alientall',
   'spider', 'crab', 'mushroom', 'drone', 'hornet', 'bee', 'bat', 'cthulhu', 'dragon', 'skelminion', 'skelwarrior', 'skelmage'];
 export const CUTE_GATE = ['demon', 'greendemon', 'cyclops', 'yeti', 'skull', 'alien', 'alientall']; // los monstruitos (Cute Animated Monsters)

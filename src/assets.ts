@@ -47,12 +47,14 @@ export default defineAssets({
   'zombie-basic': glb('zombie_basic.glb', 'Zombi verde'),
   'zombie-chubby': glb('zombie_chubby.glb', 'Zombi gordo'),
   'foe-zombie': foe('zombie.glb', 'Zombi'),
-  'foe-zombie-palette': { url: publicAssetUrl('models/tex/zombie.png'), type: AssetType.Texture, name: 'Zombi: su paleta de colores', priority: 'background' as const },
+  // la piel de los enemigos esculpidos: poros, escamas y fibras, una para todos (src/style/hide.ts)
+  'foe-hide': { url: publicAssetUrl('models/tex/piel.webp'), type: AssetType.Texture, name: 'La piel de los enemigos (poros, escamas y fibras)', priority: 'background' as const },
   'foe-raptor': foe('raptor.glb', 'Velociraptor'),
   'foe-skeleton': foe('piratas/esqueleto.glb', 'Esqueleto pirata'),
   'foe-captain': foe('piratas/capitan.glb', 'Capitán Barbarroja'),
   'foe-sharky': foe('piratas/sharky.glb', 'Tiburón'),
   'foe-mako': foe('piratas/mako.glb', 'Tiburón gris'),
+  'pirate-arms': foe('piratas/armas.glb', 'El sable y la espada de los piratas (cuchillas de Arcos)'),
   'foe-demon': foe('monstruitos/demon.glb', 'Demonio'),
   'foe-greendemon': foe('monstruitos/greendemon.glb', 'Demonio verde'),
   'foe-cyclops': foe('monstruitos/cyclops.glb', 'Cíclope'),
@@ -69,6 +71,7 @@ export default defineAssets({
   'foe-bat': foe('monstruitos/bat.glb', 'Murciélago'),
   'foe-cthulhu': foe('monstruitos/cthulhu.glb', 'Cthulhu'),
   'foe-dragon': foe('monstruitos/yellowdragon.glb', 'Dragón'),
+  'foe-oriental': foe('monstruitos/oriental.glb', 'Dragón oriental (modelado aquí: tests/enemigos/oriental.mjs)'),
   // el diablillo y el puglin (Bestiary), con las animaciones de la biblioteca (Universal Animation Library) y tres colores
   'foe-imp': foe('imp.glb', 'Diablillo'),
   // los esqueletos de KayKit (CC0): salen del suelo
@@ -76,7 +79,10 @@ export default defineAssets({
   'foe-skelwarrior': foe('kaykit/esqueleto_warrior.glb', 'Esqueleto guerrero'),
   'foe-skelmage': foe('kaykit/esqueleto_mage.glb', 'Esqueleto mago'),
   'foe-puglin': foe('puglin.glb', 'Puglin'),
-  'foe-anims': foe('anims.glb', 'Animaciones de la biblioteca (diablillo y puglin)'),
+  // los robots, modelados aquí (tests/enemigos/robots.mjs), con sus gestos de máquina
+  'foe-segador': foe('robots/segador.glb', 'El Segador'),
+  'foe-destructor': foe('robots/destructor.glb', 'El Destructor (también lanza las cuchillas de Arcos)'),
+  'foe-coloso': foe('robots/coloso.glb', 'El Coloso (el titán)'),
   ...Object.fromEntries(['imp', 'puglin'].flatMap((k) => [1, 2, 3].map((v) => [`foe-${k}-color${v}`, { url: publicAssetUrl(`models/tex/${k}_color${v}.jpg`), type: AssetType.Texture, name: `${k === 'imp' ? 'Diablillo' : 'Puglin'}: color ${v}`, priority: 'background' as const }]))),
   'board-panel': uikitml('board.uikitml', 'Marcador'),
   'warn-floor': uikitml('warn.uikitml', 'Aviso en el suelo'),

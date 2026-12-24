@@ -16,6 +16,8 @@ import { swayInto, type Sway } from './wind.js';
 import { stony } from './rock-grain.js';
 import { woody } from './wood-grain.js';
 import { leafTone, type LeafKind } from './leaf-tone.js';
+import { HIDE_LIGHT, hideInto, isHide } from './hide.js';
+import { embody } from './flesh.js';
 
 interface ComicState {
   on: boolean;
@@ -69,6 +71,8 @@ const COMIC_LIGHT = `
 	#endif
 	vec3 cBase = diffuseColor.rgb; float cLum = dot( cBase, vec3( 0.299, 0.587, 0.114 ) ); cBase = max( mix( vec3( cLum ), cBase, uComicSat ), 0.0 );
 	vec3 cCol = cBase * mix( uComicShadow, uComicSun, cLit ) * ( 0.9 + 0.13 * clamp( cD, 0.0, 1.0 ) );
+	#ifdef COMIC_HIDE
+${HIDE_LIGHT}	#endif
 	#ifdef COMIC_CHAR
 		float cRim = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
 		cCol += uComicRim * cRim * cRim * ( 0.45 + 0.55 * clamp( dot( normal, viewMatrix[ 1 ].xyz ) + 0.35, 0.0, 1.0 ) ); // (de noche, el filo de la luna, más por arriba)
@@ -349,7 +353,9 @@ function walk(o: Object3D, skip: SkipTest): void {
       const sm = m as MeshStandardMaterial;
       if (!sm.isMeshStandardMaterial) continue;
       if ((mesh as SkinnedMesh).isSkinnedMesh) sm.userData.comicChar = true; // (los personajes: su corte suave)
+      if (isHide(sm)) hideInto(sm); // (los esculpidos: su piel)
       comicPatch(sm);
+      if (isHide(sm)) embody(mesh); // (y su cuerpo vivo, antes de que se le ponga el contorno: comparten esqueleto)
     }
     if (COMIC.on && (mesh.isMesh || (mesh as SkinnedMesh).isSkinnedMesh)) _meshes.push(mesh);
   }
@@ -399,6 +405,10 @@ export function fadeCopy(root: Object3D): Material[] {
     const one = (src: Material): Material => {
       const mat = src.clone();
       mat.transparent = true;
+      if (isHide(src)) {
+        delete mat.userData.hide; // (Three no copia el sombreador propio: se le vuelve a poner)
+        hideInto(mat as MeshStandardMaterial);
+      }
       if ((mat as MeshStandardMaterial).isMeshStandardMaterial) comicPatch(mat as MeshStandardMaterial);
       out.push(mat);
       return mat;

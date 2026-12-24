@@ -1,7 +1,7 @@
 // La marcha de los de tierra (src/combat/gait.ts): llegan cuando pide «Tiempo llegada», el zigzag va de lado a lado, recto
 // y a rachas se paran en guardia cuando van sobrados, la amenaza sale una vez entre 3 y 7 m y las esquivas recorren lo suyo.
 import { describe, expect, it } from 'vitest';
-import { Gait, gaitPlan, paceOf, travelOf } from '../../src/combat/gait.js';
+import { Gait, gaitPlan, paceOf, travelOf, TUNNEL } from '../../src/combat/gait.js';
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 
@@ -37,6 +37,25 @@ describe('la marcha', () => {
       const { t } = walk(style, travel);
       expect(t, `${style} ×${travel}`).toBeGreaterThan(5);
       expect(t, `${style} ×${travel}`).toBeLessThan(16);
+    }
+  });
+  it('ni los lentos van a paso de tortuga: salen de un tirón, andan a su paso y se paran a acechar; y tardan lo que se pide', () => {
+    for (const [W, speedF, heavy, stride] of [[22, 1, false, 0.5], [22, 0.72, true, 1.0], [14, 0.9, false, 0.43], [14, 0.72, true, 1.0], [5, 1, false, 0.6]] as const) {
+      const D = 9.9, P = gaitPlan(D, W, speedF, heavy, 1, stride), T = W / speedF - (W >= 10 ? 1.2 : 0);
+      for (const seed of [2, 7, 11]) {
+        const g = new Gait('straight', P, 1, rng(seed)), dt = 1 / 72;
+        let d = D, t = 0, out = 0, slow = 0;
+        while (d > 0.05 && t < 90) {
+          g.march(dt, d, D - d > TUNNEL, d < P.chargeD + 0.3);
+          if (g.wantV > 0 && d > 1 && g.wantV < Math.min(stride, P.vRun * 0.9) - 1e-6) slow += dt;
+          d -= g.wantV * dt;
+          t += dt;
+          if (!out && D - d > TUNNEL) out = t;
+        }
+        expect(slow, `W ${W}: nunca más lento que su paso`).toBe(0);
+        expect(out, `W ${W}: sale del túnel`).toBeLessThanOrEqual(TUNNEL / Math.min(stride, P.vRun * 0.9) + 0.05);
+        expect(Math.abs(t - T), `W ${W} ×${speedF}: tarda ${t.toFixed(1)} y se piden ${T.toFixed(1)}`).toBeLessThan(3.2);
+      }
     }
   });
   it('sobrado de velocidad, el zigzag va de lado a lado y recto y a rachas se paran en guardia', () => {

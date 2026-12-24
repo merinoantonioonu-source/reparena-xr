@@ -11,26 +11,41 @@
  * Lo que vuela (murciélagos, abeja, lo que lanza el tirador) va en el mundo, respecto a tu cabeza; lo que está en la montaña o en
  * el cable (el tirador, el cangrejo), en el grupo del recorrido (`track`), que baja contigo al subir.
  */
-import { AdditiveBlending, AnimationMixer, AssetManager, BoxGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, Quaternion, Vector3, type AnimationAction, type SkinnedMesh } from '@iwsdk/core';
+import { AdditiveBlending, BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, Quaternion, Vector3 } from '@iwsdk/core';
+import { SND } from '../../audio/sound.js';
+import { Mob } from '../../combat/mob.js';
+import { PAL, vfx } from '../../style/vfx.js';
 import { Missile } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
-import { batSide, shooterOf, TRIAL, type Trial } from './rope-trials.js';
+import { batSide, shooterOf, TRIAL, trialEnd, type Trial } from './rope-trials.js';
 import type { RopeCourse } from './rope.js';
 import type { LookFrame } from './rope-trials-look.js';
 
-/** Un bicho del catálogo, a su tamaño, con su animación de siempre (`loop`) y la de ataque (`once`). */
+/** Un bicho del catálogo, a su tamaño y vivo (src/combat/mob.ts), en el grupo que lo lleva; `did`, el último gesto que ha hecho (para
+ * no repetirlo). */
 interface Critter {
   g: Group;
-  mixer: AnimationMixer;
-  loop: AnimationAction | null;
-  once: AnimationAction | null;
+  m: Mob;
+  did: number;
 }
+/** El tirador: además, su bola, a qué altura está el suelo que pisa y desde dónde lanza (sus puños, al soltarla). */
+interface Shooter {
+  c: Critter;
+  ball: Missile;
+  id: number;
+  y: number;
+  from: Vector3;
+  thrown: boolean;
+  passed: boolean;
+}
+/** Lo que tarda en caer de su salto al llegar y cuándo se va de otro, acabado su reto (s). */
+const LEAP_IN = 0.45, LEAP_OUT = 0.75;
 /** Los murciélagos (dos bandadas de tres: la que pasa y la siguiente) y lo lejos que vienen (m). */
 const BATS = 6, BAT_FROM = 9;
 /** El cangrejo: de dónde sale, por el cable (m por delante de tus manos). */
 const CRAB_FROM = 4.5;
-/** Dónde se pone el tirador: lo que se adelanta (m) y lo lejos de la cuerda que puede estar (m, el primero que esté en seco). */
-const SHOOT_AHEAD = 12, SHOOT_U = [13, 16, 20, 25];
+/** Dónde puede ponerse el tirador: lo que se adelanta (m) y lo lejos de la cuerda (m). */
+const SHOOT_AHEAD = [8, 11, 14], SHOOT_U = [8, 10, 13, 16, 20, 25];
 const STREAKS = 22;
 
 export class RopeFoesLook {
@@ -38,7 +53,7 @@ export class RopeFoesLook {
   private bats: Critter[] = [];
   private crab: Critter | null = null;
   private bee: Critter | null = null;
-  private shooters: Record<'cyclops' | 'yeti', { c: Critter; ball: Missile; id: number } | null> = { cyclops: null, yeti: null };
+  private shooters: Record<'cyclops' | 'yeti', Shooter | null> = { cyclops: null, yeti: null };
   private streaks: InstancedMesh | null = null;
   private streakMat: MeshBasicMaterial | null = null;
   private readonly v = new Vector3();
@@ -61,53 +76,36 @@ export class RopeFoesLook {
   }
 
   // un bicho del catálogo (si ya está cargado), a `h` m de alto, en `into`
-  private critter(asset: string, nat: number, h: number, loop: string, once: string, into: Object3D): Critter | null {
-    const gltf = AssetManager.getGLTF(asset);
-    if (!gltf) return null;
-    const model = gltf.scene, g = new Group();
-    model.scale.setScalar(h / nat);
-    model.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (!m.isMesh) return;
-      if (m.isSkinnedMesh) m.frustumCulled = false;
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.side = DoubleSide;
-    });
-    g.add(model);
+  private critter(asset: string, nat: number, h: number, into: Object3D, fly = ''): Critter | null {
+    const m = fly ? Mob.flyer(fly, asset, h / nat) : Mob.make(asset, h / nat);
+    if (!m) return null;
+    const g = new Group();
+    g.add(m.model);
     g.visible = false;
     into.add(g);
-    const mixer = new AnimationMixer(model), clip = (n: string) => gltf.animations.find((c) => c.name === n);
-    const lc = clip(loop), oc = clip(once);
-    const L = lc ? mixer.clipAction(lc) : null, O = oc ? mixer.clipAction(oc) : null;
-    if (L) {
-      L.setLoop(LoopRepeat, Infinity);
-      L.play();
-    }
-    if (O) {
-      O.setLoop(LoopOnce, 1);
-      O.clampWhenFinished = true;
-    }
-    return { g, mixer, loop: L, once: O };
+    return { g, m, did: -1 };
   }
 
   // lo que falte por hacer (cada bicho, en cuanto su modelo está cargado)
   private build(): void {
     if (this.bats.length < BATS)
       for (let i = this.bats.length; i < BATS; i++) {
-        const c = this.critter('foe-bat', 1.75, 0.32, 'Flying', 'Bite_Front', this.root);
+        const c = this.critter('foe-bat', 1.75, 0.32, this.root, 'bat');
         if (!c) break;
-        if (c.loop) c.loop.timeScale = 1.6;
+        c.m.flap('bat', 1.2);
         this.bats.push(c);
       }
-    this.crab ??= this.critter('foe-crab', 1.57, 0.24, 'Walk', 'Bite_Front', this.track);
-    this.bee ??= this.critter('foe-bee', 1.9, 0.26, 'Flying', 'Bite_Front', this.root);
+    if (!this.crab && (this.crab = this.critter('foe-crab', 1.57, 0.24, this.track))) this.crab.m.go('Walk', 2.2);
+    this.bee ??= this.critter('foe-bee', 1.9, 0.26, this.root, 'bee');
     // (los tiradores, grandes: se ven bien de lejos, en su roca)
     for (const [k, asset, kind, size] of [['cyclops', 'foe-cyclops', 'meteor', 0.2], ['yeti', 'foe-yeti', 'snow', 0.22]] as const) {
       if (this.shooters[k]) continue;
-      const c = this.critter(asset, 1.67, 2.3, 'Idle', 'Bite_Front', this.track);
+      const c = this.critter(asset, 1.67, 2.7, this.track);
       if (!c) continue;
+      c.m.go('Idle');
       const ball = new Missile({ kind, size });
       this.root.add(ball.group);
-      this.shooters[k] = { c, ball, id: -1 };
+      this.shooters[k] = { c, ball, id: -1, y: 0, from: new Vector3(), thrown: false, passed: false };
     }
     if (!this.fire) {
       // (en el marco de la cuerda: la barra, en su origen)
@@ -174,12 +172,12 @@ export class RopeFoesLook {
     this.root.visible = true;
     let bats = false, crab = false, bee = false, fire = false, gem = false, ice = false;
     const shooting = { cyclops: false, yeti: false };
-    for (const B of this.bats) B.mixer.update(dt);
-    this.crab?.mixer.update(dt);
-    this.bee?.mixer.update(dt);
+    for (const B of this.bats) if (B.g.visible) B.m.update(dt);
+    if (this.crab?.g.visible) this.crab.m.update(dt);
+    if (this.bee?.g.visible) this.bee.m.update(dt);
     for (const S of Object.values(this.shooters)) {
       if (!S) continue;
-      S.c.mixer.update(dt);
+      if (S.c.g.visible) S.c.m.update(dt);
       S.ball.update(dt);
     }
     for (const T of live) {
@@ -227,7 +225,7 @@ export class RopeFoesLook {
         continue;
       }
       const at = TRIAL.come.bats + k * TRIAL.batGap, sd = batSide(T, k), u = (T.t - at) / 1.7;
-      const p = this.v.copy(F.head).addScaledVector(F.right, sd * (0.24 + j * 0.12) + Math.sin(t * 9 + i) * 0.03).addScaledVector(F.up, 0.3 + j * 0.08);
+      const p = this.v.copy(F.head).addScaledVector(F.right, sd * (0.24 + j * 0.12) + Math.sin(t * 9 + i) * 0.03).addScaledVector(F.up, 0.45 + j * 0.08);
       // (de delante y de lo alto hasta tu cara; luego, hacia atrás y arriba)
       if (u < 0) p.addScaledVector(F.fwd, -u * BAT_FROM).addScaledVector(F.up, -u * 2.6);
       else p.addScaledVector(F.fwd, -u * 5).addScaledVector(F.up, u * 2);
@@ -237,6 +235,15 @@ export class RopeFoesLook {
       if (this.b.lengthSq() > 1e-8) B.g.lookAt(this.b.add(p));
       B.g.visible = true;
       any = true;
+      // (vienen a por ti, cada vez más furiosos; al pasarte junto a la cara, tiran un mordisco con un chillido)
+      B.m.feel(u > -0.7 ? 1 : 0.6, u > -0.3 && u < 0.1 ? 'strike' : '');
+      const mark = T.id * 10 + k;
+      if (u > -0.17 && u < 0.2 && B.did !== mark) {
+        B.did = mark;
+        B.m.play('Bite_Front', 1.5);
+        B.m.body?.roar(0.4);
+        if (j === 0) SND.cry(p, 'bat', 1.1);
+      }
     }
     return any;
   }
@@ -245,9 +252,9 @@ export class RopeFoesLook {
   private crabAt(T: Trial, C: RopeCourse, s: number, lanes: number[], laneY: number): boolean {
     const K = this.crab;
     if (!K) return false;
-    const come = TRIAL.come.crab;
-    if (T.st === 'done' && T.t > 1.6) return false;
-    const k = T.st === 'done' ? 1 - Math.min(1, T.t / 1.6) * 0.6 : Math.min(1, T.t / come), d = CRAB_FROM * (1 - k);
+    const come = TRIAL.come.crab, gone = T.t - (T.endT ?? T.t);
+    if (T.st === 'done' && gone > 1.6) return false;
+    const k = T.st === 'done' ? 1 - Math.min(1, gone / 1.6) * 0.6 : Math.min(1, T.t / come), d = CRAB_FROM * (1 - k);
     // (con dos paralelas, por el cable de su lado; con una, por el único y, al final, por la barra hacia la mano)
     const two = lanes.length > 1, x = two ? lanes[T.side < 0 ? 0 : 1] : T.side * 0.3 * Math.max(0, (k - 0.7) / 0.3);
     const sc = s + d;
@@ -255,8 +262,14 @@ export class RopeFoesLook {
     this.v.set(x, C.y(s + d - 0.3) + laneY + 0.02, -C.h(s + d - 0.3));
     if (T.st === 'done') this.v.set(x, C.y(sc + 0.3) + laneY + 0.02, -C.h(sc + 0.3)); // (se va: de cara hacia arriba)
     K.g.lookAt(this.track.localToWorld(this.v));
-    // (al llegar, pellizca)
-    if (K.once && T.st === 'judge' && !K.once.isRunning() && T.t > come - 0.3) K.once.reset().play();
+    // (al llegar, tira pinzazos a tus dedos una y otra vez, hasta que sueltas esa mano)
+    const n = T.st === 'judge' ? Math.floor((T.t - come + 0.3) / 0.5) : -1, mark = T.id * 10 + n;
+    if (n >= 0 && K.did !== mark) {
+      K.did = mark;
+      K.m.play('Bite_Front', 1.15);
+      if (n % 2 === 0) SND.cry(K.g.getWorldPosition(this.b), 'crab', 1.2);
+    }
+    K.m.feel(T.st === 'done' ? 0.3 : Math.min(1, 0.4 + k * 0.6), n >= 0 ? 'strike' : 'run');
     K.g.visible = true;
     return true;
   }
@@ -265,63 +278,125 @@ export class RopeFoesLook {
   private beeAt(T: Trial, F: LookFrame, t: number): boolean {
     const E = this.bee;
     if (!E) return false;
-    const come = TRIAL.come.bee;
-    if (T.st === 'done' && T.t > 1) return false;
-    const p = this.v.copy(F.head).addScaledVector(F.up, 0.42 + Math.sin(t * 5) * 0.04).addScaledVector(F.right, Math.sin(t * 3.3) * 0.08);
-    if (T.st !== 'done' && T.t < come) {
+    const come = TRIAL.come.bee, gone = T.t - (T.endT ?? T.t), done = T.st === 'done';
+    if (done && gone > 1.1) return false;
+    // (delante de tu cara, donde miras —colgado no se mira al techo—: amaga con picarte cada segundo, encogiéndose antes, y cada vez
+    // más de cerca)
+    const w = T.t - come, beat = (w * 1.05) % 1, threat = done || w < 0.3 ? 0 : beat < 0.3 ? -Math.sin((beat / 0.3) * Math.PI) * 0.5 : beat < 0.55 ? Math.sin(((beat - 0.3) / 0.25) * Math.PI) : 0;
+    const p = this.v.copy(F.head).addScaledVector(F.eye, 0.62 - threat * 0.11).addScaledVector(F.up, Math.sin(t * 5) * 0.03).addScaledVector(F.right, Math.sin(t * 3.3) * 0.08);
+    if (!done && T.t < come) {
       const u = 1 - T.t / come;
       p.addScaledVector(F.fwd, u * 6).addScaledVector(F.up, u * 2);
-    } else if (T.st === 'done' && T.ok) p.addScaledVector(F.up, T.t * 6).addScaledVector(F.fwd, -T.t * 3);
+    } else if (done && T.ok) p.addScaledVector(F.up, gone * 7).addScaledVector(F.fwd, gone * 4);
+    else if (done) p.addScaledVector(F.up, -0.06 * Math.sin(Math.min(1, gone / 0.25) * Math.PI) + Math.max(0, gone - 0.3) ** 2 * 9).addScaledVector(F.fwd, -Math.max(0, gone - 0.3) * 4);
     E.g.position.copy(p);
+    // (de cara a ti y derecha como la ves tú, también encima de la cara: tumbado, lo alto de lo que ves es hacia tu coronilla)
+    this.b.subVectors(p, F.head);
+    E.g.up.copy(F.up).multiplyScalar(Math.max(0.05, this.b.dot(F.fwd))).addScaledVector(F.fwd, -this.b.dot(F.up));
     E.g.lookAt(F.head);
+    // (apartada de un remo: sale dando tumbos)
+    if (done && T.ok) E.g.rotateX(-gone * 16);
+    E.m.feel(done ? (T.ok ? 0 : 1) : w > 0 ? 1 : 0.6, done && T.ok ? 'stagger' : threat > 0.2 ? 'strike' : threat < -0.1 ? 'windup' : '');
+    const mark = T.id * 10 + (done ? 9 : w > 0.3 ? Math.min(8, Math.floor(w * 1.05)) : 0);
+    if (E.did !== mark) {
+      E.did = mark;
+      if (done && T.ok) E.m.hurt(F.up, 3);
+      else if (done || w > 0.3) {
+        E.m.play('Bite_Front', 1.2);
+        if (done) E.m.body?.roar(0.5);
+      }
+    }
     E.g.visible = true;
     return true;
   }
 
-  // el tirador: de pie en el suelo, a un lado (donde esté seco), de cara a ti; se echa atrás y lanza a tu cara, rasante por
-  // encima de tu cabeza arriba o bajo, a la altura de tu cabeza abajo
+  // dónde se planta el tirador: en el suelo seco y llano de su lado que mejor se ve desde la cuerda (lo más alto y sin loma que lo tape)
+  private spot(C: RopeCourse, T: Trial, out: Vector3): void {
+    const h0 = C.h(T.s), y0 = C.y(T.s);
+    let best = -1e9;
+    for (const a of SHOOT_AHEAD)
+      for (const x of SHOOT_U) {
+        const h = h0 + a, u = T.side * x;
+        if (C.wet(h, u, 1.5) || C.steep(h, u)) continue;
+        const y = C.ground(h, u), d = Math.hypot(a, x, y - y0);
+        let sc = (y - y0) / d - d * 0.012;
+        for (let i = 1; i < 8; i++) if (C.ground(h0 + (a * i) / 8, (u * i) / 8) > y0 + ((y + 0.4 - y0) * i) / 8) sc -= 1;
+        if (sc > best) {
+          best = sc;
+          out.set(u, y - 0.05, -h);
+        }
+      }
+    if (best < -1e8) out.set(T.side * SHOOT_U[2], C.ground(h0 + SHOOT_AHEAD[1], T.side * SHOOT_U[2]) - 0.05, -h0 - SHOOT_AHEAD[1]);
+  }
+
+  // el tirador: llega de un salto y se planta en el suelo, a un lado (donde esté seco), de cara a ti, y ruge; levanta los dos puños y
+  // lanza a tu cara, rasante por encima de tu cabeza arriba o bajo, a la altura de tu cabeza abajo; si te da, lo celebra; si no, da un
+  // puñetazo de rabia en el suelo; y se va de otro salto
   private shooterAt(T: Trial, k: 'cyclops' | 'yeti', C: RopeCourse, F: LookFrame, ref: number, req: number): boolean {
     const S = this.shooters[k];
     if (!S) return false;
-    const come = TRIAL.come.shooter, end = come + TRIAL.judgeShot[T.shot];
-    if (T.st === 'done' && T.t > end + 1.5) return false;
-    const G = S.c.g;
+    const come = TRIAL.come.shooter, end = trialEnd(T), out = T.t - end - LEAP_OUT, throwAt = come - 0.55;
+    if (T.st === 'done' && out > 0.75) return false;
+    const G = S.c.g, M = S.c.m, pal = k === 'yeti' ? PAL.snow : PAL.dust;
     if (S.id !== T.id) {
       S.id = T.id;
-      const h = C.h(T.s) + SHOOT_AHEAD;
-      let u = T.side * SHOOT_U[0];
-      for (const x of SHOOT_U)
-        if (!C.wet(h, T.side * x, 1.5) && !C.steep(h, T.side * x)) {
-          u = T.side * x;
-          break;
-        }
-      G.position.set(u, C.ground(h, u) - 0.05, -h);
-      S.c.once?.stop();
+      this.spot(C, T, G.position);
+      S.y = G.position.y;
+      M.reset();
+      M.go('Idle');
+      S.c.did = -1;
+      S.thrown = S.passed = false;
     }
+    G.position.y = S.y + (T.t < LEAP_IN ? 8 * (1 - (T.t / LEAP_IN) ** 2) : out > 0 ? 24 * out - 5 * out * out : 0);
     G.visible = true;
     // (de cara a ti)
     G.lookAt(this.a.set(F.head.x, G.getWorldPosition(this.b).y, F.head.z));
-    // el gesto y la bola: crece en su mano, vuela y, esquivada, sigue de largo; si te da, la partida la hace estallar
-    const hand = G.getWorldPosition(this.b).addScaledVector(F.up, 1.9);
-    if (T.t >= come - TRIAL.windUp && T.t < come - TRIAL.windUp + 0.05 && S.c.once && !S.c.once.isRunning()) S.c.once.reset().play();
+    // lo que hace, cada cosa una vez: caer, alzar los puños, celebrarlo (o golpear el suelo) y saltar
+    const step = out > 0 ? 3 : T.st === 'done' ? 2 : T.t >= come - TRIAL.windUp ? 1 : T.t >= LEAP_IN ? 0 : -1;
+    if (step > S.c.did) {
+      S.c.did = step;
+      const at = G.getWorldPosition(this.a), V = vfx();
+      if (step === 0) {
+        M.roar(0.95, true);
+        V.shockRing(at, 2.2, pal, 16);
+        SND.stomp(at);
+      } else if (step === 1) M.strike('Smash', TRIAL.windUp - 0.55);
+      else if (step === 2) {
+        M.play(T.ok ? 'Smash' : 'Jump', T.ok ? 1.25 : 1.6);
+        M.body?.roar(0.8);
+        SND.cry(at, k, T.ok ? 0.7 : 1);
+      } else V.puffs(at, 8, 0.9, 1.2, pal, 1.2, 1, 2, 0.6);
+    }
+    M.feel(step === 2 ? 1 : 0.75, step === 1 ? (T.t < throwAt - 0.1 ? 'windup' : 'strike') : '');
+    // la bola: crece sobre sus puños, vuela y, esquivada, sigue de largo; si te da, la partida la hace estallar
     if (T.t < come - TRIAL.windUp) return true;
-    if (T.t < come - 0.55) {
-      S.ball.charge(hand, (T.t - (come - TRIAL.windUp)) / (TRIAL.windUp - 0.55));
+    if (T.t < throwAt) {
+      if (!M.body?.hands(S.from)) G.getWorldPosition(S.from).addScaledVector(F.up, 1.6);
+      S.from.addScaledVector(F.up, 0.35);
+      S.ball.charge(S.from, (T.t - (come - TRIAL.windUp)) / (TRIAL.windUp - 0.55));
       // (adónde: tu cara; la rasante, por encima de tu cabeza arriba; la baja, a la altura de tu cabeza abajo)
       this.aim.copy(F.head);
       if (T.shot === 'high') this.aim.y = ref + req + 0.12;
       else if (T.shot === 'low') this.aim.y = ref + 0.02;
       return true;
     }
-    const e = (T.t - (come - 0.55)) / 0.55;
-    if (T.st === 'done' && T.ok === false) {
-      S.ball.stop();
+    if (!S.thrown) {
+      S.thrown = true;
+      SND.whoosh(S.from, 'throw');
+    }
+    if (T.st === 'done') {
+      // (una vez: `coast` la suelta y ella sola se apaga)
+      if (!S.passed) {
+        S.passed = true;
+        if (T.ok) S.ball.coast(0.4);
+        else S.ball.stop();
+      }
       return true;
     }
-    this.v.copy(hand).lerp(this.aim, e);
-    if (e > 1) this.v.addScaledVector(this.b.subVectors(this.aim, hand).normalize(), (e - 1) * 4);
-    if (T.st === 'done' && T.ok) S.ball.coast(0.4);
-    else S.ball.fly(this.v, 1 / 72, F.head);
+    const e = (T.t - throwAt) / 0.55;
+    this.v.copy(S.from).lerp(this.aim, e);
+    if (e > 1) this.v.addScaledVector(this.b.subVectors(this.aim, S.from).normalize(), (e - 1) * 4);
+    S.ball.fly(this.v, 1 / 72, F.head);
     return true;
   }
 

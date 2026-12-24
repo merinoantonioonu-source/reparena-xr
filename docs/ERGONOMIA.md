@@ -246,6 +246,9 @@ Otros detalles de Barras:
 
 - **«Por los lados» (`barMix`, `schema.ts:214`)**: llegan en diagonal desde delante y a un lado (`targets.ts:216-224`); el comentario del
   código dice que se pensó «para no mirar a un costado». Está bien; el único riesgo es **el remo**, donde «delante» es hacia los pies.
+- **De dónde vienen en el remo**. **Hecho (24/12/2026)**: las abejas nacen por delante de la cara, hacia los pies y a unos 45° del suelo
+  (`ROW_FROM`, `targets.ts`), que es donde se mira colgado: antes caían del techo a plomo. Las que salen de una compuerta, solo por las que
+  quedan delante (`gateAhead`). Al picar se quedan delante de los ojos, sin entrar en la cara.
 - **Marcador**: a un lado (C4); colgado de una barra no puedes girar el cuerpo. **Hecho (24/12/2026)**: va con el aparato, a 48° de
   donde miras colgado (tumbado, de los pies), esté como esté la barra en la habitación; antes iba con la arena y podía quedar a la
   espalda. Los avisos de colocación y «¡CUÉLGATE!»

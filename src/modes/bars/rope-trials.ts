@@ -84,6 +84,8 @@ export interface Trial {
   /** wait: aún no; come: llegando; judge: el momento; done: pasado. */
   st: 'wait' | 'come' | 'judge' | 'done';
   t: number;
+  /** Cuándo acabó (s, en su reloj): para lo que se ve después (el cangrejo que se va, la abeja que sale despedida). */
+  endT?: number;
   /** Lo que lleva bien en el momento (s) y si salió bien (null: sin juzgar). */
   good: number;
   ok: boolean | null;
@@ -349,6 +351,7 @@ export class RopeTrials {
   private end(T: Trial, ok: boolean): void {
     T.st = 'done';
     T.ok = ok;
+    T.endT = T.t;
     this.ev.push({ t: ok ? 'pass' : 'fail', tr: T });
   }
 

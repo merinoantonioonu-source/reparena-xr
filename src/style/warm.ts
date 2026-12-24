@@ -14,6 +14,7 @@
  */
 import { Group } from '@iwsdk/core';
 import { HITCH } from '../core/hitch.js';
+import { comicScan } from './comic.js';
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from '@iwsdk/core';
 
 const W = { want: false, wait: 0, hooked: false, keep: null as Group | null, queue: [] as Object3D[], tex: [] as Texture[] };
@@ -75,9 +76,11 @@ export function warmBusy(): boolean {
   return W.queue.length > 0;
 }
 
-/** Guarda una copia para compilarla (y subir sus texturas) en uno de los próximos fotogramas. */
+/** Guarda una copia para compilarla (y subir sus texturas) en uno de los próximos fotogramas; con el cómic ya puesto, que si no se
+ * compilaba otra versión y la buena, en plena partida. */
 export function warmKeep(o: Object3D): void {
   if (!W.keep) return;
+  comicScan(o, (c) => !!c.userData.noComic);
   W.keep.add(o);
   W.queue.push(o);
 }

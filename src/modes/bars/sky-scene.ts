@@ -10,12 +10,14 @@
  * pies, e inclinado hacia tu vista lo que diga «Parapente: inclinación del mapa» (`MAPPILOT.pitch`). Las bolas y los rayos,
  * en la sala (ahí viven sus partículas). Hecho al empezar y reutilizado: en plena pelea no se crea nada.
  */
-import { AdditiveBlending, AnimationMixer, AssetManager, BackSide, BufferAttribute, CanvasTexture, CircleGeometry, Color, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector3, Vector4, type AnimationAction, type BufferGeometry, type Material, type PerspectiveCamera, type Scene, type SkinnedMesh } from '@iwsdk/core';
+import { AdditiveBlending, AssetManager, BackSide, BufferAttribute, CanvasTexture, CircleGeometry, Color, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector3, Vector4, type BufferGeometry, type Material, type PerspectiveCamera, type Scene } from '@iwsdk/core';
 import { comicPatch } from '../../style/comic.js';
 import { SND } from '../../audio/sound.js';
 import { Bolts, type Lightning } from '../../combat/bolt.js';
 import { LockLines, type LockTarget } from '../../combat/lockline.js';
 import { FOE_DEF } from '../../combat/foes.js';
+import { skim } from '../../combat/skim.js';
+import { Winged } from '../../combat/winged.js';
 import { boltColor, POW_COL } from '../../combat/fx.js';
 import { HOOKS, MAPPILOT, MAPVIEW } from '../../core/state.js';
 import { on as isOn } from '../../core/values.js';
@@ -25,7 +27,7 @@ import { warmKeep } from '../../style/warm.js';
 import { matte } from '../../style/daylight.js';
 import { sway, type Sway } from '../../style/wind.js';
 import { leafTone, type LeafKind } from '../../style/leaf-tone.js';
-import { SERPENT_BOSS, SERPENT_SMALL, SerpentLook, type SerpentOpt } from './serpent-look.js';
+import { SERPENT_BOSS, SERPENT_SMALL, SerpentLook, serpentReady, type SerpentOpt } from './serpent-look.js';
 import { ISLE_SHADE, isleShades, PUFF_KINDS, puffCode } from './sky-shade.js';
 import { ISLE_BELLY, ISLE_BUSHES, ISLE_GROUND, ISLE_SLAB, ISLE_SLAB_Y, ISLE_TREES, PUFFS, SKY, SKY_KIND, SkyFight, SkyIsles, SkyPuffs, type SkyEv, type SkyIn, type SkyKind } from './sky-fight.js';
 
@@ -53,7 +55,7 @@ const GULL = [5, 11] as const;
 const ROLL = 0.16, ISLE_T = 0.5;
 /** Cuántos de cada volador se preparan (el jefe, uno). */
 const POOL: Record<SkyKind, number> = { bee: 3, bat: 3, cthulhu: 3, dragon: 3, serpent: 3, boss: 1 };
-/** Los dragones orientales: hechos por piezas (`SerpentLook`), sin modelo. */
+/** Los dragones orientales (`SerpentLook`). */
 const SERPENT: Partial<Record<SkyKind, SerpentOpt>> = { serpent: SERPENT_SMALL, boss: SERPENT_BOSS };
 /** Lo que escupe cada uno (el pulpo, plasma; los dragones, fuego) y el tamaño de su bola (m). */
 const BALL: Partial<Record<SkyKind, { kind: MissileKind; size: number }>> = { cthulhu: { kind: 'plasma', size: 0.35 }, dragon: { kind: 'fire', size: 0.4 }, boss: { kind: 'fire', size: 0.65 } };
@@ -358,16 +360,12 @@ function leafy(m: Material, done: Map<Material, Material>): Material {
 interface Critter {
   kind: SkyKind;
   g: Group;
-  mixer: AnimationMixer | null;
-  /** El dragón oriental (cuerpo y cabeza por piezas; `g`, su cabeza). */
+  /** Uno del catálogo: su cuerpo y cómo se mueve en el aire (src/combat/winged.ts). */
+  W: Winged | null;
+  /** El dragón oriental (`g`, donde está su cabeza). */
   serp: SerpentLook | null;
-  fly: AnimationAction | null;
-  bite: AnimationAction | null;
-  hit: AnimationAction | null;
-  die: AnimationAction | null;
-  /** El volador al que está puesto (su id; 0, libre) y lo que lleva girado al caer. */
+  /** El volador al que está puesto (su id; 0, libre). */
   id: number;
-  spin: number;
   /** Su diana (la de Combate: sale de sus huesos), más grande cuanto más lejos. */
   lock: LockTarget & { scale: number; live: boolean };
 }
@@ -417,6 +415,9 @@ export class SkyScene {
   private readonly qInv = new Quaternion();
   private readonly v = new Vector3();
   private readonly w = new Vector3();
+  /** De un volador a ti y hacia dónde va si se lanza (en el cielo). */
+  private readonly to = new Vector3();
+  private readonly dive = new Vector3();
   private readonly sc = new Vector3();
   private readonly ax = new Vector3();
   private readonly gaze = new Vector3();
@@ -441,6 +442,7 @@ export class SkyScene {
     if (this.built) return true;
     const isl = kitParts('island'), nat = kitParts('nature');
     if (!isl || !nat) return false;
+    if (!serpentReady()) return false;
     for (const k of Object.keys(POOL) as SkyKind[]) if (!SERPENT[k] && !AssetManager.getGLTF(FOE_DEF[k].asset, { shared: true })) return false;
     // el cielo
     this.skyMat = new ShaderMaterial({ uniforms: { uT: { value: 0 }, uZen: { value: ZENITH }, uHor: { value: HORIZON }, uSun: { value: SUN }, uEye: { value: this.eyeSky }, uSeaY: { value: SEA_Y }, uIsl: { value: this.islShade } }, vertexShader: VERT, fragmentShader: FRAG, side: BackSide, depthWrite: false, fog: false, toneMapped: false });
@@ -539,41 +541,18 @@ export class SkyScene {
     M.instanceMatrix.needsUpdate = true;
   }
 
-  // un volador del catálogo (los dragones orientales, por piezas)
+  // un volador del catálogo (los dragones orientales, aparte)
   private critter(kind: SkyKind): Critter {
     const so = SERPENT[kind];
     if (so) return this.serpent(kind, so);
-    const d = FOE_DEF[kind], gltf = AssetManager.getGLTF(d.asset)!, model = gltf.scene, g = new Group();
-    const nat = d.h / d.k, S = SKY_KIND[kind].size;
-    model.scale.setScalar(S / nat);
-    model.position.y = -S * d.ctr;
-    model.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (m.isSkinnedMesh) m.frustumCulled = false;
-    });
-    g.add(model);
-    g.visible = false;
+    const S = SKY_KIND[kind].size, W = Winged.make(kind, S)!, g = W.g;
     this.frame.add(g);
-    const mixer = new AnimationMixer(model), clip = (n: string) => gltf.animations.find((c) => c.name === n);
-    const act = (n: string, loop: boolean): AnimationAction | null => {
-      const c = clip(n);
-      if (!c) return null;
-      const A = mixer.clipAction(c);
-      if (loop) {
-        A.setLoop(LoopRepeat, Infinity);
-        A.play();
-      } else {
-        A.setLoop(LoopOnce, 1);
-        A.clampWhenFinished = true;
-      }
-      return A;
-    };
     // (la diana: su centro, en la sala; viva mientras está puesto a un volador que vuela)
     const lock = {
       scale: 1,
       live: false,
       radius: S / 2,
-      root: model as Object3D,
+      root: W.root,
       get alive(): boolean {
         return lock.live;
       },
@@ -582,35 +561,26 @@ export class SkyScene {
       },
       center: (out: Vector3): Vector3 => g.getWorldPosition(out),
     };
-    return { kind, g, mixer, serp: null, fly: act(d.clips.walk, true), bite: act(d.clips.attack, false), hit: act(d.clips.hit, false), die: act(d.clips.death, false), id: 0, spin: 0, lock };
+    return { kind, g, W, serp: null, id: 0, lock };
   }
 
-  // un dragón oriental: su cabeza es `g` (la diana va a ella) y el cuerpo lo rehace `SerpentLook` en cada fotograma
+  // un dragón oriental: la diana va a su cabeza y el cuerpo la sigue (`SerpentLook`)
   private serpent(kind: SkyKind, so: SerpentOpt): Critter {
     const S = new SerpentLook(this.frame, so), g = S.g;
-    S.visible = false;
-    warmKeep(S.body.clone());
     const lock = {
       scale: 1,
       live: false,
       radius: so.hs * 0.7,
-      root: g as Object3D,
+      root: S.root,
       get alive(): boolean {
         return lock.live;
       },
       get lockScale(): number {
         return lock.scale;
       },
-      center: (out: Vector3): Vector3 => g.getWorldPosition(out),
+      center: (out: Vector3): Vector3 => S.face.getWorldPosition(out),
     };
-    return { kind, g, mixer: null, serp: S, fly: null, bite: null, hit: null, die: null, id: 0, spin: 0, lock };
-  }
-
-  // un gesto de una vez (atacar, recibir, caer), saliendo del vuelo
-  private gesture(C: Critter, A: AnimationAction | null): void {
-    if (!A) return;
-    A.reset().play();
-    if (C.fly) A.crossFadeFrom(C.fly, 0.12, false);
+    return { kind, g, W: null, serp: S, id: 0, lock };
   }
 
   /** Otra ronda: desde el principio (el cielo, alrededor). */
@@ -793,7 +763,6 @@ export class SkyScene {
     for (const C of this.critters) if (C.id && !F.foes.some((f) => f.id === C.id && f.st !== 'off')) {
       C.id = 0;
       C.g.visible = false;
-      if (C.serp) C.serp.visible = false;
     }
     for (const f of F.foes) {
       if (f.st === 'off') continue;
@@ -802,33 +771,29 @@ export class SkyScene {
         C = this.critters.find((c) => !c.id && c.kind === f.kind);
         if (!C) continue;
         C.id = f.id;
-        C.spin = 0;
-        C.fly?.reset().play();
+        C.W?.reset();
         if (C.serp) {
           C.g.position.set(f.x, f.y, f.z);
           C.serp.reset(F.x, F.y, F.z);
         }
       }
       C.g.visible = true;
-      C.mixer?.update(dt);
       C.g.position.set(f.x, f.y, f.z);
+      // su cuerpo, según lo que hace (tras pasar de largo, da la vuelta y vuelve a su sitio)
+      this.to.set(F.x - f.x, F.y - f.y, F.z - f.z);
+      const st = f.st === 'lunge' ? 'strike' : f.st, lunge = st === 'strike';
+      const left = lunge ? this.to.dot(this.dive.set(f.vx, f.vy, f.vz)) / SKY.lungeV ** 2 : 9;
+      if (lunge) skim(C.g.position, this.eyeSky, this.dive, C.serp ? SERPENT_SMALL.hs * 1.2 : 0.6 + 0.6 * SKY_KIND[f.kind].size); // (te roza por encima: no te atraviesa la cabeza)
       if (C.serp) {
-        // el dragón oriental: la cabeza mira hacia donde va (y, quieto, hacia ti) y el cuerpo la sigue serpenteando
-        const S = C.serp, moving = f.st === 'lunge' || f.st === 'fall' || f.st === 'in' || f.st === 'back';
-        const lx = moving ? f.vx : F.x - f.x, ly = moving ? f.vy : F.y - f.y, lz = moving ? f.vz : F.z - f.z;
-        C.g.rotation.set(-Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(lx, lz), f.st === 'fall' ? (C.spin += dt * 2) : 0, 'YXZ');
-        S.visible = true;
-        S.flash(f.flash > 0 ? Math.min(1, f.flash * 5) : 0);
-        S.update(dt, F.x, F.y, F.z, F.fwdX(), F.fwdZ(), f.st === 'wind' || f.st === 'lunge' || (f.kind === 'boss' && f.salvo > 0) ? 1 : 0);
+        C.serp.step(dt, st, f.t, SKY.windup, F.x, F.y, F.z, F.fwdX(), F.fwdZ(), lunge ? this.dive : null, f.kind === 'boss' && f.salvo > 0, 0.6, 1 - f.hp / f.hpMax, left);
+        if (C.serp.roared) {
+          C.serp.roared = false;
+          SND.cry(this.near(this.toRoom(f.x, f.y, f.z, this.v)), 'dragon', f.kind === 'boss' ? 0.6 : 0.8);
+        }
         continue;
       }
-      // de cara a ti (lanzado, hacia donde va); derribado, dando vueltas
-      const lx = f.st === 'lunge' ? f.vx : F.x - f.x, lz = f.st === 'lunge' ? f.vz : F.z - f.z;
-      C.g.rotation.set(0, Math.atan2(lx, lz), 0);
-      if (f.st === 'fall') {
-        C.spin += dt * 5;
-        C.g.rotation.z = C.spin;
-      }
+      if (!C.W) continue;
+      C.W.step(dt, st, f.t, SKY.windup, this.to, lunge ? this.dive : null, SKY_KIND[f.kind].act === 'spit', 0.55, 1 - f.hp / f.hpMax, left);
     }
     // la diana (la de Combate) en el que miras: es al que va el disparo
     for (const C of this.critters) C.lock.live = false;
@@ -887,14 +852,19 @@ export class SkyScene {
     if (E.k === 'wind' || E.k === 'boss') {
       // (la voz, cerca de ti hacia donde está: a 20-30 m apenas se oiría)
       this.toRoom(E.x, E.y, E.z, this.v);
-      const C = this.critters.find((c) => c.id === E.id);
-      if (C && E.k === 'wind') this.gesture(C, C.bite);
-      if (E.kind) SND.roar(this.near(this.v), E.kind === 'boss' ? 0.8 : 1, SKY_KIND[E.kind].voice);
-    } else if (E.k === 'fire' || E.k === 'lunge') SND.whoosh(this.near(this.toRoom(E.x, E.y, E.z, this.v)), E.k === 'fire' ? 'throw' : 'flyer');
-    else if (E.k === 'heart') HOOKS.sparks(this.near(this.toRoom(E.x, E.y, E.z, this.v)), 30, 0xff4f7b);
+      if (E.kind) SND.cry(this.near(this.v), SKY_KIND[E.kind].voice, E.kind === 'boss' ? 0.75 : 0.9);
+    } else if (E.k === 'fire' || E.k === 'lunge') {
+      if (E.k === 'fire') this.critters.find((c) => c.id === E.id)?.serp?.spit();
+      SND.whoosh(this.near(this.toRoom(E.x, E.y, E.z, this.v)), E.k === 'fire' ? 'throw' : 'flyer');
+    } else if (E.k === 'heart') HOOKS.sparks(this.near(this.toRoom(E.x, E.y, E.z, this.v)), 30, 0xff4f7b);
     else if (E.k === 'hit' || E.k === 'kill') {
       const C = this.critters.find((c) => c.id === E.id), at = this.toRoom(E.x, E.y, E.z, this.v);
-      if (C) this.gesture(C, E.k === 'kill' ? C.die : C.hit);
+      if (C) {
+        this.dive.copy(at).sub(this.toRoom(F.x, F.y, F.z, this.w)).normalize();
+        C.W?.hurt(this.dive, E.k === 'kill' ? 4 : 2, at);
+        C.serp?.hurt(this.dive, E.k === 'kill' ? 4 : 2);
+        if (E.k === 'kill') C.W?.burst(), C.serp?.burst();
+      }
       HOOKS.sparks(at, E.k === 'kill' ? 26 : 10, E.k === 'kill' ? 0xffd166 : 0x9fe8ff);
       SND.boltHit(this.near(at), E.k === 'kill' ? 2 : 0);
     } else if (E.k === 'blast') {

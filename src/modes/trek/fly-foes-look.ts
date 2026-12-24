@@ -1,7 +1,7 @@
 /**
  * Lo que se ve y se oye de los voladores del vuelo sobre el recorrido (la lógica, `plat/fly-foes.ts`): los del catálogo (la
  * abeja, el murciélago y el pulpo volador, con sus animaciones: vuelan, se echan atrás al atacar, se quejan al recibir y caen
- * derribados) y el jefe, el dragón oriental de Barras (hecho por piezas: `SerpentLook`), algo más pequeño que en el cielo de
+ * derribados) y el jefe, el dragón oriental de Barras (`SerpentLook`), algo más pequeño que en el cielo de
  * Barras (allí, a 30 m; aquí, a 16); la diana de Combate en el que recibirá tu rayo; sus bolas (src/style/missile-fx.ts) y tus
  * rayos (los de Combate, src/combat/bolt.ts), que salen de la mano que levantas.
  *
@@ -10,24 +10,26 @@
  * en la plancha a un brazo de Combate: el usuario veía la diana descolocada y el rayo lejos de su mano cuando iban en el mundo
  * de la Travesía, que volando está unos metros más abajo. Hecho al empezar y reutilizado: en plena partida no se crea nada.
  */
-import { AnimationMixer, AssetManager, Group, LoopOnce, LoopRepeat, Vector3, type AnimationAction, type Object3D, type SkinnedMesh, type WebGLRenderer } from '@iwsdk/core';
+import { AssetManager, Group, Vector3, type Object3D, type WebGLRenderer } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { Bolts, type Lightning } from '../../combat/bolt.js';
 import { FOE_DEF } from '../../combat/foes.js';
 import { boltColor } from '../../combat/fx.js';
 import { LifeBeads } from '../../combat/life.js';
 import { LockLines, type LockTarget } from '../../combat/lockline.js';
+import { standOff } from '../../combat/skim.js';
+import { Winged } from '../../combat/winged.js';
 import { HOOKS } from '../../core/state.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { warmKeep } from '../../style/warm.js';
-import { SERPENT_BOSS, SerpentLook } from '../bars/serpent-look.js';
+import { SerpentLook, serpentReady, type SerpentOpt } from '../bars/serpent-look.js';
 import type { Target } from '../../input/target.js';
-import { FF_KIND, type FfFoe, type FfKind, type FlyFoes } from './plat/fly-foes.js';
+import { FF, FF_KIND, type FfFoe, type FfKind, type FlyFoes } from './plat/fly-foes.js';
 
 /** Cuántos de cada volador se preparan (el jefe, uno). */
 const POOL: Record<Exclude<FfKind, 'boss'>, number> = { bee: 2, bat: 2, cthulhu: 2 };
-/** El jefe: el dragón oriental de Barras, rojo y oro, a la medida de la Travesía (la cabeza y el largo, m). */
-const BOSS_LOOK = { ...SERPENT_BOSS, hs: 2.2, len: 22, rings: 48 };
+/** El jefe: el dragón oriental de Barras, rojo y oro, a la medida de la Travesía (la cabeza, 2,2 m; el cuerpo, unos 23). */
+const BOSS_LOOK: SerpentOpt = { hs: 2.2, red: true };
 /** Lo que escupe cada uno y el tamaño de su bola (m). */
 const BALL: Partial<Record<FfKind, { kind: MissileKind; size: number }>> = { cthulhu: { kind: 'plasma', size: 0.25 }, boss: { kind: 'fire', size: 0.4 } };
 /** Su voz (las de Combate). */
@@ -45,14 +47,10 @@ interface Critter {
   g: Group;
   /** Vuela de verdad (ni cae ni se va). */
   ok: boolean;
-  mixer: AnimationMixer | null;
+  /** Uno del catálogo: su cuerpo y cómo se mueve en el aire (src/combat/winged.ts); el jefe, el dragón oriental. */
+  W: Winged | null;
   serp: SerpentLook | null;
-  fly: AnimationAction | null;
-  bite: AnimationAction | null;
-  hit: AnimationAction | null;
-  die: AnimationAction | null;
   id: number;
-  spin: number;
   lock: LockTarget & { scale: number; live: boolean };
 }
 
@@ -76,6 +74,7 @@ export class FlyFoesLook {
   private readonly v = new Vector3();
   private readonly w = new Vector3();
   private readonly from = new Vector3();
+  private readonly to = new Vector3();
 
   /** `toRoom`: dónde está en el mundo de la Travesía (`space`) lo que va en `u`, `a`, `z` del vuelo. */
   constructor(private readonly F: FlyFoes, private readonly toRoom: (u: number, a: number, z: number, out: Vector3) => Vector3, private readonly space: Object3D) {
@@ -99,6 +98,7 @@ export class FlyFoesLook {
   /** Los voladores, en cuanto sus modelos estén cargados (¿ya?). */
   build(): boolean {
     if (this.built) return true;
+    if (!serpentReady()) return false;
     for (const k of Object.keys(POOL) as (keyof typeof POOL)[]) if (!AssetManager.getGLTF(FOE_DEF[k].asset, { shared: true })) return false;
     for (const k of Object.keys(POOL) as (keyof typeof POOL)[]) {
       for (let i = 0; i < POOL[k]; i++) this.critters.push(this.critter(k));
@@ -120,7 +120,7 @@ export class FlyFoesLook {
     return true;
   }
 
-  private lockOf(g: Group, root: Object3D, radius: number): Critter['lock'] {
+  private lockOf(g: Object3D, root: Object3D, radius: number): Critter['lock'] {
     const lock = {
       scale: 1,
       live: false,
@@ -139,46 +139,15 @@ export class FlyFoesLook {
 
   // uno del catálogo, a su tamaño, con su vuelo y sus gestos (atacar, recibir, caer)
   private critter(kind: keyof typeof POOL): Critter {
-    const d = FOE_DEF[kind], gltf = AssetManager.getGLTF(d.asset)!, model = gltf.scene, g = new Group();
-    const S = FF_KIND[kind].size;
-    model.scale.setScalar(S / (d.h / d.k));
-    model.position.y = -S * d.ctr;
-    model.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (m.isSkinnedMesh) m.frustumCulled = false;
-    });
-    g.add(model);
-    g.visible = false;
+    const S = FF_KIND[kind].size, W = Winged.make(kind, S)!, g = W.g;
     this.root.add(g);
-    const mixer = new AnimationMixer(model), clip = (n: string) => gltf.animations.find((c) => c.name === n);
-    const act = (n: string, loop: boolean): AnimationAction | null => {
-      const c = clip(n);
-      if (!c) return null;
-      const A = mixer.clipAction(c);
-      if (loop) {
-        A.setLoop(LoopRepeat, Infinity);
-        A.play();
-      } else {
-        A.setLoop(LoopOnce, 1);
-        A.clampWhenFinished = true;
-      }
-      return A;
-    };
-    return { kind, g, mixer, serp: null, fly: act(d.clips.walk, true), bite: act(d.clips.attack, false), hit: act(d.clips.hit, false), die: act(d.clips.death, false), id: 0, ok: false, spin: 0, lock: this.lockOf(g, model, S / 2) };
+    return { kind, g, W, serp: null, id: 0, ok: false, lock: this.lockOf(g, W.root, S / 2) };
   }
 
-  // el jefe: el dragón oriental; su cabeza es `g` (la diana va a ella) y el cuerpo lo rehace `SerpentLook` en cada fotograma
+  // el jefe: el dragón oriental; la diana va a su cabeza y el cuerpo la sigue (`SerpentLook`)
   private serpent(): Critter {
-    const S = new SerpentLook(this.root, BOSS_LOOK), g = S.g;
-    S.visible = false;
-    warmKeep(S.body.clone());
-    return { kind: 'boss', g, mixer: null, serp: S, fly: null, bite: null, hit: null, die: null, id: 0, ok: false, spin: 0, lock: this.lockOf(g, g, BOSS_LOOK.hs * 0.7) };
-  }
-
-  private gesture(C: Critter, A: AnimationAction | null): void {
-    if (!A) return;
-    A.reset().play();
-    if (C.fly) A.crossFadeFrom(C.fly, 0.12, false);
+    const S = new SerpentLook(this.root, BOSS_LOOK);
+    return { kind: 'boss', g: S.g, W: null, serp: S, id: 0, ok: false, lock: this.lockOf(S.face, S.root, BOSS_LOOK.hs * 0.7) };
   }
 
   /** Lo que se ve y se oye de un suceso (`k`, del volador `id` en `u`, `a`, `z`); tu rayo sale de `hand` (la mano levantada). */
@@ -188,10 +157,11 @@ export class FlyFoesLook {
     const at = C?.g.visible ? C.g.getWorldPosition(this.v) : this.toWorld(u, a, z, this.v);
     const near = this.near(at, eye);
     if (k === 'wind') {
-      if (C) this.gesture(C, C.bite);
-      if (kind) SND.roar(near, kind === 'boss' ? 0.8 : 1, VOICE[kind]);
-    } else if (k === 'fire' || k === 'go') SND.whoosh(near, k === 'fire' ? 'throw' : 'flyer');
-    else if (k === 'shot') {
+      if (kind) SND.cry(near, VOICE[kind], kind === 'boss' ? 0.75 : 0.9);
+    } else if (k === 'fire' || k === 'go') {
+      if (k === 'fire') C?.serp?.spit();
+      SND.whoosh(near, k === 'fire' ? 'throw' : 'flyer');
+    } else if (k === 'shot') {
       // tu rayo: de la mano que levantas (sin ella, de delante de tu cara) hasta él (sin nadie, hacia delante)
       this.from.copy(hand ?? this.w.set(eye.x, eye.y - 0.3, eye.z - 0.4));
       const to = id ? at : this.w.set(this.from.x, this.from.y - 1, this.from.z - 12), d = this.from.distanceTo(to);
@@ -201,7 +171,13 @@ export class FlyFoesLook {
       HOOKS.sparks(this.from, 8, col);
       SND.bolt(this.from, 1);
     } else if (k === 'hit' || k === 'kill') {
-      if (C) this.gesture(C, k === 'kill' ? C.die : C.hit);
+      if (C) {
+        // (el golpe, de donde salió tu rayo hacia él)
+        const dir = this.from.sub(at).negate().normalize(), p = k === 'kill' ? 4 : 2;
+        C.W?.hurt(dir, p, at);
+        C.serp?.hurt(dir, p);
+        if (k === 'kill') C.W?.burst(), C.serp?.burst();
+      }
       HOOKS.sparks(at, k === 'kill' ? (big ? 60 : 26) : 10, k === 'kill' ? 0xffd166 : 0x9fe8ff);
       SND.boltHit(near, k === 'kill' ? 2 : 0);
     }
@@ -234,7 +210,6 @@ export class FlyFoesLook {
       if (C.id && !F.foes.some((f) => f.id === C.id && f.st !== 'off')) {
         C.id = 0;
         C.g.visible = false;
-        if (C.serp) C.serp.visible = false;
       }
     const you = this.toRoom(youU, youA, 0, this.w);
     const ex = you.x, ey = you.y, ez = you.z;
@@ -245,8 +220,7 @@ export class FlyFoesLook {
         C = this.critters.find((c) => !c.id && c.kind === f.kind);
         if (!C) continue;
         C.id = f.id;
-        C.spin = 0;
-        C.fly?.reset().play();
+        C.W?.reset();
         if (C.serp) {
           this.toRoom(f.u, f.a, f.z, C.g.position);
           C.serp.reset(ex, ey, ez);
@@ -254,22 +228,20 @@ export class FlyFoesLook {
       }
       C.g.visible = true;
       C.ok = f.st !== 'fall' && f.st !== 'leave';
-      C.mixer?.update(dt);
       this.toRoom(f.u, f.a, f.z, C.g.position);
+      if (!C.serp) standOff(C.g.position, this.nearV.set(ex, ey, ez), 0.55 + 0.95 * FF_KIND[f.kind].size); // (se te planta delante de la cara: no se te mete dentro)
       const lx = ex - C.g.position.x, ly = ey - C.g.position.y, lz = ez - C.g.position.z;
+      const st = f.st === 'go' ? 'strike' : f.st;
       if (C.serp) {
         // la cabeza, hacia ti; el cuerpo la sigue serpenteando, estirado hacia delante (te mira de frente)
-        C.g.rotation.set(-Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(lx, lz), f.st === 'fall' ? (C.spin += dt * 2) : 0, 'YXZ');
-        C.serp.visible = true;
-        C.serp.flash(f.flash > 0 ? Math.min(1, f.flash * 5) : 0);
-        C.serp.update(dt, ex, ey, ez, 0, -1, f.st === 'wind' || f.salvo > 0 ? 1 : 0);
+        C.serp.step(dt, st, f.t, FF.windup, ex, ey, ez, 0, -1, null, f.salvo > 0, 0.6, 1 - f.hp / f.hpMax, 9);
+        if (C.serp.roared) {
+          C.serp.roared = false;
+          SND.cry(this.near(C.g.getWorldPosition(this.v), eye), 'dragon', 0.6);
+        }
         continue;
       }
-      C.g.rotation.set(0, Math.atan2(lx, lz), 0);
-      if (f.st === 'fall') {
-        C.spin += dt * 5;
-        C.g.rotation.z = C.spin;
-      }
+      C.W?.step(dt, st, f.t, FF.windup, this.to.set(lx, ly, lz), null, FF_KIND[f.kind].act === 'spit', 0.6, 1 - f.hp / f.hpMax, FF.lungeT - f.t);
     }
     this.stepShots(dt, eye, youU, youA);
     this.stepBolts(dt, eye);
@@ -356,7 +328,6 @@ export class FlyFoesLook {
     for (const C of this.critters) {
       C.id = 0;
       C.g.visible = false;
-      if (C.serp) C.serp.visible = false;
     }
     for (const M of this.missiles) M.stop();
     this.life.begin();

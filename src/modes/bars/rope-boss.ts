@@ -97,12 +97,16 @@ export class RopeBoss {
   }
 
   step(dt: number, E: BossEnv): void {
+    // (derrotado, su reloj sigue, se juegue o no: cae del cable —o se va volando— y deja sitio al siguiente)
+    if (this.st === 'down') {
+      this.t += dt;
+      return;
+    }
     if (!E.playing) return;
     if (this.st === 'off') {
       if (E.s >= this.at - 0.05) this.go('intro');
       return;
     }
-    if (this.st === 'down') return;
     this.t += dt;
     switch (this.st) {
       case 'intro':

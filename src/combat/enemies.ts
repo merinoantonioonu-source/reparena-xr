@@ -7,9 +7,11 @@
  * fuerza en vidas (la de la tabla del desarrollador); luego retroceden un poco. Un disparo los hace retroceder; el último
  * los lanza por el aire dando vueltas y caen al suelo como un cuerpo suelto. Encima, sus cuentas de vida (src/combat/life.ts).
  */
-import { robotGltf } from './robots.js';
 import { modelTexture } from '../style/tex-upload.js';
 import { bodyShadow, foeShadow } from '../style/foot-shadow.js';
+import { fleshOf, type Flesh } from '../style/flesh.js';
+import { PAL, vfx } from '../style/vfx.js';
+import { Feint, Footfall, lungeAt, pickBlow, Temper, type Mood } from './drama.js';
 import { ELITE_COL, ELITES, SHIELD_HITS, SHIELD_POW, type Elite } from './elite.js';
 import {
   AdditiveBlending,
@@ -17,7 +19,6 @@ import {
   MeshBasicMaterial,
   RingGeometry,
   SphereGeometry,
-  AnimationClip,
   MeshStandardMaterial,
   AnimationMixer,
   AssetManager,
@@ -43,7 +44,6 @@ import { Foe, FoeState, Obstacle } from './components.js';
 import { bossDef, devFoe, FOE_DEF, foeSlot, type FoeDef, type FoeClips, type SlotFoe } from './foes.js';
 import { LifeBeads } from './life.js';
 import { Rocks } from './rocks.js';
-import { retarget } from './retarget.js';
 import { throwK } from './foes.js';
 import { dv, rankIdx } from '../core/settings.js';
 import { num, str } from '../core/values.js';
@@ -77,13 +77,21 @@ export class FoeTarget implements LockTarget, PunchTarget {
     readonly top: number,
     /** Vuela (el puñetazo lo alcanza algo más lejos). */
     readonly flyer = false,
+    /** Lo que su cuerpo queda por delante de sus patas (m), de pie; al echársete encima, más (`lean`). */
+    private readonly fore0 = 0,
   ) {}
+  private fore = this.fore0;
+  /** Se inclina hacia ti (f: cuánto queda ahora su cuerpo por delante de sus pies): los puños, los tajos y la diana, donde se le ve. */
+  lean(f: number, k: number): void {
+    this.fore += (Math.max(this.fore0, f) - this.fore) * k;
+  }
   get alive(): boolean {
     return !this.removed && this.entity.getValue(Foe, 'state') !== FoeState.Dead;
   }
   /** El centro del cuerpo (a la altura del pecho). */
   center(out: Vector3): Vector3 {
-    return out.set(this.root.position.x, this.root.position.y + this.lift, this.root.position.z);
+    const { x, y, z } = this.root.position, q = this.root.quaternion, f = this.fore;
+    return out.set(x + f * 2 * (q.x * q.z + q.w * q.y), y + this.lift, z + f * (1 - 2 * (q.x * q.x + q.y * q.y)));
   }
 }
 
@@ -112,6 +120,8 @@ interface FoeRuntime {
   stun: number;
   fade: Material[] | null;
   target: FoeTarget;
+  /** Lo que su cuerpo queda ahora por delante de sus pies (m; ver FoeTarget.lean). */
+  leanTo: number;
   /** De élite (src/combat/elite.ts): su rasgo ('' si no), los disparos que le quedan al escudo y su burbuja, lo que le falta
    * para parpadear (y lo que dura el parpadeo), y si es uno de los pequeños de uno que se dividió. */
   elite: Elite | '';
@@ -134,6 +144,15 @@ interface FoeRuntime {
   from: Vector3;
   out: boolean;
   hitNow: boolean;
+  /** Su cuerpo vivo (src/style/flesh.ts; null, si su modelo no es de los esculpidos) y su genio (src/combat/drama.ts): la furia, el
+   * amago, las pisadas y con qué golpea esta vez. */
+  body: Flesh | null;
+  temper: Temper;
+  feint: Feint;
+  foot: Footfall;
+  blow: 'attack' | 'attack2' | 'smash';
+  /** Una máquina herida: lo que le falta para la siguiente bocanada de humo (s). */
+  smoke: number;
 }
 
 const STAGGER = 0.8; // segundos que se queda encajando el golpe
@@ -159,13 +178,23 @@ interface Corpse {
   /** Su sombra: lo grueso del cuerpo (m) y sus huesos (sin los dedos: por dónde queda tendido). */
   r: number;
   bones: Object3D[];
+  /** Una máquina: cae como un montón de chatarra. */
+  scrap: boolean;
   landed: boolean;
   t: number;
   fade: Material[] | null;
 }
-const FINGER = /thumb|index|middle|ring|pinky|finger/i;
+const FINGER = /thumb|index|middle|ring|pinky|finger|^d[LR]\d$|^Luz|[ab]$|^estado$/i; // (ni el hueso de su estado, que no está en ningún sitio: flesh.ts)
 // el golpe (RepArena: windup 0,75 s, strike 0,18 s y lo que recoge, 0,5 s; luego retrocede de espaldas)
 const WINDUP = 0.75, STRIKE = 0.18, RECOVER = 0.5, BACK_V = 0.9;
+/** Lo que dura la amenaza (s, a su ritmo) y lo que se lanza el cuerpo en el golpe (m; con arma, menos: nunca se mete en tu cara). */
+const TAUNT = 1.1, LUNGE = 0.2, LUNGE_ARMED = 0.1;
+/** Su paso natural al acechar (parte del de su animación de andar) y lo que los frena el suelo: el roce de su cuerpo y el amortiguado. */
+const STRIDE = 0.72, GRIP = 0.15, DAMP = 0.2;
+/** Su cara nunca se te acerca a menos de esto (m): al morder se te planta delante de los ojos, pero no se mete en ellos. */
+const FACE = 0.42;
+/** Ni sus manos (o los codos de una máquina), al pasarte por delante de los ojos en un golpe. */
+const PALM = 0.36;
 
 const wrap = (a: number): number => {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -202,7 +231,6 @@ export class EnemySystem extends createSystem(
   /** Las piedras del lanzador. */
   readonly rocks = new Rocks();
   // las animaciones de la biblioteca ya pasadas al esqueleto de cada modelo, y un material por cada color
-  private ualClips = new Map<string, Map<string, AnimationClip>>();
   private texMats = new Map<string, MeshStandardMaterial>();
   private warmed = new Set<string>();
   private hand = new Vector3();
@@ -232,6 +260,11 @@ export class EnemySystem extends createSystem(
   private readonly splitQ: { kind: string; x: number; z: number }[] = [];
   private shieldTold = false;
   private eliteClock = 0;
+  /** Solo queda uno en pie en la oleada (lo dice la partida): se enfurece. */
+  last = false;
+  private lastWas = false;
+  private readonly mood: Mood = { life: 1, charging: false, blow: false, last: false };
+  private readonly wound = new Vector3();
 
   init(): void {
     this.eliteRing = new RingGeometry(0.78, 1, 40, 1);
@@ -266,7 +299,7 @@ export class EnemySystem extends createSystem(
       const g = new Group();
       g.name = 'caido';
       this.world.createTransformEntity(g);
-      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, r: 0.4, bones: [], landed: false, t: 0, fade: null });
+      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, r: 0.4, bones: [], scrap: false, landed: false, t: 0, fade: null });
     }
   }
 
@@ -281,37 +314,17 @@ export class EnemySystem extends createSystem(
   /** ¿Está ya cargado su modelo? (los que no son los de siempre, IWSDK los carga después de arrancar) */
   ready(kind: string): boolean {
     const d = FOE_DEF[kind];
-    if (d?.robot) return !!AssetManager.getGLTF('foe-anims'); // (los robots: hechos en código, con las animaciones de la biblioteca)
-    return !!d && !!AssetManager.getGLTF(d.asset) && (!d.ual || !!AssetManager.getGLTF('foe-anims'));
-  }
-
-  /** Su modelo: el cargado o, los robots, uno hecho en código (src/combat/robots.ts; cada vez, una copia con su esqueleto). */
-  private gltfOf(d: FoeDef): { scene: Object3D; animations: AnimationClip[] } | null {
-    if (d.robot) return robotGltf(d.robot, AssetManager.getGLTF('foe-anims') ?? null);
-    return AssetManager.getGLTF(d.asset) ?? null;
-  }
-
-  // las animaciones de la biblioteca para un modelo (las mismas para todos los de ese modelo: se pasan una vez)
-  private ualFor(asset: string, model: Object3D): Map<string, AnimationClip> | null {
-    let m = this.ualClips.get(asset);
-    if (m) return m;
-    const U = AssetManager.getGLTF('foe-anims'), up = U?.scene.getObjectByName('pelvis')?.position.z, mp = model.getObjectByName('pelvis')?.position.z;
-    if (!U || !up || !mp) return null;
-    const has = new Set<string>();
-    model.traverse((o) => has.add(o.name));
-    m = new Map();
-    for (const c of U.animations) m.set(c.name, retarget(c, up, mp, has));
-    this.ualClips.set(asset, m);
-    return m;
+    return !!d && !!AssetManager.getGLTF(d.asset);
   }
 
   // uno de sus colores (el material de cada color, uno solo para todos los que lo llevan)
-  private texMat(id: string): MeshStandardMaterial | null {
+  // (`piel:…`: el cómic sabe por su nombre de quién es la piel, src/style/hide.ts)
+  private texMat(id: string, kind: string): MeshStandardMaterial | null {
     let m = this.texMats.get(id);
     if (m) return m;
     const t = AssetManager.getTexture(id);
     if (!t) return null;
-    m = new MeshStandardMaterial({ map: modelTexture(t), roughness: 0.85, metalness: 0 });
+    m = new MeshStandardMaterial({ name: 'piel:' + kind, map: modelTexture(t), roughness: 0.9, metalness: 0, vertexColors: true });
     this.texMats.set(id, m);
     return m;
   }
@@ -320,16 +333,12 @@ export class EnemySystem extends createSystem(
   private model(d: FoeDef, model: Object3D, tex = -1): Object3D {
     model.scale.setScalar(d.k);
     model.position.y = -d.h / 2; // los pies, en la base de la cápsula
-    // con las animaciones de la biblioteca (diablillo, lanzador y puglin), el modelo mira hacia −Z: media vuelta para que mire
-    // hacia donde va (RepArena: model.rotation.y = π; sin ella, andaban de espaldas)
-    model.rotation.y = d.ual ? Math.PI : 0;
-    const palette = d.palette ? AssetManager.getTexture(d.palette) : null;
-    if (palette) modelTexture(palette, true); // (el zombi de 2017: sus colores, de una paleta pequeña, sin suavizar)
-    const tint = d.tex ? this.texMat(d.tex[tex >= 0 ? tex % d.tex.length : Math.floor(Math.random() * d.tex.length)]) : null;
+    // (el diablillo, el lanzador y el puglin miran hacia −Z: media vuelta para que anden hacia donde van y no de espaldas)
+    model.rotation.y = d.back ? Math.PI : 0;
+    const tint = d.tex ? this.texMat(d.tex[tex >= 0 ? tex % d.tex.length : Math.floor(Math.random() * d.tex.length)], d.asset.slice(4)) : null;
     model.traverse((o) => {
       const m = o as Mesh;
-      // (los contornos no se tocan: su material de tinta es uno para todo el juego; al repintarlo con la paleta del zombi, todos
-      // los contornos salían de colores en vez de negros)
+      // (los contornos no se tocan: su material de tinta es uno para todo el juego)
       if (m.isMesh && !m.userData.isOutline) {
         if (tint) m.material = tint;
         m.castShadow = true;
@@ -337,14 +346,6 @@ export class EnemySystem extends createSystem(
         if (d.noInk) m.userData.noInk = true; // (sin contorno de tinta: diablillo y lanzador)
         // (animado, se sale de su caja de reposo: sin esto, desaparecía a ratos por el borde de la vista)
         if ((o as SkinnedMesh).isSkinnedMesh) m.frustumCulled = false;
-        if (palette) {
-          const mat = m.material as MeshStandardMaterial;
-          if (mat.map !== palette) {
-            mat.map = palette;
-            mat.color?.set(0xffffff);
-            mat.needsUpdate = true;
-          }
-        }
       }
     });
     return model;
@@ -366,14 +367,14 @@ export class EnemySystem extends createSystem(
         const key = d.asset + '#' + (d.tex ? d.tex[t] : '');
         if (this.warmed.has(key)) continue;
         this.warmed.add(key);
-        const gl = this.gltfOf(d);
+        const gl = AssetManager.getGLTF(d.asset);
         if (!gl) continue;
         const a = this.model(d, gl.scene, t);
         comicScan(a, () => false);
         warmKeep(a);
         if (t === 0) {
           // (desvanecido, uno basta: los colores no cambian el sombreador; otra copia, que la de antes se queda como está)
-          const g2 = this.gltfOf(d);
+          const g2 = AssetManager.getGLTF(d.asset);
           if (!g2) return true;
           const b = this.model(d, g2.scene, t);
           comicScan(b, () => false);
@@ -390,7 +391,7 @@ export class EnemySystem extends createSystem(
   spawn(kind: string, x: number, z: number, hp: number, boss = false, elite: Elite | '' = '', mini = false): FoeTarget | null {
     if (boss) elite = '';
     const d = FOE_DEF[kind] && (boss ? bossDef(kind) : this.eliteDef(kind, mini ? 'mini' : elite));
-    const gltf = d && this.gltfOf(d);
+    const gltf = d && AssetManager.getGLTF(d.asset);
     if (!d || !gltf) return null;
     const root = new Group();
     root.name = `enemigo-${kind}`;
@@ -401,13 +402,12 @@ export class EnemySystem extends createSystem(
     root.quaternion.setFromAxisAngle(this.up.set(0, 1, 0), yaw);
     const mixer = new AnimationMixer(model);
     const actions = new Map<keyof FoeClips, AnimationAction>();
-    const ual = d.ual ? this.ualFor(d.asset, model) : null;
     for (const [k, name] of Object.entries(d.clips) as [keyof FoeClips, string][]) {
-      const clip = name && (ual ? ual.get(name) : gltf.animations.find((c) => c.name === name));
+      const clip = name && gltf.animations.find((c) => c.name === name);
       if (clip) actions.set(k, mixer.clipAction(clip));
     }
     const e = this.world.createTransformEntity(root);
-    const target = new FoeTarget(e, root, d.r, d.h * (d.ctr - 0.5), hp, d.h / 2 + 0.22);
+    const target = new FoeTarget(e, root, d.r, d.h * (d.ctr - 0.5), hp, d.h / 2 + 0.22, false, d.fore);
     const sf: SlotFoe = { pos: new Vector3(x, 0, z), radius: d.r, stop: d.stop, slot: new Vector3(), slotOk: false, row: 0 };
     foeSlot(sf, this.slots, GAME.head);
     this.slots.push(sf);
@@ -415,10 +415,10 @@ export class EnemySystem extends createSystem(
     // su marcha (RepArena: el constructor de Robot): la forma de moverse de su clase (una de las marcadas), la rapidez de
     // sus gestos y su ritmo, para llegar a su puesto cuando pide «Tiempo llegada»
     const pace = paceOf(dv('pace_' + d.grp, GAME.ramp), boss) * (elite === 'fast' ? 1.35 : 1), travel = travelOf(num('spd_' + d.grp));
-    const plan = gaitPlan(Math.hypot(sf.slot.x - x, sf.slot.z - z), dv('walkTime', GAME.ramp), d.speedF, d.heavy, travel);
+    const plan = gaitPlan(Math.hypot(sf.slot.x - x, sf.slot.z - z), dv('walkTime', GAME.ramp), d.speedF, d.heavy, travel, d.walk * STRIDE);
     const gait = new Gait(Gait.pick(str('move_' + d.grp)), plan, pace);
     if (import.meta.env.DEV) console.info(`rxdbg marcha ${kind}: ${gait.style}, ${plan.vWalk.toFixed(2)} m/s andando, ${plan.vMove.toFixed(2)} desplazándose, gestos ×${pace.toFixed(2)}`); // (para probar en el emulador)
-    const rt: FoeRuntime = { kind, def: d, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null };
+    const rt: FoeRuntime = { kind, def: d, leanTo: 0, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), blow: 'attack', smoke: 0 };
     if (elite) {
       // su aro de color a los pies (y el escudo, su burbuja)
       const ring = new Mesh(this.eliteRing, this.eliteMat.get(elite)!);
@@ -437,8 +437,8 @@ export class EnemySystem extends createSystem(
     root.userData.rt = rt;
     this.targets.push(target);
     e.addComponent(Foe, { hp, speed: plan.vWalk, state: FoeState.Walk, timer: 0, side: Math.random() < 0.5 ? -1 : 1, radius: d.r });
-    e.addComponent(PhysicsShape, { shape: PhysicsShapeType.Capsules, dimensions: [d.r, d.h, 0], density: rt.mass * 60, friction: 0.15, restitution: 0.05 });
-    e.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: 0.2, angularDamping: 6 });
+    e.addComponent(PhysicsShape, { shape: PhysicsShapeType.Capsules, dimensions: [d.r, d.h, 0], density: rt.mass * 60, friction: GRIP, restitution: 0.05 });
+    e.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: DAMP, angularDamping: 6 });
     // los esqueletos salen del suelo: su animación entera, quietos, con un reventón de tierra
     const riseClip = d.rise ? gltf.animations.find((c) => c.name === d.rise) : undefined;
     if (riseClip) {
@@ -456,6 +456,23 @@ export class EnemySystem extends createSystem(
     return target; // (al salir: la mitad de las veces; los fuertes, siempre)
   }
 
+  // hasta dónde puede adelantarse su cuerpo sin que su cara se te meta en la tuya (m; ver FACE): mira dónde tiene ahora la cabeza
+  private room(rt: FoeRuntime, p: Vector3, toX: number, toZ: number, dist: number): number {
+    const B = rt.body;
+    rt.leanTo = 0;
+    if (!B?.head || dist > rt.def.stop + 1.6) return 9;
+    const h = B.head.getWorldPosition(this.tmp), ahead = ((h.x - p.x) * toX + (h.z - p.z) * toZ) / (dist || 1), along = ahead - rt.model.position.z + B.snout * rt.def.k;
+    rt.leanTo = (ahead + rt.model.position.z) / 2; // (entre las caderas y la cabeza)
+    const S = Math.max(1, rt.def.h / 1.9); // (un jefe, con su cabezón, algo más lejos: que no te tape toda la vista)
+    let lim = dist - along - FACE * S;
+    // (y sus manos, cuando te pasan por delante de los ojos)
+    for (const b of B.arms) {
+      const w = b.getWorldPosition(this.tmp), dx = w.x - p.x, dz = w.z - p.z, off = Math.hypot((dx * toZ - dz * toX) / (dist || 1), w.y - GAME.head.y) / S;
+      if (off < 0.8) lim = Math.min(lim, dist - (dx * toX + dz * toZ) / (dist || 1) + rt.model.position.z - PALM * S + 1.6 * Math.max(0, off - 0.3));
+    }
+    return Math.max(-1.2, lim);
+  }
+
   /** Su fila de la tabla según su rasgo: el gigante, más grande, lento y pesado; el rápido, más veloz; los pequeños del que se
    * divide, menudos y ligeros. Una vez por clase (se reutiliza). */
   private eliteDef(kind: string, e: Elite | 'mini' | ''): FoeDef {
@@ -464,7 +481,7 @@ export class EnemySystem extends createSystem(
     const key = kind + ':' + e, have = this.eliteDefs.get(key);
     if (have) return have;
     const k = e === 'giant' ? 1.6 : e === 'mini' ? 0.6 : 1, v = e === 'fast' ? 1.5 : e === 'giant' ? 0.85 : 1.15;
-    const out: FoeDef = { ...d, k: d.k * k, h: d.h * k, r: d.r * (e === 'giant' ? 1.45 : e === 'mini' ? 0.7 : 1), stop: d.stop * (e === 'giant' ? 1.25 : 1), walk: d.walk * v * (e === 'giant' ? 1.3 : 1), run: d.run * v * (e === 'giant' ? 1.3 : 1), speedF: d.speedF * v, heavy: e === 'giant' || d.heavy };
+    const out: FoeDef = { ...d, k: d.k * k, h: d.h * k, r: d.r * (e === 'giant' ? 1.45 : e === 'mini' ? 0.7 : 1), ...(d.fore ? { fore: d.fore * k } : null), stop: d.stop * (e === 'giant' ? 1.25 : 1), walk: d.walk * v * (e === 'giant' ? 1.3 : 1), run: d.run * v * (e === 'giant' ? 1.3 : 1), speedF: d.speedF * v, heavy: e === 'giant' || d.heavy };
     this.eliteDefs.set(key, out);
     return out;
   }
@@ -509,6 +526,12 @@ export class EnemySystem extends createSystem(
     const j = this.slots.indexOf(rt.sf);
     if (j >= 0) this.slots.splice(j, 1);
     rt.sf.slotOk = false;
+  }
+
+  // ruge: su voz (k: más grave cuanto menos) y, en los esculpidos, la boca de par en par, el cuerpo que tiembla y los ojos encendidos
+  private roarOut(at: Vector3, rt: FoeRuntime, k: number, dur = 0.95): void {
+    roar(at, rt.def.voice, k);
+    rt.body?.roar(dur);
   }
 
   // cambia de animación con un fundido (por su nombre en la tabla: idle, walk, run, attack, hit, dance)
@@ -560,6 +583,7 @@ export class EnemySystem extends createSystem(
     const hp = Math.max(0, (e.getValue(Foe, 'hp') ?? 1) - dmg); // (el campo no admite negativos: lanzaría un error)
     e.setValue(Foe, 'hp', hp);
     const mass = rt.mass;
+    this.scorch(e.object3D!, rt, dir, power);
     if (hp > 0) {
       rt.hitNow = true; // (a veces, esquiva: Gait.dodgeStep)
       e.setValue(Foe, 'state', FoeState.Stagger);
@@ -573,11 +597,21 @@ export class EnemySystem extends createSystem(
       return;
     }
     this.freeSlot(rt);
+    this.rouse(e, 3.6, 0.7);
     // muerto: sale despedido hacia atrás y hacia arriba y cae al suelo (ya sin la física: su cápsula lo dejaba flotando)
     e.setValue(Foe, 'state', FoeState.Dead);
     e.setValue(Foe, 'timer', 0);
     roar(e.object3D!.position, rt.def.voice, 0.8);
-    SND.squish(e.object3D!.position);
+    if (rt.def.machine) {
+      // (revienta por dentro: fuego, humo y chapas que saltan)
+      const at = this.tmp.copy(e.object3D!.position), k = rt.def.h / 2;
+      at.y += rt.def.h * (rt.def.ctr - 0.5);
+      HOOKS.sparks(at, 34, 0xffc27a);
+      vfx().flames(at, 6, 0.16 * k, 0.45, PAL.fire, 0.35, 0.7);
+      vfx().puffs(at, 7, 0.2 * k, 1.7, PAL.smoke, 0.4, 0.8, 3, 0.55);
+      vfx().bits(at, 14, 0.05 * k, 4.4, 1.2, PAL.debris);
+      SND.metalHit(at, true);
+    } else SND.squish(e.object3D!.position);
     HOOKS.foeDown(rt.kind, !!rt.def.boss, rt.target);
     // el que se divide: al caer, salen dos pequeños a sus lados (en el siguiente fotograma)
     if (rt.elite === 'split' && !rt.mini) {
@@ -587,6 +621,47 @@ export class EnemySystem extends createSystem(
     }
     this.toCorpse(e, rt, dir, power, mass);
     this.remove(e, true);
+  }
+
+  // donde le da el rayo: la quemadura en la carne (con su humo) y el golpe, que le echa el cuerpo hacia donde iba
+  private scorch(o: Object3D, rt: FoeRuntime, dir: Vector3, power: number): void {
+    const d = rt.def, at = this.wound, r = () => Math.random() - 0.5;
+    at.set(o.position.x - dir.x * d.r * 0.85 + r() * d.r * 0.7, o.position.y + d.h * (d.ctr - 0.5 + 0.22 * r()), o.position.z - dir.z * d.r * 0.85 + r() * d.r * 0.4);
+    rt.temper.provoke(0.65);
+    rt.body?.hit(dir, power, at);
+    if (rt.body) vfx().puffs(at, 3, 0.07, 1, PAL.smoke, 0.14, 0.35, 3.4, 0.42);
+    if (d.machine) {
+      HOOKS.sparks(at, 8 + 4 * power, 0xffb45a);
+      SND.metalHit(at);
+    }
+  }
+
+  // el humo de una máquina: de la chepa, negro y más seguido cuanto peor va; las que tienen chimeneas, además, un bufido en cada paso
+  private fumes(p: Vector3, rt: FoeRuntime, life: number, dt: number): void {
+    if (life > 0.7 || (rt.smoke -= dt) > 0) return;
+    rt.smoke = 0.12 + 0.45 * life + 0.12 * Math.random();
+    const k = rt.def.h / 2;
+    vfx().puffs(this.wound.set(p.x - 0.2 * k * Math.sin(rt.yaw), p.y + 0.42 * k, p.z - 0.2 * k * Math.cos(rt.yaw)), 1, (0.08 + 0.07 * (1 - life)) * k, 1.6, PAL.smoke, 0.12, 1, 3.4, 0.45);
+  }
+  private stacks(p: Vector3, rt: FoeRuntime): void {
+    const k = rt.def.h / 2, c = Math.cos(rt.yaw), s = Math.sin(rt.yaw);
+    for (const x of [-0.18, 0.18]) vfx().puffs(this.wound.set(p.x + (x * c - 0.22 * s) * k, p.y + 1.12 * k, p.z + (-x * s - 0.22 * c) * k), 1, 0.06 * k, 0.8, PAL.smoke, 0.08, 1.3, 3, 0.4);
+  }
+
+  // cae uno: los que lo tienen cerca se revuelven, furiosos (y alguno le ruge)
+  private rouse(dead: Entity, near: number, k: number): void {
+    const a = dead.object3D!.position;
+    for (const e of this.queries.foes.entities) {
+      const o = e.object3D, rt = o?.userData.rt as FoeRuntime | undefined;
+      if (!o || !rt || e === dead || e.getValue(Foe, 'state') === FoeState.Dead || Math.hypot(o.position.x - a.x, o.position.z - a.z) > near) continue;
+      rt.temper.provoke(k);
+      rt.body?.roar(0.5 + Math.random() * 0.3);
+    }
+  }
+
+  // polvo bajo los pies: al arrancar a la carrera, en cada zancada y, los pesados, en cada paso
+  private dust(p: Vector3, d: FoeDef, k: number): void {
+    vfx().puffs(this.wound.set(p.x, 0.05, p.z), k > 1 ? 7 : 2, 0.075 * d.h * Math.min(1.5, k), 0.75, PAL.dust, 0.28 * k, 0.1, 3.2, 0.36);
   }
 
   /** Pasa el modelo de uno que muere a un caído: con su animación de morir o, sin ella, quieto en la postura del golpe. */
@@ -609,7 +684,9 @@ export class EnemySystem extends createSystem(
     C.g.updateMatrixWorld(true);
     root.updateMatrixWorld(true);
     rt.model.visible = true; // (si caía parpadeando)
+    rt.model.position.z = 0;
     C.g.attach(rt.model);
+    if (rt.body) rt.body.act = 'dead';
     C.g.visible = true;
     C.model = rt.model;
     C.mixer = rt.mixer;
@@ -620,6 +697,7 @@ export class EnemySystem extends createSystem(
     const death = rt.actions.get('death');
     C.anim = !!death;
     C.r = d.r;
+    C.scrap = !!d.machine;
     C.bones.length = 0;
     for (const b of (rt.model.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined)?.skeleton.bones ?? []) if (!FINGER.test(b.name)) C.bones.push(b);
     if (death) {
@@ -668,6 +746,9 @@ export class EnemySystem extends createSystem(
           g.position.y = 0;
           C.landed = true;
           C.vel.y = 0;
+          vfx().puffs(this.wound.copy(g.position).setY(0.06), 6, 0.16 * C.r * 2, 0.9, PAL.dust, 0.5, 0.12, 3, 0.4); // (el golpe del cuerpo contra el suelo)
+          if (C.scrap) SND.metalHit(g.position, true);
+          else SND.thud(g.position, C.r / 0.4);
         }
       } else {
         // en el suelo: se arrastra un poco y se para
@@ -693,6 +774,11 @@ export class EnemySystem extends createSystem(
         if (a <= 0) this.endCorpse(C);
       }
     }
+  }
+
+  /** ¿Es una máquina? (un golpe suena a chapa) */
+  isMachine(e: Entity): boolean {
+    return !!(e.object3D?.userData.rt as FoeRuntime | undefined)?.def?.machine;
   }
 
   /**
@@ -866,6 +952,14 @@ export class EnemySystem extends createSystem(
     const P = num('bpm') > 0 ? 60 / num('bpm') : 0, bk = P ? Math.floor(time / P) : -1;
     this.beatHit = P > 0 && bk !== this.beatK && this.beatK >= 0;
     this.beatK = bk;
+    const alone = this.last && !this.lastWas; // (acaba de quedarse solo: se revuelve y te ruge)
+    this.lastWas = this.last;
+    if (alone) for (const e of this.queries.foes.entities) {
+      const rt = e.object3D?.userData.rt as FoeRuntime | undefined;
+      if (!rt || e.getValue(Foe, 'state') === FoeState.Dead) continue;
+      rt.temper.provoke(1);
+      this.roarOut(e.object3D!.position, rt, rt.def.heavy ? 0.65 : 0.9);
+    }
     for (const e of this.queries.foes.entities) {
       const o = e.object3D;
       const rt = o?.userData.rt as FoeRuntime | undefined;
@@ -873,8 +967,33 @@ export class EnemySystem extends createSystem(
       const sl = this.slowOf(rt.target); // (escarcha y calma: sus gestos, su paso y sus animaciones)
       rt.mixer.update(dt * sl);
       const state: string = e.getValue(Foe, 'state') ?? FoeState.Walk;
+      const B = rt.body;
+      if (state !== FoeState.Dead) {
+        // su genio: cuánto rabia (se le ve en los ojos, en el resuello y en cómo tiembla) y lo herido que va
+        const m = this.mood, life = Math.min(1, (e.getValue(Foe, 'hp') ?? 1) / rt.maxHp);
+        m.life = life;
+        m.charging = state === FoeState.Walk && rt.charged;
+        m.blow = state === FoeState.Attack;
+        m.last = this.last;
+        const rage = rt.temper.step(dt, m);
+        if (B) {
+          B.rage = rage;
+          B.wounds = 1 - life;
+          B.glow = rt.out || rt.riseT > 0 ? 0.35 : 1.6; // (en lo oscuro de la compuerta solo se le ven los ojos, encendidos)
+          B.act = state === FoeState.Attack ? ((e.getValue(Foe, 'timer') ?? 0) < WINDUP ? 'windup' : 'strike') : state === FoeState.Taunt ? 'roar' : state === FoeState.Stagger ? 'stagger' : m.charging ? 'run' : '';
+        }
+        // las pisadas
+        const step = rt.actions.get(rt.current as keyof FoeClips), walking = (rt.current === 'walk' || rt.current === 'run') && !!step && o.position.y < rt.def.h / 2 + 0.15;
+        if (!walking) rt.foot.stop();
+        else if (rt.foot.step(step!.time / step!.getClip().duration) && (rt.current === 'run' || rt.def.heavy)) {
+          this.dust(o.position, rt.def, rt.def.heavy ? 1 : 0.8);
+          if (rt.def.heavy) SND.step(o.position, true);
+          if (rt.def.machine && rt.def.heavy) this.stacks(o.position, rt);
+        }
+        if (rt.def.machine) this.fumes(o.position, rt, life, dt);
+      }
       // sus gestos (amenazar, preparar y dar el golpe, retroceder, encajar) van a su ritmo (RepArena: pace, gd)
-      const timer = (e.getValue(Foe, 'timer') ?? 0) + (state === FoeState.Walk || state === FoeState.Dead ? dt : dt * rt.pace) * (state === FoeState.Dead ? 1 : sl);
+      const was = e.getValue(Foe, 'timer') ?? 0, timer = was + (state === FoeState.Walk || state === FoeState.Dead ? dt : dt * rt.pace) * (state === FoeState.Dead ? 1 : sl);
       e.setValue(Foe, 'timer', timer);
       // su sombra en el suelo (saliendo de la tierra, crece con él; el que parpadea, sin ella mientras no se le ve)
       if (rt.model.visible) foeShadow(o.position.x, o.position.z, rt.def.r * 1.8, o.position.y - rt.def.h / 2, (rt.riseT > 0 ? Math.max(0, 1 - rt.riseT / 1.2) : 1) * (rt.fade ? Math.max(0, 1 - (timer - 3.2) / 0.8) : 1));
@@ -917,6 +1036,12 @@ export class EnemySystem extends createSystem(
       let newState = state;
       const sf = rt.sf, d = rt.def;
       sf.pos.set(p.x, 0, p.z);
+      if (state !== FoeState.Attack) {
+        // (lo que se adelantó en el golpe, vuelve; y, si eres tú quien se le echa encima, se aparta)
+        const z = rt.model.position.z, to = Math.min(0, this.room(rt, p, toX, toZ, dist));
+        rt.model.position.z = Math.abs(z - to) < 1e-3 ? to : z + (to - z) * Math.min(1, dt * 8);
+      }
+      rt.target.lean(rt.leanTo, Math.min(1, dt * 12));
       if (rt.throwCD > 0) rt.throwCD -= dt;
       if (!playing) {
         this.anim(rt, 'idle'); // fuera de la partida: quietos (la física los frena)
@@ -927,12 +1052,23 @@ export class EnemySystem extends createSystem(
         const keep = 1 - Math.min(1, dt * 10);
         vx = vel[0] * keep;
         vz = vel[2] * keep;
-        this.anim(rt, rt.actions.has('taunt') ? 'taunt' : 'dance', 0.2);
-        if (timer > 1.1) newState = FoeState.Walk;
+        const roars = rt.actions.get('taunt');
+        // (los esculpidos, su rugido entero; los demás, su gesto a su aire)
+        this.anim(rt, roars ? 'taunt' : 'dance', 0.2, false, roars && B ? (roars.getClip().duration / TAUNT) * rt.pace : 1);
+        if (timer > TAUNT) newState = FoeState.Walk;
       } else if (state === FoeState.Walk) {
         const g = rt.gait;
         // ya fuera de la compuerta (RepArena: out): dentro del túnel va recto a la velocidad de desplazarse
-        if (!rt.out && Math.hypot(p.x - rt.from.x, p.z - rt.from.z) > 2.4) rt.out = true;
+        if (!rt.out && Math.hypot(p.x - rt.from.x, p.z - rt.from.z) > 2.4) {
+          rt.out = true;
+          // los pesados, los jefes y los de élite hacen su entrada: se plantan en el umbral y te rugen (es su amenaza de esta vez)
+          if (playing && !GAME.between && !g.taunts && (d.boss || ((d.heavy || rt.elite) && !rt.mini && dv('walkTime', GAME.ramp) >= 8))) {
+            g.taunts++;
+            newState = FoeState.Taunt;
+            this.roarOut(p, rt, d.boss ? 0.65 : 0.8);
+            if (d.boss) vfx().shockRing(this.wound.set(p.x, 0.05, p.z), 0.8);
+          }
+        }
         // cada poco busca un puesto mejor: si espera detrás (al morir otro, avanza), si te has movido o al acabar una esquiva
         rt.slotT -= dt;
         if (!sf.slotOk || (rt.slotT <= 0 && (sf.row > 0 || Math.hypot(GAME.head.x - rt.slotAt.x, GAME.head.z - rt.slotAt.z) > 0.5))) {
@@ -951,7 +1087,8 @@ export class EnemySystem extends createSystem(
           if (sf.row === 0 && !GAME.between && rt.throwCD <= 0 && (!P || this.beatHit)) {
             newState = FoeState.Attack;
             rt.struck = false;
-            this.anim(rt, 'attack', 0.25, true, 0);
+            rt.blow = pickBlow(d.heavy, rt.actions.has('attack2'), rt.actions.has('smash'));
+            this.anim(rt, rt.blow, 0.25, true, 0);
             if (!d.thrower) this.block?.start(rt.target);
             roar(p, d.voice, d.heavy ? 0.8 : 1);
           } else if (P && rt.actions.get('dance')) this.anim(rt, 'dance', 0.3, false, rt.actions.get('dance')!.getClip().duration / (2 * P));
@@ -959,7 +1096,7 @@ export class EnemySystem extends createSystem(
         } else if (playing && !GAME.between && g.tauntNow(dt, dv('walkTime', GAME.ramp), dist)) {
           // la amenaza a media distancia (una vez por avance, si hay tiempo)
           newState = FoeState.Taunt;
-          roar(p, d.voice, d.heavy ? 0.8 : 1.1);
+          this.roarOut(p, rt, d.heavy ? 0.8 : 1.1);
           if (import.meta.env.DEV) console.info(`rxdbg amenaza ${rt.kind} a ${dist.toFixed(1)} m`); // (para probar en el emulador)
           vx = vel[0];
           vz = vel[2];
@@ -968,13 +1105,19 @@ export class EnemySystem extends createSystem(
           // los últimos metros, corriendo y rugiendo (RepArena: la carga)
           if (!rt.charged && sd < g.plan.chargeD + 0.3) {
             rt.charged = true;
-            roar(p, d.voice, d.heavy ? 0.7 : 1.2);
+            this.roarOut(p, rt, d.heavy ? 0.7 : 1.2, 0.6);
+            if (sd > 1.2) this.dust(p, d, 1.4);
           }
           // su forma de moverse: a su ritmo, con zigzag o con paradas en guardia (RepArena: wantV y lat)
           g.march(dt, sd, rt.out, rt.charged);
           let v = g.wantV;
           if (v > 0) v = Math.max(v, 0.25); // (nunca a paso de caracol: o anda, o se para)
-          v *= sl;
+          // el amago: un arranque hacia ti y se clava en seco, enseñando los dientes
+          v *= sl * rt.feint.step(dt, sd, rt.out && !rt.charged && !(g.dodge > 0) && playing && !GAME.between);
+          if (rt.feint.bark) {
+            this.roarOut(p, rt, 1.25, 0.45);
+            this.dust(p, d, 1.2);
+          }
           const tl = sd || 1, tx = (sf.slot.x - p.x) / tl, tz = (sf.slot.z - p.z) / tl;
           let ax = this.des.x * v + tz * g.lat, az = this.des.z * v - tx * g.lat;
           // la esquiva: se aparta de golpe de lado (respecto a ti), con voltereta si la tiene
@@ -987,9 +1130,16 @@ export class EnemySystem extends createSystem(
             az -= Math.sin(faceP) * sv;
           }
           if (g.dodge > 0 && g.roll && rt.current !== 'roll') this.anim(rt, 'roll', 0.08, true, rt.actions.get('roll')!.getClip().duration / g.dodgeDur);
-          const blend = Math.min(1, dt * (g.dodge > 0 ? 20 : 3 + (3 * g.plan.vMove) / g.plan.vWalk)); // (con inercia: arranca y frena como un cuerpo pesado)
+          const blend = Math.min(1, dt * (g.dodge > 0 ? 20 : rt.feint.phase ? 11 : 3 + (3 * g.plan.vMove) / g.plan.vWalk)); // (con inercia: arranca y frena como un cuerpo pesado)
           vx = vel[0] + (ax - vel[0]) * blend;
           vz = vel[2] + (az - vel[2]) * blend;
+          // (y lo que le va a quitar el suelo en este paso: sin esto iban siempre 0,25 m/s por debajo y los lentos, casi clavados)
+          const want = Math.hypot(ax, az);
+          if (want > 0.05) {
+            const back = (GRIP * 9.81 * dt) / want + DAMP * dt;
+            vx += ax * back;
+            vz += az * back;
+          }
           const sp = Math.hypot(vx, vz);
           if (g.dodge > 0) wantYaw = g.roll ? faceP + (side > 0 ? -1 : 1) * Math.PI / 2 : faceP;
           else if (sp > 0.15) wantYaw = Math.atan2(vx, vz);
@@ -1005,8 +1155,11 @@ export class EnemySystem extends createSystem(
         const keep = 1 - Math.min(1, dt * 10);
         vx = vel[0] * keep;
         vz = vel[2] * keep;
-        const a = rt.actions.get('attack'), [t0, t1] = d.atk, sm = (x: number): number => x * x * (3 - 2 * x);
+        const a = rt.actions.get(rt.blow), [t0, t1] = d.atk, sm = (x: number): number => x * x * (3 - 2 * x);
         if (a) a.time = timer < WINDUP ? t0 * sm(timer / WINDUP) : timer < WINDUP + STRIKE ? t0 + (t1 - t0) * ((timer - WINDUP) / STRIKE) : t1 + 0.35 * Math.min(1, (timer - WINDUP - STRIKE) / RECOVER);
+        // el cuerpo entero va detrás del golpe: se echa atrás y se te lanza encima (el lanzador, no)
+        if (!d.thrower) rt.model.position.z = Math.min(this.room(rt, p, toX, toZ, dist), lungeAt(timer, WINDUP, STRIKE, RECOVER, (B ? LUNGE : LUNGE_ARMED) * Math.min(1.3, d.h / 1.2)));
+        if (timer >= WINDUP && was < WINDUP) SND.whoosh(p);
         if (!rt.struck && timer >= WINDUP + STRIKE) {
           rt.struck = true;
           if (d.thrower) {
@@ -1025,8 +1178,12 @@ export class EnemySystem extends createSystem(
             rt.charged = false;
             this.anim(rt, 'hit', 0.08, true, 1.2);
           } else {
-            if (dist < sf.stop + r + 0.6) HOOKS.playerHit(rt.str);
+            if (dist < sf.stop + r + 0.6) {
+              HOOKS.playerHit(rt.str);
+              B?.roar(0.55); // (te ha dado: se crece)
+            }
             SND.step(p, true);
+            if (rt.blow === 'smash') vfx().shockRing(this.wound.set(p.x + (toX / (dist || 1)) * r, 0.05, p.z + (toZ / (dist || 1)) * r), d.heavy ? 0.5 : 0.32, PAL.dust, d.heavy ? 22 : 12);
           }
         }
         if (Math.hypot(sf.slot.x - p.x, sf.slot.z - p.z) > 0.45 && !rt.struck) newState = FoeState.Walk; // (lo apartaron: vuelve a acercarse)

@@ -519,6 +519,24 @@ function fruitPut(name: string, size: number, u: number, y: number): Put {
 }
 
 /** Lo que se ve de cada pieza (sin el suelo), relativo a `p.at` (ds 0 = su borde cercano). `ref`: la altura de los ojos de pie. */
+/** El apartadero de tablas donde esperan el cíclope y el demonio, pegado a la pasarela por su lado (sobre la hierba: el suelo queda más
+ * de un metro por debajo y, sin él, estaban en el aire). */
+export function asidePuts(p: Pick<Piece, 'side'>, out: Put[]): Put[] {
+  const P = dockPut(-ASIDE_LEN / 2, ASIDE_LEN / 2, -0.02, -(GROUND_Y + 0.02) / (DK.top - DK.bottom));
+  // (el muelle solo tiene postes en su izquierda: a la derecha de la pasarela, del revés, para que queden por fuera y no parezca que
+  // vuela)
+  if (p.side > 0) {
+    P.ry = Math.PI;
+    P.ds = -P.ds;
+    P.u = -P.u;
+  }
+  P.u += p.side * (DOCK_W + 0.03);
+  out.push(P);
+  return out;
+}
+/** Lo que mide el apartadero a lo largo del sendero (m). */
+const ASIDE_LEN = 2;
+
 export function piecePuts(p: Piece, ref: number, out: Put[]): Put[] {
   switch (p.k) {
     case 'low': {
@@ -532,7 +550,7 @@ export function piecePuts(p: Piece, ref: number, out: Put[]): Put[] {
       // un tronco (poste tumbado) de ~0,23 m de grueso, apoyado en las tablas
       out.push(layPole(0, 0, 0, 2.2, 0.62));
       break;
-    // (la seta y el cangrejo no son instancias: son modelos animados que pinta el sistema, trek-system.ts)
+    // (la seta, el cangrejo y los demás enemigos no son instancias: son modelos animados, src/modes/trek/trek-foes.ts)
     case 'gap': {
       // dos postes cortos en cada borde (uno a cada lado, sobre las tablas) marcan el hueco
       for (const ds of [-0.2, p.len + 0.2]) for (const u of [-DOCK_W / 2, DOCK_W / 2]) out.push(standPole(ds, u, -0.1, 0.9, 0.7));

@@ -12,6 +12,7 @@
  * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { Vector3 } from 'three';
+import { standOff } from '../../combat/skim.js';
 import { type BarDetector, type BarHits, barPose, barReq, POW_DMG, powRgb } from './detect.js';
 import { type BarEvent, type BarsEnv, clamp, fwdH, rand, smooth, TAU, toArena, toWorld, UP } from './env.js';
 import { dipOne, eqAxes, eqKind, eqLocal, eqWorld } from './equip.js';
@@ -71,7 +72,7 @@ export function buildBarWave(env: BarsEnv, i: number): TargetSpec[] {
   return list;
 }
 
-const _bt = new Vector3(), _bq = new Vector3(), _bw = new Vector3(), _ba = new Vector3(), _bf = new Vector3(), _tA = new Vector3(), _ce = new Vector3();
+const _bt = new Vector3(), _bq = new Vector3(), _bw = new Vector3(), _ba = new Vector3(), _bf = new Vector3(), _tA = new Vector3(), _tG = new Vector3(), _ce = new Vector3();
 /** En el remo, el objetivo espera casi a la altura de la barra (ROW_TOP por debajo: el usuario los quiere ahí, para
  * obligar a subir del todo). */
 export const ROW_TOP = 0.06;
@@ -148,6 +149,25 @@ export function barFront(w: Vector3, dir: Vector3, env: BarsEnv): Vector3 {
   return dir;
 }
 
+/** Lo cerca de tus ojos que se planta la abeja al picarte (m, más lo que abulta). */
+const STING_AT = 0.2;
+/** En el remo, lo que se adelantan hacia tus pies al salir (m): a unos 45° por encima del suelo, a la vista. */
+const ROW_FROM = 1.5;
+/** Una compuerta de las que tienes delante (al azar), o −1: la barra está donde está tu puerta, y las compuertas pueden quedarte a un
+ * lado o a la espalda. w: desde dónde (en el mundo); dir: hacia dónde miras. */
+export function gateAhead(w: Vector3, dir: Vector3, env: BarsEnv): number {
+  let n = 0, pick = -1;
+  for (let i = 0; i < env.gates.length; i++) {
+    const g = env.gates[i];
+    toWorld(env.arena, _tG.set(g.x, 0, g.z), _tG);
+    const dx = _tG.x - w.x, dz = _tG.z - w.z, d = Math.hypot(dx, dz) || 1;
+    if ((dx * dir.x + dz * dir.z) / d < 0.75) continue; // (a más de unos 41° de donde miras)
+    n++;
+    if (env.rnd() * n < 1) pick = i;
+  }
+  return pick;
+}
+
 export type TargetMode = 'approach' | 'wait' | 'attack' | 'flee' | 'leave';
 
 export class HeadTarget {
@@ -168,6 +188,8 @@ export class HeadTarget {
   readonly slot = new Vector3();
   readonly pos = new Vector3();
   readonly from = new Vector3();
+  /** Hacia dónde se va tras picarte (en la arena, en horizontal). */
+  readonly away = new Vector3(0, 0, -1);
   /** El destello de un golpe (s). */
   flick = 0;
   readonly ph: number;
@@ -214,20 +236,21 @@ export class HeadTarget {
     this.hasGuide = door;
     this.side = barNextSide(bar, env); // por un lado (izquierda y derecha, por turnos: los dos brazos por igual) o al centro
     barSlot(this.slotIndex(), this.slot, this.side, bar, env);
-    let gate = false;
-    // en el remo (RepArena XR), todo baja de arriba, de la barra: boca arriba se mira al techo, y lo que llegaba desde los pies
-    // a ras de las piernas o salía de las compuertas (que no se recolocan con tu cuerpo) no se veía venir; docs/ERGONOMIA.md
+    let gate = false, gi = -1;
+    // en el remo (RepArena XR) bajan de lo alto y de hacia los pies, por donde se mira: colgado boca arriba no se mira al techo, sino
+    // hacia adelante y unos 30° hacia arriba (lo dijo el usuario en el parapente); a plomo, o a ras de las piernas, no se veían venir
     const fromTop = !door;
     if (this.side && fromTop) {
-      const L = barLat(_ba, env).applyAxisAngle(UP, env.arena.ry), w = toWorld(env.arena, this.slot, _bw);
-      w.addScaledVector(L, this.side * 0.9);
-      w.y += rand(env, 1.5, 1.9);
+      const w = toWorld(env.arena, this.slot, _bw);
+      w.addScaledVector(barFront(w, _bq, env), ROW_FROM);
+      w.addScaledVector(barLat(_ba, env).applyAxisAngle(UP, env.arena.ry), this.side * 0.9);
+      w.y += rand(env, 1.2, 1.5);
       toArena(env.arena, w, this.pos);
       if (!this.bubble && K.wasp) out.push({ type: 'snd', name: 'hiss', args: [toWorld(env.arena, this.pos, new Vector3()), K.boss ? 0.6 : 0.9, 'wasp'] });
     } else if (fromTop) {
       const w = toWorld(env.arena, this.slot, _bw), dir = barFront(w, _ba, env);
-      const a = rand(env, -0.3, 0.3) * -dir.z, b = rand(env, 1.6, 2.0), c = rand(env, -0.3, 0.3) * dir.x;
-      w.addScaledVector(dir, 0.5).add(_bq.set(a, b, c));
+      const a = rand(env, -0.3, 0.3) * -dir.z, b = rand(env, 1.3, 1.6), c = rand(env, -0.3, 0.3) * dir.x;
+      w.addScaledVector(dir, ROW_FROM).add(_bq.set(a, b, c));
       toArena(env.arena, w, this.pos);
       if (!this.bubble && K.wasp) out.push({ type: 'snd', name: 'hiss', args: [toWorld(env.arena, this.pos, new Vector3()), K.boss ? 0.6 : 0.9, 'wasp'] });
     } else if (this.side) {
@@ -239,8 +262,8 @@ export class HeadTarget {
       w.y += rand(env, 0.15, 0.35);
       toArena(env.arena, w, this.pos);
       if (!this.bubble && K.wasp) out.push({ type: 'snd', name: 'hiss', args: [toWorld(env.arena, this.pos, new Vector3()), K.boss ? 0.6 : 0.9, 'wasp'] });
-    } else if (this.bubble || !env.gates.length) {
-      // (en la barra) llega flotando desde delante, desde donde miras (sin compuertas, también los bichos)
+    } else if (this.bubble || (gi = gateAhead(toWorld(env.arena, this.slot, _bw), barFront(_bw, _ba, env), env)) < 0) {
+      // (en la barra) llega flotando desde delante, desde donde miras (sin compuertas a la vista, también los bichos)
       const w = toWorld(env.arena, this.slot, _bw), dir = barFront(w, _ba, env);
       const a = rand(env, -0.5, 0.5) * -dir.z, b = rand(env, 0.1, 0.4), c = rand(env, -0.5, 0.5) * dir.x;
       w.addScaledVector(dir, 3.2).add(_bq.set(a, b, c));
@@ -248,7 +271,7 @@ export class HeadTarget {
     } else gate = true;
     if (gate) {
       // sale de una compuerta y vuela recto
-      const gi = Math.floor(env.rnd() * env.gates.length), g = env.gates[gi], r = g.ry;
+      const g = env.gates[gi], r = g.ry;
       out.push({ type: 'gate', index: gi, openT: Math.min(10, 1.2 + env.dv('barArrive')) });
       this.pos.set(g.x - 0.6 * Math.sin(r), 1.5 * g.scale, g.z - 0.6 * Math.cos(r));
       if (K.wasp) out.push({ type: 'snd', name: 'hiss', args: [toWorld(env.arena, this.pos, new Vector3()), K.boss ? 0.6 : 0.9, 'wasp'] });
@@ -306,8 +329,8 @@ export class HeadTarget {
         if (this.waitT > env.s('barWait')) this.timeout(env, out);
       }
     } else if (this.mode === 'attack' && this.K.wasp) {
-      // carga (se echa atrás doblada) y se lanza a picarte en la cara
-      const W = 0.45, aim = _ba.copy(HL).add(_bw.set(0, -0.05, 0)), back = _bq.subVectors(aim, this.from).normalize().multiplyScalar(-0.12);
+      // carga (se echa atrás doblada) y se lanza a picarte: baja hasta plantarse delante de tus ojos (dentro de la cara no se ve nada)
+      const W = 0.45, aim = toArena(env.arena, _ba.set(0, -0.12, -1).applyQuaternion(env.head.q).multiplyScalar(this.scale * 0.17 + STING_AT).add(env.head.p), _ba), back = _bq.subVectors(aim, this.from).normalize().multiplyScalar(-0.12);
       if (this.t < W) {
         const k = smooth(this.t / W);
         this.ch = k;
@@ -328,13 +351,16 @@ export class HeadTarget {
           this.mode = 'flee';
           this.t = 0;
           this.from.copy(this.pos);
+          // (y se va por delante de ti, nunca a través)
+          fwdH(env.head.q, this.away).applyAxisAngle(UP, -env.arena.ry);
         }
       }
     } else if (this.mode === 'flee') {
       const k = Math.min(1, this.t / 1.2);
       this.curl = Math.max(0, 1 - this.t * 2);
       this.ch = Math.max(0, 1 - this.t * 3);
-      this.pos.copy(this.from).add(_bq.set(Math.sin(this.ph) * 1.5 * k, 1.2 * k, -2.2 * k));
+      const A = this.away, sd = Math.sin(this.ph) * 1.5 * k;
+      this.pos.copy(this.from).add(_bq.set(A.x * 2.2 * k - A.z * sd, 1.2 * k, A.z * 2.2 * k + A.x * sd));
       this.scale = (this.K.scale || 1) * (1 - k * 0.7);
       if (k >= 1) {
         this.alive = false;
@@ -409,11 +435,12 @@ export class HeadTarget {
     this.off.set(Math.sin(t * 3.1 + this.ph) * zig, Math.sin(t * 4.3 + this.ph * 2) * zig * 0.6, Math.sin(t * 2.3 + this.ph) * zig * 0.5);
     if (dist > 1e-3) this.off.addScaledVector(toH, (lunge > 0 ? lunge * reach : lunge * 0.3) / dist);
     this.disp.add(this.off);
+    if (this.mode === 'attack' || this.mode === 'flee') standOff(this.disp, HL, STING_AT + this.scale * 0.06);
     if (this.mode === 'approach' || this.mode === 'wait') this.curl += ((F ? 1 : 0.85 + 0.08 * Math.sin(t * 2 + this.ph)) - this.curl) * Math.min(1, dt * 8);
-    // el cuerpo, casi horizontal y girado hacia ti (solo se inclina un poco); la cabeza y el aguijón te apuntan
+    // el cuerpo, girado hacia ti; encima de tu cabeza se inclina para mirarte a la cara (si no, solo se le veía la barriga)
     const rp = this.disp, lx = HL.x - rp.x, ly = HL.y - rp.y, lz = HL.z - rp.z, hd = Math.hypot(lx, lz), pitch = Math.atan2(ly, Math.max(1e-3, hd));
     this.rotY = Math.atan2(lx, lz);
-    this.rotX = -clamp(pitch, -0.35, 0.35);
+    this.rotX = -clamp(pitch, -1, 0.35);
     this.glowOn = this.flick <= 0 || env.rnd() < 0.5;
   }
 

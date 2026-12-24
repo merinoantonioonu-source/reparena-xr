@@ -95,7 +95,7 @@ export interface SkyKindDef {
   act: 'spit' | 'lunge';
   voice: string;
   pts: number;
-  /** Los dragones orientales (hechos por piezas, `serpent-look.ts`): lo largo del cuerpo (m); `size`, su cabeza. */
+  /** Los dragones orientales (`serpent-look.ts`): lo largo del cuerpo (m); `size`, su cabeza. */
   len?: number;
 }
 /** Cada volador: los pequeños se lanzan a por ti; los grandes escupen fuego. Grandes, para que se vean a 15-20 m. */
