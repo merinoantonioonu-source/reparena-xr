@@ -47,6 +47,8 @@ export default defineAssets({
   'zombie-basic': glb('zombie_basic.glb', 'Zombi verde'),
   'zombie-chubby': glb('zombie_chubby.glb', 'Zombi gordo'),
   'foe-zombie': foe('zombie.glb', 'Zombi'),
+  // la piel de los enemigos esculpidos: poros, escamas y fibras, una para todos (src/style/hide.ts)
+  'foe-hide': { url: publicAssetUrl('models/tex/piel.webp'), type: AssetType.Texture, name: 'La piel de los enemigos (poros, escamas y fibras)', priority: 'background' as const },
   'foe-zombie-palette': { url: publicAssetUrl('models/tex/zombie.png'), type: AssetType.Texture, name: 'Zombi: su paleta de colores', priority: 'background' as const },
   'foe-raptor': foe('raptor.glb', 'Velociraptor'),
   'foe-skeleton': foe('piratas/esqueleto.glb', 'Esqueleto pirata'),

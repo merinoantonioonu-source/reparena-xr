@@ -28,6 +28,7 @@ import { DiagSystem } from './ui/diag-system.js';
 import { FitTextSystem } from './ui/fit-text.js';
 import { PerfStartSystem, PerfSystem } from './ui/perf-system.js';
 import { ComicSystem } from './style/comic-system.js';
+import { FleshSystem } from './style/flesh-system.js';
 import { SoundSystem } from './audio/sound.js';
 import { EchoSystem } from './ui/echo-system.js';
 import { ViewSystem } from './ui/view-panels.js';
@@ -64,6 +65,7 @@ World.create(document.getElementById('scene-container') as HTMLDivElement, proje
   world.registerSystem(TravelSystem, { priority: 7 }); // (el portal del viaje por portales de Combate y Toques)
   world.registerSystem(WaveEventSystem, { priority: 7 }); // (los sucesos de las oleadas: meteoritos y lluvia de oro)
   world.registerSystem(GameSystem, { priority: 6 });
+  world.registerSystem(FleshSystem, { priority: 6 }); // (el cuerpo vivo de los enemigos: detrás de quien los mueve y de la partida)
   world.registerSystem(VfxSystem, { priority: 7 }); // (las partículas: llamas, humo, polvo… src/style/vfx.ts)
   world.registerSystem(RaMenuSystem, { priority: 6 }); // (los menús de RepArena: opción B del usuario, PR 31)
   world.registerSystem(ViewSystem, { priority: 6 });
@@ -78,6 +80,6 @@ World.create(document.getElementById('scene-container') as HTMLDivElement, proje
   world.registerSystem(PerfSystem, { priority: 100 }); // (el medidor y el registro de tirones: después de todo)
   // (que un error en un fotograma no deje la imagen congelada para siempre: se apunta y se sigue; src/core/guard.ts)
   spriteRayFix(); // (el rayo de IWSDK no toca sprites: con él, la imagen se congelaba; src/input/sprite-ray.ts)
-  guardWorld(world, { PerfStartSystem, HandSystem, GateSystem, EnemySystem, FlyerSystem, HatchSystem, ArcsSystem, TouchSystem, FlowSystem, BarsSystem, TrekSystem, MapSystem, EnvSystem, GameSystem, VfxSystem, RaMenuSystem, ViewSystem, GoalsSystem, GloveSystem, ComicSystem, SoundSystem, FitTextSystem, DiagSystem, PerfSystem });
+  guardWorld(world, { PerfStartSystem, HandSystem, GateSystem, FleshSystem, EnemySystem, FlyerSystem, HatchSystem, ArcsSystem, TouchSystem, FlowSystem, BarsSystem, TrekSystem, MapSystem, EnvSystem, GameSystem, VfxSystem, RaMenuSystem, ViewSystem, GoalsSystem, GloveSystem, ComicSystem, SoundSystem, FitTextSystem, DiagSystem, PerfSystem });
   pageWorld(world);
 });
