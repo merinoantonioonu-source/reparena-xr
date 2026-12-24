@@ -483,10 +483,39 @@ DRESS.captain = {
     C.uvSkin = uvOf(C, (f) => f.k === 'skin' && C.m.P[f.s[0]][1] > 1.1);
     jaw(C, { y: 1.02, z: 0.04, soft: 0.04, of: () => true });
   },
-  eyes: { k: 0.78, out: 0.12, dz: -0.004, open: 0.5, low: 0.36, tilt: 0.3 },
+  eyes: { k: 1.02, out: 0.14, dz: -0.002, dy: -0.002, open: 0.64, low: 0.52, tilt: 0.46 },
+  shape(C) {
+    const { m, R } = C, by = new Map();
+    // el ceño: las cejas, en V, más gruesas y echadas sobre los ojos
+    for (const f of m.F) if (f.k === 'brows') for (const s of f.s) (by.get(f.piece) ?? by.set(f.piece, new Set()).get(f.piece)).add(s);
+    for (const q of by.values()) {
+      const c = [0, 0, 0];
+      for (const s of q) for (let i = 0; i < 3; i++) c[i] += m.P[s][i] / q.size;
+      const a = 0.3 * Math.sign(c[0]), co = Math.cos(a), si = Math.sin(a);
+      for (const s of q) {
+        const x = m.P[s][0] - c[0], y = (m.P[s][1] - c[1]) * 1.2;
+        m.P[s] = [c[0] + x * co - y * si, c[1] - 0.004 + x * si + y * co, m.P[s][2] + 0.006];
+      }
+    }
+    // la dentadura, bajo el bigote y sobre la barba: a la vista, apretada; dos de oro y un hueco (la de abajo va con la mandíbula)
+    const ivory = C.tex.near([232, 214, 178]), gold = C.tex.near([236, 180, 48]);
+    for (const up of [true, false]) for (let i = -4; i <= 4; i++) {
+      if (up ? i === 3 : i === -2 || Math.abs(i) === 4) continue;
+      const x = i * 0.0172 + (R() - 0.5) * 0.003, z = 0.137 - 3.2 * x * x, l = 0.034 * (0.86 + 0.24 * R()) * (up ? 1 : 0.82), id = C.next(), y0 = up ? 1.094 - 1.6 * x * x * 4 : 1.022, sg = up ? -1 : 1, b = C.one(up ? 'Head' : 'Jaw'), r = up && Math.abs(i) < 2 ? 0.0088 : 0.0076;
+      limb(m, { path: [{ p: [x, y0, z - 0.004], r: r * 0.9, f: 0.7, b }, { p: [x + (R() - 0.5) * 0.003, y0 + sg * l * 0.6, z], r: r * 1.08, f: 0.62, b }, { p: [x + (R() - 0.5) * 0.004, y0 + sg * l, z + 0.001], r: r * 0.86, f: 0.5, b }], seg: 6, sub: 1, piece: id, type: (up && (i === -2 || i === 1)) ? metal : hard, uv: (up && (i === -2 || i === 1)) ? gold : ivory, cap: 0.35, along: C.along });
+      C.kindOf.set(id, up && (i === -2 || i === 1) ? 'gold' : 'tooth');
+    }
+  },
   relief: (p, n, k, C) => sockets(p, C, 0.8) + 0.004 * ridge([p[0], p[1] * 2.2, p[2]], 11, 2, 5) + 0.005 * fbm(p, 6, 2, 8),
   T: { gain: [0.95, 0.86, 0.8], back: [0.62, 0.55, 0.5], belly: [1.12, 1.02, 0.95], blot: 0.4, sore: [0.72, 0.42, 0.4], blood: 0.25, cloth: [0.62, 0.6, 0.6], hair: [0.72, 0.62, 0.55], metal: [0.95, 0.95, 1] },
-  paint: (p, n, t, k) => (k === 'gold' ? (c) => mul(c, [1.25, 1.15, 0.85]) : null),
+  paint(p, n, t, k) {
+    if (k === 'gold') return (c) => mul(c, [1.25, 1.15, 0.85]);
+    if (k !== 'skin' || p[1] < 1) return null;
+    // (por dentro de la boca, oscuro; las arrugas del entrecejo; y un tajo viejo que le cruza un ojo)
+    const x = Math.abs(p[0]), maw = smooth(0.142, 0.13, p[2]) * smooth(0.128, 0.1, x) * smooth(1.108, 1.092, p[1]) * smooth(1.0, 1.02, p[1]), frown = smooth(0.035, 0.015, Math.abs(x - 0.03)) * smooth(1.2, 1.215, p[1]) * smooth(1.27, 1.24, p[1]);
+    const d = Math.abs((p[0] - 0.118) * 0.93 + (p[1] - 1.175) * -0.36), scar = smooth(0.011, 0.004, d) * smooth(1.05, 1.08, p[1]) * smooth(1.29, 1.26, p[1]);
+    return (c) => mul(mul(mul(c, [0.13, 0.05, 0.05], maw), [0.62, 0.46, 0.44], 0.7 * frown), [1.05, 0.5, 0.48], 0.75 * scar);
+  },
 };
 DRESS.skeleton = {
   file: 'piratas/esqueleto.glb', k: 1, head: ['Head', 0.8], loop: 0, tris: [7400, 2000], dye: [0.6, 1.02, 1.04, 1.08],

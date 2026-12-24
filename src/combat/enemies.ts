@@ -182,6 +182,8 @@ const FINGER = /thumb|index|middle|ring|pinky|finger|^d[LR]\d$|^Luz|[ab]$|^estad
 const WINDUP = 0.75, STRIKE = 0.18, RECOVER = 0.5, BACK_V = 0.9;
 /** Lo que dura la amenaza (s, a su ritmo) y lo que se lanza el cuerpo en el golpe (m; con arma, menos: nunca se mete en tu cara). */
 const TAUNT = 1.1, LUNGE = 0.2, LUNGE_ARMED = 0.1;
+/** Su paso natural al acechar (parte del de su animación de andar) y lo que los frena el suelo: el roce de su cuerpo y el amortiguado. */
+const STRIDE = 0.72, GRIP = 0.15, DAMP = 0.2;
 /** Su cara nunca se te acerca a menos de esto (m): al morder se te planta delante de los ojos, pero no se mete en ellos. */
 const FACE = 0.42;
 
@@ -404,7 +406,7 @@ export class EnemySystem extends createSystem(
     // su marcha (RepArena: el constructor de Robot): la forma de moverse de su clase (una de las marcadas), la rapidez de
     // sus gestos y su ritmo, para llegar a su puesto cuando pide «Tiempo llegada»
     const pace = paceOf(dv('pace_' + d.grp, GAME.ramp), boss) * (elite === 'fast' ? 1.35 : 1), travel = travelOf(num('spd_' + d.grp));
-    const plan = gaitPlan(Math.hypot(sf.slot.x - x, sf.slot.z - z), dv('walkTime', GAME.ramp), d.speedF, d.heavy, travel);
+    const plan = gaitPlan(Math.hypot(sf.slot.x - x, sf.slot.z - z), dv('walkTime', GAME.ramp), d.speedF, d.heavy, travel, d.walk * STRIDE);
     const gait = new Gait(Gait.pick(str('move_' + d.grp)), plan, pace);
     if (import.meta.env.DEV) console.info(`rxdbg marcha ${kind}: ${gait.style}, ${plan.vWalk.toFixed(2)} m/s andando, ${plan.vMove.toFixed(2)} desplazándose, gestos ×${pace.toFixed(2)}`); // (para probar en el emulador)
     const rt: FoeRuntime = { kind, def: d, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), blow: 'attack', smoke: 0 };
@@ -426,8 +428,8 @@ export class EnemySystem extends createSystem(
     root.userData.rt = rt;
     this.targets.push(target);
     e.addComponent(Foe, { hp, speed: plan.vWalk, state: FoeState.Walk, timer: 0, side: Math.random() < 0.5 ? -1 : 1, radius: d.r });
-    e.addComponent(PhysicsShape, { shape: PhysicsShapeType.Capsules, dimensions: [d.r, d.h, 0], density: rt.mass * 60, friction: 0.15, restitution: 0.05 });
-    e.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: 0.2, angularDamping: 6 });
+    e.addComponent(PhysicsShape, { shape: PhysicsShapeType.Capsules, dimensions: [d.r, d.h, 0], density: rt.mass * 60, friction: GRIP, restitution: 0.05 });
+    e.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: DAMP, angularDamping: 6 });
     // los esqueletos salen del suelo: su animación entera, quietos, con un reventón de tierra
     const riseClip = d.rise ? gltf.animations.find((c) => c.name === d.rise) : undefined;
     if (riseClip) {
@@ -1106,6 +1108,13 @@ export class EnemySystem extends createSystem(
           const blend = Math.min(1, dt * (g.dodge > 0 ? 20 : rt.feint.phase ? 11 : 3 + (3 * g.plan.vMove) / g.plan.vWalk)); // (con inercia: arranca y frena como un cuerpo pesado)
           vx = vel[0] + (ax - vel[0]) * blend;
           vz = vel[2] + (az - vel[2]) * blend;
+          // (y lo que le va a quitar el suelo en este paso: sin esto iban siempre 0,25 m/s por debajo y los lentos, casi clavados)
+          const want = Math.hypot(ax, az);
+          if (want > 0.05) {
+            const back = (GRIP * 9.81 * dt) / want + DAMP * dt;
+            vx += ax * back;
+            vz += az * back;
+          }
           const sp = Math.hypot(vx, vz);
           if (g.dodge > 0) wantYaw = g.roll ? faceP + (side > 0 ? -1 : 1) * Math.PI / 2 : faceP;
           else if (sp > 0.15) wantYaw = Math.atan2(vx, vz);
