@@ -6,8 +6,8 @@
  * detecta, qué sale y cuándo lo dice la lógica pura (detect.ts, targets.ts, place.ts, equip.ts), comparada con RepArena;
  * aquí se pinta, suena y puntúa. La partida (GameSystem) pasa las oleadas con lo que este sistema le dice (`waveCleared`).
  */
-import { AnimationMixer, AssetManager, createSystem, DoubleSide, Group, LoopRepeat, Mesh, MeshBasicMaterial, CylinderGeometry, Quaternion, Vector3, XRAnchor, type Entity } from '@iwsdk/core';
-import type { Material, Object3D, PerspectiveCamera, Scene, SkinnedMesh } from '@iwsdk/core';
+import { createSystem, Group, Mesh, MeshBasicMaterial, CylinderGeometry, Quaternion, Vector3, XRAnchor, type Entity } from '@iwsdk/core';
+import type { Material, Object3D, PerspectiveCamera, Scene } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { dv, nWaves, store, waveReps } from '../../core/settings.js';
 import { GAME, HOOKS, type CenterInfo } from '../../core/state.js';
@@ -16,6 +16,7 @@ import { GateSystem } from '../../combat/gates.js';
 import { hands, head, type Hand } from '../../input/hand-model.js';
 import { haptic } from '../../input/hand-system.js';
 import { setSetting } from '../../core/settings.js';
+import { BugLook, type Bug } from './bug-look.js';
 import { HangScene } from './hang-scene.js';
 import { BUBBLE_SPLASH, createBubble, createDipBars, createDoorBar, type BarRigParts, type BubbleParts } from '../../scene-assets/bars.scene-asset.js';
 import { BarDetector, powRgb } from './detect.js';
@@ -51,7 +52,7 @@ interface TEntry {
   t: HeadTarget;
   grp: Group;
   bubble?: BubbleParts;
-  mixer?: AnimationMixer;
+  bug?: Bug;
   own: Material[];
 }
 
@@ -104,6 +105,7 @@ export class BarsSystem extends createSystem({}) {
   private line!: Mesh;
   private hang!: HangScene;
   private entries: TEntry[] = [];
+  private bugs!: BugLook;
   private clock = 0;
   private gates: GateSystem | null = null;
   private readonly tmp = new Vector3();
@@ -200,6 +202,7 @@ export class BarsSystem extends createSystem({}) {
     this.line.userData.noInk = true;
     this.line.visible = false;
     this.root.add(this.line);
+    this.bugs = new BugLook(this.root);
     this.hang = new HangScene(this.root, this.world.scene);
     // la arena de siempre (compuertas, suelo, valle y nubes), que de noche se esconde en el bosque (y en el cañón de la cuerda)
     const arena = ['arena-floor', 'gate-left', 'gate-center', 'gate-right', 'comic-valley', 'comic-clouds', 'player-pad'];
@@ -210,7 +213,7 @@ export class BarsSystem extends createSystem({}) {
     this.trialsLook = new RopeTrialsLook(this.root, this.ropeScene.trackGroup);
     this.foesLook = new RopeFoesLook(this.root, this.ropeScene.trackGroup, (p, n, c) => HOOKS.sparks(p, n, c));
     this.bossLook = new RopeBossLook(this.root, (p, n, c) => HOOKS.sparks(p, n, c));
-    this.miniLook = new RopeMiniLook(this.root, this.ropeScene.trackGroup, (p, n, c) => HOOKS.sparks(p, n, c));
+    this.miniLook = new RopeMiniLook(this.root, this.ropeScene.trackGroup, (p, n, c) => HOOKS.sparks(p, n, c), (k) => (this.ropeScene.shake = Math.max(this.ropeScene.shake, k)));
     HOOKS.placeEq = (note) => this.startPlace(() => HOOKS.showMenu(''), note ?? '');
     HOOKS.eqPlaced = () => this.placed();
     HOOKS.placing = () => this.placing;
@@ -463,6 +466,7 @@ export class BarsSystem extends createSystem({}) {
     this.field.clear();
     for (const e of this.entries) this.free(e);
     this.entries.length = 0;
+    this.bugs.clear();
     this.mstate = 'off';
     this.para?.clear();
     if (this.env) this.env.lenient = this.env.noPower = false;
@@ -1060,29 +1064,11 @@ export class BarsSystem extends createSystem({}) {
       e.grp = b.grp;
       e.own = b.own;
     } else {
-      // el bicho: la abeja del catálogo (los de Barras de RepArena eran avispas hechas a mano)
-      const gltf = AssetManager.getGLTF('foe-bee');
-      if (gltf) {
-        const model = gltf.scene, root = new Group();
-        model.scale.setScalar(0.26 * (t.K.scale ?? 1));
-        model.rotation.y = Math.PI;
-        root.add(model);
-        model.traverse((o) => {
-          const m = o as SkinnedMesh;
-          if (m.isMesh) {
-            if (m.isSkinnedMesh) m.frustumCulled = false;
-            for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.side = DoubleSide;
-          }
-        });
-        const clip = gltf.animations.find((c) => c.name === 'Flying');
-        if (clip) {
-          const mixer = new AnimationMixer(model), a = mixer.clipAction(clip);
-          a.setLoop(LoopRepeat, Infinity);
-          a.timeScale = 3 * clip.duration;
-          a.play();
-          e.mixer = mixer;
-        }
-        e.grp = root;
+      // el bicho: la abeja del catálogo (de una reserva: src/modes/bars/bug-look.ts)
+      const bug = this.bugs.take(t);
+      if (bug) {
+        e.bug = bug;
+        e.grp = bug.grp;
       } else {
         const b = createBubble(); // (sin el modelo: una pompa)
         e.bubble = b;
@@ -1091,11 +1077,12 @@ export class BarsSystem extends createSystem({}) {
       }
     }
     e.grp.position.copy(t.disp);
-    this.root.add(e.grp);
+    if (!e.bug) this.root.add(e.grp);
     this.entries.push(e);
   }
 
   private free(e: TEntry): void {
+    if (e.bug) return this.bugs.give(e.bug);
     this.root.remove(e.grp);
     // (la forma de las pompas es de todas: solo se sueltan sus materiales)
     for (const m of e.own) m.dispose();
@@ -1110,12 +1097,13 @@ export class BarsSystem extends createSystem({}) {
         // reventado: la pompa estalla salpicando gotas irisadas, de cuatro colores (RepArena: BUBBLE_SPLASH), y se va
         if (e.bubble) for (const col of BUBBLE_SPLASH) HOOKS.sparks(t.center(this.tmp, this.env), t.kind === 'bigbubble' ? 12 : 7, col);
         if (!e.bubble) HOOKS.sparks(t.center(this.tmp, this.env), 16, 0xb8ff5a);
-        this.free(e);
+        // (el bicho reventado de un cabezazo cae dando tumbos; el que se fue tras picarte, no)
+        if (e.bug && t.deadAt) this.bugs.burst(e.bug);
+        else this.free(e);
         this.entries.splice(i, 1);
         continue;
       }
       e.grp.position.copy(t.disp);
-      e.mixer?.update(dt);
       if (e.bubble) {
         e.grp.scale.copy(t.shell).multiplyScalar(t.fade);
         // su película se arremolina con el tiempo; al darle, parpadea más opaca; al irse, se desvanece
@@ -1123,11 +1111,9 @@ export class BarsSystem extends createSystem({}) {
         U.uTime.value = this.clock;
         U.uOpacity.value = (t.flick > 0 ? 1.4 : 1) * t.fade;
         if (e.bubble.eye) e.bubble.eye.lookAt(head.p);
-      } else {
-        e.grp.rotation.set(t.rotX, t.rotY, 0);
-        e.grp.scale.setScalar(t.scale * t.fade);
-      }
+      } else if (e.bug) this.bugs.show(e.bug, dt);
     }
+    this.bugs.update(dt);
   }
 }
 

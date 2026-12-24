@@ -7,7 +7,9 @@
  * Lo que llega (abejas, piedra, viento) va en el mundo, respecto a tu cabeza; lo que está quieto en la cuerda (las frutas, el
  * cable roto), en el grupo del recorrido (`track`), que baja contigo al subir.
  */
-import { AdditiveBlending, AnimationMixer, AssetManager, BoxGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3, type SkinnedMesh } from '@iwsdk/core';
+import { AdditiveBlending, BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from '@iwsdk/core';
+import { SND } from '../../audio/sound.js';
+import { Mob } from '../../combat/mob.js';
 import { kitParts } from '../../env/scenery.js';
 import { warmKeep } from '../../style/warm.js';
 import { TRIAL, type Trial } from './rope-trials.js';
@@ -18,7 +20,9 @@ const EYE_GONE = 0.12, EYE_FADE = 0.45; // (lo que se coge con la cabeza se enco
 
 interface Bee {
   g: Group;
-  mixer: AnimationMixer | null;
+  m: Mob;
+  /** El reto en que ya ha tirado su picotazo. */
+  did: number;
 }
 
 /** Donde está tu cabeza y hacia dónde: arriba (el cielo), hacia donde subes (`fwd`: tus pies) y a un lado (`right`), en el mundo. */
@@ -58,31 +62,15 @@ export class RopeTrialsLook {
   private build(): boolean {
     if (this.built) return true;
     const nat = kitParts('nature'), food = kitParts('food');
-    if (!nat || !food || !AssetManager.getGLTF('foe-bee', { shared: true })) return false;
+    if (!nat || !food || !Mob.ready('foe-bee')) return false;
     // las abejas del enjambre (las de los bichos de Barras)
     for (let i = 0; i < BEES; i++) {
-      const gltf = AssetManager.getGLTF('foe-bee')!, model = gltf.scene, g = new Group();
-      model.scale.setScalar(0.17); // (algo más pequeñas que los bichos de Barras: llegan hasta tu cara)
-      model.rotation.y = Math.PI;
-      model.traverse((o) => {
-        const m = o as SkinnedMesh;
-        if (!m.isMesh) return;
-        if (m.isSkinnedMesh) m.frustumCulled = false;
-        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.side = DoubleSide;
-      });
-      const clip = gltf.animations.find((c) => c.name === 'Flying');
-      let mixer: AnimationMixer | null = null;
-      if (clip) {
-        mixer = new AnimationMixer(model);
-        const act = mixer.clipAction(clip);
-        act.setLoop(LoopRepeat, Infinity);
-        act.timeScale = 3 * clip.duration;
-        act.play();
-      }
-      g.add(model);
+      const m = Mob.flyer('bee', 'foe-bee', 0.17)!, g = new Group(); // (algo más pequeñas que los bichos de Barras: llegan hasta tu cara)
+      m.flap('bee', 1 + i * 0.07);
+      g.add(m.model);
       g.visible = false;
       this.root.add(g);
-      this.bees.push({ g, mixer });
+      this.bees.push({ g, m, did: -1 });
     }
     // la piedra que cae (una de las del bosque, pequeña)
     this.rock = this.kitGroup(nat.Rock_Medium_2 ?? nat.Rock_Medium_1, 0.14);
@@ -158,7 +146,7 @@ export class RopeTrialsLook {
     }
     this.root.visible = true;
     let bees = false, rock = false, gust = false, frayed = false;
-    for (const B of this.bees) B.mixer?.update(dt);
+    for (const B of this.bees) if (B.g.visible) B.m.update(dt);
     const seen = this.seen;
     seen.clear();
     for (const T of live) {
@@ -194,10 +182,10 @@ export class RopeTrialsLook {
       const p = this.v.copy(F.head).addScaledVector(F.right, off + wob);
       if (k <= 1) {
         const e = k * k * (3 - 2 * k);
-        p.addScaledVector(F.fwd, 9 * (1 - e)).addScaledVector(F.up, 0.55 + 2.6 * (1 - e) + i * 0.06);
+        p.addScaledVector(F.fwd, 9 * (1 - e)).addScaledVector(F.up, 0.68 + 2.6 * (1 - e) + i * 0.06);
       } else {
         const e = Math.min(1, (T.t - come) / 1.2);
-        p.addScaledVector(F.fwd, -5 * e).addScaledVector(F.up, 0.55 + 1.4 * e + i * 0.06);
+        p.addScaledVector(F.fwd, -5 * e).addScaledVector(F.up, 0.68 + 1.4 * e + i * 0.06);
       }
       B.g.visible = true;
       this.a.copy(B.g.position);
@@ -205,6 +193,14 @@ export class RopeTrialsLook {
       // (mirando hacia donde van)
       this.b.subVectors(p, this.a);
       if (this.b.lengthSq() > 1e-8) B.g.lookAt(this.b.add(p));
+      // (el aguijón por delante al llegar a tu cara)
+      const on = k > 0.9 && k < 1.15;
+      B.m.feel(k > 0.45 ? 1 : 0.6, on ? 'strike' : '');
+      if (on && B.did !== T.id) {
+        B.did = T.id;
+        B.m.play('Bite_Front', 1.3);
+        if (i === 1) SND.roar(p, 1.2, 'bee');
+      }
     }
     return true;
   }

@@ -39,6 +39,15 @@ export class Mob {
     const g = AssetManager.getGLTF(asset);
     return g ? new Mob(g.scene, g.animations, scale) : null;
   }
+  /** Uno de los que vuelan: con el centro del cuerpo (no los pies) donde se le ponga, ya aleteando a su ritmo. */
+  static flyer(kind: string, asset: string, scale: number): Mob | null {
+    const m = Mob.make(asset, scale);
+    if (m) {
+      m.model.position.y = -0.8 * scale;
+      m.flap(kind);
+    }
+    return m;
+  }
 
   private find(name: string): AnimationAction | null {
     return this.acts.get(name) ?? this.acts.get(ALT[name] ?? '') ?? null;

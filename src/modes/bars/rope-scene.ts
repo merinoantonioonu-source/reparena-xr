@@ -42,10 +42,15 @@ function spread(a: number, b: number, d: number, far: number): number[] {
 /** Con una paralela, lo que sube el cable sobre ella (m). */
 const PULLEY_UP = 0.32;
 
+/** A partir de aquí (m, contando con lo que se sube hasta que se vuelve a pintar), los árboles, las plantas y las rocas van en su versión
+ * de lejos (`Part.far`), sin contorno: a esa distancia, ni se nota (como en la Travesía). */
+const FAR_AT = 31;
+
 interface Batch {
   ims: InstancedMesh[];
   n: number;
   cap: number;
+  far: Batch | null;
 }
 
 export class RopeScene {
@@ -106,16 +111,17 @@ export class RopeScene {
     for (const M of ROPE_MODELS) {
       const parts = (M.kit === 'island' ? isl : nat)[M.n];
       if (!parts) continue;
-      const ims = parts.map((p) => {
-        const im = new InstancedMesh(p.geo, p.mat, M.cap);
+      const make = (far: boolean): InstancedMesh[] => parts.map((p) => {
+        const im = new InstancedMesh((far && p.far) || p.geo, p.mat, M.cap);
         im.count = 0;
         im.frustumCulled = false;
         im.receiveShadow = false;
+        im.userData.noInk = far;
         this.track.add(im);
-        warmKeep(new InstancedMesh(p.geo, p.mat, 1));
+        if (!far) warmKeep(new InstancedMesh(p.geo, p.mat, 1));
         return im;
       });
-      this.batches.set(`${M.kit}:${M.n}`, { ims, n: 0, cap: M.cap });
+      this.batches.set(`${M.kit}:${M.n}`, { ims: make(false), n: 0, cap: M.cap, far: { ims: make(true), n: 0, cap: M.cap, far: null } });
     }
     // el cable: trozos de un cilindro fino de acero trenzado (dos por trozo con dos paralelas), y los brazos de los cofres
     const mat = new MeshStandardMaterial({ color: 0x8a7a62, roughness: 0.85, metalness: 0.2 });
@@ -294,7 +300,7 @@ export class RopeScene {
     this.water.update(this.clock, this.fogHex(), ROPE_FOG);
     if (this.fallMat) this.fallMat.uniforms.uT.value = this.clock;
     const from = Math.floor(C.h(s) / ROPE_CHUNK) - CH_BACK;
-    if (from !== this.chunkFrom) this.paintDeco(C, from);
+    if (from !== this.chunkFrom) this.paintDeco(C, from, s);
     this.paintCable(C, s);
     if (this.pulley) {
       this.pulley.visible = this.lanes.length === 1;
@@ -303,10 +309,12 @@ export class RopeScene {
   }
 
   // lo de los trozos a la vista (cada trozo se calcula una vez y se guarda mientras se ve)
-  private paintDeco(C: RopeCourse, from: number): void {
+  private paintDeco(C: RopeCourse, from: number, s: number): void {
     this.chunkFrom = from;
+    this.eyeH = C.h(s);
+    this.eyeY = C.y(s);
     for (const k of [...this.cache.keys()]) if (k < from || k > from + CH_BACK + CH_AHEAD) this.cache.delete(k);
-    for (const b of this.batches.values()) b.n = 0;
+    for (const b of this.batches.values()) b.n = b.far!.n = 0;
     for (let c = from; c <= from + CH_BACK + CH_AHEAD; c++) {
       let L = this.cache.get(c);
       if (!L) {
@@ -315,15 +323,20 @@ export class RopeScene {
       }
       for (const P of L) this.put(P);
     }
-    for (const b of this.batches.values())
-      for (const im of b.ims) {
-        im.count = b.n;
-        im.instanceMatrix.needsUpdate = true;
-      }
+    for (const near of this.batches.values())
+      for (const b of [near, near.far!])
+        for (const im of b.ims) {
+          im.count = b.n;
+          im.instanceMatrix.needsUpdate = true;
+        }
   }
+  /** Por dónde ibas (m, a lo largo y en alto) al pintar el paisaje: qué queda cerca y qué lejos. */
+  private eyeH = 0;
+  private eyeY = 0;
 
   private put(P: Put): void {
-    const b = this.batches.get(`${P.kit}:${P.n}`);
+    let b = this.batches.get(`${P.kit}:${P.n}`);
+    if (b && P.u ** 2 + (P.ds - this.eyeH) ** 2 + (P.y - this.eyeY) ** 2 > FAR_AT * FAR_AT) b = b.far!;
     if (!b || b.n >= b.cap) return;
     this.e.set(P.rx, P.ry, P.rz);
     this.q.setFromEuler(this.e);

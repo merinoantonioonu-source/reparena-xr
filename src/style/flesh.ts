@@ -61,6 +61,17 @@ const RIG = {
   spine: [/^(Abdomen|spine|spine_01|Spine)$/, /^(Torso|chest|spine_02|Spine1|Torso)$/, /^(spine_03|Spine2|Shoulders)$/], neck: /^(Neck|neck_01)$/, head: /^(Head|head)$/,
 };
 
+/** Lo grande que es cada especie (m, en su modelo: lo más largo de su caja). */
+const SPAN = new Map<string, number>();
+function spanOf(kind: string, m: SkinnedMesh): number {
+  let s = SPAN.get(kind);
+  if (s === undefined) {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox!;
+    SPAN.set(kind, (s = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)));
+  }
+  return s;
+}
 /** Lo que sobresale la cara por delante del hueso de la cabeza, de cada especie (m, en su modelo). */
 const SNOUT = new Map<string, number>();
 function snoutOf(kind: string, m: SkinnedMesh, fz: number): number {
@@ -96,7 +107,11 @@ export class Flesh {
   /** Su cabeza y lo que le sobresale la cara por delante de ella (m, en su modelo): para no meterse en la tuya al golpear. */
   readonly head: Object3D | null;
   readonly snout: number;
+  /** Lo grande que es (m, en su modelo): un jefe se ve entero desde más lejos. */
+  readonly span: number;
 
+  /** Lo que le asoma el morro por delante del hueso de la boca (m, en su modelo). */
+  private lip = 0;
   /** Sus manos (la izquierda y la derecha), si las tiene. */
   private readonly palms: Object3D[] = [];
   private readonly data: Bone;
@@ -209,6 +224,7 @@ export class Flesh {
       if (b) this.palms.push(b);
     }
     this.snout = snoutOf(kind, small ?? big, this.fz);
+    this.span = spanOf(kind, small ?? big);
     if (this.mouth) this.shutQ.copy(this.mouth.b.quaternion).invert();
     for (const b of big.skeleton.bones) if (/^(Lid|Eyelid)/.test(b.name)) this.lids.push({ j: J(b.name)!, k: 1 });
     const chain = (names: string[], soft: number): void => {
@@ -224,6 +240,10 @@ export class Flesh {
     // (a qué altura tiene los ojos, para saber cuánto levantar la cabeza)
     root.updateMatrixWorld(true);
     this.eyeY = this.headJ ? root.worldToLocal(this.headJ.b.getWorldPosition(new Vector3())).y + (this.mob ? 0.35 : 0) : 1;
+    if (this.headJ) {
+      const z = (j: Joint): number => root.worldToLocal(j.b.getWorldPosition(new Vector3())).z * this.fz;
+      this.lip = this.mouth ? Math.max(0, z(this.headJ) + this.snout - z(this.mouth)) : this.snout;
+    }
     this.write();
   }
 
@@ -245,6 +265,18 @@ export class Flesh {
     if (!l || !r) return false;
     r.getWorldPosition(out);
     if (both) out.add(l.getWorldPosition(_v)).multiplyScalar(0.5);
+    return true;
+  }
+
+  /** Dónde tiene la boca (en el mundo), para lo que escupe; false si no tiene cabeza. */
+  muzzle(out: Vector3): boolean {
+    const j = this.mouth ?? this.headJ;
+    if (!j) return false;
+    j.b.getWorldPosition(out);
+    const e = this.root.matrixWorld.elements, k = this.lip * this.fz;
+    out.x += e[8] * k;
+    out.y += e[9] * k;
+    out.z += e[10] * k;
     return true;
   }
 
@@ -461,7 +493,9 @@ export function stepFlesh(dt: number, head: Vector3): void {
       continue;
     }
     f.root.getWorldPosition(_v);
-    f.dist = _v.distanceTo(head) - (f.near ? NEAR_OUT - NEAR_IN : 0); // (con margen: que no vaya y venga)
+    // (lo cerca que se ve: un jefe de 4 m a 7, como uno corriente a 3,5; y con margen, que no vaya y venga)
+    const e = f.root.matrixWorld.elements;
+    f.dist = _v.distanceTo(head) / clamp((f.span * Math.hypot(e[4], e[5], e[6])) / 2.2, 1, 3) - (f.near ? NEAR_OUT - NEAR_IN : 0);
     order.push(f);
   }
   order.sort(nearest);

@@ -5,9 +5,12 @@
  * src/style/missile-fx.ts) a tu cara o rasante por encima de ti; mareados, se tambalean con estrellas; al darles, se encogen; y
  * derrotados, caen del cable. Los monstruitos del catálogo, hechos una vez y reutilizados: en plena ronda no se crea nada.
  */
-import { AnimationMixer, AssetManager, DoubleSide, Group, LoopOnce, LoopRepeat, Vector3, type AnimationAction, type Object3D, type SkinnedMesh } from '@iwsdk/core';
+import { Group, Vector3, type Object3D } from '@iwsdk/core';
+import { SND } from '../../audio/sound.js';
+import { Mob } from '../../combat/mob.js';
 import { Missile, type MissileKind } from '../../style/missile-fx.js';
-import { BOSS, type BossKind, type RopeBoss } from './rope-boss.js';
+import { PAL, vfx } from '../../style/vfx.js';
+import { BOSS, type BossKind, type BossState, type RopeBoss } from './rope-boss.js';
 import type { RopeCourse } from './rope.js';
 import type { LookFrame } from './rope-trials-look.js';
 
@@ -17,24 +20,22 @@ const KINDS: Record<Exclude<BossKind, 'dragon'>, { asset: string; nat: number; h
   cyclops: { asset: 'foe-cyclops', nat: 1.67, h: 1.6, ball: 'meteor', size: 0.16 },
   yeti: { asset: 'foe-yeti', nat: 1.67, h: 1.6, ball: 'snow', size: 0.18 },
 };
-/** Dónde está: lo que se adelanta por el cable desde donde te para (m). */
-const AHEAD = 3.5;
+/** Dónde está: lo que se adelanta por el cable desde donde te para (m). Lo que tarda en caer de su salto al llegar y desde qué alto. */
+const AHEAD = 3.5, LAND = 0.7, HIGH = 9;
 
 interface Mini {
   g: Group;
-  mixer: AnimationMixer;
-  idle: AnimationAction | null;
-  bite: AnimationAction | null;
-  hurt: AnimationAction | null;
-  die: AnimationAction | null;
-  jump: AnimationAction | null;
+  m: Mob;
   ball: Missile;
+  /** De dónde sale lo que lanza (sus manos, al soltarlo). */
+  from: Vector3;
 }
 
 export class RopeMiniLook {
   readonly root = new Group();
   private minis: Partial<Record<BossKind, Mini>> = {};
-  private shotId = -1;
+  /** El momento de la pelea que ya ha empezado a hacer (para hacer cada gesto una vez). */
+  private st: BossState | 'land' = 'off';
   private hitsSeen = -1;
   private last: RopeBoss | null = null;
   private starT = 0;
@@ -42,46 +43,21 @@ export class RopeMiniLook {
   private readonly a = new Vector3();
   private readonly aim = new Vector3();
 
-  constructor(parent: Object3D, private readonly track: Object3D, private readonly sparks: (p: Vector3, n: number, c: number) => void) {
+  constructor(parent: Object3D, private readonly track: Object3D, private readonly sparks: (p: Vector3, n: number, c: number) => void, private readonly shake: (k: number) => void = () => {}) {
     parent.add(this.root);
   }
 
   private mini(k: Exclude<BossKind, 'dragon'>): Mini | null {
     const have = this.minis[k];
     if (have) return have;
-    const K = KINDS[k], gltf = AssetManager.getGLTF(K.asset);
-    if (!gltf) return null;
-    const model = gltf.scene, g = new Group();
-    model.scale.setScalar(K.h / K.nat);
-    model.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (!m.isMesh) return;
-      if (m.isSkinnedMesh) m.frustumCulled = false;
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.side = DoubleSide;
-    });
-    g.add(model);
+    const K = KINDS[k], m = Mob.make(K.asset, K.h / K.nat);
+    if (!m) return null;
+    const g = new Group(), ball = new Missile({ kind: K.ball, size: K.size });
+    g.add(m.model);
     g.visible = false;
     this.track.add(g);
-    const mixer = new AnimationMixer(model), act = (n: string, loop: boolean): AnimationAction | null => {
-      const c = gltf.animations.find((x) => x.name === n);
-      if (!c) return null;
-      const a = mixer.clipAction(c);
-      a.setLoop(loop ? LoopRepeat : LoopOnce, loop ? Infinity : 1);
-      a.clampWhenFinished = !loop;
-      return a;
-    };
-    const ball = new Missile({ kind: K.ball, size: K.size });
     this.root.add(ball.group);
-    const M: Mini = { g, mixer, idle: act('Idle', true), bite: act('Bite_Front', false), hurt: act('HitRecieve', false), die: act('Death', false), jump: act('Jump', false), ball };
-    M.idle?.play();
-    this.minis[k] = M;
-    return M;
-  }
-
-  private play(M: Mini, a: AnimationAction | null): void {
-    if (!a) return;
-    a.reset().play();
-    if (M.idle && a !== M.idle) a.crossFadeFrom(M.idle, 0.12, false);
+    return (this.minis[k] = { g, m, ball, from: new Vector3() });
   }
 
   /** Cada fotograma: el jefe del cable (B; null o el dragón: ninguno), en el recorrido C, con tu cabeza y sus ejes (F), los cables
@@ -97,18 +73,21 @@ export class RopeMiniLook {
     if (!show || !B || B.kind === 'dragon' || B.st === 'off' || !C) return;
     const M = this.mini(B.kind);
     if (!M) return;
-    M.mixer.update(dt);
+    const k = B.t, s = B.at + AHEAD, m = M.m;
+    if (B !== this.last) {
+      this.last = B;
+      this.hitsSeen = B.hits;
+      this.st = 'off';
+      m.reset();
+      m.go('Idle');
+    }
+    m.update(dt);
     M.ball.update(dt);
-    const k = B.t, s = B.at + AHEAD;
-    // dónde: en el cable, por delante; al llegar, de un salto desde lo alto; derrotado, cae
+    // dónde: en el cable, por delante; al llegar, cae de lo alto y el cable da un bote; derrotado, cae al vacío
     let y = C.y(s) + laneY + 0.02;
-    if (B.st === 'intro') {
-      const e = Math.min(1, k / BOSS.intro);
-      y += 7 * (1 - e) * (1 - e);
-      if (k < dt * 2) this.play(M, M.jump);
-    } else if (B.st === 'down') {
-      if (k < dt * 2) this.play(M, M.die);
-      y -= Math.max(0, k - 0.8) ** 2 * 6;
+    if (B.st === 'intro' && k < LAND) y += HIGH * (1 - (k / LAND) ** 2);
+    else if (B.st === 'down') {
+      y -= Math.max(0, k - 0.75) ** 2 * 7;
       if (k > 3) {
         M.g.visible = false;
         return;
@@ -116,39 +95,61 @@ export class RopeMiniLook {
     }
     M.g.position.set(0, y, -C.h(s));
     M.g.visible = true;
-    // de cara a ti (de pie: solo gira a lo ancho), tambaleándose si está mareado
+    // de cara a ti (de pie: solo gira a lo ancho), tambaleándose si está mareado y de espaldas al vacío al caer
     M.g.updateMatrixWorld();
     const p = M.g.getWorldPosition(this.v);
     M.g.lookAt(this.a.set(F.head.x, p.y, F.head.z));
     if (B.st === 'dizzy') {
       M.g.rotateZ(Math.sin(k * 3) * 0.18);
+      M.g.rotateX(Math.sin(k * 2.1) * 0.08);
       this.starT -= dt;
       if (this.starT <= 0) {
         this.starT = 0.45;
         this.sparks(this.a.copy(p).addScaledVector(F.up, 1.8), 6, 0xfff27a);
       }
-    }
-    // al darle, se encoge
-    if (B !== this.last) {
-      this.last = B;
-      this.hitsSeen = B.hits;
+    } else if (B.st === 'down') M.g.rotateX(-Math.min(1.4, Math.max(0, k - 0.6) * 2.2));
+    // lo que hace en cada momento, una vez: cae en el cable y ruge; se echa atrás y lanza (a la cara, con una garra; la rasante, con
+    // los dos puños); entre bola y bola, amenaza; y encaja los golpes
+    const st = B.st === 'intro' && k >= LAND ? 'land' : B.st;
+    if (st !== this.st) {
+      this.st = st;
+      if (st === 'intro') m.play('Jump', 0.9);
+      else if (st === 'land') {
+        m.roar(BOSS.intro - LAND - 0.15, true);
+        this.shake(1);
+        this.a.copy(p);
+        vfx().puffs(this.a, 10, 0.4, 0.9, B.kind === 'yeti' ? PAL.snow : PAL.dust, 0.9, 0.5, 2, 0.6);
+        SND.stomp(this.a);
+        SND.roar(this.a, 0.75, B.kind);
+      } else if (st === 'wind') m.play(B.shot === 'ball' ? 'Attack' : 'Smash', (B.shot === 'ball' ? 0.5 : 0.52) / BOSS.wind);
+      else if (st === 'fly') SND.whoosh(M.from, 'throw');
+      else if (st === 'dizzy') m.go('Idle', 0.55);
+      else if (st === 'rest') m.go('Idle', 1.2);
+      else if (st === 'down') {
+        m.hurt(this.a.copy(F.fwd), 4);
+        m.play('Death', 1.1, true);
+        this.shake(0.8);
+      }
     }
     if (B.hits !== this.hitsSeen) {
-      if (this.hitsSeen >= 0 && B.hits > this.hitsSeen) this.play(M, M.hurt);
+      if (this.hitsSeen >= 0 && B.hits > this.hitsSeen && B.st !== 'down') {
+        m.hurt(this.a.copy(F.fwd), 3);
+        this.shake(0.6);
+        SND.roar(p, 1.3, B.kind);
+      }
       this.hitsSeen = B.hits;
     }
-    // su bola: crece en su mano al echarse atrás, vuela a tu cara (o rasante por encima de ti) y sigue de largo
-    const mouth = this.a.copy(p).addScaledVector(F.up, 1.2).lerp(F.head, 0.06);
+    const wounds = B.hits / Math.max(1, B.nHits);
+    m.feel(0.6 + 0.4 * wounds, B.st === 'wind' ? (k < BOSS.wind - 0.12 ? 'windup' : 'strike') : B.st === 'fly' && k < 0.25 ? 'strike' : B.st === 'dizzy' ? 'dizzy' : B.st === 'down' && k > 0.35 ? 'dead' : '', wounds * 0.85);
+    // su bola: crece en sus manos al echarse atrás, vuela a tu cara (o rasante por encima de ti) y sigue de largo
     if (B.st === 'wind') {
-      if (this.shotId !== B.hits * 100 + B.thrown) {
-        this.shotId = B.hits * 100 + B.thrown;
-        this.play(M, M.bite);
-      }
-      M.ball.charge(mouth, k / BOSS.wind);
+      if (!m.body?.hands(M.from, B.shot !== 'ball')) M.from.copy(p).addScaledVector(F.up, 1.2);
+      M.from.addScaledVector(F.up, 0.16).lerp(F.head, 0.05);
+      M.ball.charge(M.from, k / BOSS.wind);
       this.aim.copy(F.head).addScaledVector(F.up, B.shot === 'ball' ? 0.2 : req + 0.12);
     } else if (B.st === 'fly') {
       const e = Math.min(1.25, k / BOSS.fly);
-      this.v.copy(mouth).lerp(this.aim, e);
+      this.v.copy(M.from).lerp(this.aim, e);
       if (B.shot === 'sweep' && e > 1) this.v.addScaledVector(F.fwd, -(e - 1) * 10);
       M.ball.fly(this.v, dt, F.head);
     }
@@ -167,6 +168,8 @@ export class RopeMiniLook {
       M!.g.visible = false;
       M!.ball.stop();
     }
-    this.shotId = this.hitsSeen = -1;
+    this.hitsSeen = -1;
+    this.last = null;
+    this.st = 'off';
   }
 }
