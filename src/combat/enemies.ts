@@ -80,13 +80,16 @@ export class FoeTarget implements LockTarget, PunchTarget {
     readonly top: number,
     /** Vuela (el puñetazo lo alcanza algo más lejos). */
     readonly flyer = false,
+    /** Lo que su cuerpo queda por delante de sus patas (m). */
+    private fore = 0,
   ) {}
   get alive(): boolean {
     return !this.removed && this.entity.getValue(Foe, 'state') !== FoeState.Dead;
   }
   /** El centro del cuerpo (a la altura del pecho). */
   center(out: Vector3): Vector3 {
-    return out.set(this.root.position.x, this.root.position.y + this.lift, this.root.position.z);
+    const { x, y, z } = this.root.position, q = this.root.quaternion, f = this.fore;
+    return out.set(x + f * 2 * (q.x * q.z + q.w * q.y), y + this.lift, z + f * (1 - 2 * (q.x * q.x + q.y * q.y)));
   }
 }
 
@@ -178,6 +181,8 @@ const FINGER = /thumb|index|middle|ring|pinky|finger|^estado$/i; // (ni el hueso
 const WINDUP = 0.75, STRIKE = 0.18, RECOVER = 0.5, BACK_V = 0.9;
 /** Lo que dura la amenaza (s, a su ritmo) y lo que se lanza el cuerpo en el golpe (m; con arma, menos: nunca se mete en tu cara). */
 const TAUNT = 1.1, LUNGE = 0.2, LUNGE_ARMED = 0.1;
+/** Su cara nunca se te acerca a menos de esto (m): al morder se te planta delante de los ojos, pero no se mete en ellos. */
+const FACE = 0.42;
 
 const wrap = (a: number): number => {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -414,7 +419,7 @@ export class EnemySystem extends createSystem(
       if (clip) actions.set(k, mixer.clipAction(clip));
     }
     const e = this.world.createTransformEntity(root);
-    const target = new FoeTarget(e, root, d.r, d.h * (d.ctr - 0.5), hp, d.h / 2 + 0.22);
+    const target = new FoeTarget(e, root, d.r, d.h * (d.ctr - 0.5), hp, d.h / 2 + 0.22, false, d.fore);
     const sf: SlotFoe = { pos: new Vector3(x, 0, z), radius: d.r, stop: d.stop, slot: new Vector3(), slotOk: false, row: 0 };
     foeSlot(sf, this.slots, GAME.head);
     this.slots.push(sf);
@@ -463,6 +468,14 @@ export class EnemySystem extends createSystem(
     return target; // (al salir: la mitad de las veces; los fuertes, siempre)
   }
 
+  // hasta dónde puede adelantarse su cuerpo sin que su cara se te meta en la tuya (m; ver FACE): mira dónde tiene ahora la cabeza
+  private room(rt: FoeRuntime, p: Vector3, toX: number, toZ: number, dist: number): number {
+    const B = rt.body;
+    if (!B?.head || dist > rt.def.stop + 1.6) return 9;
+    const h = B.head.getWorldPosition(this.tmp), along = ((h.x - p.x) * toX + (h.z - p.z) * toZ) / (dist || 1) - rt.model.position.z + B.snout * rt.def.k;
+    return Math.max(-1.2, dist - along - FACE);
+  }
+
   /** Su fila de la tabla según su rasgo: el gigante, más grande, lento y pesado; el rápido, más veloz; los pequeños del que se
    * divide, menudos y ligeros. Una vez por clase (se reutiliza). */
   private eliteDef(kind: string, e: Elite | 'mini' | ''): FoeDef {
@@ -471,7 +484,7 @@ export class EnemySystem extends createSystem(
     const key = kind + ':' + e, have = this.eliteDefs.get(key);
     if (have) return have;
     const k = e === 'giant' ? 1.6 : e === 'mini' ? 0.6 : 1, v = e === 'fast' ? 1.5 : e === 'giant' ? 0.85 : 1.15;
-    const out: FoeDef = { ...d, k: d.k * k, h: d.h * k, r: d.r * (e === 'giant' ? 1.45 : e === 'mini' ? 0.7 : 1), stop: d.stop * (e === 'giant' ? 1.25 : 1), walk: d.walk * v * (e === 'giant' ? 1.3 : 1), run: d.run * v * (e === 'giant' ? 1.3 : 1), speedF: d.speedF * v, heavy: e === 'giant' || d.heavy };
+    const out: FoeDef = { ...d, k: d.k * k, h: d.h * k, r: d.r * (e === 'giant' ? 1.45 : e === 'mini' ? 0.7 : 1), ...(d.fore ? { fore: d.fore * k } : null), stop: d.stop * (e === 'giant' ? 1.25 : 1), walk: d.walk * v * (e === 'giant' ? 1.3 : 1), run: d.run * v * (e === 'giant' ? 1.3 : 1), speedF: d.speedF * v, heavy: e === 'giant' || d.heavy };
     this.eliteDefs.set(key, out);
     return out;
   }
@@ -946,7 +959,6 @@ export class EnemySystem extends createSystem(
           this.dust(o.position, rt.def, rt.def.heavy ? 1 : 0.8);
           if (rt.def.heavy) SND.step(o.position, true);
         }
-        if (state !== FoeState.Attack && rt.model.position.z) rt.model.position.z = Math.abs(rt.model.position.z) < 1e-3 ? 0 : rt.model.position.z * Math.max(0, 1 - dt * 8);
       }
       // sus gestos (amenazar, preparar y dar el golpe, retroceder, encajar) van a su ritmo (RepArena: pace, gd)
       const was = e.getValue(Foe, 'timer') ?? 0, timer = was + (state === FoeState.Walk || state === FoeState.Dead ? dt : dt * rt.pace) * (state === FoeState.Dead ? 1 : sl);
@@ -992,6 +1004,11 @@ export class EnemySystem extends createSystem(
       let newState = state;
       const sf = rt.sf, d = rt.def;
       sf.pos.set(p.x, 0, p.z);
+      if (state !== FoeState.Attack) {
+        // (lo que se adelantó en el golpe, vuelve; y, si eres tú quien se le echa encima, se aparta)
+        const z = rt.model.position.z, to = Math.min(0, this.room(rt, p, toX, toZ, dist));
+        rt.model.position.z = Math.abs(z - to) < 1e-3 ? to : z + (to - z) * Math.min(1, dt * 8);
+      }
       if (rt.throwCD > 0) rt.throwCD -= dt;
       if (!playing) {
         this.anim(rt, 'idle'); // fuera de la partida: quietos (la física los frena)
@@ -1101,7 +1118,7 @@ export class EnemySystem extends createSystem(
         const a = rt.actions.get(rt.blow), [t0, t1] = d.atk, sm = (x: number): number => x * x * (3 - 2 * x);
         if (a) a.time = timer < WINDUP ? t0 * sm(timer / WINDUP) : timer < WINDUP + STRIKE ? t0 + (t1 - t0) * ((timer - WINDUP) / STRIKE) : t1 + 0.35 * Math.min(1, (timer - WINDUP - STRIKE) / RECOVER);
         // el cuerpo entero va detrás del golpe: se echa atrás y se te lanza encima (el lanzador, no)
-        if (!d.thrower) rt.model.position.z = lungeAt(timer, WINDUP, STRIKE, RECOVER, (B ? LUNGE : LUNGE_ARMED) * Math.min(1.3, d.h / 1.2));
+        if (!d.thrower) rt.model.position.z = Math.min(this.room(rt, p, toX, toZ, dist), lungeAt(timer, WINDUP, STRIKE, RECOVER, (B ? LUNGE : LUNGE_ARMED) * Math.min(1.3, d.h / 1.2)));
         if (timer >= WINDUP && was < WINDUP) SND.whoosh(p);
         if (!rt.struck && timer >= WINDUP + STRIKE) {
           rt.struck = true;

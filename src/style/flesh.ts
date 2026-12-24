@@ -61,7 +61,22 @@ const RIG = {
   spine: [/^(Abdomen|spine|spine_01|Spine)$/, /^(Torso|chest|spine_02|Spine1|Torso)$/, /^(spine_03|Spine2|Shoulders)$/], neck: /^(Neck|neck_01)$/, head: /^(Head|head)$/,
 };
 
-export type Act = '' | 'run' | 'windup' | 'strike' | 'roar' | 'stagger' | 'dead';
+/** Lo que sobresale la cara por delante del hueso de la cabeza, de cada especie (m, en su modelo). */
+const SNOUT = new Map<string, number>();
+function snoutOf(kind: string, m: SkinnedMesh, fz: number): number {
+  const have = SNOUT.get(kind);
+  if (have !== undefined) return have;
+  const { position: P, skinIndex: I, skinWeight: W } = m.geometry.attributes, B = m.skeleton.bones, at = B.findIndex((b) => RIG.head.test(b.name)), on = B.map((b) => /^(Head[23]?|head|Jaw|jaw|Mouth)$/.test(b.name));
+  let out = 0;
+  if (at >= 0 && P && I && W) {
+    const z0 = _m.copy(m.skeleton.boneInverses[at]).invert().elements[14] * fz;
+    for (let i = 0; i < P.count; i++) if (on[I.getX(i)] && W.getX(i) > 0.5) out = Math.max(out, _v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix).z * fz - z0);
+  }
+  SNOUT.set(kind, out);
+  return out;
+}
+
+export type Act = '' | 'run' | 'windup' | 'strike' | 'roar' | 'stagger' | 'dizzy' | 'dead';
 
 export class Flesh {
   /** Lo que se le dice: furia (0 a 1), lo herido que está (0 a 1), lo que hace, y la velocidad del suelo que pisa, si se mueve (m/s, en
@@ -78,7 +93,12 @@ export class Flesh {
   seen = 0;
   dist = 99;
   near = false;
+  /** Su cabeza y lo que le sobresale la cara por delante de ella (m, en su modelo): para no meterse en la tuya al golpear. */
+  readonly head: Object3D | null;
+  readonly snout: number;
 
+  /** Sus manos (la izquierda y la derecha), si las tiene. */
+  private readonly palms: Object3D[] = [];
   private readonly data: Bone;
   private readonly joints: Joint[] = [];
   private readonly by = new Map<string, Joint>();
@@ -183,6 +203,12 @@ export class Flesh {
       const s = this.bend.reduce((a, q) => a + q.k, 0) || 1;
       for (const q of this.bend) q.k /= s;
     }
+    this.head = this.headJ?.b ?? null;
+    for (const re of [/^(HandL|Middle1L|hand_l)$/, /^(HandR|Middle1R|hand_r)$/]) {
+      const b = big.skeleton.bones.find((x) => re.test(x.name));
+      if (b) this.palms.push(b);
+    }
+    this.snout = snoutOf(kind, small ?? big, this.fz);
     if (this.mouth) this.shutQ.copy(this.mouth.b.quaternion).invert();
     for (const b of big.skeleton.bones) if (/^(Lid|Eyelid)/.test(b.name)) this.lids.push({ j: J(b.name)!, k: 1 });
     const chain = (names: string[], soft: number): void => {
@@ -211,6 +237,15 @@ export class Flesh {
     if (this.near === on || !this.small) return;
     this.near = on;
     this.show();
+  }
+
+  /** Dónde tiene las manos (en el mundo; `both`, entre las dos; si no, la derecha), para lo que lanza; false si no tiene. */
+  hands(out: Vector3, both = true): boolean {
+    const [l, r] = this.palms;
+    if (!l || !r) return false;
+    r.getWorldPosition(out);
+    if (both) out.add(l.getWorldPosition(_v)).multiplyScalar(0.5);
+    return true;
   }
 
   /** Ruge: la boca de par en par, el cuerpo tiembla y los ojos se encienden, durante `dur` segundos. */
@@ -292,7 +327,8 @@ export class Flesh {
     _w.x *= this.fz;
     _w.z *= this.fz;
     const hz = Math.hypot(_w.x, _w.z), far = Math.abs(Math.atan2(_w.x, _w.z)) > 2, see = !this.blind && !dead && !far;
-    const wy = see ? Math.atan2(_w.x, _w.z) : 0, wx = see ? -Math.atan2(_w.y - this.eyeY, Math.max(0.3, hz)) : 0;
+    // (mareado, la cabeza y los ojos le dan vueltas)
+    const dz = this.act === 'dizzy', wy = dz ? 0.6 * Math.sin(t * 2.7) : see ? Math.atan2(_w.x, _w.z) : 0, wx = dz ? 0.35 * Math.cos(t * 2.7) : see ? -Math.atan2(_w.y - this.eyeY, Math.max(0.3, hz)) : 0;
     const lim = this.act === 'strike' ? 0.25 : 0.75, ty = clamp(wy, -lim, lim), tx = clamp(wx, -0.75, 0.35) * (this.mob ? 0.75 : 1);
     this.yaw.step(ty * 0.8, 9, 0.62, dt);
     this.pitch.step(tx, 9, 0.62, dt);
@@ -333,7 +369,7 @@ export class Flesh {
       this.blinkT = 1.6 + Math.random() * 3.6;
     }
     this.blink = this.hurt > 0 ? 1 : Math.max(0, this.blink - dt * 7);
-    const shut = dead ? 0.62 : clamp(this.blink * 1.15 + 0.16 * this.rage_ - 0.1 * ro - (this.act === 'strike' ? 0.2 : 0), -0.15, 1); // (al lanzarse, los ojos de par en par)
+    const shut = dead ? 0.62 : dz ? 0.35 + 0.15 * Math.sin(t * 1.9) : clamp(this.blink * 1.15 + 0.16 * this.rage_ - 0.1 * ro - (this.act === 'strike' ? 0.2 : 0), -0.15, 1); // (al lanzarse, los ojos de par en par)
     for (const { j } of this.lids) this.spin(j.b, shut * 0.95, 0, 0);
     for (const j of this.joints) j.end();
     // los ojos: lo que a la cabeza le falta por girar, y pequeños saltos de aquí allá
@@ -343,7 +379,7 @@ export class Flesh {
       this.gaze.dx = (Math.random() - 0.5) * 0.09 * (1 - 0.7 * this.rage_);
       this.gaze.dy = (Math.random() - 0.5) * 0.06 * (1 - 0.7 * this.rage_);
     }
-    const gx = clamp((wy - this.yaw.x) / (Math.PI / 2) + this.gaze.dx, -0.3, 0.3), gy = dead ? 0.3 : clamp(-(wx - this.pitch.x) / (Math.PI / 2) + this.gaze.dy, -0.24, 0.24), ge = Math.min(1, dt * 22);
+    const gx = dz ? 0.24 * Math.cos(t * 7) : clamp((wy - this.yaw.x) / (Math.PI / 2) + this.gaze.dx, -0.3, 0.3), gy = dead ? 0.3 : dz ? 0.2 * Math.sin(t * 7) : clamp(-(wx - this.pitch.x) / (Math.PI / 2) + this.gaze.dy, -0.24, 0.24), ge = Math.min(1, dt * 22);
     this.gaze.x += (gx - this.gaze.x) * ge;
     this.gaze.y += (gy - this.gaze.y) * ge;
     this.write();

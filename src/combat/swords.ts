@@ -502,8 +502,8 @@ export class Swords {
     for (const e of E.targets) {
       if (!e.alive || e.flyer) continue;
       const r = e.root.position, c = e.center(this.w), rad = Math.max(0.3, e.radius * 1.1);
-      this.ca.set(r.x, r.y + 0.2, r.z);
-      this.cb.set(r.x, Math.max(c.y + (c.y - r.y) * 0.6, r.y + 0.8), r.z);
+      this.ca.set(c.x, r.y + 0.2, c.z);
+      this.cb.set(c.x, Math.max(c.y + (c.y - r.y) * 0.6, r.y + 0.8), c.z);
       let hit = false;
       for (let i = 1; i < BLADE_N && !hit; i++) if (segSeg(B.prev[i], B.cur[i], this.ca, this.cb, this.hp) < rad) hit = true;
       if (!hit) continue;

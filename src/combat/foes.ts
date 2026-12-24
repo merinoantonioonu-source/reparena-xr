@@ -42,6 +42,8 @@ export interface FoeDef {
   stop: number;
   speedF: number;
   heavy: boolean;
+  /** Lo que su cuerpo queda por delante de sus patas (m): un animal largo (el velociraptor) se alcanza por el pecho. */
+  fore?: number;
   /** A qué velocidad (m/s) avanzan sus animaciones de andar y de correr (para que los pies no patinen). */
   walk: number;
   run: number;
@@ -79,21 +81,21 @@ const PIRATE_CLIPS: FoeClips = { idle: 'Idle', walk: 'Walk', run: 'Run', attack:
 // los esqueletos de KayKit (CC0): su andar de esqueleto, tajo (el mago, su hechizo), y celebran al esperar
 const SKEL_CLIPS: FoeClips = { idle: 'Idle', walk: 'Walking_D_Skeletons', run: 'Running_A', attack: '1H_Melee_Attack_Chop', hit: 'Hit_A', death: 'Death_C_Skeletons', dance: 'Cheer', taunt: 'Taunt' };
 // (sus modelos miden 2,59 de alto con el arma: a su tamaño, unos 1,8 m)
-const skel = (asset: string, h: number, attack = SKEL_CLIPS.attack): FoeDef => ({ asset, h, k: h / 2.4, r: 0.4, stop: 1.15, speedF: 0.95, heavy: false, walk: 0.75, run: 2.6, minTs: 0.5, maxTs: 2.2, clips: { ...SKEL_CLIPS, attack }, atk: [0.2, 0.4], voice: 'skeleton', grp: 'zombie', ctr: 0.55, rise: 'Spawn_Ground_Skeletons' });
+const skel = (asset: string, h: number, attack = SKEL_CLIPS.attack): FoeDef => ({ asset, h, k: h / 2.4, r: 0.4, stop: 1.15, speedF: 0.95, heavy: false, walk: 0.75, run: 2.6, minTs: 0.5, maxTs: 2.2, clips: { ...SKEL_CLIPS, attack }, atk: attack === SKEL_CLIPS.attack ? [0.45, 0.62] : [0.2, 0.4], voice: 'skeleton', grp: 'zombie', ctr: 0.55, rise: 'Spawn_Ground_Skeletons' });
 // los monstruitos, esculpidos y con gestos nuevos (tests/enemigos-glb.mjs): galopan sobre los nudillos, dan zarpazos y mazazos, y rugen
 const CUTE_CLIPS: FoeClips = { idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', attack2: 'Attack2', smash: 'Smash', hit: 'HitRecieve', death: 'Death', dance: 'Jump', taunt: 'Roar' };
 
-const zombie2 = (asset: string, h: number, voice: string): FoeDef => ({ asset, h, k: 1, r: 0.4, stop: 1.1, speedF: 0.9, heavy: false, walk: 0.6, run: 2.4, minTs: 0.5, maxTs: 2.2, clips: ZOMBIE2_CLIPS, atk: [0.25, 0.45], voice, grp: 'zombie', ctr: 0.62 });
-const pirate = (asset: string, h: number, voice: string): FoeDef => ({ asset, h, k: 1, r: 0.4, stop: 1.1, speedF: 1, heavy: false, walk: 0.7, run: 2.6, minTs: 0.5, maxTs: 2.2, clips: PIRATE_CLIPS, atk: [0.15, 0.32], voice, grp: 'pirate', ctr: 0.62 });
+const zombie2 = (asset: string, h: number, voice: string): FoeDef => ({ asset, h, k: 1, r: 0.4, stop: 1.1, speedF: 0.9, heavy: false, walk: 0.6, run: 2.4, minTs: 0.5, maxTs: 2.2, clips: ZOMBIE2_CLIPS, atk: [0.16, 0.36], voice, grp: 'zombie', ctr: 0.62 });
+const pirate = (asset: string, h: number, voice: string): FoeDef => ({ asset, h, k: 1, r: 0.4, stop: 1.1, speedF: 1, heavy: false, walk: 0.7, run: 2.6, minTs: 0.5, maxTs: 2.2, clips: PIRATE_CLIPS, atk: [0.24, 0.44], voice, grp: 'pirate', ctr: 0.62 });
 // los monstruitos: [alto del modelo, metros que miden al andar]
 const cute = (asset: string, nat: number, h: number, voice: string): FoeDef => ({ asset, h, k: h / nat, r: 0.4, stop: 1.1, speedF: 1, heavy: false, walk: (1.1 * h) / nat, run: (3.4 * h) / nat, minTs: 0.7, maxTs: 2.4, clips: CUTE_CLIPS, atk: [0.42, 0.56], voice, grp: 'cute', ctr: 0.5 });
 
 /** Los de las compuertas que ya están (RepArena: BEAST_DEF y ROBOT_KIND, con sus mismos números). */
 export const FOE_DEF: Record<string, FoeDef> = {
-  zombie: { asset: 'foe-zombie', h: 1.8, k: 0.27, r: 0.4, stop: 1.05, speedF: 0.9, heavy: false, walk: 0.35, run: 2.4, minTs: 0.5, maxTs: 2.6, clips: { idle: 'Zombie|ZombieIdle', walk: 'Zombie|ZombieWalk', run: 'Zombie|ZombieRun', attack: 'Zombie|ZombieBite', hit: '', death: '', dance: 'Zombie|ZombieIdle', taunt: 'Zombie|ZombieIdle' }, atk: [1.0, 2.5], voice: 'zombie', grp: 'zombie', ctr: 0.62 },
+  zombie: { asset: 'foe-zombie', h: 1.8, k: 0.27, r: 0.4, stop: 1.45, speedF: 0.9, heavy: false, walk: 0.35, run: 2.4, minTs: 0.5, maxTs: 2.6, clips: { idle: 'Zombie|ZombieIdle', walk: 'Zombie|ZombieWalk', run: 'Zombie|ZombieRun', attack: 'Zombie|ZombieBite', hit: '', death: '', dance: 'Zombie|ZombieIdle', taunt: 'Zombie|ZombieIdle' }, atk: [1.0, 2.5], voice: 'zombie', grp: 'zombie', ctr: 0.62 },
   zgreen: zombie2('zombie-basic', 1.36, 'zgreen'),
   zchubby: zombie2('zombie-chubby', 1.64, 'zchubby'),
-  raptor: { asset: 'foe-raptor', h: 1.4, k: 0.3, r: 0.5, stop: 1.45, speedF: 1.2, heavy: false, walk: 1.3, run: 4.3, minTs: 0.6, maxTs: 2.2, clips: { idle: 'Armature|Velociraptor_Idle', walk: 'Armature|Velociraptor_Walk', run: 'Armature|Velociraptor_Run', attack: 'Armature|Velociraptor_Attack', hit: '', death: 'Armature|Velociraptor_Death', dance: 'Armature|Velociraptor_Idle', taunt: 'Armature|Velociraptor_Idle' }, atk: [0.21, 0.42], voice: 'raptor', grp: 'dino', ctr: 0.55 },
+  raptor: { asset: 'foe-raptor', h: 1.4, k: 0.3, r: 0.5, stop: 2, fore: 0.6, speedF: 1.2, heavy: false, walk: 1.3, run: 4.3, minTs: 0.6, maxTs: 2.2, clips: { idle: 'Armature|Velociraptor_Idle', walk: 'Armature|Velociraptor_Walk', run: 'Armature|Velociraptor_Run', attack: 'Armature|Velociraptor_Attack', hit: '', death: 'Armature|Velociraptor_Death', dance: 'Armature|Velociraptor_Idle', taunt: 'Armature|Velociraptor_Idle' }, atk: [0.21, 0.42], voice: 'raptor', grp: 'dino', ctr: 0.55 },
   skeleton: pirate('foe-skeleton', 1.5, 'skeleton'),
   captain: pirate('foe-captain', 1.85, 'captain'),
   sharky: pirate('foe-sharky', 1.56, 'sharky'),
@@ -154,14 +156,14 @@ export const flyFoes = (chosen: string[]): string[] => {
 
 // Los jefes: el mismo, más grande, más lento y pesado (RepArena: ROBOT_KIND, los «…boss»: 1,6-1,7 veces más grandes; el
 // capitán, 1,45, que ya es alto y tiene que caber por la compuerta)
-const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 1.7], raptor: [1.7, 0.8, 2.0], captain: [1.45, 0.72, 1.8] };
+const BOSS: Record<string, [number, number, number]> = { imp: [1.6, 0.75, 1.8], puglin: [1.6, 0.75, 1.8], thrower: [1.6, 0.75, 1.8], zombie: [1.6, 0.7, 2.2], raptor: [1.7, 0.8, 2.9], captain: [1.45, 0.72, 1.8] };
 const bossDefs: Record<string, FoeDef> = {};
 /** El jefe de esa clase (su fila de la tabla, a lo grande). El del lanzador es el diablillo (RepArena: impboss). */
 export function bossDef(k: string): FoeDef {
   if (k === 'thrower') k = 'imp';
   if (bossDefs[k]) return bossDefs[k];
   const d = FOE_DEF[k], [sc, speedF, stop] = BOSS[k] ?? [1.65, 0.72, 1.8];
-  return (bossDefs[k] = { ...d, k: d.k * sc, h: d.h * sc, r: d.r * sc, walk: d.walk * sc, run: d.run * sc, speedF, stop, heavy: true, boss: true });
+  return (bossDefs[k] = { ...d, k: d.k * sc, h: d.h * sc, r: d.r * sc, ...(d.fore ? { fore: d.fore * sc } : null), walk: d.walk * sc, run: d.run * sc, speedF, stop, heavy: true, boss: true });
 }
 
 /** ¿Ya se puede sacar? (los robots, geométricos, también: pedido del usuario, que los había aplazado en el PR 8b) */
