@@ -523,6 +523,13 @@ function fruitPut(name: string, size: number, u: number, y: number): Put {
  * de un metro por debajo y, sin él, estaban en el aire). */
 export function asidePuts(p: Pick<Piece, 'side'>, out: Put[]): Put[] {
   const P = dockPut(-ASIDE_LEN / 2, ASIDE_LEN / 2, -0.02, -(GROUND_Y + 0.02) / (DK.top - DK.bottom));
+  // (el muelle solo tiene postes en su izquierda: a la derecha de la pasarela, del revés, para que queden por fuera y no parezca que
+  // vuela)
+  if (p.side > 0) {
+    P.ry = Math.PI;
+    P.ds = -P.ds;
+    P.u = -P.u;
+  }
   P.u += p.side * (DOCK_W + 0.03);
   out.push(P);
   return out;

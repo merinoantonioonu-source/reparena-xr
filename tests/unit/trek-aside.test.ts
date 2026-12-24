@@ -9,7 +9,10 @@ describe('los enemigos de un lado, con el suelo bajo los pies', () => {
     for (const side of [-1, 1] as const) {
       const [P] = asidePuts({ side }, []);
       // (las tablas del `Dock`: de −0,984 a 1 de ancho, de −1,026 a 1,055 de largo, con la cara de arriba a 0,488 y los postes hasta −2)
-      const u0 = P.u - 0.98448 * P.sx, u1 = P.u + P.sx;
+      // (y sus postes, solo en −0,98 de ancho: a la derecha va del revés, para que queden por fuera)
+      const back = Math.cos(P.ry) < 0, u0 = P.u - (back ? 1 : 0.98448) * P.sx, u1 = P.u + (back ? 0.98448 : 1) * P.sx;
+      const posts = P.u + (back ? 0.98 : -0.98) * P.sx;
+      expect(Math.abs(posts)).toBeGreaterThan(DOCK_W / 2 + 0.8);
       expect(Math.min(Math.abs(u0), Math.abs(u1))).toBeGreaterThan(DOCK_W / 2);
       expect(Math.min(Math.abs(u0), Math.abs(u1))).toBeLessThan(DOCK_W / 2 + 0.1);
       expect(side * ASIDE_U).toBeGreaterThan(Math.min(u0, u1) + 0.5);
