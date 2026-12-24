@@ -14,6 +14,7 @@ import { BackSide, BufferAttribute, Color, FrontSide, InstancedMesh, Mesh, MeshB
 import type { BufferGeometry, Material, MeshStandardMaterial, Object3D, Texture } from '@iwsdk/core';
 import { swayInto, type Sway } from './wind.js';
 import { stony } from './rock-grain.js';
+import { woody } from './wood-grain.js';
 
 interface ComicState {
   on: boolean;
@@ -369,7 +370,8 @@ export function asFigure(src: Material): Material {
     m.userData.comicLand = false;
     delete m.userData.sway; // (el viento no va en la copia)
     m.defines = { ...src.defines }; // (Three no los copia: lo mate, `matte`)
-    if (m.userData.stony) stony(m as MeshStandardMaterial); // (ni el grano de la roca)
+    if (m.userData.stony) stony(m as MeshStandardMaterial); // (ni el grano de la roca ni la veta de la madera)
+    if (m.userData.woody) woody(m as MeshStandardMaterial);
     if ((m as MeshStandardMaterial).isMeshStandardMaterial) comicPatch(m as MeshStandardMaterial);
   }
   return m;

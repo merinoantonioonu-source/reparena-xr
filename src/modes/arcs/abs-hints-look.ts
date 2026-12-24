@@ -71,6 +71,12 @@ export class AbsHintsLook {
     return this.P;
   }
 
+  /** Lo quita (al acabar la ronda, sin esperar a que se apague). */
+  off(): void {
+    this.root.visible = false;
+    this.fade = 0;
+  }
+
   /** Cada fotograma: lo que llega (como mucho dos: el reto y su lado), o nada. Se repinta solo si cambia. */
   update(on: boolean, dt: number, k1: HintKey | null, s1: number, k2: HintKey | null, s2: number): void {
     this.root.visible = on;

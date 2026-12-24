@@ -43,28 +43,33 @@ export interface GroundExtra {
  * Prepara el material del césped: manchas grandes que corren con su dibujo (las coordenadas de su textura, que ya llevan el
  * desplazamiento del mundo) y, a lo lejos, fundido con el horizonte de la foto (`haze`, en sRGB 0-1: se mezcla ya en el color
  * de pantalla, como la foto). Sin la neblina de la escena (la sustituye esto: si no, acababa en su color). Devuelve el color del
- * horizonte para cambiarlo al cambiar de tramo.
+ * horizonte para cambiarlo al cambiar de tramo. `bank`: para una orilla que se repite a lo largo cada tantas celdas del dibujo (el río de
+ * los abdominales): las manchas también se repiten —sin costura— y, junto al agua, barro (`aBank` en cada vértice: 0, barro; 1, hierba).
  */
-export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: GroundExtra): Vector3 {
+export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: GroundExtra, bank = 0): Vector3 {
   const haze = new Vector3(0.45, 0.49, 0.25), U = { uHaze: { value: haze }, uMacro: { value: 1 }, ...(extra ? { uSoil: extra.soil, uSoilTint: extra.tint, uLane: extra.lane } : {}) };
   // (sin fundido —la hierba de los entornos de Combate—: lo lejano, con la neblina de la escena, como lo demás)
   if (fade) mat.fog = false;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = (extra ? 'varying vec3 vGn;\n' : '') + 'varying vec2 vGq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGq = ' + (extra ? '(modelMatrix * vec4(position, 1.0)).xz; vGn = normal;' : 'position.xz;'));
-    sh.fragmentShader = (extra ? '#define GROUND_LAND\n' : '') + GLSL_NOISE + sh.fragmentShader
+    sh.vertexShader = (extra ? 'varying vec3 vGn;\n' : '') + (bank ? 'attribute float aBank;\nvarying float vBank;\n' : '') + 'varying vec2 vGq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGq = ' + (extra ? '(modelMatrix * vec4(position, 1.0)).xz; vGn = normal;' : 'position.xz;') + (bank ? '\n  vBank = aBank;' : ''));
+    sh.fragmentShader = (extra ? '#define GROUND_LAND\n' : '') + (bank ? 'varying float vBank;\n' : '') + GLSL_NOISE + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
   {
     // (manchas de 20 a 30 m y otras más pequeñas: hierba más verde y fresca, o más seca y dorada)
-    vec2 gp = vMapUv * 0.15;
-    float n = gNoise(gp) * 0.62 + gNoise(gp * 2.9 + 5.1) * 0.38;
+    ${bank ? `vec2 gp = vMapUv * ${(2 / bank).toFixed(4)};
+    float n = gLoop(gp, 2.0) * 0.62 + gLoop(gp * 3.0 + vec2(5.1, 0.0), 6.0) * 0.38;` : 'vec2 gp = vMapUv * 0.15;\n    float n = gNoise(gp) * 0.62 + gNoise(gp * 2.9 + 5.1) * 0.38;'}
     float dry = smoothstep(0.52, 0.86, n) * uMacro, lush = (1.0 - smoothstep(0.12, 0.46, n)) * uMacro;
     diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.05, 0.7), dry * 0.75);
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.7, 0.84, 0.66), lush * 0.7);
     #ifdef GROUND_LAND
     gLush = lush;
     #endif
+    ${bank ? `// (el barro de la orilla: de borde irregular, con su grano y más oscuro junto al agua)
+    float bk = smoothstep(0.3, 0.7, vBank + 0.7 * (gLoop(vMapUv * 5.0, ${(5 * bank).toFixed(1)}) - 0.5) * step(0.02, vBank) * step(vBank, 0.98));
+    vec3 mud = vec3(0.128, 0.076, 0.035) * (0.7 + 0.35 * gLoop(vMapUv * 6.0, ${(6 * bank).toFixed(1)}) + 0.3 * gLoop(vMapUv * 26.0, ${(26 * bank).toFixed(1)})) * (0.62 + 0.38 * smoothstep(0.0, 0.3, vBank));
+    diffuseColor.rgb = mix(mud, diffuseColor.rgb, bk);` : ''}
   }
 #endif`)
       .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
@@ -85,7 +90,7 @@ export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: Groun
     gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, gk * (0.55 + 0.45 * gk));
   }`);
   };
-  mat.customProgramCacheKey = () => (fade ? 'trek-ground' : 'scene-grass') + (extra ? '-land' : '');
+  mat.customProgramCacheKey = () => (fade ? 'trek-ground' : 'scene-grass') + (extra ? '-land' : '') + (bank ? `-orilla${bank}` : '');
   return haze;
 }
 

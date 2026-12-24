@@ -309,19 +309,19 @@ export class EnvSystem extends createSystem({}) {
     this.gateLook(place);
     // (las compuertas, a la distancia elegida: en plena ronda no se mueven)
     if (!playing) this.world.getSystem(GateSystem)?.layout(D);
-    if (want === 'arena') this.scenery.hide();
+    if (RIVERVIEW.on && !this.panoWanted()) this.scenery.open(this.sunYaw); // (el río de los abdominales, bajo el cielo del bosque)
+    else if (want === 'arena') this.scenery.hide();
     else if (!this.scenery.show(want, D, !!this.panoWanted(), this.gateList(), this.seed)) this.scenery.hide();
     this.stepTravel(D);
     if (!this.floor.length) this.floor = ['arena-floor', 'comic-valley', 'comic-clouds'].map((id) => this.world.getSceneEntity(id)?.object3D).filter((o): o is Object3D => !!o);
     const on = this.scenery.visible;
-    // (en el río de los abdominales, sin el suelo de la arena ni el valle: las orillas y el agua; quedan las nubes)
-    if (RIVERVIEW.on) for (const o of this.floor) o.visible = o === this.floor[2] && !this.panoWanted(); // (con una foto, ni las nubes)
-    else if (land) for (const o of this.floor) o.visible = false;
+    // (en el río de los abdominales, sin nada de la arena: las orillas y el agua; por el paisaje de la foto, tampoco)
+    if (RIVERVIEW.on || land) for (const o of this.floor) o.visible = false;
     else if (!night && !rope && !MAPVIEW.on && settings.mode !== 'trek') for (const o of this.floor) o.visible = !on && !(this.panoWanted() && o !== this.floor[0]); // (la Travesía los esconde ella)
     this.scenery.lane(settings.mode === 'arcs' && settings.exercise !== 'abs', D, num('arcTiltW')); // (sin hierba en medio de la pasarela)
     this.scenery.lite(LITE.on); // (con un menú abierto en las gafas, sin el bosque: va más fluido)
     this.scenery.update(time, head.p);
-    this.stepSky(dt, time, place);
+    this.stepSky(dt, time, RIVERVIEW.on ? 'nature' : place);
     // dónde estás, para lo que se oye (src/audio/ambience.ts)
     AROUND.at = night ? 'night' : MAPVIEW.on ? 'map' : RIVERVIEW.on ? 'river' : rope || land ? 'open' : settings.mode === 'trek' ? (this.world.getSystem(TrekSystem)?.place ?? 'nature') : this.scenery.site || (this.panoWanted() ? 'open' : 'arena');
     AROUND.night = this.lightNow.night;
@@ -333,7 +333,7 @@ export class EnvSystem extends createSystem({}) {
   private stepSky(dt: number, time: number, want: string): void {
     const playing = GAME.phase === 'playing', mode = settings.mode;
     // (Flow, con los bastones: el taichí va siempre en su bosque de noche)
-    const cyc = on('envCycle') && (mode === 'combat' || mode === 'touch' || mode === 'arcs' || (mode === 'flow' && settings.exercise !== 'tai'));
+    const cyc = on('envCycle') && (mode === 'combat' || mode === 'touch' || mode === 'arcs' || (mode === 'flow' && settings.exercise !== 'flowtai'));
     this.planHour(want, cyc && playing ? GAME.wave : 0);
     // (al cambiar de sitio —el destello del portal, el menú—, la hora del nuevo ya está puesta: solo se funde de oleada en oleada)
     const snap = want !== this.skyAt, k = snap ? 1 : Math.min(1, dt * 0.6);
@@ -488,7 +488,7 @@ export class EnvSystem extends createSystem({}) {
     } else {
       by(R.uSky.value, RIVER_DAY.uSky, A.sky, ARENA_DAY.sky);
       by(R.uHorizon.value, RIVER_DAY.uHorizon, A.eq, ARENA_DAY.eq);
-      by(R.uFog.value, RIVER_DAY.uFog, A.fog, ARENA_DAY.fog);
+      R.uFog.value.setHex(this.look.fog); // (la neblina del cielo del bosque: lo lejano del agua se funde con ella)
     }
     // (nublado, sin sol que brille; de noche, el de la luna)
     const g = Math.max(0, 1 - 1.1 * Math.max(0, A.cover)) * (1 - 0.35 * A.moon);

@@ -21,6 +21,7 @@ import { asLand, matte } from '../style/daylight.js';
 import { SHADE } from '../style/foot-shadow.js';
 import { sway, type Sway } from '../style/wind.js';
 import { stony } from '../style/rock-grain.js';
+import { grainOf, woody } from '../style/wood-grain.js';
 import { modelTexture } from '../style/tex-upload.js';
 import { SKY_NIGHT_GLSL } from '../scene-assets/lib/sky-glsl.js';
 
@@ -214,9 +215,14 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
         mats[key] = kind !== 'nature' ? new MeshStandardMaterial({ map: src.map || null, color: src.color, roughness: 0.95, metalness: 0, vertexColors: !!m.geometry.attributes.color }) : src;
         if (kind !== 'food') asLand(mats[key]); // (las frutas y la comida se cogen: se leen siempre bien)
       }
-      const w = NODE_SWAY(kind, node.name);
+      const w = NODE_SWAY(kind, node.name), wood = kind === 'island' && WOODEN.test(node.name);
+      if (wood) geo.setAttribute('aGrain', new BufferAttribute(grainOf(geo.attributes.position.array, geo.index?.array), 4));
       const F = FAR_MODELS[kind]?.[node.name]?.[parts.length];
-      parts.push({ ...(F ? { far: farGeo(geo, F) } : {}), geo, mat: w ? (mats[`${key}:${w}`] ??= swayCopy(mats[key], w)) : kind === 'island' && ROCKY.test(node.name) ? (mats[`${key}:roca`] ??= stony(matte(copyOf(mats[key]) as MeshStandardMaterial))) : mats[key] });
+      const own = (tag: string, of: () => Material): Material => (mats[`${key}:${tag}`] ??= of()); // (una copia por aspecto, compartida)
+      const mat = w ? own(w, () => swayCopy(mats[key], w))
+        : kind === 'island' && ROCKY.test(node.name) ? own('roca', () => stony(matte(copyOf(mats[key]) as MeshStandardMaterial)))
+          : wood ? own('madera', () => woody(matte(copyOf(mats[key]) as MeshStandardMaterial, 0.08))) : mats[key];
+      parts.push({ ...(F ? { far: farGeo(geo, F) } : {}), geo, mat });
     });
     out[node.name] = parts;
   }
@@ -243,6 +249,8 @@ function copyOf(m: Material): Material {
 const swayCopy = (m: Material, w: Sway): Material => sway(copyOf(m), w);
 /** Las peñas del kit de la isla: llevan su grano (src/style/rock-grain.ts). */
 const ROCKY = /^(Cliff|Rock_)/;
+/** Lo de madera de ese kit: cada tabla, con su veta (src/style/wood-grain.ts). */
+const WOODEN = /^(Dock|Barrel|Bucket|Chest|Ship|House|Sawmill)/;
 
 /** Un entorno ya montado: sus árboles y rocas (instancias), su suelo, su mar y lo que no se puede atravesar. */
 interface Built {
@@ -391,6 +399,30 @@ export class Scenery {
     return !!this.build(kind, D, op, gates, seed);
   }
 
+  /** ¿Solo el cielo, con su hora y su niebla? (lo de abajo lo pone otro: el río de los abdominales) */
+  private bare = false;
+  /** Solo el cielo del bosque, para quien pone su propio suelo; `yaw`, por dónde sale el sol. */
+  open(yaw: number): void {
+    if (this.cur) {
+      this.cur.plants.visible = this.cur.ground.visible = false;
+      if (this.cur.sea) this.cur.sea.visible = false;
+      this.cur = null;
+    }
+    this.bare = this.skyMesh.visible = true;
+    this.kind = 'nature';
+    this.solids = [];
+    this.sunYaw = yaw;
+    SHADE.edge = Infinity;
+    this.reveal();
+  }
+  /** Lo enseña (y guarda la niebla que había, para devolverla). */
+  private reveal(): void {
+    if (this.root.visible) return;
+    this.root.visible = true;
+    const sc = this.scene as { fog: FogExp2 | null };
+    if (sc.fog) this.savedFog = { color: sc.fog.color.clone(), density: sc.fog.density };
+  }
+
   /** Lo pone (si ya cargó): `D`, la distancia de las compuertas; `op`, con fondo realista (bosque); `gates`, dónde están. Devuelve si ya se ve. */
   show(kind: SceneKind, D: number, op: boolean, gates: Gate[], seed = 0): boolean {
     this.skyMesh.visible = !op; // (con la foto de fondo, sin el cielo dibujado)
@@ -410,11 +442,8 @@ export class Scenery {
       b.plants.visible = !this.liteOn;
     }
     SHADE.edge = kind === 'cliff' ? CLIFF_EDGE : kind === 'sky' ? SKY_EDGE : Infinity; // (más allá, el vacío: sin sombras)
-    if (!this.root.visible) {
-      this.root.visible = true;
-      const sc = this.scene as { fog: FogExp2 | null };
-      if (sc.fog) this.savedFog = { color: sc.fog.color.clone(), density: sc.fog.density };
-    }
+    this.bare = false;
+    this.reveal();
     // la niebla clara de cada sitio
     const sc = this.scene as { fog: FogExp2 | null };
     if (sc.fog && !this.looked) {
@@ -427,6 +456,7 @@ export class Scenery {
   /** La niebla de cada sitio (la del mar de nubes, más ligera: se ve lejos). */
   fogBase(): number {
     const k = this.kind;
+    if (this.bare) return 0.009;
     return k === 'island' ? 0.009 : k === 'cliff' || k === 'sky' ? 0.007 : k === 'cemetery' ? 0.022 : 0.014;
   }
 

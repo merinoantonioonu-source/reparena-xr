@@ -552,6 +552,7 @@ export class ArcsSystem extends createSystem({}) {
     ARC_CLOCK.value = this.clock;
     this.stepRiver(dt);
     const live = GAME.phase === 'playing';
+    if (!live || !this.on) this.hints.off(); // (sin ronda, fuera: el último se quedaba en el resumen, en el menú y al calibrar la siguiente)
     if (this.gates) this.gates.siren = this.on && live ? (this.feverOn ? 1 : 0.35) : 1;
     if (!this.on) {
       if (this.arcs.length || this.obstacles.length || this.orbs.length || this.blades.length || this.abs.length || this.stands.length) this.clear();
@@ -1093,15 +1094,19 @@ export class ArcsSystem extends createSystem({}) {
   /** Los rápidos del río: se ven jugando a los abdominales (la arena y sus compuertas se apartan, y el entorno de siempre). */
   private stepRiver(dt: number): void {
     const want = this.on && this.absOn && GAME.phase === 'playing' && this.river.build();
-    if (want !== RIVERVIEW.on) {
-      RIVERVIEW.on = want;
-      if (want) {
-        this.riverHidden = RIVER_HIDE.map((id) => this.world.getSceneEntity(id)?.object3D).filter((o): o is Object3D => !!o && o.visible);
-        for (const o of this.riverHidden) o.visible = false;
-      } else {
-        for (const o of this.riverHidden) o.visible = true;
-        this.riverHidden = [];
+    RIVERVIEW.on = want;
+    if (want) {
+      // (otros modos las esconden y las devuelven, a veces en el mismo fotograma: se aparta la que se vea)
+      for (const id of RIVER_HIDE) {
+        const o = this.world.getSceneEntity(id)?.object3D;
+        if (o?.visible) {
+          o.visible = false;
+          this.riverHidden.push(o);
+        }
       }
+    } else if (this.riverHidden.length) {
+      for (const o of this.riverHidden) o.visible = true;
+      this.riverHidden.length = 0;
     }
     const v = GAME.paused ? 0 : arxSpeed(this.env, this.arx) * this.flowK * (GAME.between ? 0.4 : 1);
     this.riverV = v;

@@ -18,6 +18,13 @@ float gNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+// (el mismo, repetido cada per a lo largo de y)
+float gLoop(vec2 p, float per) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = mod(i.y, per), b = mod(i.y + 1.0, per);
+  return mix(mix(gHash(vec2(i.x, a)), gHash(vec2(i.x + 1.0, a)), f.x), mix(gHash(vec2(i.x, b)), gHash(vec2(i.x + 1.0, b)), f.x), f.y);
+}
 `;
 
 /** El vértice: el sitio en metros de la roca (su tamaño puesto, sea cual sea su escala), hacia dónde mira y a cuánto está. */
