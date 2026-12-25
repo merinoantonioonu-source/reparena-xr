@@ -10,7 +10,8 @@
 // sentadilla si no le ha dado; comprueba que ha sonado lo de la partida (la oleada, la compuerta, la carga, el rayo y el
 // impacto), ya cargado, y el vapor de las compuertas; una sentadilla a medias saca «¡Baja más!» en grande en el suelo; y
 // sale un volador que vuela hacia ti zumbando. Luego, rondas cortas de Arcos, Toques y Barras, y la Travesía de plataformas
-// (sentadillas que empujan, el hueco que se cruza con un salto, las piezas fluidas y el cofre del tramo).
+// (sentadillas que empujan, el hueco que se cruza con un salto, las piezas fluidas y el cofre del tramo). Al final, la cortinilla
+// de antes de dos rondas seguidas.
 // Falla si algo no pasa a tiempo o si la página da errores.
 // Necesita el Chromium de Playwright (npx playwright install chromium; ver MIGRACION.md › Cómo probar).
 import { createServer } from 'node:http';
@@ -705,6 +706,35 @@ try {
   const runT = hT[hT.length - 1];
   if (!runT || runT.mode !== 'trek' || !(runT.dist > 0)) throw new Error('la ronda de la Travesía no está en el historial: ' + JSON.stringify(runT));
   console.log(`  ✓ Travesía: la ronda, en el historial (${runT.dist} m); la Travesía ha durado ${((Date.now() - t2) / 1000).toFixed(0)} s`);
+  // la cortinilla de antes de cada ronda (solo sale en las gafas: se le dice al sistema de los avisos que está en ellas): con el dibujo del
+  // ejercicio puesto y, en la ronda siguiente, con el del nuevo (al acabar suelta su textura: tiene que volver a salir)
+  await page.evaluate(() => {
+    const V = (window.__cort = window.__rx.game.world.getSystems().find((s) => typeof s.duelStart === 'function')), draw = V.duelDraw;
+    V.inXR = () => true;
+    V.duelDraw = function (img) {
+      window.__cortSrc = img?.src ?? 'la carátula del duelo';
+      draw.call(this, img);
+    };
+  });
+  for (const exercise of ['curl2', 'squat']) {
+    await page.evaluate((exercise) => {
+      window.__rx.setSetting('mode', 'combat');
+      window.__rx.setSetting('exercise', exercise);
+      window.__rx.HOOKS.startRound();
+    }, exercise);
+    await page.waitForFunction(() => !window.__cort.duelWait && window.__cort.duelT > 0.05 && window.__cort.duel.mesh.visible, null, { timeout: 60000 });
+    const src = await page.evaluate(() => window.__cortSrc);
+    if (!src.endsWith(`/cortinillas/combat-${exercise}.webp`)) throw new Error(`la cortinilla de ${exercise} no es la suya: ${src}`);
+    await shot('12-cortinilla-' + exercise);
+    await page.evaluate(() => (window.__cort.duelSkip = true));
+    await page.waitForFunction(() => window.__cort.duelT < 0 && !window.__cort.duel.mesh.visible, null, { timeout: 60000 });
+    await page.evaluate(() => window.__rx.game.endRound(false, true));
+    await until(`la cortinilla de ${exercise} sale antes de la ronda, y se va`, (s) => s.phase === 'over', 20);
+  }
+  await page.evaluate(() => {
+    delete window.__cort.inXR;
+    delete window.__cort.duelDraw;
+  });
   // en el móvil (estrecho y fuera de las gafas), la página es una app: el inicio con sus listas y cada apartado, una pantalla
   await page.click('#btnExitPreview');
   await page.setViewportSize({ width: 390, height: 800 });

@@ -452,7 +452,10 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
     falla, se vuelve a pedir a los 15 s. Al acabar, su textura se suelta (8 MB que antes se quedaban toda la ronda).
   - **La carátula del duelo** decía mal los segundos de colgarse (30 siempre) y sigue ahí, a la medida del panel nuevo (1600 × 900).
   - El ajuste se llama ahora «Cortinilla antes de cada ronda» (la misma clave, `intro`).
-  - Los 64 `.jpg` de antes, fuera; pesan lo mismo que los de ahora (unos 3,5 MB). *Falta verlo en las gafas.*
+  - Los 64 `.jpg` de antes, fuera; pesan lo mismo que los de ahora (unos 3,5 MB).
+  - **Probado** en la VR simulada (cinco rondas seguidas de modos distintos, y saltándosela con el pulgar arriba y con un botón del mando) y
+    con el dibujo a tiempo, tarde y sin él; la partida simulada comprueba que sale la de cada ejercicio en dos rondas seguidas. *Falta
+    verlo en las gafas.*
 
 - **Los enemigos, más reales, más dramáticos y más agresivos** (PR H; pedido del usuario a mitad del encargo del 23/12/2026: «ahora parecen
   todos muñecos articulados muy simples»). Las mismas criaturas, sobre los mismos modelos. Lo que hay que saber:
