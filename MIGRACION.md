@@ -187,8 +187,8 @@ npm run build          # la versión publicable, en dist/
   - [x] **PR H** (antes del G; pedido del usuario a mitad del encargo) · Los enemigos, más reales, más dramáticos y más agresivos:
     en su aspecto y en cómo se mueven
   - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
-- [x] **Las cortinillas, rehechas** (encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora su
-  estética, la claridad de la información que presentan y las caricaturas que contienen») — falta que el usuario lo vea en las gafas
+- [x] **Las cortinillas, rehechas** (PR 208; encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora
+  su estética, la claridad de la información que presentan y las caricaturas que contienen») — falta que el usuario lo vea en las gafas
 
 ## Los PR
 
@@ -433,8 +433,8 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
 
-- **Las cortinillas, rehechas** (encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora su estética,
-  la claridad de la información que presentan y las caricaturas que contienen»). Lo que hay que saber:
+- **Las cortinillas, rehechas** (PR 208; encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora su
+  estética, la claridad de la información que presentan y las caricaturas que contienen»). Lo que hay que saber:
   - **Lo que se encontró**: 7 de los 39 ejercicios enseñaban la cortinilla de otro (con su nombre y su figura: el press de pecho, la
     zancada lateral, el patinador, los abdominales de Arcos, las flexiones de la Travesía y los dos de Flow); textos equivocados o a
     medias («DISPARO AUTOMÁTICO CADA SEGUNDOS», «SI CAES, EL REMOLINO SE CIERRA»); datos que ya no eran verdad (el charco, la cuerda, el
@@ -1113,7 +1113,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   llama a `TrekSystem.calibrated`) y, en la suave (`trekAuto`), el avance (`Runner.auto`: `tk.want` y `tk.push` cada fotograma,
   sin tocar `path.ts`). Lo que obliga a bajar la cabeza se rehace a la altura de la flexión al montar el tramo (`addTramo`). En el
   ordenador, con flexiones siempre se está en plancha; la flecha abajo es la flexión, Espacio la explosiva y W el peso adelante.
-  La cortinilla `trek-pushup` es la de Combate (`CORT_SAME`, `src/ui/cortinilla.ts`) hasta que el usuario dé la suya.
+  La cortinilla `trek-pushup` era la de Combate (hoy tiene la suya: ver la nota de las cortinillas, arriba del todo).
 - **La Travesía en zancada** (`ex === 'lunge'`): de pie, como la de sentadillas, con tres cambios en la marcha: el lado pide
   menos (`LUNGE_SIDE_K`), el tronco adelante da el acelerón (`LUNGE_FWD`) y el recorrido sale sin túneles ni burpees
   (`CourseEnv.skip`). El cambio de pierna lo avisa la marcha (`legRep`/`legStep`/`legSwap`), no el detector de pie (que lo
@@ -2028,7 +2028,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   `flow`, `repTimeOf`, `EX_MET`, `GameSystem` (`flow()`, `startRound`, `startWave`, sin detector, `waveCleared`, marcador,
   `guideIdle`, `calibrated`, `endRound`), `duelBoss`/`duelScene`, `MODE_COL`, `lastLines` (sin vidas), el ritmo en Sonido,
   `CALIB_LINES`, `IDLE`, `DEMO` (como el Slam y la sentadilla), la página (`index.html`, `APP_MODE`, `form.ts`, `pick.ts`) y
-  `cortInfo` (sin vidas). Cortinillas provisionales: `CORT_SAME` con las de Toques. Las comparaciones con RepArena dejan fuera
+  `cortInfo` (sin vidas). Cortinillas provisionales, las de Toques (hoy, las suyas). Las comparaciones con RepArena dejan fuera
   el modo (`demo.compare`, `dev.compare`). (Las 15 comparaciones de `settings.compare`, `dev.compare` y `view.compare` que
   fallan con el RepArena de esta máquina ya fallaban antes.)
   **Tras probarlo en las gafas** (el usuario): la diana es una gota (`makeOrb`: la bola y el capirote, `capGeometry` con
