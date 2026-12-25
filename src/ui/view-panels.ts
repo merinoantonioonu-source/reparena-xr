@@ -4,8 +4,9 @@
  * - el breve: lo que pide hacer algo ya («Más controlado», «Baja más»…; las celebraciones van solo al marcador);
  * - la caricatura del ejercicio: junto al menú principal y, mientras calibras o te preparas, junto al del centro, como un
  *   solo cartel;
- * - la carátula del duelo: al empezar cada ronda, 7 s, grande, a 2,5 m, con todo lo demás en negro; tú contra el jefe.
- *   Se salta con cualquier botón del mando o con el pulgar arriba (en el ordenador, con cualquier tecla).
+ * - la cortinilla del ejercicio (cortinilla.ts): al empezar cada ronda, 7 s, grande, a 2,5 m, con todo lo demás en negro. Se salta con
+ *   cualquier botón del mando o con el pulgar arriba (en el ordenador, con cualquier tecla). Si su dibujo no llega, en su sitio, la
+ *   carátula del duelo (tú contra el jefe).
  * Todos siguen adónde miras sin ladearse nunca y, echado, salen donde se leen en esa postura (src/ui/view.ts y view-slots.ts);
  * no tapan lo que viene ni el marcador (se van a otro hueco o se aclaran). Son dibujos en un lienzo.
  */
@@ -19,7 +20,7 @@ import { num, on, settings, str } from '../core/values.js';
 import { hands, head } from '../input/hand-model.js';
 import { padMask, thumbsUp } from '../input/thumbs.js';
 import { isFloor, isSupine, isTiny, foes, groundList, flyList, twoShots, isBars, skyFoes } from '../core/rules.js';
-import { dv, nLives, nWaves, rankName, store, waveReps } from '../core/settings.js';
+import { dv, hangSecs, nLives, nWaves, rankName, store, waveReps } from '../core/settings.js';
 import { EnemySystem } from '../combat/enemies.js';
 import { devFoe, foeReady } from '../combat/foes.js';
 import { faunaOf, placeAt, type Place } from '../combat/journey.js';
@@ -36,12 +37,15 @@ import { demoBase, demoInfo, demoScene, SCENE_K, type DemoOpts } from './demo-ar
 import { DEMO_PX, DemoFrames } from './demo-frames.js';
 import { flyCardDraw, flyCardKey, flyCardOf, type FlyCardIn } from './fly-card.js';
 import { mapWanted, paraWanted } from '../modes/trek/map/map-key.js';
-import { cortDraw, cortImage, cortInfo, cortUrl } from './cortinilla.js';
+import { CORT_W, cortDraw, cortImage, cortUrl } from './cortinilla.js';
+import { cortArt, cortNow } from './cortinilla-ahora.js';
 import { duelBoss, duelRecord, duelScene, duelName, duelSub, type DuelEnv } from '../combat/duel.js';
 import { duelDeco, duelPaint, duelPlates } from './duel-art.js';
 
 const DEMO_W = 0.5, DEMO_H = 0.3, DEMO_HS = DEMO.w / DEMO_W, DEMO_MS = 1.45; // (la de la espera, algo más grande; la del menú, más aún)
 const DUEL_DUR = 7;
+/** Lo que se espera, en negro, al dibujo de la cortinilla si aún no ha llegado (s): recién cambiado el ejercicio. */
+const CORT_WAIT = 1.5;
 /** Los paneles de la partida que los avisos no tapan. */
 const BIG_PANELS = [VIEW.board, VIEW.trophy, VIEW.intro];
 
@@ -119,6 +123,7 @@ export class ViewSystem extends createSystem({}) {
   private veil!: Mesh;
   private duelT = -1;
   private duelWait = false;
+  private duelHold = 0;
   private duelSkip = false;
   private thumbT = 0;
   private readonly mask = { left: 0, right: 0 };
@@ -167,8 +172,8 @@ export class ViewSystem extends createSystem({}) {
     this.demoMenu.scale.setScalar(DEMO_MS);
     this.demoMenu.visible = false;
     this.world.createTransformEntity(this.demoMenu);
-    // la carátula (3 m de ancho, encima de todo) y el negro que la rodea (una esfera alrededor de la cabeza)
-    this.duel = makeCanvasPanel(3, (3 * 9) / 16, 1280, false);
+    // la cortinilla (3 m de ancho, encima de todo) y el negro que la rodea (una esfera alrededor de la cabeza)
+    this.duel = makeCanvasPanel(3, (3 * 9) / 16, CORT_W, false);
     this.duel.mesh.renderOrder = 60;
     this.duel.mesh.visible = false;
     this.world.createTransformEntity(this.duel.mesh);
@@ -439,7 +444,7 @@ export class ViewSystem extends createSystem({}) {
     S.tex.needsUpdate = true;
   }
 
-  // ---------------------------------------------------------------- la carátula del duelo
+  // ---------------------------------------------------------------- la cortinilla y la carátula del duelo
 
   private duelEnv(): DuelEnv {
     // (con «Enemigos de cada entorno», los del sitio de la oleada del jefe: la última o, al fallo, la quinta)
@@ -450,7 +455,7 @@ export class ViewSystem extends createSystem({}) {
       exercise: settings.exercise,
       nWaves: nWaves(),
       waveReps,
-      hangSecs: () => num('hangSecs') || 30, // (las barras llegan más adelante)
+      hangSecs,
       twoShots: twoShots(),
       foes: foes(),
       tiny: isTiny(),
@@ -493,13 +498,14 @@ export class ViewSystem extends createSystem({}) {
     return A.ready;
   }
 
-  // Cada fotograma, en el menú y en las gafas: un trozo de la ilustración cada 0,15 s (no todo de golpe: congelaría la imagen)
+  // En el menú y en las gafas, unas veces por segundo: la cortinilla del ejercicio, pedida ya (al empezar, cargada). Solo si no ha podido
+  // ser, la ilustración del duelo, por trozos (no toda de golpe: congelaría la imagen)
   private duelIdle(dt: number): void {
     if (!on('intro') || this.duelT >= 0 || !this.inXR() || GAME.phase === 'playing') return;
-    this.cortImg(); // (la cortinilla del ejercicio, pedida ya en el menú: al empezar, cargada)
     this.art.t -= dt;
     if (this.art.t > 0) return;
     this.art.t = this.art.ready ? 0.5 : 0.15;
+    if (this.cortImg() !== null) return;
     try {
       this.duelPrep(1);
     } catch (e) {
@@ -509,10 +515,11 @@ export class ViewSystem extends createSystem({}) {
   }
 
   private duelStart(): void {
-    // (en la Travesía no hay duelo: solo su cortinilla, si está cargada)
-    if (!on('intro') || !this.inXR() || (settings.mode === 'trek' && !this.cortImg())) return;
+    // (en la Travesía no hay duelo: solo su cortinilla)
+    if (!on('intro') || !this.inXR() || (settings.mode === 'trek' && this.cortImg() === null)) return;
     this.duelT = 0;
     this.duelWait = true;
+    this.duelHold = 0;
     this.duelSkip = false;
     this.keyHit = false;
     this.thumbT = 0;
@@ -530,9 +537,12 @@ export class ViewSystem extends createSystem({}) {
   private duelReady(): void {
     let ok = false;
     try {
-      // con la cortinilla del ejercicio (elegida por el usuario), no hace falta la ilustración del duelo
-      ok = !!this.cortImg() || this.duelPrep(1);
-      if (ok) this.duelDrawPlates();
+      // con la cortinilla del ejercicio (elegida por el usuario), no hace falta la ilustración del duelo; si aún llega, un momento más
+      const img = this.cortImg();
+      if (img === undefined && this.duelHold < CORT_WAIT) return;
+      if (!img && settings.mode === 'trek') return this.duelClear();
+      ok = !!img || this.duelPrep(1);
+      if (ok) this.duelDraw(img ?? null);
     } catch (e) {
       console.warn('carátula', e);
       this.duelClear();
@@ -544,25 +554,21 @@ export class ViewSystem extends createSystem({}) {
     }
   }
 
-  /** La cortinilla del ejercicio elegido si ya está cargada (si no, la pide y da null). */
-  private cortImg(): HTMLImageElement | null {
-    const url = cortUrl(settings.mode, settings.exercise, import.meta.env.BASE_URL);
-    return url ? cortImage(url) : null;
+  /** El dibujo de la cortinilla de lo que tienes puesto: cargado, `undefined` si aún llega o null si no lo hay. */
+  private cortImg(): HTMLImageElement | null | undefined {
+    const art = cortArt();
+    return art ? cortImage(cortUrl(art, import.meta.env.BASE_URL)) : null;
   }
 
-  private duelDrawPlates(): void {
-    const E = this.duelEnv(), P = this.duel, N = nWaves(), r0 = waveReps(0);
-    // la cortinilla del ejercicio (elegidas por el usuario: sustituyen a la carátula del duelo), con su franja de abajo
-    // diciendo lo que tienes puesto; sin ella (si no ha cargado), la carátula de siempre
-    const img = this.cortImg();
-    if (img) {
-      cortDraw(P.ctx, P.W, P.H, img, cortInfo(settings.mode, N, nLives(), !!num('toFail')));
-      P.tex.needsUpdate = true;
-      return;
-    }
-    const hist = store<{ ex?: string; mode?: string; reps?: number; fail?: number }[]>(HIST_KEY) ?? [];
-    duelPlates(P.ctx, P.W, P.H, this.art.card!, { rank: rankName(), record: duelRecord(E, hist), nWaves: N, lives: nLives(), r0, rN: N ? waveReps(N - 1) : null, unit: settings.exercise === 'hang' ? 'Segundos' : 'Reps', boss: duelBoss(E) });
+  // La cortinilla del ejercicio (elegidas por el usuario: sustituyen a la carátula del duelo), con lo que tienes puesto; sin su dibujo
+  // (`img`), la carátula de siempre
+  private duelDraw(img: HTMLImageElement | null): void {
+    const P = this.duel, T = img && cortNow();
     P.tex.needsUpdate = true;
+    if (T) return cortDraw(P.ctx, P.W, P.H, img, T);
+    const E = this.duelEnv(), N = nWaves(), hang = settings.exercise === 'hang', need = hang ? hangSecs : waveReps;
+    const hist = store<{ ex?: string; mode?: string; reps?: number; fail?: number }[]>(HIST_KEY) ?? [];
+    duelPlates(P.ctx, P.W, P.H, this.art.card!, { rank: rankName(), record: duelRecord(E, hist), nWaves: N, lives: nLives(), r0: need(0), rN: N ? need(N - 1) : null, unit: hang ? 'Segundos' : 'Reps', boss: duelBoss(E) });
   }
 
   private duelClear(): void {
@@ -571,6 +577,7 @@ export class ViewSystem extends createSystem({}) {
     VIEW.duel = false;
     this.veil.visible = false;
     this.duel.mesh.visible = false;
+    this.duel.tex.dispose(); // (fuera de la gráfica hasta la próxima, que la pinta otra vez: son unos 8 MB)
   }
 
   private stepDuel(dt: number): void {
@@ -585,8 +592,9 @@ export class ViewSystem extends createSystem({}) {
       this.veil.position.copy(head.p);
       vm.opacity = Math.min(1, vm.opacity + dt * 5);
       this.veil.visible = true;
+      this.duelHold += dt;
       this.duelReady();
-      if (this.duelWait) return;
+      if (this.duelT < 0 || this.duelWait) return;
     }
     this.duelT += dt;
     for (const s of ['left', 'right'] as const) {

@@ -190,6 +190,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/style/hide.ts`, `src/style/flesh.ts`, `src/style/flesh-system.ts` | La piel de los enemigos esculpidos (el sombreador: poros, escamas, tela, chapa, ojos) y su cuerpo vivo (la mirada, el peso, la respiración, lo que cuelga, cómo encajan) |
 | `tests/enemigos-glb.mjs`, `tests/enemigos/` | El taller de los enemigos: los esculpe a partir de los modelos originales, les hornea la piel, los gestos y la versión de lejos, y escribe los archivos de `public/models/`. `node tests/enemigos/roce.mjs` dice si alguno se atraviesa a sí mismo |
 | `tests/retratos-xr.mjs` | Los retratos de las fichas del menú, hechos con los modelos y la piel del juego |
+| `tests/cortinillas-xr.mjs`, `tests/cortinillas/` | El taller de las cortinillas y de las fichas de los ejercicios (`public/cortinillas/`): la figura (`atleta.bin`, `atleta.mjs`), cómo se dobla (`pose.mjs`), las posturas de cada ejercicio, los aparatos, los sitios y los enemigos del juego. `VISTA=carpeta/` las deja ahí con sus textos, para mirarlas |
 | `src/combat/rocks.ts`, `src/combat/rock-path.ts` | Las piedras del lanzador: la parábola, la parada con la mano y lo que pasa al llegar |
 | `src/combat/recenter.ts` | Recolocarte en la arena al calibrar (de pie, hacia donde miras; en el suelo, hacia donde apunta el cuerpo) y el centro de la batalla diminuta, sin IWSDK |
 | `src/combat/hatch.ts`, `src/combat/hatch-foes.ts` | La batalla diminuta: los bichos de las trampillas (de RepArena, sin IWSDK) y en la partida, con las trampillas |
@@ -253,12 +254,13 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/ui/view.ts` | Dónde salen los avisos de la vista: siguen la mirada sin ladearse; tumbado, en el suelo bajo la cara; no tapan lo que viene |
 | `src/ui/view-slots.ts`, `src/ui/board-spot.ts` | Dónde va cada aviso y el marcador en cada postura (de pie, boca abajo, boca arriba, con los voladores bajando del cielo y de lado), para que se lean enteros: puro, con prueba |
 | `src/ui/hit-edge.ts` | El borde de la vista cuando algo te da (rojo) o se te escapa (ámbar): entra por los bordes y deja libre lo que miras |
-| `src/ui/view-panels.ts` | Los avisos de la vista (el del centro y el breve), la caricatura del ejercicio y la carátula del duelo |
+| `src/ui/view-panels.ts` | Los avisos de la vista (el del centro y el breve), la caricatura del ejercicio y la cortinilla de antes de cada ronda (o la carátula del duelo) |
+| `src/ui/cortinilla-textos.ts`, `src/ui/cortinilla-ahora.ts`, `src/ui/cortinilla.ts` | La cortinilla de cada ejercicio: qué dice (los pasos, cómo se carga, el aparato), de qué ajustes y números de la ronda sale, y cómo se pinta sobre su dibujo; sin IWSDK, con pruebas |
 | `src/ui/demo-art.ts` | La caricatura del ejercicio (el monigote que lo hace, el rayo y el texto), pintada en un lienzo |
 | `src/ui/fly-card.ts` | La chuleta del vuelo (cada gesto y lo que hace), en el sitio de la caricatura al volar en la Travesía y en el parapente |
 | `src/ui/prize-system.ts` | Los premios de los cofres: salen de su boca, suben flotando y se esfuman (`prize-path.ts`, el vuelo; `prize-draw.ts`, el medallón) |
 | `src/ui/demo-frames.ts` | Los dibujos de la caricatura, guardados: cada uno se pinta y se sube una vez (sin tirones en el menú) |
-| `src/ui/duel-art.ts` | La ilustración de la carátula del duelo (tú contra el jefe, el VS y las placas), pintada en un lienzo |
+| `src/ui/duel-art.ts` | La ilustración de la carátula del duelo (tú contra el jefe, el VS y las placas), pintada en un lienzo; sale si el dibujo de la cortinilla no llega |
 | `src/ui/canvas-kit.ts`, `src/ui/canvas-panel.ts` | Lo común de lo que se pinta en un lienzo: las letras, el tamaño que cabe y el cartel |
 | `src/combat/duel.ts` | Quién es el jefe de la ronda y tu récord, para la carátula del duelo |
 | `src/input/thumbs.ts` | El pulgar arriba y los botones del mando recién pulsados (saltar la carátula) |

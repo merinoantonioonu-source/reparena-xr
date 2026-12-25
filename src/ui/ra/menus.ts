@@ -4,7 +4,7 @@
  * filas que pinta openMenu (src/ui/ra/menu-core.ts).
  */
 import { Group } from '@iwsdk/core';
-import { BODY_NOTE, EX_NAMES, EX_SHORT, MODE_EX, MODE_NAMES, RANKS } from '../../core/catalog.js';
+import { BODY_NOTE, EX_NAMES, EX_SHORT, MODE_COL, MODE_EX, MODE_NAMES, RANKS } from '../../core/catalog.js';
 import { FIELD, SCHEMA } from '../../core/schema.js';
 import { comboKnown, fieldShown, fieldVisible, menuFull, nLives, nWaves, rankIdx, rankName, setSetting, speedKey, devEye } from '../../core/settings.js';
 import { num, settings } from '../../core/values.js';
@@ -42,8 +42,7 @@ export const MENU_ENV = {
   pauseInfo: { perks: '', warns: '' },
 };
 
-// Los colores de RepArena (MODE_COL, SES_COL, DIFF_COL, EX_COL)
-const MODE_COL: Record<string, string> = { combat: '#ff8a3d', arcs: '#ff4fa3', bars: '#ffd166', touch: '#3cf0c6', trek: '#8fdc5a', flow: '#b48cff' };
+// Los colores de RepArena (SES_COL, DIFF_COL, EX_COL; los de los modos, MODE_COL, en core/catalog.ts)
 const SES_COL = '#b9a6ff', DIFF_COL = '#5ab8ff', EX_COL = '#e4e8f2', MODE_BOX = '#8c86b4';
 const SOON: Record<string, string> = { trek: 'La Travesía llega más adelante', ses: 'Las sesiones llegan más adelante' };
 const exName = (x: string): string => EX_SHORT[x] || EX_NAMES[x] || x;
