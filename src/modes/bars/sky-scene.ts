@@ -855,7 +855,8 @@ export class SkyScene {
       if (E.kind) SND.cry(this.near(this.v), SKY_KIND[E.kind].voice, E.kind === 'boss' ? 0.75 : 0.9);
     } else if (E.k === 'fire' || E.k === 'lunge') {
       if (E.k === 'fire') this.critters.find((c) => c.id === E.id)?.serp?.spit();
-      SND.whoosh(this.near(this.toRoom(E.x, E.y, E.z, this.v)), E.k === 'fire' ? 'throw' : 'flyer');
+      const near = this.near(this.toRoom(E.x, E.y, E.z, this.v));
+      E.k === 'fire' ? SND.fire(near) : SND.whoosh(near);
     } else if (E.k === 'heart') HOOKS.sparks(this.near(this.toRoom(E.x, E.y, E.z, this.v)), 30, 0xff4f7b);
     else if (E.k === 'hit' || E.k === 'kill') {
       const C = this.critters.find((c) => c.id === E.id), at = this.toRoom(E.x, E.y, E.z, this.v);

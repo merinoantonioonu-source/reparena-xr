@@ -41,7 +41,8 @@ movimiento real del cuerpo, no solo de los dedos.
 | `src/style/` | El estilo Cómic: sombreado, contornos de tinta y efectos (se aplica solo a lo que aparece en la escena); la luz de la hora, el viento, las sombras y el dibujo de la roca, la madera y las hojas |
 | `src/ui/` | Paneles y letras |
 | `src/audio/` | El sonido: el de IWSDK (AudioSource) con los efectos de RepArena (`SND`), el catálogo por nombre y lo que se oye de fondo en cada sitio (`ambience.ts`) |
-| `sounds/` | Los sonidos: los del usuario (por nombre, ver su `LEEME.md`) y los de serie (`de-serie/`) |
+| `sounds/` | Los sonidos: los del usuario (por nombre, ver su `LEEME.md`) y los de serie (`de-serie/`; créditos en `CREDITOS.md`) |
+| `tools/sonidos/` | Las recetas de los sonidos de serie (Python; su `LEEME.md`) |
 | `public/` | Escena (`scenes/`), paneles (`ui/`), modelos, letras y manos (cada carpeta con su `LEEME.md` y licencia) |
 | `tests/unit/` | Pruebas de la lógica pura (Vitest: `npm test`) |
 | `tests/e2e/` | La partida simulada en un navegador sin gafas (`npm run test:e2e`) |
@@ -251,6 +252,10 @@ tabla de `README.md` dice qué hace cada archivo.
 - **Los kits** (`kitParts`, `src/env/scenery.ts`): la roca lleva su grano (`stony`), la madera su veta (`woody`, con `aGrain`) y las hojas su tono
   (`leafTone`, con `aLeaf`). `Part.far` es la versión de lejos (`src/env/far-models.ts`): lo que se ve a más de unos 20 m, con ella.
   En un sitio, las piezas de pocas copias que comparten material se pintan juntas (`joinPieces`, `src/env/join.ts`).
+- **Un efecto de sonido**: `SND.loquesea(pos)` (`src/audio/sound.ts`); el que suene a lo que es, no uno parecido (hay para metal, piedra,
+  cristal, madera, carne, tierra…). Uno nuevo: su fila en `SOUNDS` (con `cue` si es un aviso o una nota: siempre a su tono), su archivo
+  en `sounds/de-serie/` (`nombre`, `nombre-2`…: se turnan), su línea en `sounds/LEEME.md` y, si es de la partida, en `warmList`
+  (se carga por adelantado). Continuo: `loopSound` (`set`, `mix`, y `stop` al quitar lo que suena).
 - **Lo que se oye de fondo** (`src/audio/ambience.ts`, puro): `EnvSystem` dice dónde estás, si es de noche, si llueve y cuánto sopla (`AROUND`);
   `bedMix`, a qué volumen va cada fondo, y `callOf`, quién canta.
 - **Sombras de contacto** (`src/style/foot-shadow.ts`): lo que anda pide la suya en cada fotograma con `footShadow(x, y, z, radio, k)`, y un

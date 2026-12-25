@@ -11,18 +11,17 @@ import { createTouchGem, createTouchPad, createTouchRing } from './scene-assets/
 import { createLaser, createMace, createOrb, createWalls } from './scene-assets/arc-extras.scene-asset.js';
 import { createComicClouds } from './scene-assets/comic-sky.scene-asset.js';
 import { createComicValley } from './scene-assets/comic-valley.scene-asset.js';
-import { SOUNDS, soundId, soundUrl } from './audio/catalog.js';
+import { SOUNDS, soundId, soundUrls } from './audio/catalog.js';
 
 const publicAssetUrl = (filePath: string): string => `${import.meta.env.BASE_URL}${filePath.replace(/^\/+/u, '')}`;
 const uikitml = (fileName: string, name: string) => ({ url: publicAssetUrl(`ui/${fileName}`), type: AssetType.UIKitML, name });
 const glb = (fileName: string, name: string) => ({ url: publicAssetUrl(`models/${fileName}`), type: AssetType.GLTF, name, priority: 'critical' as const });
 // los enemigos que no son los de siempre: los carga IWSDK después de arrancar, sin hacer esperar al menú
 const foe = (fileName: string, name: string) => ({ url: publicAssetUrl(`models/${fileName}`), type: AssetType.GLTF, name, priority: 'background' as const });
-// los sonidos (tuyos o de serie, ver src/audio/catalog.ts): IWSDK los carga cuando hacen falta (los de la partida, al arrancar)
+// los sonidos (tuyos o de serie, ver src/audio/catalog.ts): los carga IWSDK (SoundSystem los va pidiendo antes de que hagan falta: warmList)
 const sounds: Record<string, { url: string; type: AssetType; name: string; priority: 'lazy' }> = {};
 for (const n of Object.keys(SOUNDS)) {
-  const url = soundUrl(n);
-  if (url) sounds[soundId(n)] = { url, type: AssetType.Audio, name: `Sonido «${n}»`, priority: 'lazy' };
+  soundUrls(n).forEach((url, k) => (sounds[soundId(n, k)] = { url, type: AssetType.Audio, name: `Sonido «${n}»${k ? ` (${k + 1})` : ''}`, priority: 'lazy' }));
 }
 
 export default defineAssets({

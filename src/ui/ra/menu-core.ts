@@ -327,7 +327,7 @@ export function menuClose(): void {
   const m = UI.menu;
   if (!m) return;
   closeKeypad();
-  SND.tick();
+  SND.menuClose();
   if (m.wrist) WM.on = false;
   else {
     m.closed = true;
@@ -869,7 +869,7 @@ function hintShow(f: FieldDef, group: Group, cy: number): void {
   group.add(P.mesh);
   Object.assign(HINT, { p: P, key: f.key, t: HINT_T });
   upTex(P.mesh);
-  SND.tick();
+  SND.menuOpen();
 }
 function hintStep(dt: number): void {
   if (!HINT.p) return;

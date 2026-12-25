@@ -1,0 +1,338 @@
+{
+"rugido-diablillo": {
+"rasp": 0.4,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": -1.5
+},
+"rugido-diablillo-2": {
+"rasp": 1,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": -1.5
+},
+"rugido-diablillo-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 1.5
+},
+"rugido-puglin": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"rugido-puglin-2": {
+"rasp": 1,
+"sub": 1,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"rugido-puglin-3": {
+"rasp": 0.4,
+"sub": 1,
+"sat": 0.6,
+"air": 4,
+"st": -1.5
+},
+"rugido-zombi-3": {
+"rasp": 0.4,
+"sub": 0,
+"sat": 1,
+"air": 0,
+"st": -1.5
+},
+"rugido-zombi-gordo": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"rugido-zombi-gordo-2": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"rugido-zombi-gordo-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-demonio-2": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-demonio-verde": {
+"rasp": 0,
+"sub": 1,
+"sat": 0.6,
+"air": 0,
+"st": -1.5
+},
+"voz-demonio-verde-2": {
+"rasp": 1,
+"sub": 0,
+"sat": 1,
+"air": 0,
+"st": 1.5
+},
+"voz-demonio-verde-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-ciclope": {
+"rasp": 1,
+"sub": 1,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"voz-ciclope-3": {
+"rasp": 1,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"voz-calavera": {
+"rasp": 0.4,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 1.5
+},
+"voz-calavera-2": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-calavera-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-alien": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 4,
+"st": 1.5
+},
+"voz-alien-2": {
+"rasp": 1,
+"sub": 0,
+"sat": 0.6,
+"air": 4,
+"st": 0
+},
+"voz-alien-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 4,
+"st": 0
+},
+"voz-alien-alto": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-alien-alto-2": {
+"rasp": 1,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": 0
+},
+"voz-alien-alto-3": {
+"rasp": 1,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"voz-esqueleto": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-esqueleto-2": {
+"rasp": 0,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"voz-esqueleto-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 0.6,
+"air": 4,
+"st": 0
+},
+"voz-capitan": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 1.5
+},
+"voz-capitan-2": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-tiburon": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-tiburon-3": {
+"rasp": 1,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"rugido-zombi": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"rugido-zombi-2": {
+"rasp": 0,
+"sub": 1,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"rugido-zombi-verde": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"rugido-zombi-verde-2": {
+"rasp": 0.4,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": -1.5
+},
+"rugido-zombi-verde-3": {
+"rasp": 0,
+"sub": 1,
+"sat": 0.6,
+"air": 0,
+"st": -1.5
+},
+"voz-demonio": {
+"rasp": 0,
+"sub": 1,
+"sat": 0.6,
+"air": 4,
+"st": 0
+},
+"voz-demonio-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 1.5
+},
+"voz-ciclope-2": {
+"rasp": 0.4,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"voz-capitan-3": {
+"rasp": 1,
+"sub": 0,
+"sat": 1,
+"air": 0,
+"st": -1.5
+},
+"voz-tiburon-2": {
+"rasp": 0.4,
+"sub": 0,
+"sat": 0.6,
+"air": 0,
+"st": 0
+},
+"voz-tiburon-gris": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-tiburon-gris-2": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+},
+"voz-tiburon-gris-3": {
+"rasp": 1,
+"sub": 0,
+"sat": 0.6,
+"air": 4,
+"st": 1.5
+},
+"voz-cthulhu": {
+"rasp": 1,
+"sub": 1,
+"sat": 0.6,
+"air": 0,
+"st": 1.5
+},
+"voz-cthulhu-2": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": -1.5
+},
+"voz-cthulhu-3": {
+"rasp": 1,
+"sub": 1,
+"sat": 1,
+"air": 0,
+"st": 0
+}
+}

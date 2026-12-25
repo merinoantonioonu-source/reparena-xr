@@ -1640,6 +1640,17 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Solo se ofrecen los ejercicios que valen para el modo elegido.
 
 **Sonido**
+- **Los sonidos de serie, de estudio** (encargo del usuario del 25/12/2026: «a veces son horrorosos, siempre que no sean los MP3 subidos por
+  mí, porque esos están bien; crea sonidos más profesionales y adecuados para cada caso»). **Los MP3 del usuario (`sounds/*.mp3`) no se
+  tocan**: ni se cambian ni se recortan, y mandan sobre los de serie. Los de serie se rehicieron con grabaciones y síntesis:
+  - **cada cosa suena a lo que es**: el metal a metal, la piedra a piedra, un puñetazo a puñetazo, la compuerta de madera a madera y la de
+    hierro a hierro; cada monstruo, con su voz; cada volador, con sus alas o su zumbido. Un mismo sonido no vale para cosas distintas (antes, un
+    golpe de chapa servía para el cristal, la roca, el barril y el escudo, y la bocina de la oleada, para cambiar de brazo);
+  - **lo que se repite mucho, con dos o tres versiones** que se turnan;
+  - **los avisos y las notas, siempre a su tono** y en la misma escala (Re mayor); los golpes, las voces y los pasos, un poco distintos cada vez;
+  - **nada chasquea ni llega tarde**: los continuos entran y salen poco a poco, y los del modo elegido se cargan por adelantado;
+  - los continuos dicen algo: el láser de Arcos se oye por dónde va, el remolino de Barras ruge más cuanto más se abre y la espada
+    láser zumba más cuanto más deprisa se mueve.
 - Mientras suena Spotify, el sonido ambiente se pone a 0 %.
 - En las sesiones, entre bloques sigue la canción del bloque que acaba (sin ambiente) y se funde con la del siguiente.
 

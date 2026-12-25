@@ -109,7 +109,7 @@ export class RopeBossLook {
         m.body?.roar(BOSS.wind + 0.3);
       } else if (st === 'fly') {
         m.play('Bite_Front', 1.3);
-        SND.whoosh(this.mouth);
+        SND.fire(this.mouth);
       } else if (st === 'dizzy') m.flap('dragon', 0.4);
       else if (st === 'rest') m.flap('dragon', 0.55);
       else if (st === 'down') {

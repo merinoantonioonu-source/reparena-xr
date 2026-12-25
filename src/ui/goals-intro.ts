@@ -64,7 +64,7 @@ export class GoalsSystem extends createSystem({}) {
     this.keyHit = false;
     this.thumbT = 0;
     for (const s of ['left', 'right'] as const) this.mask[s] = padMask(hands[s]); // (lo que ya estaba pulsado no cuenta)
-    SND.combo();
+    SND.ready();
   }
   private readonly tmp = new Vector3();
 

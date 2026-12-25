@@ -79,7 +79,7 @@ export class Rewards {
     const k = this.perks.offer?.[i];
     if (!k) return;
     this.note(this.perks.take(k));
-    SND.combo();
+    SND.perk();
     this.showPanel(false);
     this.lateStart = true; // (elegida tarde: 3 s para prepararte, RepArena: perkTake)
   }
@@ -179,7 +179,6 @@ export class Rewards {
     if (playing && this.ghost.step(dt, GAME.reps, this.ghostOn())) {
       this.host.message('¡NUEVO RÉCORD!', 2.2);
       this.host.trophy('¡NUEVO RÉCORD!', `Más repeticiones que en tu mejor ronda (${this.ghost.best?.n ?? 0})`);
-      SND.combo();
       haptic('left', 0.6, 120);
       haptic('right', 0.6, 120);
       this.host.sparks(this.v.copy(head.p).addScaledVector(GAME.fwd, 1.2), 40, 0xffd14d, 3);
@@ -218,7 +217,7 @@ export class Rewards {
   absorb(): boolean {
     if (!this.perks.absorb()) return false;
     this.host.message('¡ESCUDO!', 1.1);
-    SND.zap(head.p);
+    SND.shield(head.p);
     haptic('left', 0.5, 80);
     haptic('right', 0.5, 80);
     this.host.sparks(this.v.copy(head.p).addScaledVector(GAME.fwd, 0.4), 20, 0x5ab8ff, 1.5);
@@ -234,7 +233,7 @@ export class Rewards {
   onRep(perfect: boolean): void {
     if (this.perks.onRep(perfect, GAME.lives, GAME.maxLives) && this.host.addLife()) {
       this.host.message('+1 VIDA', 1.4);
-      SND.combo();
+      SND.life();
     }
   }
 
@@ -272,7 +271,7 @@ export class Rewards {
     if (!t || !this.isGold(t)) return;
     const c = t.center(this.v);
     this.host.message('¡DORADO! ×3', 1.6);
-    SND.combo();
+    SND.coins(c);
     this.host.sparks(c, 50, 0xffd14d, 3.5);
   }
 
@@ -287,7 +286,7 @@ export class Rewards {
         R.on = true;
         R.left = RUSH_SECS;
         this.host.message('¡RELÁMPAGO! Puntos ×2', 1.8);
-        SND.horn();
+        SND.turbo();
       }
     }
     if (R.on && (R.left -= dt) <= 0) this.rushStop(false);
@@ -379,7 +378,7 @@ export class Rewards {
     C.open!.visible = true;
     const c = C.g.getWorldPosition(this.v).setY(0.4);
     this.host.sparks(c, 60, 0xffd14d, 3);
-    SND.victory();
+    SND.chest(c);
     haptic('left', 0.6, 150);
     haptic('right', 0.6, 150);
     const pool = this.perksOn() ? this.perks.pool(GAME.maxLives > 0).filter((k) => !(this.perks.offer ?? []).includes(k)) : [];

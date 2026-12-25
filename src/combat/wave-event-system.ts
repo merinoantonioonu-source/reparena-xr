@@ -125,7 +125,7 @@ export class WaveEventSystem extends createSystem({}) {
       g.visible = false;
       this.at.copy(g.position);
       HOOKS.sparks(this.at, 22, 0xffd166);
-      SND.orb(this.at, true);
+      SND.coin(this.at);
       HOOKS.score(ORB_PTS, false);
       if (by !== 'head') haptic(by, 0.6, 60);
     }

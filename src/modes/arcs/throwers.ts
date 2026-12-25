@@ -192,13 +192,13 @@ export class Throwers {
       fx.shockRing(at, 0.95, PAL.dust, 24);
       fx.puffs(at, 7, 0.34, 1.3, PAL.dust, 0.9, 0.5, 3.2, 0.5);
       fx.bits(at, 14, 0.07, 4.2, 0.9, PAL.debris);
-      SND.stomp(this.near(T, 0.4));
+      SND.stomp(this.near(T, 0.4), true);
       SND.roar(this.near(T, 1.8), 0.6, 'robot');
     } else if (ev === 'leap') {
       fx.shockRing(at, 0.6, PAL.dust, 16);
       fx.puffs(at, 5, 0.26, 1, PAL.dust, 0.5, 0.9, 3, 0.5);
       SND.step(this.near(T, 0.4), true);
-      SND.whoosh(this.near(T, 1.8), 'throw');
+      SND.superJump(this.near(T, 1.8));
     }
     fx.floor = 0;
   }

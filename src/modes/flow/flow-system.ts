@@ -576,13 +576,12 @@ export class FlowSystem extends createSystem({}) {
       HOOKS.sparks(at, power ? 60 : 18 + Math.round(fast * 18), col);
       this.flash(at, col, power);
       if (power) {
-        SND.explosion(at);
-        SND.metalHit(at, true);
+        SND.glass(at, true);
+        SND.shock(at);
         haptic(side, 1, 240);
         HOOKS.say('¡Fuerte!', '#ffd166', 0.8, false);
       } else {
-        SND.swordHit(at, true);
-        SND.orb(at);
+        SND.glass(at);
         haptic(side, 0.65 + 0.35 * fast, Math.round(90 + 60 * fast));
       }
       HOOKS.arcRep(power || fast > 0.6);
@@ -592,14 +591,14 @@ export class FlowSystem extends createSystem({}) {
     } else if (e.k === 'other') {
       // (con el bastón del otro color: no rompe; se dice cada vez, para que no parezca que el golpe no ha contado)
       haptic(SIDES[1 - n.hand], 0.3, 40);
-      SND.metalHit(at, false);
+      SND.glassHit(at);
       if (this.clk - this.sayT > 1.2) {
         this.sayT = this.clk;
         HOOKS.say(`¡Con el bastón ${n.hand ? 'naranja' : 'azul'}!`, n.hand ? '#ffb04a' : '#7fd4ff', 1.2, true);
       }
       if (this.missLog++ < 60) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} golpeada con el otro bastón`);
     } else if (e.k === 'crack') {
-      SND.metalHit(at, false);
+      SND.glassHit(at);
       haptic(side, 0.45, 35);
       HOOKS.sparks(at, 8, POWER_COL);
       if (this.told.power++ < 3) HOOKS.say('¡Más fuerte! Golpe amplio', '#ffd166', 1.4, true);
@@ -615,7 +614,7 @@ export class FlowSystem extends createSystem({}) {
     } else if (e.k === 'wrong') {
       // (golpe hacia otro lado: no la rompe; se dice cómo, las primeras veces)
       haptic(side, 0.25, 30);
-      SND.metalHit(at, false);
+      SND.glassHit(at);
       if (this.clk - this.sayT > 1.2) {
         this.sayT = this.clk;
         HOOKS.say('¡Hacia la punta!', '#ffd166', 1.2, true);
@@ -623,18 +622,19 @@ export class FlowSystem extends createSystem({}) {
       if (this.missLog++ < 60) diagEvent(`Flow: pelota ${n.hand ? 'derecha' : 'izquierda'} golpeada hacia otro lado`);
     } else if (e.k === 'triIn') {
       // dentro del triángulo (pedido del usuario: no se sabía cuándo se pasaba bien): se pone verde, suena y vibra ya
-      SND.orb(head.p);
+      SND.hoop(head.p);
       haptic('left', 0.5, 90);
       haptic('right', 0.5, 90);
       HOOKS.say('¡Dentro!', '#5cff9d', 0.9, false);
     } else if (e.k === 'tri') {
-      SND.whoosh(head.p);
+      SND.gust(head.p);
       HOOKS.arcRep(true);
       HOOKS.score(e.pts, false);
     } else if (e.k === 'triMiss') {
       GAME.combo = 0;
       // fallado: se dice cada vez (antes, solo las primeras), con un golpe seco
-      SND.metalHit(head.p, false);
+      SND.miss();
+      SND.trip(head.p);
       haptic('left', 0.25, 40);
       haptic('right', 0.25, 40);
       HOOKS.say(n.tri === 'squat' ? 'Triángulo fallado · agáchate' : `Triángulo fallado · zancada a la ${n.tri === 'lungeL' ? 'izquierda' : 'derecha'}`, '#ff8a3d', 1.6, true);

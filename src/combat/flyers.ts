@@ -18,7 +18,7 @@ import { devFoe, FOE_DEF } from './foes.js';
 import { EnemySystem, FoeTarget } from './enemies.js';
 import { num } from '../core/values.js';
 import { loopSound, SND, type SoundLoop } from '../audio/sound.js';
-import { VOICE_PITCH } from '../audio/catalog.js';
+import { FLY_LOOP, VOICE_PITCH } from '../audio/catalog.js';
 import { GAME, HOOKS, VIEW } from '../core/state.js';
 
 interface FlyRt {
@@ -119,7 +119,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const e = this.world.createTransformEntity(root);
     const str = devFoe('f:' + kind).str;
     const target = new FoeTarget(e, root, flight.radius, 0, hp, (0.34 * flight.K.scale + 0.12) * (tiny ? 0.42 : 1), true);
-    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound('zumbido-dron', 0.55, 130 / 135), target, launch: null, fade: null, fall: null, flesh: fleshOf(model), smoke: 0 };
+    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound(FLY_LOOP[kind], tiny ? 0.6 : 1, tiny ? 1.2 : 1), target, launch: null, fade: null, fall: null, flesh: fleshOf(model), smoke: 0 };
     root.userData.fly = rt;
     this.enemies.targets.push(target);
     e.addComponent(Flyer, { kind });

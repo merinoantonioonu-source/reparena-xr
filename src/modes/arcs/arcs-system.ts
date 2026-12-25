@@ -9,7 +9,7 @@
  */
 import { AdditiveBlending, BackSide, Color, createSystem, VisibilityState, Group, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Sprite } from '@iwsdk/core';
 import type { Float32BufferAttribute, Object3D } from '@iwsdk/core';
-import { SND } from '../../audio/sound.js';
+import { loopSound, SND, type SoundLoop } from '../../audio/sound.js';
 import { haptic } from '../../input/hand-system.js';
 import { dv, nWaves, store } from '../../core/settings.js';
 import { GAME, HOOKS, LANDVIEW, LITE, MAPVIEW, RIVERVIEW } from '../../core/state.js';
@@ -69,6 +69,8 @@ interface ObsEntry {
   obs: ArcObsCore;
   grp: Group;
   laser?: LaserParts;
+  /** El zumbido del láser: se le oye venir y por dónde va. */
+  hum?: SoundLoop | null;
   walls?: WallsParts;
   mace?: MaceParts;
 }
@@ -688,7 +690,7 @@ export class ArcsSystem extends createSystem({}) {
     for (const a of plan.arcs) this.addArc(a);
     // (no se avisa de lo que viene —decidido por el usuario: se entrenan los reflejos—: sin texto; queda la bocina y, en el
     // semipuente, la huella de la mano en el suelo)
-    if (plan.horn) SND.horn();
+    if (plan.horn) SND.warn();
     arx.minNext = plan.minNext;
     arx.nextGap = plan.nextGap;
     if (plan.orbT !== null) arx.orbT = plan.orbT;
@@ -841,7 +843,7 @@ export class ArcsSystem extends createSystem({}) {
       P.rings[1].rotation.set(t * -1.2, t * 1.9, 0);
       P.halo.scale.setScalar(0.45 + 0.1 * Math.sin(t * 6));
     }
-    if (f.whoosh) SND.whoosh(this.tmp.set(c.x, 1.4, c.z), 'arc');
+    if (f.whoosh) SND.pass(this.tmp.set(c.x, 1.4, c.z));
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.standOutcome(f.outcome);
   }
@@ -962,7 +964,7 @@ export class ArcsSystem extends createSystem({}) {
     L.disc.visible = true;
     L.disc.scale.y = b.dir; // (la estela, siempre detrás de las puntas)
     L.grp.scale.setScalar(e.by ? 1 : Math.min(1, b.t / 0.35));
-    if (f.whoosh) SND.whoosh(this.tmp.set(b.x, b.y, b.z), 'arc');
+    if (f.whoosh) SND.pass(this.tmp.set(b.x, b.y, b.z));
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.obsOutcome(f.outcome);
   }
@@ -1187,7 +1189,7 @@ export class ArcsSystem extends createSystem({}) {
     const tier = on('absBeat') ? absTier(this.arx.streak) : 0;
     if (tier > this.tier && play) {
       HOOKS.say(`¡Sube el ritmo! ×${tier + 1}`, '#' + ABS_TINT[tier].toString(16).padStart(6, '0'), 1.2);
-      SND.combo();
+      SND.turbo();
     }
     this.tier = tier;
     this.flowK = (this.rowOn ? this.row.v : 1) * absTempo(tier).speed;
@@ -1256,7 +1258,7 @@ export class ArcsSystem extends createSystem({}) {
       switch (e.t) {
         case 'appear':
           HOOKS.say(ABOSS_SAY.appear, '#ffd166', 2, true);
-          SND.horn();
+          SND.boss();
           break;
         case 'throw':
           SND.whoosh(at, 'throw');
@@ -1268,7 +1270,7 @@ export class ArcsSystem extends createSystem({}) {
           break;
         case 'burn':
           this.xlook.bossBurned(head.p);
-          SND.zap(head.p);
+          SND.fire(head.p);
           HOOKS.playerHit(1, true);
           this.apply(arxHit(this.arx));
           HOOKS.say(e.say, '#ff3b5c', 1.3, true);
@@ -1293,7 +1295,8 @@ export class ArcsSystem extends createSystem({}) {
         case 'down':
           HOOKS.score(500, true);
           HOOKS.sparks(at, 60, 0xffd166);
-          SND.perfect();
+          SND.explosion(at);
+          SND.trophy();
           HOOKS.say(ABOSS_SAY.down, '#ffd166', 2.2);
           break;
       }
@@ -1343,7 +1346,7 @@ export class ArcsSystem extends createSystem({}) {
     if (C.changed && C.st !== 'up') {
       haptic('left', 0.5, 70);
       haptic('right', 0.5, 70);
-      SND.charge();
+      SND.ready();
     }
     if (C.st === 'done') {
       this.calOn = false;
@@ -1564,7 +1567,7 @@ export class ArcsSystem extends createSystem({}) {
   private stepObs(e: ObsEntry, dt: number, judging: boolean): void {
     const o = e.obs, f = o.update(dt, this.env, judging);
     this.stepObsLook(e, dt, f.danger);
-    if (e.mace && f.whoosh) SND.whoosh(this.tmp.set(o.bx, o.by, o.z + o.bz), 'arc');
+    if (e.mace && f.whoosh) SND.pass(this.tmp.set(o.bx, o.by, o.z + o.bz), 1.2);
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.obsOutcome(f.outcome);
   }
@@ -1575,6 +1578,8 @@ export class ArcsSystem extends createSystem({}) {
     if (e.laser) {
       const P = e.laser, k = (danger ? 1 : 0.7) * Math.min(1, lit), w = P.floorMat.uniforms.uP.value as { x: number; w: number };
       P.beam.position.x = o.beamX;
+      if (e.hum === undefined && o.z > -14) e.hum = loopSound('arco-zumbido', 1);
+      e.hum?.set(this.tmp.set(o.beamX, 1.2, o.z));
       P.mat.opacity = k * (0.86 + 0.14 * rnd());
       P.coreMat.color.setHex(danger ? 0xffffff : 0xffd0d0).multiplyScalar(0.12 + 0.88 * Math.min(1, lit));
       w.x = o.beamX;
@@ -1606,7 +1611,7 @@ export class ArcsSystem extends createSystem({}) {
     }
     if (o.kind === 'hit') {
       HOOKS.sparks(at, 24, 0xffd0c8);
-      if (o.sounds[0] === 'metalHit') SND.metalHit(at, true);
+      if (o.sounds[0] === 'metalHit') SND.trip(at);
       else SND.zap(at);
       HOOKS.playerHit(1, true);
       this.feel.hits++;
@@ -1753,6 +1758,7 @@ export class ArcsSystem extends createSystem({}) {
     if (e.print) this.pool.givePrint(e.print);
   }
   private freeObs(e: ObsEntry): void {
+    e.hum?.stop();
     this.pool.giveObs(e);
   }
   private freeOrb(e: OrbEntry): void {

@@ -20,7 +20,6 @@ import { echo } from '../../core/ctrl-echo.js';
 import { FlyLook } from './fly-look.js';
 import { blobR, blobTexture, groundLook, hazeFog, hazeRGB } from './ground-look.js';
 import { mapWanted } from './map/map-key.js';
-import { playSound } from '../../audio/sound.js';
 import type { DirectionalLight, FogExp2, HemisphereLight, Object3D } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { diagEvent } from '../../core/diag.js';
@@ -54,7 +53,7 @@ import { MoveLog } from '../../core/adapt.js';
 import { asidePuts, scapeSeed, setScape, SEA_Y, CLIFF_FLOOR_Y, cliffDecoPuts, cliffFloorPuts, coastDecoPuts, coastFloorPuts, skyDecoPuts, skyFloorPuts, DOCK_LEN, GOLD_TAG, GROUND_Y, KIT_MODELS, chestPuts, decoPuts, floorPuts, piecePuts, type Kit, type Put } from './plat/pieces.js';
 import { tramoBiome, tramoDeco, worldEnd, worldStart, WORLDS, type FloorStyle } from './plat/worlds.js';
 import { Runner, TREASURE_KEYS, tramoLen, type PlatEnd } from './plat/runner.js';
-import { PAW_U, RING_R, UPDRAFT_W, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos } from './plat/types.js';
+import { PAW_U, RING_R, UPDRAFT_W, CANNON_AT, CANNON_LOW_Y, SHIP_U, BOB_CRACK, BOB_ISLE, bobY, ASIDE_U, BOSSES, BOSS_FLY, BOSS_HP, BOSS_Z, type BossShot, CRAB_U, FORK_U, FRUIT_U, GLIDE_LIFT, glideArc, glideU, GOLD_Y, LAND_PAST, PLAT_GHOST, PLAT_SEE, type Piece, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './plat/types.js';
 
 /** Lo que se pinta por detrás de ti (m) y lo que más se ve por delante (m, entre la niebla). */
 const BACK = 20, AHEAD = PLAT_SEE + 8;
@@ -911,9 +910,9 @@ export class TrekSystem extends createSystem({}) {
   private flyWings(dt: number): void {
     const G = this.runner.glider, on = GAME.phase === 'playing' && !GAME.paused && !GAME.between && G.alt > 0.5;
     if (on) {
-      if (G.diving && !this.flyWas.dive) playSound('arco-pasa', null, 0.9, 1.3);
-      if (G.pike && !this.flyWas.pike) playSound('arco-pasa', null, 0.55, 0.7);
-      if (G.flapped) playSound('ataque-volador', null, 0.5, 0.75);
+      if (G.diving && !this.flyWas.dive) SND.gust(head.p);
+      if (G.pike && !this.flyWas.pike) SND.gust(head.p, 0.6);
+      if (G.flapped) SND.flap(head.p);
     }
     this.flyWas.dive = G.diving;
     this.flyWas.pike = G.pike;
@@ -1111,7 +1110,7 @@ export class TrekSystem extends createSystem({}) {
           this.flashT = FLASH_T;
           haptic('left', 0.7, 160);
           haptic('right', 0.7, 160);
-          SND.orb(this.at.copy(head.p), true);
+          SND.portal(this.at.copy(head.p));
         } else {
           // contra el muro de nubes: un reventón de nubes delante y el golpe (el choque ya suena y vibra)
           const V = vfx();
@@ -1168,7 +1167,7 @@ export class TrekSystem extends createSystem({}) {
           F.t = 0;
           F.dur = e.dur;
         }
-        SND.metalHit(this.world3({ s: e.p.at, u: e.p.side * 0.5, y: 6 }, this.at), true);
+        SND.stone(this.world3({ s: e.p.at, u: e.p.side * 0.5, y: 6 }, this.at), 1.6);
         break;
       }
       case 'slam': {
@@ -1245,7 +1244,7 @@ export class TrekSystem extends createSystem({}) {
           const y = gl ? GLIDE_LIFT * glideArc((u * P.len) / (P.len + LAND_PAST)) : 0.45 * 4 * u * (1 - u);
           HOOKS.sparks(this.world3({ s: P.at + u * P.len, u: gl ? glideU(P, e.i) : 0, y: this.calibRef - 0.05 + y }, this.at), 8, col);
         }
-        SND.orb(this.at.copy(head.p), false);
+        SND.fruit(this.at.copy(head.p));
         break;
       }
       case 'gold': {
@@ -1282,7 +1281,7 @@ export class TrekSystem extends createSystem({}) {
         if (e.p.k === 'ring') this.ringPop(e.p);
         if (e.p.k === 'fruit') {
           // la fruta cogida: chispas de su color, su sonido y se encoge (se la come)
-          SND.orb(this.at.copy(head.p), !!e.p.special);
+          SND.fruit(this.at.copy(head.p), !!e.p.special);
           this.gone.set(e.p.id, { t: 0, dir: 0 });
           HOOKS.sparks(this.world3({ s: e.p.at, u: e.p.side * FRUIT_U, y: this.calibRef }, this.at), e.p.special ? 30 : 14, e.p.special ? 0xc8ff3a : 0xffd166);
         }
@@ -1331,16 +1330,11 @@ export class TrekSystem extends createSystem({}) {
     diagEvent(`Travesía: ${w} ${p.k} (${Math.round(p.at)} m) · ${how}${p.k === 'log' ? ` · subió ${p.maxUp.toFixed(2)}${p.fast ? ' deprisa' : ''}` : ''}`);
   }
 
-  private sound(name: string, at: PlatPos | null, arg?: string | boolean): void {
+  private sound(name: PlatSnd, at: PlatPos | null, arg?: string | boolean): void {
     const p = at ? this.world3(at, this.at) : this.at.copy(head.p);
-    if (name === 'squish') SND.squish(p);
-    else if (name === 'whoosh') SND.whoosh(p, typeof arg === 'string' ? arg : 'arc');
-    else if (name === 'metalHit') SND.metalHit(p, !!arg);
-    else if (name === 'step') SND.step(p, !!arg);
-    else if (name === 'perfect') SND.perfect();
-    else if (name === 'combo') SND.combo();
-    else if (name === 'victory') SND.victory();
-    else if (name === 'tick') SND.tick();
+    if (name === 'whoosh') SND.whoosh(p, typeof arg === 'string' ? arg : 'arc');
+    else if (name === 'perfect' || name === 'combo' || name === 'ready' || name === 'trophy' || name === 'turbo') SND[name]();
+    else SND[name](p);
   }
 
   /** Un punto del recorrido, en la arena. */
@@ -1436,7 +1430,7 @@ export class TrekSystem extends createSystem({}) {
       const at = this.world3({ s: p.at + 1.6 + i * 0.8, u: p.u + (i ? 0.6 : -0.6), y: p.h + this.calibRef }, this.at);
       HOOKS.sparks(at, 22, i ? 0xffffff : 0xffd166);
     }
-    SND.perfect();
+    SND.hoop();
     haptic('left', 0.6, 70);
     haptic('right', 0.6, 70);
   }
@@ -1881,7 +1875,7 @@ export class TrekSystem extends createSystem({}) {
       }
     }
     if (gust) GUST.push = 1; // (los pinos y la hierba se tumban con ella)
-    if (gust && !this.gustOn) SND.whoosh(head.p, 'arc');
+    if (gust && !this.gustOn) SND.gust(head.p, 1.2);
     this.gustOn = gust;
     // las rocas que caen: de lo alto de la pared (a la izquierda) a su lado del camino, girando; al llegar, se rompen
     for (const F of this.falls) {
@@ -1909,7 +1903,7 @@ export class TrekSystem extends createSystem({}) {
         const at = this.world3({ s: p.at, u: p.side * 0.5, y: 0.2 }, this.at), V = vfx();
         V.bits(at, 18, 0.06, 3.5, 1, PAL.debris);
         V.puffs(at, 8, 0.25, 1.2, PAL.dust, 0.9, 0.5, 3, 0.65);
-        SND.metalHit(at, true);
+        SND.stone(at, 2.5);
         haptic('left', 0.5, 90);
         haptic('right', 0.5, 90);
         F.p = null;
