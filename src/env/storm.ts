@@ -1,7 +1,8 @@
 /**
  * La tormenta roja de la fiebre de Arcos (RepArena: STORM en src/30_env.js y arxStorm en src/71_arcs.js): el cielo de cualquier
  * entorno se cierra en nubarrones rojos que corren, la niebla se vuelve roja y más espesa, y caen relámpagos cada pocos segundos
- * (el trueno, uno de cada dos, para no tapar la música). Empieza de golpe, con un relámpago enorme y un trueno cercano.
+ * con su trueno detrás, flojo (pedido del usuario: «deberían oírse al caer el rayo, pero algo leve»), más cerca o más lejos cada vez. Empieza de
+ * golpe, con un relámpago enorme y un trueno cercano.
  * Aquí, sus tiempos y colores, sin IWSDK (se prueba en tests/unit/storm.test.ts); la pide quien la quiera (`STORM.want`), la
  * pinta src/env/storm-look.ts y EnvSystem (`stepStorm`) la mueve y enrojece lo demás.
  */
@@ -21,9 +22,9 @@ export const STORM = {
   pow: 0,
   az: 0,
   seed: 0,
-  /** Lo que falta para el siguiente (s) y cuántos van. */
+  /** Lo que falta para el siguiente (s) y lo cerca que ha caído el último (0, a lo lejos; 1, encima). */
   next: 0,
-  n: 0,
+  near: 0,
 };
 export type Storm = typeof STORM;
 
@@ -35,6 +36,9 @@ export function boltLight(t: number): number {
   if (t < 0 || t > 0.8) return 0;
   return Math.exp(-t / 0.045) + (t > 0.12 ? 0.75 * Math.exp(-(t - 0.12) / 0.09) : 0);
 }
+
+/** Lo que tarda en oírse un rayo según lo cerca que cae (s): el de encima, casi con el fogonazo; el de lejos, más de un segundo después. */
+export const boomDelay = (near: number): number => 0.15 + 1.05 * (1 - near);
 
 /** Cae un rayo de fuerza `pow`, hacia el fondo (a un lado u otro: nunca justo detrás de lo que llega). */
 function strike(S: Storm, pow: number, rnd: () => number): void {
@@ -50,10 +54,10 @@ export function stormStart(S: Storm, rnd: () => number): void {
   S.k = Math.max(S.k, 0.75);
   strike(S, 1.8, rnd);
   S.next = 1.6 + 0.8 * rnd();
-  S.n = 1;
+  S.near = 1;
 }
 
-/** Un paso. Devuelve cuánto tarda en oírse el trueno del rayo que acaba de caer (s), o −1 si no hay. */
+/** Un paso. Devuelve cuánto tarda en oírse el trueno del rayo que acaba de caer (s; lo cerca que ha sido, en `near`), o −1 si no hay. */
 export function stormStep(S: Storm, dt: number, rnd: () => number): number {
   S.k += ((S.want ? 1 : 0) - S.k) * Math.min(1, dt * (S.want ? 1.6 : 0.8));
   if (!S.want && S.k < 0.002) S.k = 0;
@@ -64,8 +68,9 @@ export function stormStep(S: Storm, dt: number, rnd: () => number): number {
     S.next -= dt;
     if (S.next <= 0) {
       S.next = 1.6 + 1.8 * rnd();
-      strike(S, 1.1, rnd);
-      if (S.n++ % 2 === 0) boom = 0.25 + 0.4 * rnd();
+      S.near = rnd();
+      strike(S, 0.95 + 0.3 * S.near, rnd);
+      boom = boomDelay(S.near);
     }
   }
   S.f = S.k > 0 ? S.pow * boltLight(S.age) : 0;

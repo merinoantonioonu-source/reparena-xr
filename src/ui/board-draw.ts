@@ -31,6 +31,8 @@ export interface BoardView {
   /** El relámpago (×2) y lo que le queda (0-1). */
   rush: boolean;
   rushLeft: number;
+  /** El color de la mecha (vacío, dorada): roja en la fiebre de Arcos. */
+  rushCol?: string;
   /** Las vidas (0: sin fin) y las que quedan. */
   lives: number;
   livesLeft: number;
@@ -92,18 +94,19 @@ function frame(c: Ctx, W: number, H: number, comic: boolean): void {
   c.stroke();
 }
 
-// el relámpago: el borde es una mecha que se consume (RepArena: boardFuse)
-function fuse(c: Ctx, W: number, H: number, k: number, comic: boolean): void {
+// el relámpago (y la fiebre de Arcos): el borde es una mecha que se consume (RepArena: boardFuse)
+function fuse(c: Ctx, W: number, H: number, k: number, comic: boolean, col: string): void {
   const m = 8, w = W - 2 * m, h = H - 2 * m, per = 2 * (w + h), s = per * Math.max(0, Math.min(1, k));
   c.save();
   c.lineWidth = 10;
-  c.strokeStyle = 'rgba(255,209,102,0.18)';
+  c.strokeStyle = col;
+  c.globalAlpha = 0.18;
   rr(c, m, m, w, h, 26);
   c.stroke();
+  c.globalAlpha = 1;
   c.setLineDash([s, per]);
-  c.strokeStyle = BC.gold;
   if (!comic) {
-    c.shadowColor = BC.gold;
+    c.shadowColor = col;
     c.shadowBlur = 18;
   }
   rr(c, m, m, w, h, 26);
@@ -228,7 +231,7 @@ export function drawBoard(c: Ctx, W: number, H: number, v: BoardView): void {
     c.fillText(v.clock, RX, 422);
     return;
   }
-  if (v.rush) fuse(c, W, H, v.rushLeft, v.comic);
+  if (v.rush) fuse(c, W, H, v.rushLeft, v.comic, v.rushCol || BC.gold);
   // arriba: la oleada en puntos (o «3/12»), los puntos y las vidas
   const N = v.waves, wi = Math.max(0, v.wave - 1);
   c.textAlign = 'left';

@@ -92,6 +92,17 @@ describe('los efectos de RepArena (SND)', () => {
     expect(SOUND.last).toBe('compuerta');
   });
 
+  it('el trueno se oye también con Spotify: es un efecto, no el fondo', () => {
+    SOUND.music = true;
+    SOUND.last = '';
+    SND.bird(at); // (los pájaros, que son del fondo, se callan)
+    expect(SOUND.last).toBe('');
+    SND.thunder(0);
+    expect(SOUND.last).toBe('trueno');
+    expect(SOUNDS.trueno.amb).toBeFalsy(); // (va con el volumen de los efectos)
+    SOUND.music = false;
+  });
+
   it('el rayo cargado, desde el nivel 2', () => {
     SND.bolt(at, 1);
     expect(SOUND.last).toBe('rayo');

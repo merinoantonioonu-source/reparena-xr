@@ -21,6 +21,7 @@ import { handRescue, handSmooth, mkRescue, mkSmooth } from './hand-filter.js';
 import { ControllerHandLeft, ControllerHandRight, loadControllerHands } from './controller-hand.js';
 import { HJ, hands, head, SIDES, type Hand, type Side } from './hand-model.js';
 import { SkinHand } from './skin-hand.js';
+import { pickSources } from './sources.js';
 
 const _m = new Matrix4(), _s = new Vector3();
 const jointCache = new WeakMap<XRHand, XRJointSpace[]>();
@@ -46,16 +47,17 @@ export function haptic(side: Side, v: number, ms: number): void {
  * lo cuenta (#xrStatus). */
 export const BODY = { asked: false, seen: 0, used: 0, now: false };
 
-/** Pide el seguimiento del cuerpo al entrar en las gafas, con «Manos con el cuerpo» (RepArena lo pedía en requestSession;
- * IWSDK no tiene opción para él): se añade a lo que pida IWSDK. */
+/** Lo que se pide al entrar en las gafas además de lo que pide IWSDK, que no tiene opción para ello: que se vean también las manos y los
+ * mandos que no mandan (`tracked-sources`: los mandos recién cogidos, src/input/sources.ts) y, con «Manos con el cuerpo», el
+ * seguimiento del cuerpo. */
 export function askBodyTracking(): void {
   const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
   if (!xr || (xr as XRSystem & { _rxBody?: boolean })._rxBody) return;
   (xr as XRSystem & { _rxBody?: boolean })._rxBody = true;
   const orig = xr.requestSession.bind(xr);
   xr.requestSession = (mode: XRSessionMode, init?: XRSessionInit): Promise<XRSession> => {
-    if (on('bodyHands')) init = { ...init, optionalFeatures: [...(init?.optionalFeatures ?? []), 'body-tracking'] };
-    return orig(mode, init);
+    const more = on('bodyHands') ? ['tracked-sources', 'body-tracking'] : ['tracked-sources'];
+    return orig(mode, { ...init, optionalFeatures: [...(init?.optionalFeatures ?? []), ...more] });
   };
 }
 
@@ -249,6 +251,16 @@ export class HandSystem extends createSystem({}, {}) {
 
   init(): void {
     askBodyTracking();
+    // (de cada lado, la mano o el mando que de verdad llevas, lo diga el navegador como lo diga: src/input/sources.ts)
+    const xrm = this.world.renderer.xr;
+    pickSources(this.input.xr, (space, out) => {
+      const f = xrm.getFrame(), ref = xrm.getReferenceSpace(), o = f && ref ? f.getPose(space, ref)?.transform.position : undefined;
+      if (!o) return false;
+      out.x = o.x;
+      out.y = o.y;
+      out.z = o.z;
+      return true;
+    });
     void loadControllerHands().then((ok) => (this.padHandsReady = ok));
     // la mano desnuda de IWSDK, opaca (o escondida con los guantes: src/input/skin-hand.ts)
     for (const s of SIDES) this.input.xr.visualAdapters.hand[s].updateVisualImplementation(SkinHand as unknown as VisualConstructor<VisualImplementation>);

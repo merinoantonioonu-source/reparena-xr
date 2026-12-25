@@ -739,7 +739,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     }
     const ringNew = this.ring.draw({ k: playing ? k : 0, notch, ahead: ahead && k > 0, combo: GAME.combo, gold: !!rush?.on, big: String(GAME.reps) }, this.ringFont);
     // a la derecha, un solo hueco para lo que pasa ahora (lo más importante)
-    let msg = '', col = teal;
+    let msg = '', col = teal, fever = -1;
     const lines = ['', '', ''];
     if (!playing) {
       msg = this.msgT > 0 ? this.msgText : 'PULSA EMPEZAR';
@@ -770,7 +770,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         if (h) {
           lines[0] = `${Math.floor(h.dist)} m · racha ${h.streak}${h.bpm ? ` · ${String.fromCodePoint(0x266a)} ${h.bpm}` : ''}`; // (al compás: la nota y su ritmo, como en RepArena)
           lines[1] = h.ghost == null ? '' : `Tu mejor: ${h.ghost >= 0 ? '+' : '-'}${Math.abs(Math.round(h.ghost))}`;
-          lines[2] = h.fever ? '¡FIEBRE!' : h.got ? `Orbes: ${h.got}` : '';
+          // (la fiebre es un rato: lo que le queda, en segundos y en la mecha del borde, como el relámpago)
+          lines[2] = h.fever ? `Fiebre: ${Math.max(1, Math.ceil(h.feverT))} s` : h.got ? `Orbes: ${h.got}` : '';
+          if (h.fever) fever = h.feverK;
           if (!msg && h.fever) { msg = '¡FIEBRE! ×2'; col = '#ff4a5a'; }
         }
       } else if (settings.mode === 'trek') {
@@ -846,8 +848,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       wave: GAME.wave,
       resting: this.resting,
       score: GAME.score,
-      rush: !!rush?.on,
-      rushLeft: rush?.on ? rush.left / RUSH_SECS : 0,
+      rush: !!rush?.on || fever >= 0,
+      rushLeft: rush?.on ? rush.left / RUSH_SECS : Math.max(0, fever),
+      rushCol: rush?.on ? '' : '#ff4a5a',
       lives: GAME.maxLives,
       livesLeft: GAME.lives,
       train: `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`,

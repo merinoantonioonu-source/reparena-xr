@@ -1,8 +1,8 @@
-// La tormenta roja de la fiebre de Arcos (src/env/storm.ts): empieza de golpe, los relámpagos caen cada pocos segundos (con un
-// trueno de cada dos), y al irse todo vuelve a ser como era.
+// La tormenta roja de la fiebre de Arcos (src/env/storm.ts): empieza de golpe, los relámpagos caen cada pocos segundos (cada uno con su
+// trueno, leve), y al irse todo vuelve a ser como era.
 import { describe, expect, it } from 'vitest';
 import { Vector4 } from '@iwsdk/core';
-import { boltLight, STORM, stormStart, stormStep, stormTint, type Storm } from '../../src/env/storm.js';
+import { boltLight, boomDelay, STORM, stormStart, stormStep, stormTint, type Storm } from '../../src/env/storm.js';
 import { mulberry } from '../../src/scene-assets/arena.scene-asset.js';
 
 const fresh = (): Storm => ({ ...STORM });
@@ -18,10 +18,12 @@ describe('la tormenta de la fiebre', () => {
     expect(Math.abs(S.az)).toBeGreaterThan(0.25);
     expect(Math.abs(S.az)).toBeLessThan(0.85);
   });
-  it('luego cae un relámpago cada 1,6 a 3,4 s, y truena uno de cada dos', () => {
+  it('luego cae un relámpago cada 1,6 a 3,4 s, y cada uno trae su trueno: antes cuanto más cerca, y siempre antes del rayo siguiente', () => {
     const S = fresh(), R = mulberry(3);
     stormStart(S, R);
+    expect(S.near).toBe(1); // (el primero, encima)
     let t = 0, booms = 0, last = 0;
+    const near: number[] = [];
     const gaps: number[] = [];
     for (; t < 60; t += 1 / 72) {
       const was = S.age, boom = stormStep(S, 1 / 72, R);
@@ -29,12 +31,21 @@ describe('la tormenta de la fiebre', () => {
         gaps.push(t - last);
         last = t;
       }
-      if (boom >= 0) booms++;
+      if (boom >= 0) {
+        booms++;
+        near.push(S.near);
+        expect(boom).toBeCloseTo(boomDelay(S.near), 9);
+        expect(boom).toBeLessThan(1.5);
+      }
     }
     expect(gaps.length).toBeGreaterThan(17);
     expect(Math.min(...gaps)).toBeGreaterThan(1.5);
     expect(Math.max(...gaps)).toBeLessThan(3.5);
-    expect(Math.abs(booms - gaps.length / 2)).toBeLessThanOrEqual(1);
+    expect(booms).toBe(gaps.length);
+    expect(Math.min(...near)).toBeLessThan(0.3); // (unos lejos y otros cerca: no suenan todos igual)
+    expect(Math.max(...near)).toBeGreaterThan(0.7);
+    expect(boomDelay(1)).toBeLessThan(0.2);
+    expect(boomDelay(0)).toBeGreaterThan(1);
   });
   it('la luz del rayo dura lo mismo vaya a los fotogramas que vaya', () => {
     const sum = (hz: number): number => {

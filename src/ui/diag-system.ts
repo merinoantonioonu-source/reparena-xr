@@ -17,6 +17,7 @@ import { GAME, HOOKS } from '../core/state.js';
 import { store } from '../core/settings.js';
 import { settings } from '../core/values.js';
 import { hands, head, type Side } from '../input/hand-model.js';
+import { sourcesText } from '../input/sources.js';
 import { mapLogRead } from '../modes/trek/map/map-key.js';
 import { keyOf, nameOf } from './key-name.js';
 import { POKE } from './ra/poke.js';
@@ -161,7 +162,7 @@ export class DiagSystem extends createSystem({}, {}) {
   /** La cabecera: cuándo, qué gafas y navegador, y los ajustes que más tocan a las manos y los menús. */
   private header(): string {
     const xs = this.world.renderer.xr.getSession() as (XRSession & { frameRate?: number }) | null;
-    const src = xs ? [...xs.inputSources].map((x) => `${x.handedness}:${x.hand ? 'mano' : 'mando'}${x.profiles?.[0] ? ' ' + x.profiles[0] : ''}`).join(', ') : '';
+    const src = xs ? sourcesText(xs as Parameters<typeof sourcesText>[0]) : '';
     return [
       `${new Date().toLocaleString('es-ES')} · ${navigator.userAgent}`,
       `Imágenes/s: ${xs?.frameRate ?? '?'} · entrada: ${src || '?'} · modo ${settings.mode}, ejercicio ${settings.exercise}`,

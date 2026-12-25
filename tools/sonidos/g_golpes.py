@@ -163,31 +163,31 @@ for _i in range(3):
         return room(y, 0.25, -22, seed='aire libre')
 
 for _i in range(3):
-    @snd('zumba' + S(_i), L=-13.5)
+    @snd('zumba' + S(_i), L=-17.5)
     def _(i=_i):
-        # algo grande que te pasa rozando (una cuchilla, una maza, una roca): llega, ruge al lado y se va más grave
-        d = (0.62, 0.7, 0.55)[i]
-        k = (1.0, 0.82, 1.2)[i]
-        a = swish(d, [(0, 420 * k), (0.42, 1700 * k), (0.55, 900 * k), (1, 260 * k)], q=0.8, peak=0.45, a=3.2, b=2.6, seed=('zumba', i))
-        f = curve([(0, 128 * k), (0.4 * d, 122 * k), (0.56 * d, 84 * k), (d, 78 * k)], d, 'exp')
-        h = lp(saw(f, None, 12) + 0.6 * saw(f * 1.5, None, 8), 900) * swell(d, 0.47, 4, 3)
-        fl = 1 + 0.35 * np.sin(2 * np.pi * np.cumsum(f) / SR / 4)
-        y = mix((lv(a * fl), 0, 0), (lv(h), 0, -8), (lv(lp(brown(d, ('z', i)) * swell(d, 0.47, 3, 3), 240)), 0, -8))
-        return room(y, 0.35, -19, seed='aire libre')
+        # algo que te pasa rozando (una cuchilla, una maza, una roca): solo el aire que aparta, corto y sin zumbido (con un tono grave que
+        # bajaba al cruzarte sonaba a moto: pedido del usuario)
+        d = (0.4, 0.46, 0.36)[i]
+        k = (1.0, 0.86, 1.14)[i]
+        a = swish(d, [(0, 380 * k), (0.42, 1250 * k), (0.6, 800 * k), (1, 330 * k)], q=0.65, peak=0.42, a=2.6, b=2.8, seed=('zumba', i))
+        g = lp(brown(d, ('z', i)) * swell(d, 0.42, 2.6, 3), 320)
+        y = mix((lv(a), 0, 0), (lv(g), 0, -7))
+        return room(y, 0.3, -21, seed='aire libre')
 
-for _i in range(2):
-    @snd('arco-pasa' + S(_i), L=-14.5)
+def copa(f, tau, d=0.6):
+    """Una copa de cristal tocada con suavidad: cada forma en que tiembla su borde (con 2, 3, 4 y 5 ondas) suena doble, casi a la vez, y late."""
+    t = np.arange(n(d)) / SR
+    y = sum(a * np.exp(-t / (tau * k)) * (np.sin(2 * np.pi * f * q * t) + 0.3 * np.sin(2 * np.pi * (f * q + b) * t))
+            for q, k, a, b in ((1, 1, 1, 1.7), (2.32, 0.55, 0.2, 3.1), (4.25, 0.3, 0.06, 5.3), (6.63, 0.16, 0.015, 7.9)))
+    return y * (1 - np.exp(-t / 0.0014))
+
+for _i in range(3):
+    @snd('arco-pasa' + S(_i), L=-21, lo=300, keep=0.5, out=0.18)
     def _(i=_i):
-        # el arco de energía te pasa por encima: el zumbido que baja de tono al cruzarte y su chisporroteo
-        d = (0.8, 0.9)[i]
-        k = (1.0, 0.89)[i]
-        f = curve([(0, 172 * k), (0.4 * d, 164 * k), (0.56 * d, 118 * k), (d, 110 * k)], d, 'exp')
-        h = saw(f, None, 26) + 0.7 * saw(f * 1.007, None, 26) + 0.5 * saw(f * 2.01, None, 12)
-        h = sweep(h, curve([(0, 500), (0.45 * d, 3600), (d, 380)], d, 'exp'), 1.4, 'lp') * swell(d, 0.45, 2.6, 2.4)
-        a = swish(d, [(0, 700), (0.45, 3400), (1, 500)], q=0.7, peak=0.45, a=3, b=2.6, seed=('arco', i))
-        c = arcs(d, ('arco', i), 60, 0.8) * swell(d, 0.47, 3, 3)
-        y = mix((lv(h), 0, 0), (lv(a), 0, -2), (lv(c), 0, -10))
-        return room(y, 0.4, -18, seed='aire libre')
+        # lo has pasado bien: el toque de una copa, breve y flojo (pedido del usuario: antes sonaba «a moto que pasa rápido»); la5, si5 y re6
+        k = hit(src(f'imp:impactGlass_light_00{(0, 2, 3)[i]}'))[: n(0.03)]
+        y = mix((lv(copa(440 * 2 ** ((12, 14, 17)[i] / 12), (0.12, 0.115, 0.105)[i])), 0, 0), (lv(lp(fade(k, 0, 0.02), 4200)), 0, -17))
+        return room(y, 0.4, -17, seed='avisos')
 
 def viento(d, seed, base=420, hollow=5.0):
     """Viento: el soplo grave y los huecos que silban, cada uno a su aire (se mueven despacio y nunca igual)."""
