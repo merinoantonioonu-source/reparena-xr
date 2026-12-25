@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { baseName, byName, DEFAULT, FLY_LOOP, OWN, SOUNDS, soundUrl, soundUrls, VOICE, warmList } from '../../src/audio/catalog';
+import { asIs, defFiles, loadPicks, OFF_KEY, ownFiles, PICK_KEY, pickOf, resolve, setPick, setSoundOff, soundGroups, soundOff, valid } from '../../src/audio/picks';
 import { SND, SOUND } from '../../src/audio/sound';
 import { initSettings } from '../../src/core/settings';
 
@@ -103,5 +104,56 @@ describe('el LEEME de sounds/', () => {
   const text = readFileSync(new URL('../../sounds/LEEME.md', import.meta.url), 'utf8');
   it('cuenta cuándo suena cada uno', () => {
     for (const n of Object.keys(SOUNDS)) expect(text.includes('`' + n.replace(/-laser$/, '') + '`'), n).toBe(true);
+  });
+});
+
+describe('escuchar y cambiar los sonidos (la página)', () => {
+  const md = readFileSync(new URL('../../sounds/LEEME.md', import.meta.url), 'utf8');
+  it('la lista los tiene todos, una vez cada uno y con lo que son', () => {
+    const rows = soundGroups(md).flatMap((g) => g.rows);
+    expect(rows.map((r) => r.n).sort()).toEqual(Object.keys(SOUNDS).sort());
+    for (const r of rows) expect(r.what.length, r.n).toBeGreaterThan(5);
+  });
+  it('sin elegir nada, el tuyo si lo hay y, si no, el de serie', () => {
+    for (const n of Object.keys(SOUNDS)) {
+      const R = resolve(n, '');
+      expect(R.files.length, n).toBeGreaterThan(0);
+      if (n in OWN) expect(R.files, n).toEqual(ownFiles(n));
+    }
+    expect(resolve('rayo', '').files[0].url).toBe(OWN.rayo);
+    expect(resolve('impacto-metal', '')).toMatchObject({ from: 'def', of: 'impacto-metal' });
+    expect(resolve('espada-choque-laser', '').of).toBe('espada-choque'); // (solo está la tuya normal: suena con las dos)
+  });
+  it('se elige el de serie, una sola versión u otro del juego', () => {
+    expect(resolve('rayo', 'serie').files).toEqual(defFiles('rayo'));
+    expect(defFiles('rayo')[0].id).not.toBe(ownFiles('rayo')[0].id);
+    expect(resolve('impacto-metal', 'serie-2').files).toEqual([defFiles('impacto-metal')[1]]);
+    expect(resolve('rayo', '=trueno')).toMatchObject({ from: 'other', of: 'trueno' });
+  });
+  it('no vale lo que no existe, ni cambiar uno continuo por uno suelto', () => {
+    expect(valid('rayo', '=no-existe')).toBe(false);
+    expect(valid('rayo', '=ambiente-isla')).toBe(false);
+    expect(valid('ambiente-isla', '=ambiente-bosque')).toBe(true);
+    expect(valid('impacto-metal', 'serie-9')).toBe(false);
+    expect(valid('impacto-metal', 'mio')).toBe(false);
+    expect(resolve('rayo', '=no-existe')).toEqual(resolve('rayo', ''));
+  });
+  it('se guarda, y al volver a entrar sigue igual', () => {
+    const mem: Record<string, string> = {}, old = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => void (mem[k] = v) } });
+    try {
+      setPick('rayo', 'serie');
+      setSoundOff('fallo', true);
+      expect(JSON.parse(mem[PICK_KEY])).toEqual({ rayo: 'serie' });
+      expect(JSON.parse(mem[OFF_KEY])).toEqual(['fallo']);
+      mem[PICK_KEY] = JSON.stringify({ rayo: 'serie', clic: '=ya-no-esta' });
+      loadPicks();
+      expect([pickOf('rayo'), pickOf('clic'), soundOff('fallo'), asIs('rayo')]).toEqual(['serie', '', true, false]);
+      setPick('rayo', '');
+      setSoundOff('fallo', false);
+      expect([mem[PICK_KEY], mem[OFF_KEY], asIs('rayo')]).toEqual(['{}', '[]', true]);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: old });
+    }
   });
 });

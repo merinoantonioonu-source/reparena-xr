@@ -252,6 +252,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/core/catalog.ts`, `src/core/dev-state.ts` | Ejercicios, modos, enemigos y rangos; el modo desarrollador y su tabla |
 | `src/audio/sound.ts` | El sonido sobre el de IWSDK (AudioSource): los efectos de RepArena (`SND`), volumen, ambiente y compresor |
 | `src/audio/catalog.ts` | Los sonidos por nombre: los archivos de cada uno (los tuyos o los de serie, con sus versiones), a qué distancia se oye y cuáles se cargan por adelantado en cada modo |
+| `src/audio/picks.ts`, `src/page/sounds-page.ts` | Lo que has elegido para cada sonido (cuál suena, o apagado) y la sección de la página para escucharlos y cambiarlos |
 | `src/env/lamps.ts` | Las luces de los sitios cuando oscurece: los faroles, las velas y las calabazas del cementerio (su llama, su resplandor y su charco de luz, en un solo dibujo) y las ventanas de las casas (con prueba) |
 | `src/env/join.ts` | Las piezas sueltas de un sitio que comparten material, en una sola malla: la isla y el cementerio pedían más dibujos que el bosque (puro, con prueba) |
 | `src/audio/ambience.ts` | Lo que se oye de fondo en cada sitio y a cada hora: olas, brisa, grillos, el río, la lluvia, y quién canta (puro, con prueba) |

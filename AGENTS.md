@@ -276,6 +276,8 @@ tabla de `README.md` dice qué hace cada archivo.
   cristal, madera, carne, tierra…). Uno nuevo: su fila en `SOUNDS` (con `cue` si es un aviso o una nota: siempre a su tono), su archivo
   en `sounds/de-serie/` (`nombre`, `nombre-2`…: se turnan), su línea en `sounds/LEEME.md` y, si es de la partida, en `warmList`
   (se carga por adelantado). Continuo: `loopSound` (`set`, `mix`, y `stop` al quitar lo que suena).
+- **Qué archivo suena** lo dice `resolve(n)` (`src/audio/picks.ts`, puro): lo que el usuario ha elegido en la página («Sonidos: escuchar y
+  cambiar», `src/page/sounds-page.ts`), el suyo o el de serie. La lista de la página sale de `sounds/LEEME.md`: un sonido nuevo, con su línea.
 - **Lo que se oye de fondo** (`src/audio/ambience.ts`, puro): `EnvSystem` dice dónde estás, si es de noche, si llueve y cuánto sopla (`AROUND`);
   `bedMix`, a qué volumen va cada fondo, y `callOf`, quién canta.
 - **Sombras de contacto** (`src/style/foot-shadow.ts`): lo que anda pide la suya en cada fotograma con `footShadow(x, y, z, radio, k)`, y un

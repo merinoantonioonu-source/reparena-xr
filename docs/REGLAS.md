@@ -1756,6 +1756,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Se instala como app con su logotipo (la R rosa de la letra del juego con un rayo turquesa, elegido por el usuario):
   `icons/logo.svg` es el original y los PNG se rehacen con `node tests/iconos.js`; `manifest.webmanifest`, a pantalla
   completa.
+- **Sonidos: escuchar y cambiar** (pedido del usuario: «en algún momento existió una sección para la escucha y selección de sonido, y
+  debería incluirse en esta versión también»; vista en el juego antiguo solo para esto, con su permiso): la página tiene la lista de
+  todos los sonidos con lo que es cada uno, ▶ para oírlo, «Cambiar» para elegir cuál suena (el tuyo, el de serie, una sola de sus
+  versiones u otro del juego, escuchándolos antes) y un interruptor para apagarlo. Lo elegido viaja con la sincronización.
 - Las estadísticas del día, con color, animación y la racha, son un incentivo para volver.
 - **La página dice lo que hay hoy** (encargo del usuario del 23/12/2026): cada ejercicio que se puede jugar tiene su
   ficha (faltaban la zancada lateral, el patinador y el press de pecho), con lo que necesitas en una etiqueta; el resumen de cómo

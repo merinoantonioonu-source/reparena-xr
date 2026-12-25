@@ -225,6 +225,14 @@
     <p>No hace falta abrir la app de Spotify: basta con pulsar Play en el juego. Si el navegador no puede reproducir Spotify, el menú lo dice y la música sonará en otro dispositivo tuyo (el mando funciona igual). Si la música ya suena en otro dispositivo, el menú ofrece «Que suene en las gafas». Al acabar la partida, la música se apaga poco a poco en vez de cortarse.</p>
   </section>
 
+  <section class="sounds" id="soundsBox" data-toc="Sonidos: escuchar y cambiar">
+    <h2>Sonidos: escuchar y cambiar</h2>
+    <p class="note">Pulsa <b>▶</b> para escuchar cada sonido como suena ahora en el juego. Con <b>Cambiar</b> eliges cuál suena: el tuyo, el de serie o cualquier otro del juego (puedes escucharlos antes). Con el interruptor lo apagas: no suena en el juego, pero aquí lo puedes seguir escuchando.</p>
+    <p class="note">Lo que elijas pasa a las gafas con la sincronización o con el código, como tus ajustes. ¿Quieres poner uno tuyo? Sube a la <a href="https://github.com/merinoantonioonu-source/reparena-xr/upload/main/sounds" target="_blank" rel="noopener">carpeta <code>sounds</code> de GitHub</a> un <code>.mp3</code>, <code>.ogg</code> o <code>.wav</code> con el nombre del sonido (por ejemplo <code>rayo.mp3</code>), pulsa <b>Commit changes</b> y en unos minutos estará en el juego.</p>
+    <div class="actions sndall"><button type="button" class="btn small" id="btnSndAllOn">Activar todos</button><button type="button" class="btn small" id="btnSndReset">Volver a los de siempre</button><span class="sndcount" id="sndCount" aria-live="polite"></span></div>
+    <div id="sndGroups"></div>
+  </section>
+
   <section class="secSpec" id="secSpec" data-toc="4 · Opciones del modo y el ejercicio">
     <h2 id="specTitle">4 · Opciones del modo y el ejercicio</h2>
     <p class="note">Solo las que sirven para lo que has elegido arriba.</p>

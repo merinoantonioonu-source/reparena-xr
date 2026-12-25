@@ -16,12 +16,12 @@
  */
 import { AssetManager, AudioSource, AudioUtils, createSystem, DistanceModel, PlaybackMode, Vector3 } from '@iwsdk/core';
 import type { Entity } from '@iwsdk/core';
-import { store } from '../core/settings.js';
 import { GAME } from '../core/state.js';
 import { num, settings } from '../core/values.js';
 import { head } from '../input/hand-model.js';
 import { AROUND, BEDS, bedMix, CALLS, callOf, levelGain } from './ambience.js';
-import { HISS_PITCH, isOwn, SOUNDS, soundId, soundUrls, VOICE, VOICE_PITCH, warmList } from './catalog.js';
+import { HISS_PITCH, SOUNDS, VOICE, VOICE_PITCH, warmList } from './catalog.js';
+import { asIs, loadPicks, onPick, resolve, soundOff } from './picks.js';
 import type { SoundSpec } from './catalog.js';
 
 // lo que se usa de las voces de IWSDK (Audio y PositionalAudio de three) y de su oído (AudioListener)
@@ -35,8 +35,8 @@ interface Ear {
   setFilter(n: AudioNode): unknown;
 }
 interface Sources {
-  /** Los archivos del sonido (sus versiones: catalog.ts). */
-  of: number;
+  /** Los archivos del sonido (sus versiones), por su nombre en el catálogo de recursos: los que has elegido (picks.ts). */
+  ids: string[];
   /** «En tu cabeza», una fuente por versión; desde un sitio, unas pocas que se turnan (y con ellas, las versiones). */
   flat: Entity[];
   ring: Entity[];
@@ -62,7 +62,6 @@ const FADE = 0.12; // s que tarda un bucle en entrar y en salir (cortado en seco
 const WARM_N = 3; // cuántos sonidos se cargan a la vez por adelantado
 const WARM_EVERY = 20; // ms entre uno y otro (que no se note en la imagen)
 const VOICES = 4; // voces que se solapan de cada sonido «en tu cabeza»
-const OFF = new Set<string>(); // los que has apagado en la página (RepArena: reparena3-sndoff)
 // los de Combate, preparados al arrancar (cargados y con sus voces): así el primero suena a tiempo y con su tono
 const PRE_FLAT = ['clic', 'carga', 'carga-nivel', 'perfecta', 'a-medias', 'fallo', 'oleada', 'victoria', 'derrota', 'golpe-recibido'];
 const PRE_POS = ['rayo', 'rayo-cargado', 'carga-nivel', 'impacto', 'compuerta', 'rugido-zombi-verde', 'rugido-zombi-gordo', 'aplastar', 'metal-lejano'];
@@ -91,8 +90,8 @@ export class SoundSystem extends createSystem({}, {}) {
 
   init(): void {
     sys = this;
-    const off = store<string[]>('reparena3-sndoff');
-    if (Array.isArray(off)) for (const n of off) OFF.add(n);
+    loadPicks(); // (los que has apagado o cambiado en la página)
+    onPick((n) => this.repick(n));
     // el oído de IWSDK (en tu cabeza) y, entre él y los altavoces, el compresor de RepArena
     const ear = this.player.head.children.find((o) => o.type === 'AudioListener') as unknown as Ear | undefined;
     if (ear) {
@@ -110,14 +109,27 @@ export class SoundSystem extends createSystem({}, {}) {
 
   private slot(n: string): Sources {
     let s = this.src.get(n);
-    if (!s) this.src.set(n, (s = { of: Math.max(1, soundUrls(n).length), flat: [], ring: [], next: 0, turn: Math.floor(Math.random() * 4) }));
+    if (!s) this.src.set(n, (s = { ids: resolve(n).files.map((f) => f.id), flat: [], ring: [], next: 0, turn: Math.floor(Math.random() * 4) }));
     return s;
+  }
+
+  /** Has elegido otro archivo para n en la página: lo preparado con el de antes se suelta y se vuelve a preparar cuando haga falta. */
+  private repick(n: string): void {
+    const s = this.src.get(n);
+    this.src.delete(n);
+    for (const b of this.beds) if (b.n === n) Object.assign(b, { e: null, vol: 0, on: false, gain: 0 });
+    for (const k of Object.keys(this.callGain)) delete this.callGain[k];
+    const free = this.loops.get(n) ?? [];
+    this.loops.delete(n);
+    this.late = this.late.filter((q) => !s?.flat.includes(q.e) && !s?.ring.includes(q.e) && !free.includes(q.e));
+    for (const e of [...(s?.flat ?? []), ...(s?.ring ?? []), ...free]) e.destroy(); // (sin nada en la escena que soltar)
+    this.warmFor = ''; // (y el nuevo se carga por adelantado, como los demás)
   }
 
   private source(e: Entity, n: string, spec: SoundSpec, positional: boolean, k = 0): Entity {
     const one = positional || !!spec.loop;
     e.addComponent(AudioSource, {
-      src: soundId(n, k),
+      src: this.slot(n).ids[k],
       volume: 0,
       loop: !!spec.loop,
       positional,
@@ -134,7 +146,7 @@ export class SoundSystem extends createSystem({}, {}) {
   // los que suenan «en tu cabeza»: una fuente por versión, con varias voces que se solapan
   private flats(n: string): Sources {
     const s = this.slot(n);
-    while (s.flat.length < s.of) s.flat.push(this.source(this.world.createEntity(), n, SOUNDS[n], false, s.flat.length));
+    while (s.flat.length < s.ids.length) s.flat.push(this.source(this.world.createEntity(), n, SOUNDS[n], false, s.flat.length));
     return s;
   }
   private flat(n: string): Entity {
@@ -143,14 +155,14 @@ export class SoundSystem extends createSystem({}, {}) {
 
   // los que suenan desde un sitio: unas pocas fuentes que se colocan al tocarlas, por turnos (con tres versiones, seis: dos de cada una)
   private ring(n: string): Sources {
-    const s = this.slot(n), want = s.of === 3 ? 6 : Math.max(RING, s.of);
-    while (s.ring.length < want) s.ring.push(this.source(this.world.createTransformEntity(undefined, { persistent: true }), n, SOUNDS[n], true, s.ring.length % s.of));
+    const s = this.slot(n), want = s.ids.length === 3 ? 6 : Math.max(RING, s.ids.length);
+    while (s.ring.length < want) s.ring.push(this.source(this.world.createTransformEntity(undefined, { persistent: true }), n, SOUNDS[n], true, s.ring.length % s.ids.length));
     return s;
   }
 
   sound(n: string, at: Vector3 | null, gain: number, rate: number): void {
     const spec = SOUNDS[n];
-    if (!spec || OFF.has(n) || !this.ctx || this.ctx.state === 'closed') return;
+    if (!spec || soundOff(n) || !this.ctx || this.ctx.state === 'closed') return;
     const vol = num(spec.amb ? 'ambient' : 'volume') / 100;
     if (vol <= 0) return;
     let e: Entity;
@@ -161,7 +173,7 @@ export class SoundSystem extends createSystem({}, {}) {
       e.object3D?.position.copy(at);
     } else {
       const s = this.flats(n);
-      e = s.flat[s.turn++ % s.of];
+      e = s.flat[s.turn++ % s.ids.length];
     }
     if (!AssetManager.getAudio(e.getValue(AudioSource, 'src') as string) && SOUND.cold.length < 60) SOUND.cold.push(n);
     e.setValue(AudioSource, 'volume', gain * vol);
@@ -177,7 +189,7 @@ export class SoundSystem extends createSystem({}, {}) {
   /** Un sonido en bucle que sigue a algo que se mueve (el zumbido de un volador…): null si no suena. */
   loop(n: string, gain: number, rate: number): SoundLoop | null {
     const spec = SOUNDS[n];
-    if (!spec || OFF.has(n) || !this.ctx || this.ctx.state === 'closed') return null;
+    if (!spec || soundOff(n) || !this.ctx || this.ctx.state === 'closed') return null;
     const free = this.loops.get(n) ?? [];
     this.loops.set(n, free);
     const e = free.pop() ?? this.source(this.world.createTransformEntity(undefined, { persistent: true }), n, { ...spec, loop: true }, true);
@@ -212,7 +224,7 @@ export class SoundSystem extends createSystem({}, {}) {
   private stepWarm(): void {
     if (this.warmFor !== settings.mode) {
       this.warmFor = String(settings.mode);
-      this.warm = warmList(this.warmFor).flatMap((n) => soundUrls(n).map((_, k) => soundId(n, k))).reverse();
+      this.warm = warmList(this.warmFor).flatMap((n) => (soundOff(n) ? [] : resolve(n).files.map((f) => f.id))).reverse();
     }
     while (this.warming < WARM_N && this.warm.length) {
       const id = this.warm.pop()!;
@@ -277,7 +289,7 @@ export class SoundSystem extends createSystem({}, {}) {
     const vol = SOUND.music ? 0 : num('ambient') / 100;
     for (let i = 0; i < this.beds.length; i++) {
       const b = this.beds[i];
-      let want = OFF.has(b.n) ? 0 : this.mix[i] * vol;
+      let want = soundOff(b.n) ? 0 : this.mix[i] * vol;
       if (want > 0 && !b.e) b.e = this.flat(b.n); // (se carga la primera vez que hace falta)
       if (!b.e) continue;
       // (el de la fortaleza, tal cual; los demás, igualados en cuanto están cargados)
@@ -419,7 +431,7 @@ export function setMusicPlaying(on: boolean): void {
 
 // los tonos y volúmenes que cambian según el momento (cada nivel, cada monstruo, lo deprisa que va la hoja) valen para los de
 // serie; tu archivo suena tal cual
-const syn = (n: string, k: number): number => (isOwn(n) ? 1 : k);
+const syn = (n: string, k: number): number => (asIs(n) ? 1 : k);
 // los avisos que suben, por las notas de una escala (los demás avisos están en la misma: Re mayor): a cualquier tono, desafinaban
 const SCALE = [0, 2, 4, 7, 9, 12];
 const note = (p: number): number => {
@@ -430,8 +442,8 @@ const CHORD = [1, 1, 1, 1.2599, 1.4983]; // (la carga ×2, ×3 y ×4: las tres n
 type At = Vector3 | null;
 const ambMute = (): boolean => SOUND.music || num('ambient') <= 0;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
-// con la espada láser, su versión -laser (si solo has puesto la normal, suena con las dos, como en RepArena)
-const blade = (n: string, laser: boolean): string => (laser && (isOwn(n + '-laser') || !isOwn(n)) ? n + '-laser' : n);
+// con la espada láser, su versión -laser (si solo has puesto la normal, suena con las dos: lo mira picks.ts, como en RepArena)
+const blade = (n: string, laser: boolean): string => (laser ? n + '-laser' : n);
 
 /** Los efectos, cada uno con su volumen y su tono (los de RepArena, con sus nombres: src/10_audio.js, SND). */
 export const SND = {
@@ -484,7 +496,7 @@ export const SND = {
   explosion: (at: Vector3, big = false): void => playSound('explosion', at, big ? syn('explosion', 1.3) : 1),
   metalHit: (at: Vector3, heavy = false): void => playSound('impacto-metal', at, heavy ? syn('impacto-metal', 1.25) : 1, heavy ? syn('impacto-metal', 0.86) : 1),
   /** La compuerta que se abre: de acero (la fortaleza), de madera o de hierro sobre piedra, como la de cada sitio. */
-  door: (at: Vector3, of: 'acero' | 'madera' | 'hierro' = 'acero'): void => playSound(of === 'acero' || isOwn('compuerta') ? 'compuerta' : `compuerta-${of}`, at),
+  door: (at: Vector3, of: 'acero' | 'madera' | 'hierro' = 'acero'): void => playSound(of === 'acero' ? 'compuerta' : `compuerta-${of}`, at),
   /** La reja de una trampilla, que el bicho abre de un golpe. */
   grate: (at: Vector3): void => playSound('reja', at),
   /** Un puñetazo que da, y el aire que mueve el golpe de un enemigo. */
