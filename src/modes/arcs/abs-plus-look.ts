@@ -93,10 +93,15 @@ const BOSSES: { foe: string; h: number; ball: MissileKind; size: number }[] = [
   { foe: 'greendemon', h: 2.4, ball: 'greenFire', size: 0.17 },
 ];
 
-/** Una mancha redonda y blanda (el halo de las perlas). */
+/** Una mancha redonda y blanda (el halo de las perlas), que se apaga del todo antes del borde: la perla se coge con la cabeza y, junto a
+ * los ojos, se le veía el corte recto del dibujo. */
 function blob(): DataTexture {
   const n = 32, d = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d.set([255, 255, 255, Math.round(255 * Math.pow(Math.max(0, 1 - Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2), 0.7))], (y * n + x) * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const k = Math.max(0, 1 - Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2), e = Math.min(1, k / 0.35);
+      d.set([255, 255, 255, Math.round(255 * Math.pow(k, 0.7) * e * e * (3 - 2 * e))], (y * n + x) * 4);
+    }
   const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType);
   t.magFilter = t.minFilter = LinearFilter;
   t.needsUpdate = true;
