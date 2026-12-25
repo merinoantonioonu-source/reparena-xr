@@ -463,6 +463,26 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
     fotograma, justo antes del paso del mundo, con los movimientos de `tests/unit/exercises.test.ts` (`GOOD`). En Combate, la física va en otro
     hilo: hay que ceder el paso entre fotogramas (`await`), o los enemigos no andan. El rango y los ajustes de cada ejercicio se recuerdan
     entre rondas: ponlos **después** del ejercicio.
+  - **La memoria de la tarjeta gráfica crecía sin parar**: con la reserva de dibujos de los menús llena (a los pocos menús), cada dibujo nuevo
+    se tiraba de la lista nada más nacer y ya nadie lo soltaba: unos 10 MB por ronda (el resumen) y unos 25 por cada paseo por las pestañas,
+    y se repintaba todo cada vez. Ahora la reserva es `TexKeep` (`src/ui/ra/tex-keep.ts`, pura, con su prueba): lo recién pintado entra en uso
+    y se va lo más viejo. Y de cada enemigo que salía se quedaba la tabla de sus huesos: `freeBones` (`flesh.ts`) al quitarlo. Puede ser parte
+    de los tirones que se quedaban hasta salir de la app (el vuelo de pie sobre el mapa): *sin confirmar en las gafas*. Se comprueba con
+    `renderer.info.memory.textures` al acabar varias rondas iguales: desde la segunda o la tercera no debe subir (los seis modos, probados; el
+    montón de JavaScript tampoco crece). El diagnóstico dice cuántas hay («Memoria: …»).
+  - **Lo que se prepara en el menú se perdía**: los modos piden sus copias (`warmKeep`) al arrancar, antes que la partida, que es quien
+    engancha la lista (`warmHook`): hasta entonces `warmKeep` no hacía nada. El primer arco, el primer biombo, la primera cuchilla, los
+    objetivos de Toques, las pompas, la cuerda, el cielo, el mar… se compilaban al aparecer, en plena ronda (un tirón cada uno). Ahora
+    esperan en `early`: el menú deja hechos 82 sombreadores en vez de 54 y, al empezar la primera ronda, hay 133-139 en vez de 112 (en las
+    gafas se compilan casi todos ahí, con la carátula en negro: puede durar algo más). Lo que se hacía al necesitarlo, también en el menú: el
+    cofre del descanso (`Rewards.chestMake`), el río de los abdominales y uno de cada reto suyo (`RiverScene.samples`), los tentáculos del
+    charco, y el suelo y el lago de la montaña de la cuerda. Y al empezar la ronda, antes de compilar lo que falte, se le pone el cómic a lo
+    recién hecho (`comicScan` en `warmHook`): sin él se compilaba otra versión y la buena, segundo y medio después. Cómo se ha comprobado:
+    una ronda pintada con cada ejercicio, apuntando en `renderBufferDirect` quién añade un programa a `renderer.info.programs` pasada la
+    carátula: ninguno.
+  - **El grupo de esas copias no se recorre** (`updateMatrixWorld` vacío y `noComic`): Three recoloca en cada fotograma también lo escondido, y
+    ahí hay unos 3.200 objetos (casi todo, huesos), más que en el resto de la escena. Recolocarla pasa de 1,95 a 0,70 ms por fotograma, y el
+    repaso del cómic, de 1,3 a 0,7 ms (medido en el ordenador, en el menú; en las gafas, varias veces más).
   - **La partida simulada** (`tests/e2e/run.mjs`): quien no dispara ya no ve salir al siguiente (el ritmo): entre los dos jefes se quita el
     primero. Nuevo: la ronda colgado se guarda y el resumen propone subir de rango, sube solo al pulsarlo y se deshace.
   - **Medido con el Chromium sin gafas** (dibujos y miles de triángulos por imagen): el bosque de Combate de noche, 111-122 y 293-295; las tres
@@ -1769,7 +1789,8 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 - PR G: **sin confirmar en las gafas**. Lo que más conviene mirar: si las perfectas salen con naturalidad en los curls (ni imposibles ni
   regaladas), si los enemigos salen a tu paso y no te quedas mirando, si las pompas esperan donde llega la cabeza y si el botón de subir de
-  rango se entiende. El relámpago con la frase de la canción solo se ha probado con un pulso marcado, sin Spotify de verdad.
+  rango se entiende. El relámpago con la frase de la canción solo se ha probado con un pulso marcado, sin Spotify de verdad. Los tirones que
+  se quedan tras el vuelo de pie sobre el mapa siguen a la espera del diagnóstico del usuario: aquí no se puede volar sin su clave.
 - PR 36: **sin confirmar en las gafas**. Rehacer el menú principal ya no crea ningún dibujo (medido en el ordenador: 0
   lienzos y 0 píxeles por pulsación; antes, 65 y 11 millones). El marcador se repinta (y se sube) una vez por segundo por el
   reloj; si en las gafas se nota, se puede pintar el reloj aparte. Los paneles de UIKit de la escena siguen cargándose

@@ -23,7 +23,7 @@ import { haptic } from '../input/hand-system.js';
 import { diagEvent } from '../core/diag.js';
 import { foeShadow } from '../style/foot-shadow.js';
 import { PAL, vfx } from '../style/vfx.js';
-import { fleshOf, type Flesh } from '../style/flesh.js';
+import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { fadeCopy } from '../style/comic.js';
 
 const SIDES: Side[] = ['left', 'right'];
@@ -251,6 +251,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     if (rt) {
       rt.mixer.stopAllAction();
       if (rt.fade) for (const m of rt.fade) m.dispose();
+      freeBones(e.object3D!);
       rt.target.removed = true;
       const ts = this.enemies?.targets, i = ts ? ts.indexOf(rt.target) : -1;
       if (ts && i >= 0) ts.splice(i, 1);

@@ -125,7 +125,8 @@ tabla de `README.md` dice qué hace cada archivo.
   `HOOKS.showMenu`, `HOOKS.hideMenu`, `HOOKS.showSummary`, `HOOKS.pause`/`resume`, `HOOKS.perksOpen`/`perksClose` y
   `HOOKS.openScreen` (una pantalla de filas: la música, pasar datos…); `GAME.menu` dice cuál se ve (en pausa, `GAME.paused`
   para a todos). Un panel de menú nuevo, con su `menuOccluder` y sus texturas subidas al hacerlo (`upTex`). La bandeja es de
-  formas de color liso (`plate`, `ring`) y sus textos, dibujos guardados (`cachedQuad`): rehacer un menú no pinta ni sube nada;
+  formas de color liso (`plate`, `ring`) y sus textos, dibujos guardados (`cachedQuad`; la reserva, `TexKeep`, `tex-keep.ts`, pura; se
+  sueltan con `keyFree`): rehacer un menú no pinta ni sube nada;
   las teclas, sin relieve (modelo A del usuario), no crean lienzo si no se pintan (`lazyPanel`). Con un menú abierto en las
   gafas, `LITE.on` aligera la escena (sin bosque ni enemigos). Lo que cambia en
   Spotify lo reparte `spSync` (`HOOKS.spChanged`): pone al día sin rehacer el menú si no cambia lo que enseña (`musicSig`).
@@ -144,7 +145,7 @@ tabla de `README.md` dice qué hace cada archivo.
   (`node tests/retratos-xr.mjs [nombre…]`). El material se llama `piel:<especie>`: el cómic, al verlo, le pone la piel (`hideInto`,
   `src/style/hide.ts`) y el cuerpo vivo (`embody`, `src/style/flesh.ts`), que mueve `FleshSystem` detrás de todos los modos. A quien los saca
   le toca decirle qué hace (`Flesh.act`, `rage`, `wounds`, `roar()`, `hit()`) y preguntarle dónde tiene la boca o las manos (`muzzle()`, `hands()`),
-  no moverle los huesos.
+  no moverle los huesos. Al quitar uno para siempre, `freeBones`: su tabla de huesos ocupa sitio en la tarjeta gráfica.
 - **Ningún enemigo se atraviesa a sí mismo** (pedido del usuario): si tocas un gesto o un cuerpo, `node tests/enemigos/roce.mjs modelo.glb` (cuánto de
   cada brazo, pata o arma queda dentro del cuerpo) y `tests/unit/foe-selfhit.test.ts`.
 - **Ni se te mete en la cara**: cuánto puede acercarse el cuerpo al pegar lo dice `EnemySystem.room()` (la cara y el hocico, `FACE`; las manos y los
@@ -214,7 +215,9 @@ tabla de `README.md` dice qué hace cada archivo.
 - **Tirones**: lo que se pinta por primera vez compila su sombreador y la imagen se para un instante en las gafas. Antes de cada
   ronda, lo de `warmKeep` (`src/style/warm.ts`) se compila de uno en uno en el menú y lo que falte, con la carátula del duelo
   ya en negro; nada pesado en el fotograma de EMPEZAR (la imagen se congelaba y seguía a la cabeza). No crees materiales en
-  plena partida (para copiar uno, `fadeCopy` o `comicPatch`).
+  plena partida (para copiar uno, `fadeCopy` o `comicPatch`). **Lo que un modo hace «la primera vez que hace falta» es un tirón en plena
+  ronda**: hazlo en el menú, en cuanto estén sus modelos, y deja uno de cada en `warmKeep` (vale desde cualquier `init`), como el cofre
+  (`chestMake`), el río (`RiverScene.samples`) o los tentáculos. Lo que se quita para siempre, suéltalo (`dispose`, `freeBones`).
 - **Casa**: RepArena XR es la única; la dirección vieja (`…/reparena/`) trae aquí.
 - La letra que trae IWSDK (Inter) no tiene tildes: los paneles usan las de `public/fonts` (ver su `LEEME.md`), que se
   ponen al cargar (`src/ui/fonts.ts`). En el UIKitML solo se pueden nombrar letras de IWSDK: los títulos llevan la clase

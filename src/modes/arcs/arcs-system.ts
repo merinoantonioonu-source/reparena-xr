@@ -1097,7 +1097,9 @@ export class ArcsSystem extends createSystem({}) {
 
   /** Los rápidos del río: se ven jugando a los abdominales (la arena y sus compuertas se apartan, y el entorno de siempre). */
   private stepRiver(dt: number): void {
-    const want = this.on && this.absOn && GAME.phase === 'playing' && this.river.build();
+    // (el río y uno de cada reto se hacen en el menú, al elegir los abdominales: hechos al empezar y al salir cada uno, daban un tirón)
+    if (this.on && this.absOn && !this.river.ready && this.river.build()) for (const o of this.river.samples(Object.values(RIVER_FRUIT))) warmKeep(o);
+    const want = this.on && this.absOn && GAME.phase === 'playing' && this.river.ready;
     RIVERVIEW.on = want;
     if (want) {
       // (otros modos las esconden y las devuelven, a veces en el mismo fotograma: se aparta la que se vea)

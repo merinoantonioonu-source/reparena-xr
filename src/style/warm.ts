@@ -14,10 +14,10 @@
  */
 import { Group } from '@iwsdk/core';
 import { HITCH } from '../core/hitch.js';
-import { comicScan } from './comic.js';
+import { comicScan, skipUI } from './comic.js';
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from '@iwsdk/core';
 
-const W = { want: false, wait: 0, hooked: false, keep: null as Group | null, queue: [] as Object3D[], tex: [] as Texture[] };
+const W = { want: false, wait: 0, hooked: false, keep: null as Group | null, early: [] as Object3D[], queue: [] as Object3D[], tex: [] as Texture[] };
 
 /** Las texturas de o, para subirlas al compilarlo (también las que un sombreador propio lleva en sus uniformes). */
 function texOf(o: Object3D, out: Texture[]): void {
@@ -38,7 +38,11 @@ export function warmHook(renderer: WebGLRenderer, scene: Scene): void {
   W.keep = new Group();
   W.keep.name = 'precompilar';
   W.keep.visible = false; // (no se pinta: Three compila también lo escondido)
+  // (ni se recoloca ni se repasa: Three y el cómic recorren también lo escondido, y aquí hay más objetos —miles de huesos— que en el resto)
+  W.keep.updateMatrixWorld = () => {};
+  W.keep.userData.noComic = true; // (cada copia lleva ya el suyo: `warmKeep`)
   scene.add(W.keep);
+  for (const o of W.early.splice(0)) warmKeep(o);
   const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (...a: Parameters<Scene['onBeforeRender']>) {
     prev.apply(this, a);
@@ -49,6 +53,8 @@ export function warmHook(renderer: WebGLRenderer, scene: Scene): void {
         W.want = false;
         W.queue.length = 0;
         HITCH.f.warm = 1; // (para el registro de tirones)
+        comicScan(scene, skipUI); // (lo que se acaba de hacer para la ronda, con el cómic ya puesto: sin él se compilaba otra versión)
+        scene.updateMatrixWorld();
         renderer.compile(scene, cam);
       } else if (W.queue.length) {
         // en el menú, una copia por fotograma (RepArena: warmStep): así no se para la imagen de golpe
@@ -77,10 +83,14 @@ export function warmBusy(): boolean {
 }
 
 /** Guarda una copia para compilarla (y subir sus texturas) en uno de los próximos fotogramas; con el cómic ya puesto, que si no se
- * compilaba otra versión y la buena, en plena partida. */
+ * compilaba otra versión y la buena, en plena partida. Los modos arrancan antes que la partida, que es quien engancha esto: lo que
+ * piden al arrancar espera en `early` (antes se perdía, y el primer arco, el primer biombo o la primera pompa daban un tirón). */
 export function warmKeep(o: Object3D): void {
-  if (!W.keep) return;
-  comicScan(o, (c) => !!c.userData.noComic);
+  if (!W.keep) {
+    W.early.push(o);
+    return;
+  }
+  comicScan(o, skipUI);
   W.keep.add(o);
   W.queue.push(o);
 }

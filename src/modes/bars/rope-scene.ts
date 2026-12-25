@@ -70,7 +70,7 @@ export class RopeScene {
    * hecha de pie en un prado (sin él, mirando al valle se veía la hierba de la foto, enorme); encima, las montañas de la foto. */
   private readonly sea = new CloudSea([0.012, -0.004]);
   private clock = 0;
-  private groundMat: MeshStandardMaterial | null = null;
+  private readonly groundMat = earthy(matte(asLand(new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true }))));
   private course: RopeCourse | null = null;
   private chunkFrom = -999;
   private readonly cache = new Map<number, Put[]>();
@@ -98,6 +98,7 @@ export class RopeScene {
     this.root.add(this.sea.mesh);
     warmKeep(new Mesh(this.sea.mesh.geometry, this.sea.mesh.material));
     for (const m of this.water.samples()) warmKeep(m);
+    warmKeep(new Mesh(new PlaneGeometry(1, 1), this.groundMat)); // (el suelo se hace al empezar cada ronda; su sombreador, aquí)
     this.root.add(this.frame);
     this.frame.add(this.track);
     this.root.visible = false;
@@ -187,7 +188,6 @@ export class RopeScene {
       this.track.remove(this.ground);
       this.ground.geometry.dispose();
     }
-    this.groundMat ??= earthy(matte(asLand(new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true }))));
     const hEnd = C.h(C.len), hs = spread(-60, hEnd + 40, GROUND_DH, FAR), us = spread(-GROUND_U, GROUND_U, GROUND_DU, FAR);
     const nh = hs.length, nu = us.length, pos = new Float32Array(nh * nu * 3), col = new Float32Array(nh * nu * 3), idx: number[] = [];
     for (let i = 0; i < nh; i++)

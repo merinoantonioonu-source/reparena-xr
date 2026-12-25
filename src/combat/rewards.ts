@@ -20,6 +20,7 @@ import { head } from '../input/hand-model.js';
 import { SND } from '../audio/sound.js';
 import { haptic } from '../input/hand-system.js';
 import { STAND_EX } from '../exercise/standing.js';
+import { warmKeep } from '../style/warm.js';
 
 /** Lo que los premios piden a la partida. */
 export interface RewardHost {
@@ -346,24 +347,31 @@ export class Rewards {
 
   // ---------------------------------------------------------------- el cofre del descanso
 
+  /** El cofre, hecho una vez en cuanto carga su kit (lo pide la partida en el menú): hacerlo al salir, en pleno descanso, daba un tirón. */
+  chestMake(): boolean {
+    const C = this.chest;
+    if (C.closed) return true;
+    const scene = AssetManager.getGLTF('island-kit')?.scene;
+    const closed = scene?.getObjectByName('Chest_Closed'), open = scene?.getObjectByName('Chest_Gold');
+    if (!closed || !open) return false;
+    C.closed = closed.clone();
+    C.open = open.clone();
+    for (const o of [C.closed, C.open]) {
+      o.position.set(0, 0, 0);
+      o.rotation.set(0, 0, 0);
+      o.scale.setScalar(0.65);
+      C.g.add(o);
+      warmKeep(o.clone());
+    }
+    C.glow = glowSprite(0xffd166, 0.9, 0.5);
+    C.glow.position.y = 0.35;
+    C.g.add(C.glow);
+    return true;
+  }
+
   private chestShow(): void {
     const C = this.chest;
-    if (!C.closed) {
-      const scene = AssetManager.getGLTF('island-kit')?.scene;
-      const closed = scene?.getObjectByName('Chest_Closed'), open = scene?.getObjectByName('Chest_Gold');
-      if (!closed || !open) return; // (aún no ha cargado la isla: este descanso, sin cofre)
-      C.closed = closed.clone();
-      C.open = open.clone();
-      for (const o of [C.closed, C.open]) {
-        o.position.set(0, 0, 0);
-        o.rotation.set(0, 0, 0);
-        o.scale.setScalar(0.65);
-        C.g.add(o);
-      }
-      C.glow = glowSprite(0xffd166, 0.9, 0.5);
-      C.glow.position.y = 0.35;
-      C.g.add(C.glow);
-    }
+    if (!this.chestMake()) return; // (aún no ha cargado la isla: este descanso, sin cofre)
     Object.assign(C, { on: true, opened: false, t: 0, vy: 0, lastY: head.p.y, said: false });
     // delante y a un lado (RepArena: 0,7 m a la derecha y 1,3 m delante), girado hacia ti
     const f = GAME.fwd;

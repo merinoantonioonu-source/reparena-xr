@@ -9,7 +9,7 @@
  */
 import { fadeCopy } from '../style/comic.js';
 import { foeShadow } from '../style/foot-shadow.js';
-import { fleshOf, type Flesh } from '../style/flesh.js';
+import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { PAL, vfx } from '../style/vfx.js';
 import { AnimationAction, AnimationMixer, AssetManager, createSystem, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, Quaternion, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState } from './components.js';
@@ -210,6 +210,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       rt.mixer.stopAllAction();
       rt.buzz?.stop();
       if (rt.fade) for (const m of rt.fade) m.dispose();
+      freeBones(e.object3D!);
       rt.target.removed = true;
       const ts = this.enemies?.targets, i = ts ? ts.indexOf(rt.target) : -1;
       if (ts && i >= 0) ts.splice(i, 1);

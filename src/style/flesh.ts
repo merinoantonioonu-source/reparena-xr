@@ -549,6 +549,14 @@ export function fleshOf(model: Object3D): Flesh | null {
   return out;
 }
 
+/** Al quitar un cuerpo para siempre: suelta la tabla de sus huesos, que Three guarda como una imagen más en la tarjeta gráfica (sin
+ * esto se quedaba una por cada enemigo que había salido). Lo demás —malla, piel, dibujos— es de todos los de su especie. */
+export function freeBones(model: Object3D): void {
+  model.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh) (o as SkinnedMesh).skeleton.dispose();
+  });
+}
+
 const order: Flesh[] = [], nearest = (a: Flesh, b: Flesh): number => a.dist - b.dist;
 /** Un fotograma de todos: quién se ve de cerca y su cuerpo. */
 export function stepFlesh(dt: number, head: Vector3): void {

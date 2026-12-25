@@ -1529,7 +1529,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // (no mientras tocas el menú, como en RepArena: cada copia puede parar la imagen un instante)
     if ((playing && !VIEW.duel) || warmBusy() || (!playing && menuBusy()) || (this.warmT -= dt) > 0) return;
     this.warmT = 0.12;
-    this.enemies.warmNext();
+    if (!this.enemies.warmNext()) this.rw.chestMake(); // (y, cuando ya están todos, el cofre del descanso)
   }
 
   // el final: la escena funde a negro (del todo; solo quedan el resumen y tus manos) y sale el resumen

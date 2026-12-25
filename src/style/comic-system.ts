@@ -3,15 +3,12 @@
  * su contorno de tinta), mueve las nubes y lo quita o lo pone al cambiar «Estilo visual» (Cómic, el de serie, o Realista).
  * El cielo, la neblina y el tono de la imagen son los de IWSDK (en la escena); en Realista, el tono de cine (ACES).
  */
-import { ACESFilmicToneMapping, createSystem, NoToneMapping, Transform, UIKit } from '@iwsdk/core';
-import type { Object3D, ShaderMaterial } from '@iwsdk/core';
+import { ACESFilmicToneMapping, createSystem, NoToneMapping, Transform } from '@iwsdk/core';
+import type { ShaderMaterial } from '@iwsdk/core';
 import { onSettingsChange } from '../core/settings.js';
 import { str } from '../core/values.js';
-import { COMIC, comicApply, comicScan, type SkipTest } from './comic.js';
+import { COMIC, comicApply, comicScan, skipUI } from './comic.js';
 
-// los paneles de UIKit tienen sus propios materiales: el cómic no los toca
-// (los paneles de UIKit y lo que pide no llevarlo: los mapas de verdad del vuelo sobre el mapa, `userData.noComic`)
-const skipUI: SkipTest = (o: Object3D) => o instanceof UIKit.Component || !!o.userData.noComic;
 const lookComic = (): boolean => str('look') !== 'real';
 
 export class ComicSystem extends createSystem({ placed: { required: [Transform] } }, {}) {

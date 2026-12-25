@@ -9,7 +9,7 @@
  */
 import { modelTexture } from '../style/tex-upload.js';
 import { bodyShadow, foeShadow } from '../style/foot-shadow.js';
-import { fleshOf, type Flesh } from '../style/flesh.js';
+import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { PAL, vfx } from '../style/vfx.js';
 import { Feint, Footfall, lungeAt, pickBlow, Temper, type Mood } from './drama.js';
 import { ELITE_COL, ELITES, SHIELD_HITS, SHIELD_POW, type Elite } from './elite.js';
@@ -520,7 +520,10 @@ export class EnemySystem extends createSystem(
   private remove(e: Entity, keep = false): void {
     const rt = e.object3D?.userData.rt as FoeRuntime | undefined;
     if (rt) {
-      if (!keep) rt.mixer.stopAllAction();
+      if (!keep) {
+        rt.mixer.stopAllAction();
+        freeBones(rt.model);
+      }
       if (rt.fade) for (const m of rt.fade) m.dispose();
       rt.target.removed = true;
       const i = this.targets.indexOf(rt.target);
@@ -736,6 +739,7 @@ export class EnemySystem extends createSystem(
     if (!C.model) return;
     C.mixer?.stopAllAction();
     if (C.fade) for (const m of C.fade) m.dispose();
+    freeBones(C.model);
     C.g.remove(C.model);
     C.model = null;
     C.mixer = null;

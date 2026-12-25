@@ -118,7 +118,8 @@ export class RopeWater {
 
   /** Las mallas de prueba (para compilar sus sombreadores en el menú: warmKeep). */
   samples(): Mesh[] {
-    return [new Mesh(ribbon([{ h: 0, u: 0, y: 0 }, { h: 1, u: 0, y: 0 }], 1, 1, [], null), this.mat), new Mesh(new PlaneGeometry(1, 1), this.mistMat)];
+    // (el agua, dos veces: los ríos no llevan normales y el lago sí, y para Three son dos sombreadores)
+    return [new Mesh(ribbon([{ h: 0, u: 0, y: 0 }, { h: 1, u: 0, y: 0 }], 1, 1, [], null), this.mat), new Mesh(new PlaneGeometry(1, 1), this.mat), new Mesh(new PlaneGeometry(1, 1), this.mistMat)];
   }
 
   /** Rehace el agua de la ronda (C) en `parent` (el grupo del recorrido). */
