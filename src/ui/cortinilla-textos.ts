@@ -4,7 +4,7 @@
  * panel de inicio (src/exercise/how.ts) y de los ajustes que cambian el ejercicio (la puntería, la cuerda, el vuelo, el remolino…):
  * así nunca dice algo que hoy no es verdad. Sin IWSDK: con pruebas en tests/unit/cortinilla.test.ts.
  */
-import { exOk } from '../core/catalog.js';
+import { exDrawn } from '../core/catalog.js';
 
 /** Cómo sale el rayo con los brazos libres (sentadilla, zancada, patinador) y en los demás. */
 export type Fire = 'hands' | 'gaze' | 'auto' | 'pistol' | 'fists' | 'sword';
@@ -126,7 +126,7 @@ function touchCards(base: string, keys: string[], seq: boolean, sword: boolean):
 /** La cortinilla del modo y ejercicio con tus ajustes (null, si ese ejercicio no está en ese modo). */
 export function cortOf(I: CortIn): Cort | null {
   const { mode, exercise: ex } = I;
-  if (!exOk(mode, ex)) return null;
+  if (!exDrawn(mode, ex)) return null;
   const mk = (art: string, o: Omit<Cort, 'art' | 'kind'>): Cort => ({ art, kind: kindOf(art), ...o });
   const own = `${mode}-${ex}`;
   if (mode === 'combat') {

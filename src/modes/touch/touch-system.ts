@@ -8,15 +8,17 @@
  */
 import { createSystem, Vector3 } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
+import { SOON } from '../../core/rules.js';
 import { dv, waveReps } from '../../core/settings.js';
 import { GAME, HOOKS, VIEW } from '../../core/state.js';
 import { num, settings, str } from '../../core/values.js';
 import { GateSystem } from '../../combat/gates.js';
+import { repPoints } from '../../combat/waves.js';
 import { hands, head } from '../../input/hand-model.js';
 import { haptic } from '../../input/hand-system.js';
 import { BEAT } from '../../core/beat-hub.js';
 import type { TouchEnv } from './env.js';
-import { TCH_COL, isFloor, isSupine, mkTouch, tchPeriod, type TouchState, type TouchTarget } from './targets.js';
+import { TCH_COL, TCH_GOLD, isFloor, isSupine, mkTouch, tchPeriod, type TouchState, type TouchTarget } from './targets.js';
 import { TouchLook } from './touch-look.js';
 import { buildTouchWave, frontGates, touchClear, touchLeft, touchStartWave, touchStep, type TouchSpec } from './wave.js';
 
@@ -41,7 +43,7 @@ export class TouchSystem extends createSystem({}) {
     const self = this;
     this.env = {
       s: (k) => num(k),
-      str: (k) => str(k),
+      str: (k) => (k === 'sword' && SOON.cuts ? 'off' : str(k)), // (las espadas que tengas puestas para Combate, aquí no: dejaban la tanda sin series)
       dv: (k) => dv(k, GAME.ramp),
       rnd: Math.random,
       now: () => performance.now() / 1000,
@@ -203,11 +205,16 @@ export class TouchSystem extends createSystem({}) {
 
   /** Tocado: una repetición (sin disparo), el aviso y el estallido de su color. */
   private hit(t: TouchTarget, perfect: boolean, text: string, color: string): void {
-    const at = this.tmp.copy(t.at), col = t.part === 'head' ? TCH_COL.head : TCH_COL[t.hand], F = this.fwd.set(0, 0, -1).applyQuaternion(head.q);
+    const at = this.tmp.copy(t.at), col = t.gold ? TCH_GOLD : t.part === 'head' ? TCH_COL.head : TCH_COL[t.hand], F = this.fwd.set(0, 0, -1).applyQuaternion(head.q);
     this.look.hit(t, F, perfect);
     HOOKS.arcRep(perfect);
     GAME.kills++;
-    HOOKS.say(text, color, 0.8, false);
+    if (t.gold) {
+      // el remate de la oleada: el triple de puntos (los de antes y dos veces más)
+      HOOKS.score(2 * repPoints(perfect, GAME.combo), false);
+      HOOKS.say('¡DORADO! ×3', '#ffd166', 1.6, false);
+      SND.coins(at);
+    } else HOOKS.say(text, color, 0.8, false);
     if (perfect) SND.perfect();
     if (t.part === 'head') {
       SND.pop(at, !!t.hold);
@@ -216,7 +223,7 @@ export class TouchSystem extends createSystem({}) {
       // (por delante de los ojos: en la cabeza misma no se verían)
       at.copy(head.p).addScaledVector(F, 0.75);
       HOOKS.sparks(at, 46, col);
-      if (perfect) HOOKS.sparks(at, 26, 0xfff2b0);
+      if (perfect || t.gold) HOOKS.sparks(at, t.gold ? 60 : 26, 0xfff2b0);
       haptic('left', 0.45, 60);
       haptic('right', 0.45, 60);
       return;

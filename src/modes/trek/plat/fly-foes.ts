@@ -46,13 +46,15 @@ export const FF = {
   follow: 0.9,
   sway: 0.5,
   /** Sus ataques: cada cuánto ataca uno (s, entre estos dos; nunca dos a la vez; el primero, antes), lo que dura el aviso
-   * (s: se echan atrás y rugen), lo que tarda en llegarte el que se lanza y la bola (s), lo cerca que tiene que pasar para
-   * darte (m) y lo que se adelanta su puntería (s de tu vuelo). */
+   * (s: se echan atrás y rugen) y la carrerilla que cogen en él (m), lo que tarda en llegarte el que se lanza y la bola (s: con 0,9
+   * y 1,3 s, escorarse del todo en cuanto se lanzaba llegaba siempre tarde), lo cerca que tiene que pasar para darte (m) y lo que se
+   * adelanta su puntería (s de tu vuelo). */
   cool: [3.2, 5.5] as const,
   coolFirst: [2, 3] as const,
   windup: 1.2,
-  lungeT: 0.9,
-  shotT: 1.3,
+  runUp: 5,
+  lungeT: 1.4,
+  shotT: 1.5,
   hitR: 1.05,
   lead: 0.5,
   /** El jefe: su ráfaga (bolas y lo que pasa entre una y otra, s) y cada cuánto ataca (s). */
@@ -305,10 +307,10 @@ export class FlyFoes {
         return busy;
       }
       case 'wind': {
-        // se echa atrás y ruge (el aviso): retrocede un poco y sube
+        // se echa atrás y ruge (el aviso): coge carrerilla y sube
         F.u += (this.keepU(F) - F.u) * k;
         F.a += (this.keepA(F) + 0.6 - F.a) * Math.min(1, dt * 3);
-        F.z += (F.dz + 2.5 - F.z) * Math.min(1, dt * 3);
+        F.z += (F.dz + FF.runUp - F.z) * Math.min(1, dt * 3);
         if (F.t < FF.windup) return true;
         if (FF_KIND[F.kind].act === 'lunge') {
           // se lanza adonde vas a estar

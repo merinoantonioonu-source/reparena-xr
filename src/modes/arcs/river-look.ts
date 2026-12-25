@@ -454,9 +454,18 @@ export class RiverScene {
     putMeshes(standPole(0, x, y0, len, 0.8), g);
   }
 
-  /** (para precompilar en el menú) */
-  warm(): Object3D[] {
-    return this.built ? [this.banks] : [];
+  /** Uno de cada reto, para prepararlos en el menú (`warmKeep`): el primero de cada uno daba un tirón en plena ronda. */
+  samples(fruits: ReadonlyArray<readonly [string, number]>): Object3D[] {
+    const g = new Group(), fall = new Group(), ants = this.ants[0]?.im;
+    this.bridge(1, 1.9, g);
+    this.rocks(0.5, 1, 0.6, g);
+    this.fall(1, 0.4, 2.4, g);
+    this.bigFall(0, 0.45, fall);
+    const A = this.liana(1, g);
+    if (A) this.freeAnts(A);
+    if (ants) g.add(new InstancedMesh(ants.geometry, ants.material, 1));
+    for (const [n, size] of fruits) this.fruit(n, size, g);
+    return [g, fall];
   }
 }
 

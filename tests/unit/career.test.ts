@@ -1,7 +1,7 @@
 // La carrera (src/core/career.ts): la curva de niveles, los títulos, el cofre del día, los escudos de racha, lo guardado
 // por versiones viejas y que lo ganado sin enseñar no se guarde.
 import { describe, expect, it } from 'vitest';
-import { CAREER_KEY, Career, SHIELD_MAX, lvlNeed, titleOf, type CareerEnv, type RunInfo } from '../../src/core/career.js';
+import { CAREER_KEY, Career, SHIELD_MAX, lvlNeed, titleOf, type CareerEnv, type LiveStats, type RunInfo } from '../../src/core/career.js';
 import { DAY_MS, dayKey, noonOf, type HistRow } from '../../src/core/days.js';
 import { HIST_KEY } from '../../src/core/run.js';
 
@@ -43,6 +43,24 @@ describe('la carrera', () => {
     expect(c.lvlOf(230)).toEqual({ n: 3, into: 10, need: 140 });
     expect(c.lvlOf(1e9).n).toBe(99);
     expect([1, 2, 3, 5, 6, 10, 20, 49, 50, 99].map(titleOf)).toEqual(['Novato', 'Novato', 'Aprendiz', 'Aprendiz', 'Luchador', 'Guerrero', 'Campeón', 'Titán', 'Leyenda', 'Leyenda']);
+  });
+
+  it('los récords que caen a la vez, en un solo cartel; y nada de «3 repeticiones · antes, 2»', () => {
+    const said: string[] = [];
+    const { env, clock } = world({}, { trophy: (t, sub) => said.push(`${t} ${sub}`) });
+    env.store(HIST_KEY, [row(clock.t - 864e5, { reps: 2, perfect: 1, score: 200, combo: 2, time: 20 })]);
+    const c = new Career(env), live = (reps: number): LiveStats => ({ run: 1, playing: true, session: false, exercise: 'squat', mode: 'combat', toFail: false, reps, hold: 0, time: reps * 3, score: reps * 110, bestCombo: reps, perfect: reps, dist: 0 });
+    for (let n = 1; n < 10; n++) c.recLive(live(n));
+    expect(said).toEqual([]);
+    c.recLive(live(10));
+    expect(said).toEqual(['¡4 RÉCORDS A LA VEZ! 10 repeticiones, 1100 puntos, combo ×10 y 10 perfectas']);
+    for (let n = 11; n < 40; n++) c.recLive(live(n));
+    expect(said).toHaveLength(1); // (una vez por ronda)
+    // con una marca de verdad, en cuanto se bate cada una
+    said.length = 0;
+    env.store(HIST_KEY, [row(clock.t - 864e5, { reps: 50, perfect: 30, score: 9e9, combo: 99, time: 200 })]);
+    for (let n = 1; n < 60; n++) c.recLive({ ...live(n), run: 2 });
+    expect(said).toEqual(['¡RÉCORD DE PERFECTAS! 31 perfectas · antes, 30 perfectas', '¡RÉCORD DE REPETICIONES! 51 repeticiones · antes, 50 repeticiones']);
   });
 
   it('la primera vez cuenta todo tu historial', () => {

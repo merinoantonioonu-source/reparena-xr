@@ -119,7 +119,13 @@ No las cambies sin preguntarle.
   aviso: **la alta, agacharse; la baja, rodando, saltar; la que va al cuerpo, apartarse**. Tras tres, se marea (estrellas):
   con un **supersalto** (sentadilla honda y salto) le caes encima, pasando por arriba, y él salta hacia atrás para quedarse
   delante (nunca detrás); **a la tercera, derrotado**. Si te da una piedra, se rompe la racha, sin vidas; si no saltas mientras
-  está mareado, se recupera y vuelve a lanzar (tras dos veces, vale un salto sin más: la pelea siempre se acaba).
+  está mareado, se recupera y vuelve a lanzar (tras dos veces, vale un salto sin más: la pelea siempre se acaba). **Cada vez que le
+  das, se enfurece** (encargo del usuario del 23/12/2026): ojos encendidos, humo negro a los lados de la cabeza y
+  lanzamientos más seguidos (siempre con su aviso). Y **antes de él, siempre un trecho con retos** (unos 48 m): en las rondas
+  cortas salía a los dos pasos.
+- Travesía: **mientras esquivas, el juego no te corrige la repetición** (encargo del usuario del 23/12/2026): agacharte
+  bajo una viga, saltar o apartarte no es una sentadilla ni una flexión a medias, así que ahí no sale «¡Baja más!» (ni, volando,
+  «¡Más abajo!»). La pasarela y el muelle, con sus postes a los dos lados.
 - Travesía de plataformas, **enemigos nuevos** (elegidos por el usuario, de los monstruitos de Quaternius): **la abeja o el
   murciélago en picado** bajan hacia tu cabeza mientras llegan (agacharse, como bajo una viga); **la calavera** llega botando
   por la pasarela (saltarla); **el cíclope**, a un lado, golpea el suelo al acercarte y su onda (un muro bajo de luz) corre por
@@ -287,7 +293,7 @@ No las cambies sin preguntarle.
     en el parapente. Sale **la primera vez y cuando quieras** (elegido por el usuario; **en cada vuelo, el suyo**, y **hasta que
     se acaba y se guarda una vez**: el usuario, «¿por qué no sale el asistente en parapente?… debería salir al menos una
     vez»; antes contaba como visto en cuanto empezaba y, si se cortaba, no volvía a salir): «Vuelo: asistente en la próxima
-    partida» o, desde la pausa y la tira de la muñeca, **«Calibrar los mandos»** (sobre el recorrido, en el próximo cofre;
+    partida» o, desde la pausa y la tira de la muñeca, **«Calibrar los mandos»** (sobre el recorrido, tras el próximo portal;
     sobre el mapa y en el parapente, ya). Paso a paso, te pide un movimiento (las veces que haga falta, contadas), lo mide y
     te dice lo que ha entendido («Explosivas a 0,62 m/s; normales, hasta 0,31 · la subida brusca, desde 0,44»), y contestas
     **soltando una mano y pulsando** (elegido por el usuario): **Bien** o **Repetir**; si no lo ha notado (o lo que haces
@@ -343,6 +349,8 @@ No las cambies sin preguntarle.
     Barras** (rojo y oro, algo más pequeño que el del cielo): en el último tramo de la partida (sin fin, cada cinco), a media
     altura del tramo, **te corta el paso** (el mundo espera) y escupe ráfagas de tres bolas de fuego, algo abiertas; con ocho
     rayos, derrotado («¡DRAGÓN DERROTADO!») y sigues hasta el portal. En la chuleta, «Levanta un brazo → rayo a los voladores».
+    **Se pueden esquivar de verdad** (encargo del usuario del 23/12/2026): antes de lanzarse cogen carrerilla hacia
+    atrás; apartarse al verlos venir ya vale (antes te alcanzaban igual).
   - **Sin cofres ni aterrizar: el portal de cada tramo** (pedido del usuario: «no hará falta bajar ni abrir cofres, sino
     únicamente pasar por el portal»; sustituye a aterrizar ante cada cofre): cada tramo acaba en un **portal en su muro de
     nubes**, en un sitio fijo (a un lado y a una altura distintos en cada tramo: hay que apuntar a él, con la ventana verde de
@@ -573,7 +581,11 @@ No las cambies sin preguntarle.
   bloques de piedra con musgo, y la baliza, un farol de luz cálida; **la isla pirata**, de madera blanqueada por el sol, con
   hierro oxidado, bloques de arenisca y barriles y un cubo; **el risco**, de piedra labrada con hojas de hierro; **el
   cementerio**, de piedra vieja con verjas de hierro negro, velas sobre los bloques, una calabaza y luz verdosa. Los adornos,
-  de los kits del sitio (helechos, hierba y setas en la hierba), sobre los bloques y a su pie, nunca en la boca.
+  de los kits del sitio (helechos, hierba y setas en la hierba), sobre los bloques y a su pie, nunca en la boca. **Al abrirse**
+  (encargo del usuario del 23/12/2026: soltaban unas bolas blancas de dibujo que de noche deslumbraban): en la
+  fortaleza, vapor de verdad que sale de sus cilindros; en los demás sitios, el polvo de su suelo, a ras del umbral.
+- **Tus disparos iluminan lo que hay alrededor** un instante («Los rayos iluminan», de serie; no hacía nada): de noche, el suelo, los
+  árboles y las compuertas se aclaran con cada rayo, bastante menos que con un relámpago, y más cuanto más fuerte es la carga.
 - **El cementerio** (elegido por el usuario: «Sí, KayKit», la propuesta de los paquetes gratuitos; en Combate y Toques, en
   «Entorno (en VR)» y en el viaje por portales): de noche siempre (estrellas, niebla azulada y el cómic algo más oscuro), con
   una verja de hierro en corro abierta hacia las compuertas y su arco detrás, tumbas y lápidas a los lados y detrás, la cripta,
@@ -773,11 +785,22 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - **El marcador, siempre a un lado de donde miras** (Barras entero): colgado, a la izquierda de la barra (o a la derecha, lo que hayas
   elegido); en el remo, a un lado de los pies. Antes iba con la arena y, según cómo estuviera la barra en la habitación, podía quedarte
   a la espalda.
+- **Las pompas de las dominadas y del remo, a tu ritmo** (encargo del usuario del 23/12/2026): siempre hay una lista para la
+  repetición siguiente, a la velocidad a la que vas tú, y **se revientan con la cabeza, a la vista** (a buen ritmo, la mitad
+  reventaban lejos, sin verse). Salen **sueltas, de dos en dos o en racimo** (tres pequeñas delante de ti: aguantando arriba caen
+  una a una; «¡RACIMO ENTERO!»), nunca dos racimos seguidos, y **la última de cada oleada es dorada** y vale el triple. **Media
+  dominada no cuenta**, tampoco si la pompa estaba a mano: hay que llegar a la altura pedida (con 6 cm de margen si la revientas
+  con la cabeza). Al acabar la oleada, el juego lo dice: «¡Oleada superada! Suéltate y descansa».
+- **El brillo de la barra virtual, suave**, y se apaga cerca de los ojos (del mismo encargo: en las dominadas, con la barbilla en la
+  barra, cruzaba la cara una banda verde de bordes duros).
+- **Las rondas colgado cuentan** (del mismo encargo: no se guardaban): lo que aguantas, en segundos, va al historial, a la racha, a las
+  metas del día, a los récords y a la campaña, y el resumen dice «48 segundos colgado».
 - **La aventura en la cuerda del remo invertido** (pedido del usuario; elegido de las propuestas: «A con tramos de B»; plan en
   `docs/PLAN-BARRAS-CUERDA.md`): una opción de Barras («Remo invertido: aventura en la cuerda», *en pruebas*), con **una
   paralela o dos**. Cuelgas boca arriba de un cable y **cada remo es un tirón** (corregido por el usuario: «no un movimiento
   constante»): subes mientras tiras, pegado a los brazos, y al bajar te lleva un poco la inercia, que se apaga; más remos, más
-  deprisa. Si dejas de remar, **resbalas un poco** («mínimamente»: nunca más abajo del final del tramo anterior).
+  deprisa. Si dejas de remar, **resbalas un poco** («mínimamente»: nunca más abajo del final del tramo anterior), y solo tras casi
+  tres segundos parado (antes, en cada remo, también a buen ritmo).
   **Un solo cable, del valle a la cima** (opción A del usuario, tras verla en las gafas: la cuerda «hacía pliegues
   antinaturales», como si tuviera anclajes suspendidos en el aire, y las plataformas no tenían sentido): un cable tenso, como el
   de un teleférico, de la estación del valle a la de la cima, sin torres ni apoyos por el medio y **sin pliegues** (su cuesta
@@ -937,7 +960,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     atacan: los pequeños **se lanzan a por ti** y los grandes **escupen** (el pulpo, plasma; el dragón, fuego). Apuntan adonde
     vas a estar si sigues igual: **se esquiva cambiando de rumbo** al oír el rugido (virar, lo que más; también subir con un
     remo, bajar o cambiar de marcha). Si te dan, se rompe la racha, frenas a la mitad y **pierdes una vida** («¡Te ha
-    dado!»; con vidas infinitas, no; elegido por el usuario con los corazones); esquivado, unos puntos.
+    dado!»; con vidas infinitas, no; elegido por el usuario con los corazones); esquivado, unos puntos. **Se pueden esquivar de
+    verdad** (encargo del usuario del 23/12/2026: una vez lanzados, virar no servía de nada): cogen carrerilla de lejos
+    antes de lanzarse (en cada oleada, desde algo más cerca) y, al ladearte, te deslizas a ese lado enseguida.
   - **El picado y la subida brusca** (pedido del usuario: «picadas o subidas bruscas para esquivar las embestidas»; elegidos
     los dos de las propuestas, sin el tonel): **dejarte caer de golpe** desde arriba hasta estirar los brazos (soltándote de
     verdad: de arriba a abajo en un cuarto de segundo o menos; la bajada de acabar un remo o bajando controlado no cuenta:
@@ -1012,6 +1037,12 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   un lado y bajar sobre esa pierna: cuenta si la cabeza baja lo pedido y se aparta a un lado, con carga ×2-×4 aguantando
   abajo como la zancada; luego, al otro lado) y el **patinador** (saltos de lado de una pierna a la otra: al salir de un lado,
   la carga; al caer en el otro flexionando la pierna, el disparo; andando o cayendo tieso no cuenta).
+- **Las repeticiones perfectas se pueden hacer en todos los ejercicios** (encargo del usuario del 23/12/2026: en los curls, la
+  elevación frontal, los antebrazos, el swing, la sentadilla con salto y el patinador no salía ninguna, y en Toques y Barras,
+  casi ninguna). Se juzgan con la repetición acabada, no al pasar por lo pedido: en los de brazos, sin prisa (al menos la mitad de
+  «Tempo de perfecta» de que empieza a subir a que empieza a bajar) y 3 cm más de lo pedido; en el swing y la sentadilla con salto,
+  que son explosivos, con la mitad de tiempo; el patinador, por lo que se flexiona al caer; en Toques, la cabeza por el centro del
+  aro; en Barras, 2 cm más de lo pedido. Lo que hace falta para que una repetición **cuente** no ha cambiado.
 - El press de hombro, el press con barra y la flexión en pica se quitaron (no se detectaban bien en las gafas); el leñador,
   porque no aportaba nada.
 - **El manotazo en la plancha con un brazo** (pedido del usuario: obliga también a hacer el ejercicio): la mano levantada
@@ -1040,6 +1071,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - En Toques, entre un toque y el siguiente hay que **volver a la postura de partida**. Un toque vale aunque el objetivo
   aún venga de camino. El oblicuo es un diamante a un lado, junto a la rodilla, que se toca con la mano contraria
   (cruzando: gira el tronco); «Manos a rodillas», un diamante delante de las rodillas (las gafas no ven las rodillas).
+- En Toques, **los objetivos vienen en series** (encargo del usuario del 23/12/2026: uno al azar cada tantos segundos era un
+  metrónomo): a un lado, al otro y al primero; tres cada vez más exigentes; abajo del todo y, de ahí, un salto; los dos pulsadores a
+  la vez; el aro que se queda dos segundos… con su respiro detrás. La oleada pide los mismos y dura lo mismo (en el suelo, nunca más
+  seguidos que antes). **El último de cada oleada es dorado** y vale el triple. El combinado conserva los movimientos y el orden
+  elegidos.
 - Con espadas no hay diana ni láser, y los enemigos van directos a por el jugador.
 - Inchworm: se sigue la **cabeza**, no las manos. Llegar con la cabeza a la línea luminosa del suelo (donde queda en la
   plancha, según la altura) carga el rayo; volver andando con las manos hasta la salida y ponerse de pie dispara y saca la
@@ -1119,7 +1155,20 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   estrellas) y, en Progreso, tu semana y tu mejor ronda. Los ajustes de un nivel de la campaña no tocan los tuyos.
 - El resumen de la ronda, lo esencial (opción A elegida): dónde acabó y el ejercicio, el número grande, la medalla y las
   perfectas, tres casillas (puntos, tiempo y kcal), un solo logro (el más importante) y dos botones, «Otra ronda» y «Menú
-  principal». Nada de nivel, semana, mejor ronda, derribados, precisión ni combo.
+  principal» (y, **solo cuando toca, uno más encima: subir o bajar de rango**, elegido por el usuario; abajo). Nada de nivel,
+  semana, mejor ronda, derribados, precisión ni combo.
+- **Proponer otro rango** (encargo del usuario del 23/12/2026; `src/core/rankfit.ts`): se cuenta por modo y ejercicio. **Subir**,
+  tras tres rondas ganadas seguidas con un 70 % de perfectas o más; **bajar**, tras dos derrotas seguidas. Se ofrece en el
+  resumen con un botón («Subir a Sargento», «Bajar a Soldado») y **nunca cambia solo**: pulsado dice «Ya en Sargento», y
+  pulsándolo otra vez se deshace. Una vez propuesto (o si cambias tú de rango), la cuenta empieza de cero. No cuentan las rondas
+  que terminas tú, las que acaban sin repeticiones, los niveles de la campaña ni las rondas «Al fallo» o sin fin. Colgado de la
+  barra no hay perfectas: allí vale como tal ganar la ronda sin soltarse.
+- **Los enemigos de Combate salen a tu ritmo** (del mismo encargo; `src/combat/pace.ts`): el juego mide lo que tardas de verdad en
+  cada repetición (lo recuerda por ejercicio; cambia de una oleada a otra, nunca dentro) y los saca **en tandas de uno a tres**, con
+  su respiro. Nadie sale mientras no dé tiempo a derribar a los que hay y a él antes de que lleguen: quien no pierde el ritmo no
+  se ve rodeado; y si no queda nadie delante, el siguiente sale enseguida (con las piernas, que dan dos rayos por repetición, se
+  pasaba media oleada esperando). El margen se acorta con el rango. La oleada pide las mismas repeticiones, y el ajuste de cada
+  cuánto salen, si se pone, manda.
 - Con cartas de mejora por elegir, la oleada siguiente **espera a que el jugador elija**. Salen como mucho **cada tres oleadas** y solo
   si se las gana (pocos golpes en esas tres).
 - Entre oleadas: fundido leve (sin que desaparezca la escena) y panel grande con la oleada que empieza y los puntos;
@@ -1173,7 +1222,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   Mientras sus modelos no han cargado, en su lugar sale la maza. **Su giro, con la estela de su barrido** (pedido del usuario:
   «la trayectoria del movimiento circular se renderiza como un círculo blanco sólido, lo que no da un efecto de movimiento»):
   detrás de cada punta, un abanico blanquecino que se desvanece hacia atrás, más vivo hacia la punta y con rayitas de
-  velocidad, que gira con la hoja; y giran algo más deprisa (unas dos vueltas por segundo).
+  velocidad, que gira con la hoja; y giran algo más deprisa (unas dos vueltas por segundo). **Nunca parten lo que va junto**
+  (encargo del usuario del 23/12/2026): ni un burpee (la plancha y su valla) ni una ráfaga de vallas.
 - **Arcos con abdominales** (pedido del usuario: «además del modo que ya tenemos, uno que obligue a esquivar elementos, más o
   menos como en los arcos, pero estando tumbado, mediotumbado y sentado… esquivar los obstáculos haciendo abdominales,
   oblicuos, etc.»; elegidos los cuatro grupos de retos propuestos; RepArena XR): en Arcos, el ejercicio «Abdominales».
@@ -1337,7 +1387,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - **Los que caen se quedan quietos y en el suelo** (pedido del usuario: el zombi seguía andando tumbado y quedaba algo
   elevado): al morir salen despedidos y caen a ras del suelo; con su animación de morir, se desploman; sin ella (el zombi),
   quietos en la postura del golpe y de espaldas. Al rato se desvanecen.
-- Parados esperando su turno, bailan al compás (el marcado o el de la canción de Spotify), también los robots.
+- Parados esperando su turno, bailan al compás (el marcado o el de la canción de Spotify), también los robots. **Todos en el mismo
+  pulso, el de la canción**, y golpean con él (encargo del usuario del 23/12/2026: cada uno iba con su reloj).
 - El lanzador tira algo más deprisa (y más a menudo) cuanto más difícil, poco a poco (como mucho un 40 %).
 - **Enemigos de élite** (elegidos por el usuario; Combate, «Enemigos de élite», de serie): desde la segunda oleada, algunos de
   los de tierra salen con un rasgo, cada vez más a menudo (como mucho uno de cada tres; nunca dos seguidos), y se distinguen
@@ -1450,7 +1501,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   aleteo.
 - Cada enemigo tiene resistencia, fuerza y dureza en la tabla del desarrollador; los nuevos entran solos en ella.
 - En el menú, cada enemigo es una ficha con su retrato (de su modelo), su nombre, su resistencia y su fuerza. Un enemigo
-  nuevo: añádelo a `FOE_PIC` (`src/core/catalog.ts`) y hazle el suyo con `node tests/retratos-xr.mjs nombre`.
+  nuevo: añádelo a `FOE_PIC` (`src/core/catalog.ts`) y hazle el suyo con `node tests/retratos-xr.mjs nombre`. **Solo los que salen
+  de verdad** (encargo del usuario del 23/12/2026): los drones, los avispones y las arañas no salían nunca; quien los tuviera
+  marcados tiene la abeja, el murciélago, el cangrejo y la seta.
 
 **Paneles y avisos en las gafas**
 - Ningún panel puede tapar lo que viene hacia el jugador. Los avisos tampoco tapan el marcador ni los menús (pedido del
@@ -1509,7 +1562,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Las celebraciones (`cheer`) van solo al marcador; delante de la cara, solo lo que pide hacer algo ya o colocarse. Los
   logros importantes (meta del día, cada misión cumplida, cofre del día, escudo de racha, nivel, récord al fallo y cada
   récord de la ronda: repeticiones, tiempo, puntos, combo, perfectas, metros, en cuanto se baten) salen además en grande, en
-  su propio aviso dorado (`trophy`, `src/60_ui.js`), sin tapar lo que llega.
+  su propio aviso dorado (`trophy`, `src/60_ui.js`), sin tapar lo que llega. **Los récords que caen a la vez, en un solo aviso, y a
+  partir de algo que celebrar** (encargo del usuario del 23/12/2026: con «2 repeticiones» de marca salían cuatro
+  carteles seguidos): diez repeticiones, segundos colgado, perfectas o de combo, un minuto, mil puntos o cien metros.
 - Los avisos de la vista (los del centro, PERFECTA, las indicaciones para colocarse, la caricatura) **nunca se ladean
   con la cabeza**: siempre derechos de pie y colgado.
   - Tumbado y en plancha: en el suelo bajo la cara o en el techo, de cara a los ojos, con lo de arriba del texto hacia la
@@ -1638,6 +1693,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     ejercicio y las de cada bloque suenan en un orden al azar distinto cada vez;
   - cada parte tiene su color.
 - Solo se ofrecen los ejercicios que valen para el modo elegido.
+- **Los menús y la página no ofrecen lo que todavía no hace nada** (encargo del usuario del 23/12/2026; `SOON`, `src/core/rules.ts`): las
+  pistolas, la defensa con gestos, los cortes de Toques y la habitación escaneada, aplazados, no salen hasta que se hagan, y lo
+  que alguien tuviera puesto no cuenta (se conserva). En la Travesía, solo los tres ejercicios que se juegan.
 
 **Sonido**
 - **Los sonidos de serie, de estudio** (encargo del usuario del 25/12/2026: «a veces son horrorosos, siempre que no sean los MP3 subidos por
@@ -1652,6 +1710,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - los continuos dicen algo: el láser de Arcos se oye por dónde va, el remolino de Barras ruge más cuanto más se abre y la espada
     láser zumba más cuanto más deprisa se mueve.
 - Mientras suena Spotify, el sonido ambiente se pone a 0 %.
+- **«La música manda»** (encargo del usuario del 23/12/2026; no hacía nada), con ritmo marcado o de Spotify: el relámpago
+  (×2) empieza con una frase de la canción, con su «3, 2, 1» al compás; cada canción nueva trae uno (nunca con el jefe); y las
+  luces de las compuertas laten en cada pulso.
+- **El ritmo se puede marcar también desde Arcos**, en Sonido (solo se podía desde los demás modos).
 - En las sesiones, entre bloques sigue la canción del bloque que acaba (sin ambiente) y se funde con la del siguiente.
 
 **Realidad mixta**
@@ -1690,6 +1752,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   `icons/logo.svg` es el original y los PNG se rehacen con `node tests/iconos.js`; `manifest.webmanifest`, a pantalla
   completa.
 - Las estadísticas del día, con color, animación y la racha, son un incentivo para volver.
+- **La página dice lo que hay hoy** (encargo del usuario del 23/12/2026): cada ejercicio que se puede jugar tiene su
+  ficha (faltaban la zancada lateral, el patinador y el press de pecho), con lo que necesitas en una etiqueta; el resumen de cómo
+  será la ronda acierta en los seis modos; y la ayuda explica el juego modo por modo.
 
 Cuando una petición sea ambigua o haya varias formas razonables de hacerla, **dale al usuario propuestas** (o modelos
 visuales) y deja que elija. Cuando el usuario pregunte «¿entiendes lo que te digo?», resúmele lo que has entendido.

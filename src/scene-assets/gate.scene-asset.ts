@@ -224,6 +224,9 @@ export function setGateLook(L: GateLook): void {
   MAT.glow.color.setHex(L.light);
 }
 
+/** Cuánto brillan las tiras de luz de los pilares (1, lo de siempre): con música, laten con ella. */
+export const gateGlow = (k: number): void => void MAT.glow.color.copy(GATE_LIGHT).multiplyScalar(k);
+
 /** Lo lejos de la compuerta que barre el suelo la luz de la baliza (m). */
 export const SPOT_D = 3.2;
 // las dos manchas de luz del suelo (una por haz), que giran con ellos (GateSystem las enciende cuando el haz mira hacia ti)

@@ -23,7 +23,7 @@ import { haptic } from '../input/hand-system.js';
 import { diagEvent } from '../core/diag.js';
 import { foeShadow } from '../style/foot-shadow.js';
 import { PAL, vfx } from '../style/vfx.js';
-import { fleshOf, type Flesh } from '../style/flesh.js';
+import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { fadeCopy } from '../style/comic.js';
 
 const SIDES: Side[] = ['left', 'right'];
@@ -78,6 +78,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   private traps: Trap[] = [];
   private oneArm = false;
   private spawned = 0;
+  private lastTrap = -1;
   private HL = new Vector3();
   private env: HatchEnv = { HL: this.HL, play: false, active: false, board: false, others: [] };
   private others: HatchFoe[] = [];
@@ -152,7 +153,9 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     if (this.oneArm) {
       const left = this.spawned % 2 === 0, side = [0, 1, 2, 3].filter((j) => pos[j][0] < 0 === left);
       i = side[Math.floor(Math.random() * side.length)];
-    } else i = Math.floor(Math.random() * 4);
+    } else do i = Math.floor(Math.random() * 4); // (nunca la misma dos veces seguidas: en una tanda salían uno encima de otro)
+      while (i === this.lastTrap);
+    this.lastTrap = i;
     this.spawned++;
     this.traps[i].openT = 2.2;
     out.set(this.origin.x + pos[i][0], 0, this.origin.z + pos[i][1]);
@@ -248,6 +251,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     if (rt) {
       rt.mixer.stopAllAction();
       if (rt.fade) for (const m of rt.fade) m.dispose();
+      freeBones(e.object3D!);
       rt.target.removed = true;
       const ts = this.enemies?.targets, i = ts ? ts.indexOf(rt.target) : -1;
       if (ts && i >= 0) ts.splice(i, 1);

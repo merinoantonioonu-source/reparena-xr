@@ -32,7 +32,7 @@ const navText = (el: Element): string => {
 const navName = (s: HTMLElement): string => s.dataset.toc || navText(s.querySelector('h2') || s);
 // En el móvil, cada apartado es una ficha con su icono y su color (en el ordenador no se ven)
 const NAV_ICO: Record<string, [string, string]> = { todayBox: ['☀️', '#ffd166'], secHist: ['📈', '#3cf0c6'], secMode: ['🎮', '#ff4fa3'], secEx: ['🏋️', '#7ee2ff'], secCommon: ['⚙️', '#b8a7ff'], secMusic: ['🎵', '#8fdc5a'],
-  secSpec: ['🎛️', '#ff8a3d'], devSection: ['🛠️', '#a49fc8'], secSession: ['📋', '#ffd166'], secHow: ['🥽', '#7ee2ff'] };
+  secSpec: ['🎛️', '#ff8a3d'], devSection: ['🛠️', '#a49fc8'], secSession: ['📋', '#ffd166'], secMap: ['🗺️', '#3cf0c6'], secHow: ['🥽', '#7ee2ff'] };
 const navIco = (s: HTMLElement): [string, string] => NAV_ICO[s.id] || ['🔊', '#a49fc8'];
 
 /** Los subapartados a la vista de un apartado (sus h3; a los que no tienen id se les pone uno). */

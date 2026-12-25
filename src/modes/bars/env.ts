@@ -116,6 +116,10 @@ export type BarEvent =
    * con la cabeza (`contact`), «¡Bien!» (say blanco 0,7 s sin toast); al subir, «¡PERFECTA!» (cheer #3cf0c6 1 s),
    * «Más controlado» (say blanco 1 s) si fue deprisa o «¡Bien!». (El SND.perfect llega aparte, detrás.) */
   | { type: 'rep'; perfect: boolean; fast: boolean; contact: boolean }
+  /** La repetición que ya contó era perfecta (se sabe al llegar arriba): los puntos que le faltaban y «¡PERFECTA!». */
+  | { type: 'better' }
+  /** Puntos de regalo (las pequeñas de un racimo), con lo que se dice, si algo. */
+  | { type: 'bonus'; pts: number; text: string }
   /** Colgado: un segundo más (score += 10; combo++; bestCombo). */
   | { type: 'hangSec'; s: number; left: number }
   /** Subida a medias (RepArena: onPartial). */

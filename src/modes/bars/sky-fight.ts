@@ -32,6 +32,9 @@ export const SKY = {
   speedTau: 1.2,
   bankTau: 0.5,
   turn: 0.8,
+  /** En plena pelea, lo que te vas al lado al que tiras, además de virar (m/s), y lo que tarda (s). */
+  slip: 3,
+  slipTau: 0.25,
   alt0: 45,
   floor: 14,
   ceil: 140,
@@ -56,8 +59,13 @@ export const SKY = {
   coolFirst: [1.5, 2.5] as const,
   windup: 1.1,
   shotV: 8,
-  lungeV: 12,
+  lungeV: 10,
   hitR: 1.3,
+  /** El que se lanza: la carrerilla que coge al echarse atrás (m: en la primera oleada y, un metro menos en cada una, la más corta) y
+   * lo cerca que tiene que pasar para darte (m, más parte de su tamaño). Medido: saliendo de donde te sigue, llegaba en 1 s y
+   * apartarse a un lado al verlo venir no servía nunca. */
+  runUp: [16, 11] as const,
+  lungeR: [1.05, 0.15] as const,
   life: 4,
   /** Tus disparos: el cono de la mirada (rad: el más cercano a ella dentro) y el alcance de la onda (m). */
   cone: 0.62,
@@ -191,6 +199,8 @@ export class SkyFight {
   z = 0;
   heading = 0;
   bank = 0;
+  /** Lo que te vas de lado al tirar de un brazo (−1 a 1). */
+  private lean = 0;
   speed = 0;
   vs = 0;
   readonly foes: SkyFoe[] = [];
@@ -228,7 +238,7 @@ export class SkyFight {
     this.x = this.z = 0;
     this.y = SKY.alt0;
     this.heading = heading;
-    this.bank = this.vs = 0;
+    this.bank = this.lean = this.vs = 0;
     this.speed = SKY.speed;
     for (const F of this.foes) F.st = 'off';
     for (const S of this.shots) S.on = false;
@@ -366,8 +376,11 @@ export class SkyFight {
     }
     const v = SKY.speed * (1 + SKY.gearK * Math.max(0, I.gear - 1));
     this.speed += (v - this.speed) * (1 - Math.exp(-dt / SKY.speedTau));
-    this.x += this.fwdX() * this.speed * dt;
-    this.z += this.fwdZ() * this.speed * dt;
+    // (peleando, además, el ladeo te lleva a ese lado: con el viraje solo, apartarse al verlos venir llegaba siempre tarde)
+    this.lean += ((I.fight ? c(I.steer) : 0) - this.lean) * (1 - Math.exp(-dt / SKY.slipTau));
+    const slip = SKY.slip * this.lean;
+    this.x += (this.fwdX() * this.speed - this.fwdZ() * slip) * dt;
+    this.z += (this.fwdZ() * this.speed + this.fwdX() * slip) * dt;
   }
 
   // el corazón: sale por delante (algo a un lado y a otra altura: hay que ir a por él) y se coge pasando a través
@@ -434,17 +447,18 @@ export class SkyFight {
   }
 
   // adónde quiere ir: su sitio delante de ti, con su vaivén
-  private stationOf(F: SkyFoe): [number, number, number] {
+  private stationOf(F: SkyFoe, more = 0): [number, number, number] {
     const fx = this.fwdX(), fz = this.fwdZ(), rx = -fz, rz = fx, w = F.t + F.ph;
     // (los dragones orientales serpentean mucho más: grandes eses de lado a lado y arriba y abajo)
     const sn = !!SKY_KIND[F.kind].len, side = F.side + Math.sin(w * (sn ? 0.75 : 0.6)) * (F.kind === 'boss' ? 9 : sn ? 7 : 2), up = F.up + Math.sin(w * 0.9 + 1.3) * (sn ? 3.5 : 1.2);
-    return [this.x + fx * F.ahead + rx * side, this.y + up, this.z + fz * F.ahead + rz * side];
+    const ahead = F.ahead + more;
+    return [this.x + fx * ahead + rx * side, this.y + up, this.z + fz * ahead + rz * side];
   }
 
   // va hacia (tx, ty, tz) siguiéndote (lo que corres, más lo que le falta), suave y sin pasarse de `maxV`
-  private steerTo(F: SkyFoe, tx: number, ty: number, tz: number, dt: number, tau = 0.5): void {
+  private steerTo(F: SkyFoe, tx: number, ty: number, tz: number, dt: number, tau = 0.5, follow: number = SKY.follow): void {
     const fx = this.fwdX() * this.speed, fz = this.fwdZ() * this.speed;
-    let wx = (tx - F.x) / SKY.follow + fx, wy = (ty - F.y) / SKY.follow + this.vs, wz = (tz - F.z) / SKY.follow + fz;
+    let wx = (tx - F.x) / follow + fx, wy = (ty - F.y) / follow + this.vs, wz = (tz - F.z) / follow + fz;
     const m = Math.hypot(wx, wy, wz);
     if (m > SKY.maxV) {
       wx *= SKY.maxV / m;
@@ -514,7 +528,7 @@ export class SkyFight {
         F.z += (F.vx / hv) * wob;
       }
       const dx = this.x - F.x, dy = this.y - F.y, dz = this.z - F.z, d = Math.hypot(dx, dy, dz);
-      if (!F.done && d < SKY.hitR + D.size * 0.2) {
+      if (!F.done && d < SKY.lungeR[0] + D.size * SKY.lungeR[1]) {
         F.done = true;
         this.emit('hurt', F, F.x, F.y, F.z);
       }
@@ -527,8 +541,10 @@ export class SkyFight {
       }
       return true;
     }
-    const [tx, ty, tz] = this.stationOf(F);
-    this.steerTo(F, tx, ty, tz, dt, F.st === 'back' ? 0.9 : 0.5);
+    // (el que va a lanzarse, al echarse atrás coge carrerilla: se ve venir y da tiempo a apartarse)
+    const run = F.st === 'wind' && D.act === 'lunge' ? Math.min(1, F.t / SKY.windup) : 0;
+    const [tx, ty, tz] = this.stationOf(F, run ? Math.max(SKY.runUp[1], SKY.runUp[0] - Math.max(0, this.wave)) * run * (2 - run) : 0);
+    this.steerTo(F, tx, ty, tz, dt, F.st === 'back' ? 0.9 : run ? 0.2 : 0.5, run ? 0.35 : SKY.follow);
     const far = Math.hypot(tx - F.x, ty - F.y, tz - F.z);
     if (F.st === 'in' || F.st === 'back') {
       // (en su sitio, o casi —virando, su sitio da la vuelta contigo y siempre va algo detrás—, o pasado un rato)

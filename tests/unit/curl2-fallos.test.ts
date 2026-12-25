@@ -174,8 +174,9 @@ describe('curl2 · fallos de hoy (cada prueba afirma el defecto; en la fase 2 ca
     expect(sube(a36).some(([l, r]) => !l && !r)).toBe(true); // a 36 Hz, en mitad de la subida no vale ninguna
     expect(a72.types).toEqual(['charge', 'top', 'rep']);
     expect(a36.types).toEqual(['charge', 'top', 'rep']);
-    // a 72 Hz el rep se mide en la subida (fast: true); a 36 Hz entra por «reaparecen arriba», que nunca da fast ni perfect
-    expect(a72.ev.find((e) => e.type === 'rep')).toMatchObject({ fast: true, perfect: false });
+    // a 72 Hz el rep se mide (de que arranca hasta que baja, con todo el recorrido: perfecto); a 36 Hz, el mismo gesto entra por «reaparecen
+    // arriba», que nunca da fast ni perfect
+    expect(a72.ev.find((e) => e.type === 'rep')).toMatchObject({ fast: false, perfect: true });
     expect(a36.ev.find((e) => e.type === 'rep')).toMatchObject({ fast: false, perfect: false });
     expect(a36.at('charge')!).toBeGreaterThan(a72.at('charge')!); // medido: 0,708 s frente a 0,681 s
   });

@@ -12,18 +12,18 @@ import { num, settings, str } from '../core/values.js';
 import { STAND_EX } from '../exercise/standing.js';
 import { playableEx } from '../core/playable.js';
 
-/** El ejercicio que se juega: el elegido, si es de pie y en Combate (lo único que hay por ahora); si no, la sentadilla. */
-/** Los ejercicios que ya se pueden jugar aquí: los de pie y, desde el PR 11, los fondos, la plancha lateral, el superman,
- * las flexiones, la plancha con un brazo y el inchworm. */
+/** Los ejercicios de Combate: los de pie, los fondos, la plancha lateral, el superman, las flexiones, la plancha con un brazo, el
+ * inchworm y el press de pecho. */
 export const PLAY_EX = [...STAND_EX, 'dips', 'splank', 'superman', 'pushup', 'plank1', 'inchworm', 'fpress'];
+/** El ejercicio que se juega: el elegido o, si no vale para el modo, el primero que haya. */
 export const curEx = (): string => playableEx(settings.mode, settings.exercise);
 
 /** Opciones que caben en una fila de teclas; con más, se pasa de una a otra con − y +. */
 export const MAX_OPTS = 8;
 
-/** Ajustes del esquema que no salen en estos menús: la «Calidad de imagen» de RepArena (aquí manda la nitidez propia del
- * juego nuevo: decisión del usuario en el PR 7). */
-export const NOT_HERE = new Set(['quality']);
+/** Ajustes del esquema que no salen en los menús de las gafas: la «Calidad de imagen» de RepArena (aquí manda la nitidez propia
+ * del juego nuevo: decisión del usuario en el PR 7) y el orden de los ejercicios, que solo cambia la página (aquí van en fichas). */
+export const NOT_HERE = new Set(['quality', 'exSort']);
 
 /** Lo que se enseña de un ajuste: con − y + (números, y opciones que no caben) o con sus opciones en teclas. */
 export interface FieldView {

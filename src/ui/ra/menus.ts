@@ -16,8 +16,8 @@ import { DEV, devTap } from '../../core/dev.js';
 import { CAMP_N, CAMP_REG, campId, LOOKS, MIS, PROG_COL, SHIELD_COL, SHIELD_MAX, CHEST_XP, MIS_XP, type LookKey } from '../../core/career.js';
 import { career, history, progressNow, setLook } from '../../combat/career-hub.js';
 import type { Summary } from '../../core/run.js';
-import { PLAY_MODES, playable, playableEx } from '../../core/playable.js';
-import { settingsGroups, groupName } from '../fields.js';
+import { PLAY_MODES, playableEx } from '../../core/playable.js';
+import { settingsGroups, groupName, NOT_HERE } from '../fields.js';
 import { uiPrefs, uiSave } from '../../page/dom.js';
 import { resetGroup } from '../../page/form.js';
 import { musicScreen, spWideRows, tempoRows } from '../screens/music-screens.js';
@@ -44,7 +44,7 @@ export const MENU_ENV = {
 
 // Los colores de RepArena (SES_COL, DIFF_COL, EX_COL; los de los modos, MODE_COL, en core/catalog.ts)
 const SES_COL = '#b9a6ff', DIFF_COL = '#5ab8ff', EX_COL = '#e4e8f2', MODE_BOX = '#8c86b4';
-const SOON: Record<string, string> = { trek: 'La Travesía llega más adelante', ses: 'Las sesiones llegan más adelante' };
+const SES_SOON = 'Las sesiones llegan más adelante';
 const exName = (x: string): string => EX_SHORT[x] || EX_NAMES[x] || x;
 
 /** Lo que se recuerda de los menús (RepArena: LOBBY y PROG, en reparena3-ui). */
@@ -55,10 +55,10 @@ const say = (t: string, col = '#ffd166', s = 2): void => HOOKS.say(t, col, s, tr
 
 // ---------------------------------------------------------------- el principal
 
-/** El modo y el ejercicio: los que se pueden jugar (si lo guardado en RepArena aún no está aquí, el primero que haya). */
+/** El modo y el ejercicio: los que se pueden jugar (si el guardado no vale en este modo, el primero que haya). */
 function pickMode(m: string): void {
   if (!PLAY_MODES.includes(m)) {
-    say(SOON[m] ?? 'Aún no está');
+    say('Aún no está');
     return;
   }
   if (settings.mode !== m) setSetting('mode', m);
@@ -74,15 +74,14 @@ function lobbyExRows(again: () => void, cw = MW): Row[] {
   fichasLoad(import.meta.env.BASE_URL);
   for (let i = 0; i < list.length; i += per) {
     const items: RowItem[] = list.slice(i, i + per).map((x) => {
-      const img = fichaImg(settings.mode, x), name = exName(x), st = !playable(settings.mode, x) ? 'off' : x === settings.exercise ? 'sel' : '';
+      const img = fichaImg(settings.mode, x), name = exName(x), st = x === settings.exercise ? 'sel' : '';
       return {
         label: name,
-        style: st === 'off' ? 'ghost' : st === 'sel' ? 'selected' : 'normal',
+        style: st ? 'selected' : 'normal',
         tint: EX_COL,
         psig: `ficha|${settings.mode}|${x}|${img ? 1 : 0}|${st}`,
         paint: (c: CanvasRenderingContext2D, W: number, H: number, tc: string) => paintFicha(c, W, H, tc, name, img, st),
         onPress: () => {
-          if (!playable(settings.mode, x)) return say('Este ejercicio aún no está');
           setSetting('exercise', x); // (y salen sus ajustes, los de la última vez: src/core/settings.ts, comboLoad)
           again();
         },
@@ -96,7 +95,7 @@ function lobbyExRows(again: () => void, cw = MW): Row[] {
     rows.push(
       // (se colocan solas al colgarte, cada vez: pedido del usuario; colocarlas a mano queda para quien quiera)
       { t: 'btns', items: [{ label: `Colocar ${n} a mano`, style: 'normal', onPress: () => HOOKS.placeEq() }] },
-      { t: 'text', text: `${row ? 'Las paralelas se colocan' : 'La barra se coloca'} sola al ${row ? 'agarrarte' : 'colgarte'}: mira tus manos`, color: '#a49fc8' },
+      { t: 'text', text: `${row ? 'Las paralelas se colocan solas al agarrarte' : 'La barra se coloca sola al colgarte'}: mira tus manos`, color: '#a49fc8' },
     );
   }
   return rows;
@@ -194,7 +193,7 @@ export function lobbyMenu(last = ''): void {
   const bars = settings.mode === 'bars', start = (): void => (bars && !HOOKS.eqPlaced() ? HOOKS.placeEq(`Antes de empezar, coloca ${settings.exercise === 'row' ? 'las paralelas' : 'la barra'}`) : HOOKS.startRound());
   const modes: RowItem[] = [
     ...Object.entries(MODE_NAMES).map(([v, l]) => ({ label: l, style: PLAY_MODES.includes(v) ? (v === settings.mode ? 'selected' : 'normal') : 'ghost', fill: PLAY_MODES.includes(v) ? MODE_COL[v] : undefined, font: 0.44, onPress: () => (pickMode(v), again()) })),
-    { label: 'Sesiones', style: 'ghost', font: 0.44, onPress: () => say(SOON.ses) },
+    { label: 'Sesiones', style: 'ghost', font: 0.44, onPress: () => say(SES_SOON) },
   ];
   // (las columnas: 60 % y 40 % del ancho, como en openMenu: lo que queda tras los huecos y su margen)
   const FR = [0.6, 0.4], colW = (MW - 0.044 - GAP * 2) * FR[0] - 0.024;
@@ -310,10 +309,10 @@ export function progressOpen(tab: string): void {
 
 // Todo lo que suena: la música (con su pantalla), el ritmo y los volúmenes
 function soundRows(again: () => void, back: () => void): Row[] {
-  const beat = settings.mode === 'touch' || settings.mode === 'flow' || isCombat();
+  const beat = (FIELD.bpm.modes ?? []).includes(settings.mode); // (también en Arcos: el ritmo ya mandaba allí, pero desde aquí no se podía marcar)
   return [
     { t: 'btns', items: [{ label: 'Música (Spotify) y ritmo  ▸', accent: MC.sound, onPress: () => musicScreen(back) }] },
-    ...(beat ? (tempoRows(again) as Row[]) : [{ t: 'text' as const, text: 'El ritmo de la música se marca en Toques, en Flow y en Combate', color: '#a49fc8' }]),
+    ...(beat ? (tempoRows(again) as Row[]) : [{ t: 'text' as const, text: 'El ritmo de la música se nota en Combate, Arcos, Toques y Flow', color: '#a49fc8' }]),
     ...SCHEMA.filter((f) => f.g === 'sonido' && fieldShown(f)).map((f) => ({ t: 'field' as const, key: f.key, after: f.relayout ? again : undefined })),
   ];
 }
@@ -323,7 +322,7 @@ function sceneRows(again: () => void): Row[] {
   return [
     { t: 'choice', label: 'Nitidez en las gafas', value: Q.cur, opts: Q.labels.map((l, i) => [i, l]), onPick: (v) => (Q.set(Number(v)), again()) },
     ...(Q.note ? [{ t: 'text' as const, text: Q.note, color: '#a49fc8' }] : []),
-    ...SCHEMA.filter((f) => f.g === 'entorno' && f.key !== 'quality' && !['roomMode', 'roomOcclude', 'roomShow'].includes(f.key) && fieldShown(f)).map((f) => ({ t: 'field' as const, key: f.key, after: f.relayout ? again : undefined })),
+    ...SCHEMA.filter((f) => f.g === 'entorno' && !NOT_HERE.has(f.key) && fieldShown(f)).map((f) => ({ t: 'field' as const, key: f.key, after: f.relayout ? again : undefined })),
   ];
 }
 // Ajustes: los grupos en pestañas (de 4 en 4), sus campos, pasar a otro aparato, sincronizar y restablecer
@@ -333,7 +332,7 @@ function settingsRows(go: (g: string) => void, back: (() => void) | null): Row[]
   const tab = LOBBY.tab, rows: Row[] = [], per = back ? 8 : 4;
   for (let k = 0; k < groups.length; k += per) rows.push({ t: 'tabs', items: groups.slice(k, k + per).map((g) => ({ label: groupName(g), on: g === tab, onPress: () => go(g) })) });
   if (tab === 'ejercicio') rows.push({ t: 'text', text: BODY_NOTE, color: '#a49fc8' });
-  for (const f of SCHEMA) if (f.g === tab && fieldShown(f) && f.key !== 'quality') rows.push({ t: 'field', key: f.key, after: f.relayout ? () => go(tab) : undefined });
+  for (const f of SCHEMA) if (f.g === tab && fieldShown(f) && !NOT_HERE.has(f.key)) rows.push({ t: 'field', key: f.key, after: f.relayout ? () => go(tab) : undefined });
   if (DEV.on) {
     const simple = !menuFull();
     rows.push({ t: 'btns', items: [{ label: simple ? 'Ver todos los ajustes (menú completo)' : 'Ver solo lo del jugador', onPress: () => (setSetting('menuLevel', simple ? 'full' : 'simple'), go(tab)) }] });
@@ -403,12 +402,12 @@ const paraOn = (): boolean => settings.mode === 'bars' && settings.exercise === 
 const trekFlyOn = (): boolean => settings.mode === 'trek' && settings.exercise === 'pushup' && num('trekFly') > 0;
 const standOn = (): boolean => settings.mode === 'trek' && (settings.exercise === 'squat' || settings.exercise === 'lunge') && num('standFly') > 0;
 const calOn = (): boolean => trekFlyOn() || standOn() || paraOn();
-/** El asistente, otra vez: sobre el recorrido, en el próximo cofre (o ya, antes del primer tramo); sobre el mapa y en el
+/** El asistente, otra vez: sobre el recorrido, tras el próximo portal (o ya, antes del primer tramo); sobre el mapa y en el
  * parapente, ya. */
 function calAgain(): void {
   if (paraOn()) HOOKS.paraCal();
   else HOOKS.flyCoach();
-  HOOKS.toast(trekFlyOn() && !settings.flyMap ? 'Calibrar los mandos: en el próximo cofre' : 'Calibrar los mandos', '#3cf0c6', 3);
+  HOOKS.toast(trekFlyOn() && !settings.flyMap && GAME.wave > 0 ? 'Calibrar los mandos: tras el próximo portal' : 'Calibrar los mandos', '#3cf0c6', 3);
 }
 const gazeLabel = (): string => (MAPPILOT.gaze < 0 ? 'Ajustar a mi mirada' : `Ajustar a mi mirada (${tiltOfGaze(MAPPILOT.gaze)}°)`);
 function gazeTilt(): boolean {
@@ -423,7 +422,7 @@ export function pauseMenu(): void {
   const m = openMenu(
     [
       { t: 'title', text: 'PAUSA' },
-      { t: 'text', text: `${GAME.reps} ${GAME.reps === 1 ? 'repetición' : 'repeticiones'} · ${GAME.kills} ${(bars ? 'reventado' : 'enemigo') + (GAME.kills === 1 ? '' : 's')} · ${GAME.score} puntos` },
+      { t: 'text', text: settings.exercise === 'hang' ? `${GAME.reps} s colgado · ${GAME.score} puntos` : `${GAME.reps} ${GAME.reps === 1 ? 'repetición' : 'repeticiones'} · ${GAME.kills} ${(bars ? 'reventado' : 'enemigo') + (GAME.kills === 1 ? '' : 's')} · ${GAME.score} puntos` },
       { t: 'btns', items: [{ label: 'Continuar', style: 'primary', onPress: () => HOOKS.resume(true) }], h: 0.08 },
       ...(P.perks ? [{ t: 'text' as const, text: P.perks, color: '#ffd166' }] : []),
       ...(P.warns ? [{ t: 'text' as const, text: P.warns, color: '#ff8a3d' }] : []),
@@ -432,7 +431,7 @@ export function pauseMenu(): void {
       ...(fieldVisible(FIELD.handsNew) ? [{ t: 'field' as const, key: 'handsNew' }] : []),
       // (el parapente: la inclinación del mapa, que se nota al momento, y ponerla a donde mirabas colgado)
       ...(paraOn() ? [{ t: 'field' as const, key: 'barParaTilt' }, { t: 'btns' as const, items: [{ label: gazeLabel(), accent: '#3cf0c6', onPress: () => ((PAUSE.gaze = !gazeTilt()), pauseMenu()) }] }, ...(PAUSE.gaze ? [{ t: 'text' as const, text: GAZE_WAIT, color: '#ff8a3d' }] : [])] : []),
-      // (los vuelos: el asistente de calibración de los mandos; sobre el recorrido, en el próximo cofre o, si aún no ha empezado
+      // (los vuelos: el asistente de calibración de los mandos; sobre el recorrido, tras el próximo portal o, si aún no ha empezado
       // el primer tramo, ya; sobre el mapa y en el parapente, ya)
       ...(calOn() ? [{ t: 'btns' as const, items: [{ label: 'Calibrar los mandos', accent: '#3cf0c6', onPress: () => (calAgain(), HOOKS.resume()) }] }] : []),
       { t: 'btns', items: [{ label: 'Sonido  ▸', accent: MC.sound, onPress: () => soundMenu(pauseMenu) }, { label: 'Entorno  ▸', accent: MC.scene, onPress: () => sceneMenu(pauseMenu) }, { label: 'Ajustes  ▸', accent: MC.set, onPress: () => settingsMenu(pauseMenu) }] },
@@ -505,7 +504,20 @@ export function quickMenu(low = false): void {
 /** El resumen de la ronda (opción A): dónde acabó, el número grande, la medalla y las perfectas, tres casillas y un logro; y
  * «Otra ronda» y «Menú principal» (en la campaña, el nivel siguiente, repetirlo o el mapa). */
 export function endMenu(S: Summary): void {
-  const col = S.title === 'DERROTA' ? '#ff4a6a' : '#ffd166';
+  const col = S.title === 'DERROTA' ? '#ff4a6a' : '#ffd166', F = S.fit;
+  // (solo cuando toca, tras varias rondas con soltura o dos derrotas: otro rango para este ejercicio; se pulsa y, si te arrepientes,
+  // otra vez)
+  const fit = (f: NonNullable<Summary['fit']>): RowItem => ({
+    label: f.done ? `Ya en ${rankName(f.to)}` : `${f.up ? 'Subir' : 'Bajar'} a ${rankName(f.to)}`,
+    badge: rankIdx(f.to),
+    style: f.done ? 'selected' : 'normal',
+    fill: f.up ? '#ffd166' : DIFF_COL,
+    onPress: () => {
+      setSetting('rank', f.done ? f.from : f.to);
+      f.done = !f.done;
+      endMenu(S);
+    },
+  });
   const rows: Row[] = [
     { t: 'title', text: S.title, color: col },
     { t: 'canvas', h: SUM_H + (S.chip ? SUM_CHIP : 0), text: `${S.sub} · ${S.where} · ${S.got} ${S.unit}`, draw: (c, x, y, w, h) => drawSummary(S, c, x, y, w, h) },
@@ -514,7 +526,10 @@ export function endMenu(S: Summary): void {
           { t: 'btns' as const, items: [...(S.camp.next ? [{ label: `Nivel ${S.camp.next}`, style: 'primary', onPress: () => HOOKS.campPlay(S.camp!.next!) }] : []), { label: 'Repetir nivel', style: S.camp.next ? 'normal' : 'primary', onPress: () => HOOKS.campPlay(S.camp!.lv) }, { label: 'Mapa', onPress: () => progressOpen('camp') }] },
           { t: 'btns' as const, items: [{ label: 'Menú principal', onPress: () => lobbyMenu() }] },
         ]
-      : [{ t: 'btns' as const, items: [{ label: 'Otra ronda', style: 'primary', onPress: () => HOOKS.startRound() }, { label: 'Menú principal', onPress: () => lobbyMenu() }] }]),
+      : [
+          ...(F ? [{ t: 'btns' as const, items: [fit(F)] }] : []),
+          { t: 'btns' as const, items: [{ label: 'Otra ronda', style: 'primary', onPress: () => HOOKS.startRound() }, { label: 'Menú principal', onPress: () => lobbyMenu() }] },
+        ]),
   ];
   const m = openMenu(rows, { accent: col }, 'summary');
   m.rebuild = () => endMenu(S);

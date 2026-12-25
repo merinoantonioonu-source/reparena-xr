@@ -14,7 +14,7 @@ import { createTouchGem, createTouchPad, createTouchRing, type NeonUniforms, typ
 import { COMIC, comicScan } from '../../style/comic.js';
 import { warmKeep } from '../../style/warm.js';
 import { FloorLight } from './floor-light.js';
-import { TCH_COL, type TouchTarget } from './targets.js';
+import { TCH_COL, TCH_GOLD, type TouchTarget } from './targets.js';
 
 type Kind = 'ring' | 'gem' | 'pad';
 /** Uno de los objetos: `t`, su objetivo (null: ya juzgado, acabando lo suyo), `end`, cómo acabó (1, acertado; 2, fallado) y hace cuánto. */
@@ -153,7 +153,7 @@ export class TouchLook {
     it.end = 0;
     it.age = 0;
     it.lit = 0;
-    it.col = t.part === 'head' ? TCH_COL.head : TCH_COL[t.hand];
+    it.col = t.gold ? TCH_GOLD : t.part === 'head' ? TCH_COL.head : TCH_COL[t.hand];
     it.scale = kind === 'ring' ? t.r * 1.25 : 1;
     if (it.iconMat && it.side !== t.hand) {
       it.side = t.hand;

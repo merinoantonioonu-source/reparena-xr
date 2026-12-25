@@ -160,6 +160,11 @@ export const BOSS_DUCK = 0.2, BOSS_AWAY = 0.3;
 /** Lo que tarda el jefe en lanzar desde que avisa, en plancha y en zancada (s): bajar una flexión lleva unos 0,8 s y una
  * zancada 0,9 (de pie, agacharse, 0,4): el tiempo del gesto × 1,5 más la reacción. */
 export const BOSS_WIND_PRONE = 1.7, BOSS_WIND_LUNGE = 1.45;
+/** Cada vez que le das, el jefe se enfurece: avisa y descansa menos entre lanzamiento y lanzamiento (× el de siempre: sin golpes, con
+ * uno y con dos). Los tres mundos seguidos de una partida corta acababan en la misma pelea, siempre al mismo paso. */
+export const BOSS_FURY: readonly { wind: number; gap: number }[] = [{ wind: 1, gap: 1 }, { wind: 0.9, gap: 0.75 }, { wind: 0.82, gap: 0.5 }];
+/** Lo que se anda como poco antes del jefe (m): en un tramo corto, el jefe se comía el camino y salía tras un solo reto (o ninguno). */
+export const BOSS_RUN = 48;
 /** Los jefes (uno por mundo, por turno): el modelo, su nombre y su voz. */
 export const BOSSES = [
   { asset: 'foe-yeti', name: 'el Yeti', voice: 'yeti', nat: 1.67 },

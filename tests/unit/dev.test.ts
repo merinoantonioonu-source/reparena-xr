@@ -96,9 +96,10 @@ describe('cada enemigo', () => {
   it('la lista sale de los grupos, con los pesados y sin el dragón', () => {
     const keys = D.devFoes().map((x) => x[0]);
     expect(keys.slice(0, 2)).toEqual(['g:robot', 'g:robot_h']);
-    expect(keys).toContain('h:spider_h');
-    expect(keys).toContain('f:bomber');
+    expect(keys).toContain('h:crab');
+    expect(keys).toContain('f:bat');
     expect(keys).not.toContain('f:dragon');
+    expect(keys.filter((k) => /spider|drone|hornet|bomber/.test(k))).toEqual([]); // (los que ya no salen, fuera)
   });
   it('resistencia, fuerza y dureza dentro de sus límites; vacío, de serie', () => {
     D.devFoeSet('g:yeti', 'str', 9);

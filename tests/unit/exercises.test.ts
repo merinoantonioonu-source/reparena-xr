@@ -182,6 +182,55 @@ describe('cada ejercicio de pie', () => {
     expect(slow.reps.length).toBe(3);
     expect(slow.reps.every((r) => r.perfect)).toBe(true);
   });
+  // bien hecha y pasándose un poco de lo pedido, perfecta: en los curls, la elevación frontal y los antebrazos no salía ninguna (se
+  // miraba al pasar justo por lo pedido, no al llegar arriba); y el patinador, cayendo hondo
+  const DEEP: Record<string, Seg[]> = { skater: GOOD.skater.map((g) => (g.y === Y0 - 0.12 ? { ...g, y: Y0 - 0.17 } : g)) };
+  for (const robust of [false, true])
+    for (const ex of robust ? ['curl', 'curl2'] : STAND_EX)
+      it(`${ex}${robust ? ' (filtro nuevo)' : ''}: bien hechas, perfectas`, () => {
+        const { reps } = play(ex, [{ s: 0.6 }, ...(PREP[ex] ?? []), ...times(5, DEEP[ex] ?? GOOD[ex])], { ...START[ex], over: { robust } });
+        expect(reps.length).toBe(5 * (PER_CYCLE[ex] ?? 1));
+        expect(reps.every((r) => r.perfect)).toBe(true);
+      });
+  it('curls, elevación frontal y antebrazos: justo lo pedido cuenta, pero no es perfecta', () => {
+    const just: Record<string, Seg[]> = {
+      curl: [{ r: [0.15, -0.495, -0.25], s: 0.9 }, { r: REST_R, s: 0.9 }, PAUSE],
+      curl2: [{ l: [-0.04, -0.495, -0.25], r: [0.04, -0.495, -0.25], s: 0.9 }, { l: [-0.04, -0.78, -0.2], r: [0.04, -0.78, -0.2], s: 0.9 }, PAUSE],
+      fraise: [{ l: [-0.04, -0.375, -0.6], r: [0.04, -0.375, -0.6], s: 1 }, { l: [-0.04, -0.85, -0.2], r: [0.04, -0.85, -0.2], s: 0.9 }, PAUSE],
+      twist: [{ ang: 1.1, s: 0.8 }, { ang: -1.1, s: 0.8 }],
+    };
+    for (const ex of Object.keys(just)) {
+      const { reps } = play(ex, [{ s: 0.6 }, ...(ex === 'twist' ? [{ ang: -1.1, s: 0.6 }] : []), ...times(4, just[ex])], START[ex]);
+      expect(reps.length, ex).toBeGreaterThanOrEqual(3);
+      expect(reps.some((r) => r.perfect), ex).toBe(false);
+    }
+  });
+  it('antebrazos: tras un giro corto, los que llegan justo cuentan (se quedaban cortos para siempre)', () => {
+    const { reps, all } = play('twist', [{ s: 0.6 }, { ang: 0.9, s: 0.5 }, { ang: -0.6, s: 0.6 }, ...times(4, [{ ang: 1.15, s: 0.8 }, { ang: -1.15, s: 0.8 }])], START.twist);
+    expect(reps.length).toBeGreaterThanOrEqual(3);
+    expect(msgs(all, 'partial').length).toBeLessThanOrEqual(1);
+  });
+  it('curl: aguantando arriba un buen rato, sigue siendo perfecta (lo más bajo del recorrido se va olvidando)', () => {
+    for (const robust of [false, true]) {
+      const { reps } = play('curl', [{ s: 0.6 }, { r: [0.15, -0.45, -0.25], s: 0.9 }, { s: 3 }, { r: REST_R, s: 0.9 }, PAUSE], { over: { robust } });
+      expect(reps.map((r) => r.perfect)).toEqual([true]);
+      expect(reps[0].pow).toBeGreaterThanOrEqual(2);
+    }
+  });
+  // el swing y la sentadilla con salto son explosivos: bien hechos y hondos, perfectos (antes no lo era ninguno, por deprisa)
+  it('swing y sentadilla con salto: hondos y a su ritmo, perfectas; cortos de recorrido, no; a la carrera, tampoco', () => {
+    for (const ex of ['swing', 'jsquat']) {
+      const { reps } = play(ex, [{ s: 0.6 }, ...times(5, GOOD[ex])], START[ex]);
+      expect(reps.map((r) => r.perfect), ex).toEqual([true, true, true, true, true]);
+      expect(reps.some((r) => r.fast), ex).toBe(false);
+    }
+    // (justo lo pedido, sin los 3 cm de más)
+    const corto = play('jsquat', [{ s: 0.6 }, ...times(3, [{ y: Y0 - 0.27, s: 1 }, { y: Y0 + 0.12, s: 0.25 }, { y: Y0, s: 0.3 }, PAUSE])]);
+    expect(corto.reps.map((r) => r.perfect)).toEqual([false, false, false]);
+    const carrera = play('jsquat', [{ s: 0.6 }, ...times(3, [{ y: Y0 - 0.32, s: 0.3 }, { y: Y0 + 0.12, s: 0.2 }, { y: Y0, s: 0.3 }, PAUSE])]);
+    expect(carrera.reps.length).toBe(3);
+    expect(carrera.reps.some((r) => r.perfect)).toBe(false);
+  });
   it('curl: con las dos manos, cada brazo dispara su lado', () => {
     const { reps } = play('curl', [{ s: 0.6 }, { l: [-0.15, -0.45, -0.25], s: 0.9 }, { l: REST, s: 0.9 }, PAUSE, { r: [0.15, -0.45, -0.25], s: 0.9 }, { r: REST_R, s: 0.9 }]);
     expect(reps.map((r) => r.side)).toEqual(['left', 'right']);
@@ -380,6 +429,27 @@ describe('press de pecho en el suelo', () => {
     expect(r.reps.length).toBe(0);
     expect(msgs(r.all, 'say')).toContain('Sube las pesas a la vista');
   });
+});
+
+// que la perfecta esté al alcance en todos: de ella salen el doble de daño, las misiones y la propuesta de subir de rango
+describe('en el suelo y sentado: bien hechas, perfectas', () => {
+  const SM: Opts = { floor: true, y0: 0.2, l0: [-0.2, 0.15, -0.6], r0: [0.2, 0.15, -0.6] };
+  const PL: Opts = { floor: true, y0: 0.5 };
+  const CASES: [string, Seg[], Opts, number][] = [
+    ['dips', times(5, [{ y: 0.8, s: 1.1 }, { y: 1.0, s: 1 }, PAUSE]), { floor: true, y0: 1.0 }, 5],
+    ['pushup', times(5, [{ y: 0.32, s: 1.1 }, { y: 0.5, s: 1 }, PAUSE]), PL, 5],
+    ['splank', [{ s: 15.5 }], { floor: true, y0: 0.45 }, 5],
+    ['superman', times(5, [{ y: 0.35, s: 0.6 }, { s: 2.3 }, { y: 0.2, s: 0.6 }, { s: 1.6 }]), { ...SM, over: { supGuard: true } }, 5],
+    ['plank1', times(2, [{ l: [-0.3, 0.45, -0.3], s: 0.5 }, PAUSE, { l: [-0.2, 0.08, -0.1], s: 0.5 }, PAUSE]), PL, 2],
+    ['inchworm', times(3, [{ y: 0.9, s: 0.8 }, { y: 0.55, z: 0.1, s: 2.2 }, { y: 0.9, z: 1.4, s: 2.2 }, { y: Y0, s: 0.9 }, { s: 0.8 }]), { floor: true, y0: Y0, z0: 1.4, standY: Y0 }, 3],
+    ['fpress', times(5, [{ l: [-0.2, 0.42, -0.25], r: [0.2, 0.42, -0.25], s: 1 }, { l: [-0.18, 0.75, -0.25], r: [0.18, 0.75, -0.25], s: 0.9 }, PAUSE]), { floor: true, y0: 0.15, l0: [-0.18, 0.75, -0.25], r0: [0.18, 0.75, -0.25] }, 5],
+  ];
+  for (const [ex, segs, o, n] of CASES)
+    it(ex, () => {
+      const { reps } = play(ex, [{ s: ex === 'superman' ? 1.5 : 0.6 }, ...segs], o);
+      expect(reps.length).toBe(n);
+      expect(reps.every((r) => r.perfect)).toBe(true);
+    });
 });
 
 describe('todos los que se pueden jugar', () => {

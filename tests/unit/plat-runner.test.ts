@@ -1036,6 +1036,44 @@ describe('la Travesía de plataformas: el jefe del mundo', () => {
     expect(lifeEv(s)).toBe(false);
   });
 
+  it('cada golpe lo enfurece: avisa y descansa menos; de pie, siempre queda tiempo para el gesto', () => {
+    const s = new Sim(), b = mk(1, 'boss', 40, 3, { len: BOSS_LEN, n: 0 });
+    s.load(course([b, mk(2, 'chest', 40 + BOSS_LEN + 10, 3)]));
+    expect(s.squatsTo(b, STOP_AT + 0.05)).toBe(true);
+    expect(s.until(() => s.r.stop === b, 72 * 10)).toBe(true);
+    const winds: number[] = [], rounds: number[] = [];
+    for (let golpe = 0; golpe < BOSS_HP; golpe++) {
+      const n0 = s.log.length;
+      dodge(s);
+      winds.push(s.of('bthrow', n0)[0].wind);
+      rounds.push(s.when(s.of('bdodge', n0)[2]).t - s.when(s.of('bthrow', n0)[0]).t);
+      s.squat(0.32, 0.8);
+      s.jump(0.15, 0.15);
+      for (let i = 0; i < 72 * 3 && s.r.hop; i++) s.frame();
+    }
+    expect(b.ok).toBe(true);
+    expect(winds[0]).toBe(BOSS_WIND);
+    expect(winds[1]).toBeLessThan(winds[0]);
+    expect(winds[2]).toBeLessThan(winds[1]);
+    expect(winds[2]).toBeGreaterThan(0.85); // (agacharse lleva 0,4 s; más lo que vuela)
+    expect(rounds[2]).toBeLessThan(rounds[0] - 0.8);
+    expect(s.r.bossWind).toBe(BOSS_WIND); // (el jefe siguiente, de cero)
+  });
+
+  it('mientras esquivas, el juego no te corrige como si fuera una sentadilla mal hecha', () => {
+    const s = new Sim(), low = mk(1, 'low', 40, 0, { h: 0.25 }), fr = mk(2, 'fruit', 52, 0, { side: 1 });
+    s.load(course([low, fr, mk(3, 'chest', 80, 0)]));
+    s.stand(0.2);
+    expect(s.r.dodging).toBe(false); // (camino libre: aquí sí se corrige)
+    expect(s.squatsTo(low, 2)).toBe(true);
+    expect(s.r.dodging).toBe(true);
+    s.duck(0.28, () => low.judged);
+    expect(low.ok).toBe(true);
+    expect(s.r.dodging).toBe(true); // (levantarte de debajo de la viga)
+    expect(s.walk(() => fr.at - s.r.dist, 0.4)).toBe(true);
+    expect(s.r.dodging).toBe(false); // (una fruta a un lado no pide bajar)
+  });
+
   it('si no esquivas, te da (se rompe la racha, sin vidas); mareado, un salto sin sentadilla honda no vale y, si no saltas, se recupera', () => {
     const s = new Sim();
     const b = mk(1, 'boss', 40, 3, { len: BOSS_LEN, n: 1 });

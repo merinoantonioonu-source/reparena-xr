@@ -58,7 +58,7 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   más o menos según «Vuelo errático»), batiendo las alas siempre a su ritmo y **zumbando**. Cerca de tu cara, se echan
   atrás, **se lanzan a morderte** (con su voz y un silbido) y se alejan; un disparo los empuja hacia atrás y les quita el
   impulso. Al derribarlos, estallan en baba y **caen al suelo**. Con los de tierra, uno de cada; se eligen en sus fichas
-  de Rivales (los drones y los avispones, geométricos, por ahora no; el dragón, el jefe, con el PR 10).
+  de Rivales (el dragón, el jefe).
 - **Su forma de moverse**, la de su clase (Ajustes → Cada enemigo), como en RepArena: cada uno elige una de las marcadas
   (recto, zigzag de lado a lado, a rachas con paradas en guardia, o con **esquivas**: se aparta de golpe hacia un lado,
   el diablillo y el puglin con una voltereta, de vez en cuando y a veces al recibir un disparo). Acechan andando y cargan
@@ -73,7 +73,8 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   tumbados al suelo; luego se desvanecen. Encima de cada uno, sus **cuentas de vida**: bolitas doradas, una por disparo
   normal que le queda (los que aguantan más de 8, bolitas grandes de 5), que desaparecen al perderlas.
 - **Oleadas**, como en RepArena: cada una pide sus repeticiones («Repeticiones por oleada», y unas más en cada una): los
-  que salen aguantan justo eso entre todos. Salen de uno en uno (con ritmo, en el pulso) sin pasar de «Máximo a la vez».
+  que salen aguantan justo eso entre todos. Salen **a tu ritmo** (el juego mide lo que tardas en cada repetición), de uno a tres
+  cada vez (con ritmo, en el pulso) y sin pasar de «Máximo a la vez»; nadie sale mientras no dé tiempo a derribar a los que hay.
   Con la **escalera**, en las primeras oleadas solo los fáciles, y cada pocas entra uno más duro. Al superar una,
   «¡Oleada superada!» y el **descanso**; luego, el **panel de la oleada** que empieza («OLEADA 3 DE 5», «¡ÚLTIMA
   OLEADA!»), con tus puntos y quién entra en juego, grande delante de ti y la escena algo oscurecida detrás; mientras se
@@ -106,7 +107,8 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   izquierda hacia abajo o con el puño.
 - **Al acabar la ronda**, todo funde a negro y sale el **resumen** (la opción A de RepArena): dónde acabó y el ejercicio,
   el número grande, la medalla y las perfectas, puntos, tiempo y kcal, el logro más importante y «Otra ronda» o «Menú
-  principal». La ronda se guarda en tu historial (el mismo que RepArena).
+  principal». Cuando toca (tres rondas ganadas con soltura, o dos derrotas seguidas), además, un botón para **subir o bajar de
+  rango**: nunca cambia solo. La ronda se guarda en tu historial (el mismo que RepArena).
 - **El marcador** (el diseño C de RepArena), a un lado (Entorno → «Marcador»: a la izquierda o a la derecha): arriba, la
   oleada en puntos, los puntos (en el relámpago, «×2» y una mecha que se consume) y las vidas; debajo, lo que llevas
   entrenando y la hora; a la izquierda, el **rosco doble** (fuera, lo que llevas de la oleada —en el descanso, la cuenta
@@ -198,6 +200,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/scene-assets/hatch.scene-asset.ts` | La trampilla del suelo (hecha en código) |
 | `src/combat/inch-look.ts` | Lo que se ve del inchworm en el suelo: el carril de luz con su regla, la línea adonde llega la cabeza y la onda expansiva |
 | `src/combat/waves.ts` | Las oleadas (de RepArena): quién sale en cada una, la escalera, los jefes, cada cuánto salen, la dificultad creciente y los puntos, sin IWSDK |
+| `src/combat/pace.ts` | El ritmo al que salen los enemigos, a la medida de quien juega: mide lo que tarda en cada repetición, reparte la oleada en tandas y no deja salir a nadie mientras no dé tiempo a derribar a los que hay (puro, con pruebas) |
 | `src/combat/perks.ts`, `src/combat/rewards.ts` | Los premios (de RepArena): cartas de mejora, dorado, relámpago, cofre y carrera contra tu récord; su lógica, sin IWSDK, y en la partida |
 | `tests/vr/eval.mjs` | Para preparar pruebas en la VR simulada (ejecuta algo en la página) |
 | `src/combat/gait.ts` | Cómo andan los de tierra (de RepArena): el ritmo de la marcha, recto, zigzag, rachas, la amenaza y las esquivas, sin IWSDK |
@@ -217,6 +220,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/exercise/floor.ts` | Los ejercicios de suelo y sentado de RepArena (fondos, flexiones, plancha lateral, superman, plancha con un brazo) y el press de pecho en el suelo (solo RepArena XR: sigue las manos), sin IWSDK |
 | `src/exercise/how.ts` | Cómo se hace cada ejercicio de pie (lo que dice el menú principal y el recordatorio del marcador) |
 | `src/core/run.ts` | Al acabar la ronda: lo que se guarda en el historial (el formato de RepArena), las calorías y el resumen |
+| `src/core/rankfit.ts` | Proponer subir o bajar de rango al acabar la ronda: cuándo, por modo y ejercicio (puro, con pruebas; el botón, en el resumen) |
 | `src/core/career.ts`, `src/core/days.ts`, `src/core/today.ts` | Tu carrera (de RepArena, con su guardado `reparena3-career`): experiencia, nivel y título, colores que se desbloquean, las tres misiones del día con su cofre y escudos de racha, récords en plena ronda; los días, la racha y lo de hoy. Sin IWSDK |
 | `index.html`, `src/page/page.css` | La página web (la de RepArena): botones de entrar, índice, modo y ejercicio, lo de hoy, progreso e historial y los ajustes; en el móvil, la app (modelo C). El logotipo y el manifiesto para instalarla, en `public/icons` y `public/manifest.webmanifest` |
 | `src/page/page.ts`, `src/page/pick.ts` | Arranque de la página (entrar en VR, «Probar en el ordenador», que se ponga al día al volver) y lo elegido con su explicación, lo que suma la ronda y la caricatura |
@@ -232,6 +236,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/modes/trek/plat/daily.ts` | El paisaje distinto en cada partida (la semilla del paisaje, `setScape` de `pieces.ts`) y la ruta del día de la Travesía (la semilla de la fecha, el azar de cada tramo y su fantasma, aparte), sin IWSDK y con pruebas |
 | `src/modes/flow/` | El modo Flow (RepArena XR): `bat.ts` (Bastones: la coreografía al compás, el golpe, la diana fuerte y el triángulo) y `tai.ts` (Taichí: las figuras, las cintas y si vas encima), lógica pura con pruebas; `flow-look.ts` (las dianas de cristal, la coraza de la fuerte, los bastones, los triángulos y las esquirlas, con sombreado realista), `ribbon-look.ts` (las cintas de seda y su perla) y `flow-system.ts`, que los junta con la partida. |
 | `src/modes/touch/` | El modo Toques: `targets.ts` y `wave.ts` son la lógica (sin IWSDK, con pruebas); `touch-system.ts` pinta los aros de neón, diamantes y pulsadores, suena y puntúa. Los objetos, en `src/scene-assets/touch.scene-asset.ts` |
+| `src/modes/touch/series.ts` | Las series de Toques: los objetivos en frases (péndulo, escalera, resorte, a dos manos, aguante…) y el dorado del final (puro, con pruebas) |
 | `src/modes/touch/touch-look.ts`, `src/modes/touch/floor-light.ts` | Lo que se ve de Toques, de un montón que se reutiliza: cómo acaba cada objetivo (estalla al acertar; al fallar se apaga, se rompe y cae) y la luz que deja en el suelo, con el carril de flechas en plancha |
 | `src/modes/bars/` | El modo Barras: `detect.ts`, `targets.ts`, `place.ts` y `equip.ts` son la lógica (colgarse, subidas, objetivos, colocar y recordar los aparatos; sin IWSDK, con pruebas); `bars-system.ts` pinta, suena y puntúa; `bug-look.ts`, las abejas; `hang-scene.ts`, lo de debajo del que cuelga (el charco con tentáculos —su agua y su orilla, `pit-look.ts`— y el remolino); el bosque de noche, que es también el del taichí de Flow, `grove.ts` (dónde va cada árbol, el suelo y su mapa de luz de luna; lógica pura, con pruebas) y `grove-look.ts` (lo que se ve); `rope.ts` y `rope-scene.ts`, la aventura en la cuerda del remo invertido (lógica pura con pruebas, y lo que se ve; otra montaña en cada subida, con su semilla; su agua, `rope-water.ts`; las zonas de su montaña, `rope-worlds.ts`). Los objetos, en `src/scene-assets/bars.scene-asset.ts` El ancla de la habitación (en pruebas, «Barras: recordar el sitio en la habitación»): `room-anchor.ts` (la de IWSDK, pedida al entrar solo con el ajuste y creada solo en Barras) y su vigilante, `anchor-guard.ts` (lógica pura, con pruebas). El parapente del remo invertido sobre el mapa (en pruebas): `para.ts` (lógica pura, con pruebas: el impulso de cada remo, la marcha, frenar y virar) y `para-flight.ts` (lo une a la escena y pilota el mapa por `MAPPILOT`); la vela y sus líneas, `para-look.ts`; las térmicas, `Thermals` en `para.ts`; el combate en las islas del cielo (voladores que esquivar y disparos con el remo), `sky-fight.ts` (lógica pura) y `sky-scene.ts` (lo que se ve; el dragón oriental, `serpent-look.ts`, con su espinazo en `serpent-spine.ts`, puro y con pruebas; las sombras de las islas en el mar de nubes y los dibujos de las nubes sueltas, `sky-shade.ts`, puro). |
 | `src/env/` | Los entornos: `env-system.ts` (el fondo realista con el `DomeTexture` de IWSDK, las luciérnagas y qué entorno toca), `scenery.ts` (el bosque de día, la isla pirata, el risco, las islas en el cielo y la aldea: modelos con instancias, cielo, suelo, mar y mar de nubes; el cielo del bosque también para el río de los abdominales), `arena-sky.ts` (el cielo de la fortaleza a cada hora: puro, con prueba), `shore-sea.ts` (el mar de la isla), `far-models.ts` (la versión de lejos de los modelos que más pesan; la rehace `node tests/aligerar-modelos.mjs`, con prueba), `placement.ts` (dónde va cada modelo, con prueba), `gate-look.ts` (las compuertas de cada sitio: su material —madera, piedra, hierro—, su luz, sus adornos, su barro, su desgaste y la tierra pisada delante de la boca; puro, con prueba), `desert.ts` (las dunas de la fortaleza: puro, con prueba), `storm.ts` (los tiempos y colores de la tormenta roja de la fiebre: puro, con prueba) y `storm-look.ts` (sus nubarrones y sus rayos), `sky-plan.ts` (la hora y el tiempo de cada oleada) y `weather.ts` (la lluvia y la nieve) |
@@ -271,7 +276,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/core/guard.ts` | Que un error no congele el juego: cada sistema y el pintado, protegidos; el error va al diagnóstico («ERROR en …») y se sigue |
 | `src/ui/short-msg.ts` | Los avisos, cortos: la forma corta de cada aviso largo que se conoce, justo antes de enseñarlo (los detectores siguen como RepArena) |
 | `src/ui/fit.ts`, `src/ui/fit-text.ts` | Que las letras quepan en sus botones y cajas: encoge la que no cabe (la fila entera a la vez) en los paneles que se ven |
-| `src/ui/ra/` | Los menús de RepArena enteros (opción B del usuario): `kit.ts` (los paneles pintados y sus dibujos; el de cada tecla, solo si se pinta en él), `btn.ts` (las teclas planas y el deslizador, que se mueve sin repintarse), `poke.ts` (pulsar con el dedo: sólidas, pegadas, con imán), `menu-core.ts` (openMenu, los fondos que se reutilizan, el teclado de números, la «?», el menú grande a distancia, la muñeca y su botón MENÚ), `menus.ts` (el principal, Opciones, la pausa, el resumen, las cartas y la tira rápida de la muñeca), `ex-cards.ts` (las fichas de los ejercicios con su cortinilla), `career-draw.ts` y `summary-draw.ts` (los dibujos de la carrera y del resumen) y `menu-system.ts` (cada fotograma, el rayo de IWSDK y la nitidez) |
+| `src/ui/ra/` | Los menús de RepArena enteros (opción B del usuario): `kit.ts` (los paneles pintados y sus dibujos; el de cada tecla, solo si se pinta en él), `btn.ts` (las teclas planas y el deslizador, que se mueve sin repintarse), `tex-keep.ts` (la reserva de dibujos ya pintados: cuál se guarda y cuál se suelta, pura), `poke.ts` (pulsar con el dedo: sólidas, pegadas, con imán), `menu-core.ts` (openMenu, los fondos que se reutilizan, el teclado de números, la «?», el menú grande a distancia, la muñeca y su botón MENÚ), `menus.ts` (el principal, Opciones, la pausa, el resumen, las cartas y la tira rápida de la muñeca), `ex-cards.ts` (las fichas de los ejercicios con su cortinilla), `career-draw.ts` y `summary-draw.ts` (los dibujos de la carrera y del resumen) y `menu-system.ts` (cada fotograma, el rayo de IWSDK y la nitidez) |
 | `src/ui/fields.ts` | Lo que enseñan los menús de cada ajuste y lo que hace tocarlo, las pestañas y la ficha de la ronda, sin IWSDK |
 | `src/input/hand-system.ts` | Las manos y los mandos en cada fotograma (leídos como en RepArena, en `hands` y `head`), el cuerpo para las manos perdidas, la vibración y «Mandos como manos» |
 | `src/core/blackbox.ts`, `src/input/hand-probe.ts` | La caja negra de los ejercicios con pesas: los últimos 25 s del detector, fotograma a fotograma (lo que entra, lo que dicen las gafas de cada mano y lo que decide), guardada con el diagnóstico |
@@ -290,7 +295,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `public/scenes/main.iwsdk.scene.json` | La escena: cielo, neblina, suelo, compuertas, valle, nubes, cajas y rocas con su física, paneles y luces |
 | `public/ui/*.uikitml` | Los paneles: menú principal, Opciones, explicación de un ajuste, marcador, los dos del suelo (avisos y carga) el de entre oleadas, las cartas de mejora, la columna HOY, el trofeo dorado, el resumen, la pausa y el botón MENÚ de la muñeca |
 | `public/models/` | Los enemigos: zombis, velociraptor, piratas, monstruitos (también los que vuelan), diablillo y puglin, y las animaciones de la biblioteca (Quaternius; ver su `LEEME.md`) |
-| `public/retratos/` | El retrato de cada enemigo para su ficha en Rivales (cortados de la hoja de RepArena) |
+| `public/retratos/` | El retrato de cada enemigo para su ficha en Rivales, hecho con su modelo (`tests/retratos-xr.mjs`) |
 | `public/fonts/` | Las letras (Rubik y Bungee, OFL) |
 | `public/input-profiles/` | Las manos y los mandos (MIT) |
 | `tests/unit/` | Pruebas de la lógica (Vitest) |

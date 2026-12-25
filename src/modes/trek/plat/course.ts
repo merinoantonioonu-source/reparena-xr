@@ -19,7 +19,7 @@
  * Lógica pura, sin IWSDK.
  */
 import { worldOf, WORLDS, type World } from './worlds.js';
-import { GATE_GAP_S, GATE_HI, GATE_LO, GATE_U, FLY_FIRST, FLY_FROM, FLY_GAP, FLY_LO, FLY_HI, ARCH_LO, ARCH_HI, FLY_GAP_S, FLY_KINDS, isPirate, LANE_MAX, LANE_MIN, REACH_N, SLIT_MAX, SLIT_MIN, GRIP_LEN, BOB_CRACK, BOB_ISLE, SINK_MAX, SINK_MIN, CLIFF_WALL, GUST_MAX, GUST_MIN, LEDGE_MAX, LEDGE_MIN, ROCKFALL_AT, FIRE_AT, QUAKE_AT, WALKERS, BOSS_LEN, bossOf, bossTramo, FORK_RAMP, SPRING_MAX, SPRING_MIN, SPRING_N, ARC_MAX, ARC_MIN, GLIDE_MAX, GLIDE_MIN, GLIDE_NMAX, GLIDE_NMIN, GOLD_N, isJump, BURPEE_GAP_S, DROP_ROOM, FOE_WALK, TUNE_DEF, TUNE_UP, type PlatTune, FLOOR_UP_S, FLOORS, HALT_BRAKE, JUMP_GAP_S, JUMPS, MIN_GAP, RUN_UP, SIDE_BACK_S, STOP_AT, HALT, LAND_PAST, piece, type Course, type CourseEnv, type Piece, type PieceKind } from './types.js';
+import { GATE_GAP_S, GATE_HI, GATE_LO, GATE_U, FLY_FIRST, FLY_FROM, FLY_GAP, FLY_LO, FLY_HI, ARCH_LO, ARCH_HI, FLY_GAP_S, FLY_KINDS, isPirate, LANE_MAX, LANE_MIN, REACH_N, SLIT_MAX, SLIT_MIN, GRIP_LEN, BOB_CRACK, BOB_ISLE, SINK_MAX, SINK_MIN, CLIFF_WALL, GUST_MAX, GUST_MIN, LEDGE_MAX, LEDGE_MIN, ROCKFALL_AT, FIRE_AT, QUAKE_AT, WALKERS, BOSS_LEN, BOSS_RUN, bossOf, bossTramo, FORK_RAMP, SPRING_MAX, SPRING_MIN, SPRING_N, ARC_MAX, ARC_MIN, GLIDE_MAX, GLIDE_MIN, GLIDE_NMAX, GLIDE_NMIN, GOLD_N, isJump, BURPEE_GAP_S, DROP_ROOM, FOE_WALK, TUNE_DEF, TUNE_UP, type PlatTune, FLOOR_UP_S, FLOORS, HALT_BRAKE, JUMP_GAP_S, JUMPS, MIN_GAP, RUN_UP, SIDE_BACK_S, STOP_AT, HALT, LAND_PAST, piece, type Course, type CourseEnv, type Piece, type PieceKind } from './types.js';
 
 /** Las clases de la lista de cada tramo: la primera, lo básico (el tronco, la viga y el hueco); desde el segundo, también
  * la fruta, la plataforma alta y la seta (que se pisa); desde el tercero, el túnel, el burpee y el cangrejo (que se esquiva
@@ -132,11 +132,11 @@ export function buildCourse(env: CourseEnv, tramo: number, rank: number, start: 
   // (el cofre se prueba con id 0 solo para medir el sitio que pide: su id verdadero va al final, tras la última pieza)
   const probe = piece(0, 'chest', end, tramo);
   // el jefe del mundo (cada BOSS_EVERY tramos), justo antes del cofre: las piezas, antes de él (en un tramo corto, el tramo
-  // se alarga lo que pida: la carrera, el jefe y el sitio hasta el cofre)
+  // se alarga lo que pida: un trozo de camino con sus retos —BOSS_RUN—, el jefe y el sitio hasta el cofre)
   const boss = bossTramo(tramo, env.worldLen) && !env.fly ? piece(0, 'boss', 0, tramo, { len: BOSS_LEN, n: bossOf(tramo, env.worldLen) }) : null;
   if (boss) {
     const tail = BOSS_LEN + minGap(boss, probe, env.vmax);
-    end = Math.max(end, start + RUN_UP + 3 + tail);
+    end = Math.max(end, start + BOSS_RUN + tail);
     probe.at = end;
     boss.at = end - tail;
   }

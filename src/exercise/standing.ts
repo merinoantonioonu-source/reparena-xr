@@ -106,6 +106,9 @@ interface ChainDef {
   depth: (c: StandCfg) => number;
   both?: boolean;
   jump?: boolean;
+  /** Es un gesto explosivo: la perfecta pide lo hondo de siempre y la mitad de tiempo (como en los curls). Con el tiempo entero, bien
+   * hecho no salía ni una y el juego decía «Más controlado». */
+  quick?: boolean;
   ok?: (r: number, f: number, c: StandCfg) => boolean;
   lostOk?: (r: number) => boolean;
   low?: string;
@@ -114,8 +117,8 @@ interface ChainDef {
 export const CHAIN: Record<string, ChainDef> = {
   thruster: { depth: (c) => c.squatDepth, both: true, ok: (r, _f, c) => r >= c.thrUp / 100, lostOk: (r) => r > -0.02, miss: '¡Sube las pesas por encima de la cabeza!' },
   frontsq: { depth: (c) => c.squatDepth, both: true, ok: (r, f) => r >= -0.28 && f >= 0.32, lostOk: (r) => r > -0.4, miss: '¡Brazos estirados al frente, a la altura de los hombros!' },
-  swing: { depth: (c) => c.swingDrop, ok: (r, f) => r >= -0.48 && f >= 0.25, lostOk: (r) => r > -0.58, low: '¡Lleva más la cadera atrás!', miss: '¡Lanza la kettlebell al frente, a la altura del pecho!' },
-  jsquat: { depth: (c) => c.squatDepth, jump: true, miss: '¡Salta al subir!' },
+  swing: { depth: (c) => c.swingDrop, quick: true, ok: (r, f) => r >= -0.48 && f >= 0.25, lostOk: (r) => r > -0.58, low: '¡Lleva más la cadera atrás!', miss: '¡Lanza la kettlebell al frente, a la altura del pecho!' },
+  jsquat: { depth: (c) => c.squatDepth, jump: true, quick: true, miss: '¡Salta al subir!' },
 };
 const CH_WIN = 2.5; // (segundos para el gesto, ya de pie)
 /** Glúteos: lo que tarda el centro en seguir a la cabeza (s); el patinador: dónde empieza cada lado (× el ancho del salto),
@@ -167,7 +170,17 @@ interface HandQ {
 const mkQ = (): HandQ => ({ has: false, p: new Vector3(), stable: 0, conf: false });
 
 // (air y low: los del camino nuevo del curl a un brazo, `armRobust`: subida «en el aire» y lo más bajo desde que bajó)
-const mkArm = () => ({ state: 'down' as 'down' | 'rising' | 'hold' | 'top', bottom: -0.78, max: 0, t0: 0, lost: 0, holdT: 0, pow: 1, ev: null as RepOpts | null, air: false, low: NaN, cfN: 0, cfT: 0, hid: false });
+const mkArm = () => ({ state: 'down' as 'down' | 'rising' | 'hold' | 'top', bottom: -0.78, bot0: -0.78, max: 0, t0: 0, lost: 0, holdT: 0, pow: 1, ev: null as RepOpts | null, air: false, low: NaN, cfN: 0, cfT: 0, hid: false });
+/** Lo que hay que pasarse de lo pedido para la perfecta (m), en los brazos. */
+const OVER = 0.03;
+/** Cómo ha salido una de brazos, al soltarla: perfecta, si ha durado (de que empieza a subir a que empieza a bajar) la mitad de lo
+ * que pide la de piernas y ha llegado OVER por encima de lo pedido, desde lo más bajo (`bot0`: `bottom` va subiendo mientras se
+ * aguanta arriba). Se juzgaba justo al pasar por lo pedido, con la pesa aún subiendo: ni se había pasado ni había dado tiempo, y de
+ * los 51 curls grabados en las gafas del usuario solo 1 salía perfecto. (`o.perfect` false: no se vio entera, no se juzga.) */
+const grade = (d: { max: number; bot0: number; t0: number }, o: RepOpts, range: number, t: number, pt: number): RepOpts => ({
+  perfect: o.perfect && t - d.t0 >= pt * 0.5 && d.max - d.bot0 >= range + OVER,
+  fast: o.perfect && t - d.t0 < pt * 0.25,
+});
 const wrapAng = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class StandingDetector {
@@ -190,8 +203,8 @@ export class StandingDetector {
    * altura de confianza (y cuándo, y a qué velocidad iba), si hay una subida «en el aire» (perdidas subiendo) y lo más bajo
    * desde que bajó. */
   readonly rb = { q: { left: mkQ(), right: mkQ() }, sep: NaN, lastY: NaN, lastT: -9, vy: 0, air: false, low: NaN, cfN: 0, cfT: 0, hid: false };
-  readonly fr = { state: 'down' as 'down' | 'rising' | 'top', bottom: -0.85, max: 0, t0: 0, lost: 0, fwd: 0, o: null as RepOpts | null, holdT: 0, pow: 1 };
-  readonly tw = { last: NaN, acc: 0, lo: 0, hi: 0, dir: 0, n: 0, t0: 0, lostT: 0, warnT: 0, ext: 0, holdT: 0, pow: 1, first: false };
+  readonly fr = { state: 'down' as 'down' | 'rising' | 'top', bottom: -0.85, bot0: -0.85, max: 0, t0: 0, lost: 0, fwd: 0, o: null as RepOpts | null, holdT: 0, pow: 1 };
+  readonly tw = { last: NaN, acc: 0, lo: 0, hi: 0, from: 0, amp: 0, dir: 0, n: 0, t0: 0, lostT: 0, warnT: 0, ext: 0, holdT: 0, pow: 1, first: false };
   /** ¿Hay un disparo cargado? (RepArena: `charged`, que se pone al cargar y se quita al disparar o al perderlo) */
   charged = false;
   /** La zancada lateral (bajar y subir, como la zancada, más el paso a un lado): su bajada, el centro (en el suelo, donde
@@ -235,8 +248,8 @@ export class StandingDetector {
     this.bar.clasp = false;
     this.rbClear();
     this.rb.sep = NaN;
-    Object.assign(this.fr, { state: 'down', bottom: -0.85, max: 0, t0: 0, lost: 0, fwd: 0, o: null, holdT: 0, pow: 1 });
-    Object.assign(this.tw, { last: NaN, acc: 0, lo: 0, hi: 0, dir: 0, n: 0, t0: 0, lostT: 0, warnT: 0, ext: 0, holdT: 0, pow: 1, first: false });
+    Object.assign(this.fr, { state: 'down', bottom: -0.85, bot0: -0.85, max: 0, t0: 0, lost: 0, fwd: 0, o: null, holdT: 0, pow: 1 });
+    Object.assign(this.tw, { last: NaN, acc: 0, lo: 0, hi: 0, from: 0, amp: 0, dir: 0, n: 0, t0: 0, lostT: 0, warnT: 0, ext: 0, holdT: 0, pow: 1, first: false });
     this.charged = false;
     this.sl.reset(y);
     Object.assign(this.side, { max: 0, dir: 0, last: 0, init: false });
@@ -315,13 +328,13 @@ export class StandingDetector {
 
   // bajar y subir (RepArena: vertDetector con start = min(startCap, req/2), back y partial = req·partialK); defer: la
   // repetición no dispara, se queda para el gesto de después (los de dos tiempos)
-  private vert(d: VertDetector, depthCm: number, startCap: number, back: number, partialK: number, msg: string, defer: ((o: RepOpts) => void) | null): void {
+  private vert(d: VertDetector, depthCm: number, startCap: number, back: number, partialK: number, msg: string, defer: ((o: RepOpts) => void) | null, slow = 1): void {
     const c = this.c, req = depthCm / 100, v = this.vCfg, ev = this.vEv;
     v.req = req;
     v.start = Math.min(startCap, req * 0.5);
     v.back = back;
     v.partial = req * partialK;
-    v.perfectDur = c.perfectTime;
+    v.perfectDur = c.perfectTime * slow;
     v.power = c.power;
     v.powHold = c.powHold;
     v.powHoldInc = c.powHoldInc;
@@ -415,8 +428,10 @@ export class StandingDetector {
       }
     } else if (K.landT >= 0) {
       K.dip = Math.max(K.dip, K.ref - y);
-      if (K.dip >= dip) {
-        const perfect = K.dip >= dip + SK_PERFECT;
+      // (el rayo, al llegar a lo hondo de la caída: perfecta, en cuanto pasa de lo pedido y SK_PERFECT más; si no, al dejar de bajar.
+      // Se juzgaba al pasar justo por lo pedido y no podía salir ninguna perfecta)
+      const perfect = K.dip >= dip + SK_PERFECT;
+      if (perfect || (K.dip >= dip && (K.ref - y < K.dip - 0.01 || t - K.landT > SK_LAND_T))) {
         K.landT = -1;
         this.rep({ perfect, fast: false });
       } else if (t - K.landT > SK_LAND_T) {
@@ -447,7 +462,7 @@ export class StandingDetector {
     if (K.jump) this.jumpTrack(dt);
     if (t < T.quiet) return; // recién aterrizado: la caída del salto no es otra sentadilla
     T.hold = null;
-    if (!T.pending) this.vert(S, K.depth(this.c), 0.08, 0.05, 0.4, K.low || '¡Baja más!', (o) => (T.hold = o));
+    if (!T.pending) this.vert(S, K.depth(this.c), 0.08, 0.05, 0.4, K.low || '¡Baja más!', (o) => (T.hold = o), K.quick ? 0.5 : 1);
     if (S.state === 'down' && S.charged && !T.armed && !T.pending) {
       T.armed = true;
       T.ref = S.ref;
@@ -503,7 +518,7 @@ export class StandingDetector {
       d.lost += dt;
       if (d.state === 'hold' && d.lost > 0.25) {
         d.state = 'top';
-        this.rep({ ...d.ev!, pow: d.pow }, side);
+        this.rep({ ...grade(d, d.ev!, range, t, pt), pow: d.pow }, side);
       } else if (d.state === 'rising' && d.lost > 0.25 && d.max - d.bottom >= range * 0.4) {
         d.state = 'top';
         this.charge();
@@ -515,6 +530,7 @@ export class StandingDetector {
     d.lost = 0;
     d.bottom += (r - d.bottom) * (r < d.bottom ? 0.5 : 0.0012); // lo más bajo del recorrido
     if (d.state === 'hold') {
+      d.max = Math.max(d.max, r);
       if (r >= d.bottom + range * 0.75) {
         d.holdT += dt;
         const p = powLevel(d.holdT, c.powHold, c.powHoldInc);
@@ -525,7 +541,7 @@ export class StandingDetector {
         return;
       }
       d.state = 'top';
-      this.rep({ ...d.ev!, pow: d.pow }, side);
+      this.rep({ ...grade(d, d.ev!, range, t, pt), pow: d.pow }, side);
       return;
     }
     if (d.state === 'down') {
@@ -533,8 +549,7 @@ export class StandingDetector {
     } else if (d.state === 'rising') {
       d.max = Math.max(d.max, r);
       if (r - d.bottom >= range) {
-        const dur = t - d.t0;
-        Object.assign(d, { state: 'hold', holdT: 0, pow: 1, ev: { perfect: dur >= pt * 0.5 && dur < 5 && r - d.bottom >= range + 0.03, fast: pt > 0 && dur < pt * 0.25 } });
+        Object.assign(d, { state: 'hold', holdT: 0, pow: 1, bot0: d.bottom, ev: { perfect: t - d.t0 < 5, fast: false } });
         this.charge();
         this.top(side);
         return;
@@ -593,6 +608,7 @@ export class StandingDetector {
     }
     if (d.state === 'hold') {
       d.holdT += dt;
+      d.max = Math.max(d.max, r);
       // (empieza a bajar: el rayo, si se ve en dos imágenes seguidas)
       if (!confirmed(d, r < d.bottom + range * 0.75, dt)) {
         const p = powLevel(d.holdT, c.powHold, c.powHoldInc);
@@ -606,7 +622,7 @@ export class StandingDetector {
       d.state = d.hid ? 'down' : 'top';
       if (d.hid) d.low = r;
       d.hid = false;
-      this.rep({ ...d.ev!, pow: d.pow }, side);
+      this.rep({ ...grade(d, d.ev!, range, t, pt), pow: d.pow }, side);
       return;
     }
     if (d.state === 'down') {
@@ -616,8 +632,7 @@ export class StandingDetector {
     } else if (d.state === 'rising') {
       d.max = Math.max(d.max, r);
       if (confirmed(d, r - d.bottom >= range, dt)) {
-        const dur = t - d.t0;
-        Object.assign(d, { state: 'hold', holdT: 0, pow: 1, ev: { perfect: dur >= pt * 0.5 && dur < 5 && r - d.bottom >= range + 0.03, fast: pt > 0 && dur < pt * 0.25 } });
+        Object.assign(d, { state: 'hold', holdT: 0, pow: 1, bot0: d.bottom, ev: { perfect: t - d.t0 < 5, fast: false } });
         this.charge();
         this.top(side);
         return;
@@ -669,7 +684,7 @@ export class StandingDetector {
       B.lost += dt;
       if (B.state === 'hold' && B.lost > 0.25) {
         B.state = 'top';
-        this.rep({ ...B.ev!, pow: B.pow });
+        this.rep({ ...grade(B, B.ev!, range, t, pt), pow: B.pow });
       } else if (B.state === 'rising' && B.lost > 0.25 && B.max - B.bottom >= range * 0.4) {
         B.state = 'top';
         this.charge();
@@ -682,7 +697,7 @@ export class StandingDetector {
     B.lost = 0;
     B.bottom += (y - B.bottom) * (y < B.bottom ? 0.5 : 0.0012); // lo más bajo del recorrido
     const top = (ev: RepOpts): void => {
-      Object.assign(B, { state: 'hold', holdT: 0, pow: 1, ev });
+      Object.assign(B, { state: 'hold', holdT: 0, pow: 1, max: y, bot0: B.bottom, ev });
       this.charge();
       this.top(null);
     };
@@ -693,6 +708,7 @@ export class StandingDetector {
     }
     if (B.state === 'hold') {
       // aguantando arriba carga el disparo (×2, ×3, ×4); sale al empezar a bajar
+      B.max = Math.max(B.max, y);
       if (y >= B.bottom + range * 0.75) {
         B.holdT += dt;
         const p = powLevel(B.holdT, c.powHold, c.powHoldInc);
@@ -703,7 +719,7 @@ export class StandingDetector {
         return;
       }
       B.state = 'top';
-      this.rep({ ...B.ev!, pow: B.pow });
+      this.rep({ ...grade(B, B.ev!, range, t, pt), pow: B.pow });
       return;
     }
     if (B.state === 'down') {
@@ -711,8 +727,7 @@ export class StandingDetector {
     } else if (B.state === 'rising') {
       B.max = Math.max(B.max, y);
       if (y - B.bottom >= range) {
-        const dur = t - B.t0;
-        top({ perfect: dur >= pt * 0.5 && dur < 5 && y - B.bottom >= range + 0.03, fast: pt > 0 && dur < pt * 0.25 });
+        top({ perfect: t - B.t0 < 5, fast: false });
         return;
       }
       if (y < B.bottom + 0.07) {
@@ -761,7 +776,7 @@ export class StandingDetector {
     const k = dt * 72; // (lo de barStep, por segundo y no por imagen)
     B.bottom += (y - B.bottom) * (y < B.bottom ? 1 - Math.pow(0.5, k) : 0.0012 * k); // lo más bajo del recorrido
     const top = (ev: RepOpts): void => {
-      Object.assign(B, { state: 'hold', holdT: 0, pow: 1, ev });
+      Object.assign(B, { state: 'hold', holdT: 0, pow: 1, max: y, bot0: B.bottom, ev });
       R.air = false;
       this.charge();
       this.top(null);
@@ -784,6 +799,7 @@ export class StandingDetector {
     }
     if (B.state === 'hold') {
       B.holdT += dt;
+      B.max = Math.max(B.max, y);
       // (empieza a bajar: el rayo, si se ve en dos imágenes seguidas)
       if (!confirmed(R, y < B.bottom + range * 0.75, dt)) {
         const p = powLevel(B.holdT, c.powHold, c.powHoldInc);
@@ -797,7 +813,7 @@ export class StandingDetector {
       B.state = R.hid ? 'down' : 'top';
       if (R.hid) R.low = y;
       R.hid = false;
-      this.rep({ ...B.ev!, pow: B.pow });
+      this.rep({ ...grade(B, B.ev!, range, t, pt), pow: B.pow });
       return;
     }
     if (B.state === 'down') {
@@ -807,8 +823,7 @@ export class StandingDetector {
     } else if (B.state === 'rising') {
       B.max = Math.max(B.max, y);
       if (confirmed(R, y - B.bottom >= range, dt)) {
-        const dur = t - B.t0;
-        top({ perfect: dur >= pt * 0.5 && dur < 5 && y - B.bottom >= range + 0.03, fast: pt > 0 && dur < pt * 0.25 });
+        top({ perfect: t - B.t0 < 5, fast: false });
         return;
       }
       if (y < B.bottom + 0.07) {
@@ -967,7 +982,8 @@ export class StandingDetector {
           d.state = 'top';
           return;
         }
-        const dur = t - d.t0, pt = c.perfectTime, o = { perfect: dur >= pt * 0.5 && dur < 5 && r - d.bottom >= range + 0.03, fast: pt > 0 && dur < pt * 0.25 };
+        const o = { perfect: t - d.t0 < 5, fast: false };
+        d.bot0 = d.bottom;
         d.state = 'top';
         d.holdT = 0;
         d.pow = 1;
@@ -982,6 +998,7 @@ export class StandingDetector {
       }
     } else {
       // arriba, con los brazos estirados al frente: aguantar sube la carga (×2, ×3, ×4); al empezar a bajar, dispara
+      d.max = Math.max(d.max, r);
       if (d.o && r - d.bottom >= range - 0.04 && fwd >= 0.33) {
         d.holdT += dt;
         const p = powLevel(d.holdT, c.powHold, c.powHoldInc);
@@ -999,8 +1016,7 @@ export class StandingDetector {
   private frFire(): void {
     const d = this.fr, o = d.o!;
     d.o = null;
-    o.pow = d.pow || 1;
-    this.rep(o);
+    this.rep({ ...grade(d, o, this.c.fraiseRange / 100, this.t, this.c.perfectTime), pow: d.pow || 1 });
   }
 
   // ---------------------------------------------------------------- antebrazos
@@ -1060,6 +1076,7 @@ export class StandingDetector {
       T.hi = T.acc;
       T.ext = 1;
     } // último extremo alcanzado
+    if (T.n % 2) T.amp = Math.max(T.amp, Math.abs(T.acc - T.from));
     // giro completo hacia el lado que toca (el primero, hacia cualquiera)
     let done = 0;
     if (T.dir <= 0 && T.acc - T.lo >= req) done = 1;
@@ -1067,15 +1084,21 @@ export class StandingDetector {
     if (done) {
       const span = done > 0 ? T.acc - T.lo : T.hi - T.acc, dur = t - T.t0;
       T.dir = done;
+      if (T.n % 2 === 0) {
+        // (el giro que carga: de dónde sale y lo que da de sí, que se sigue mirando hasta que gira al revés)
+        T.from = T.acc - done * span;
+        T.amp = span;
+      }
       T.lo = T.hi = T.acc;
       T.t0 = t;
       T.n++;
       if (T.n % 2) {
         this.charge();
-        this.say('¡Cargado! Aguanta escurrida o gira al revés', '#3cf0c6');
+        // (las tres primeras veces de cada oleada; dicho en cada repetición, tapaba las correcciones)
+        if (T.n < 6) this.say('¡Cargado! Aguanta escurrida o gira al revés', '#3cf0c6');
         T.holdT = 0;
         T.pow = 1;
-      } else this.rep({ perfect: span >= (req / 0.85) * 1.05 && dur >= c.perfectTime * 0.4, fast: c.perfectTime > 0 && dur < c.perfectTime * 0.2, pow: T.pow || 1 });
+      } else this.rep({ perfect: T.amp >= req / 0.85 && dur >= c.perfectTime * 0.4, fast: c.perfectTime > 0 && dur < c.perfectTime * 0.2, pow: T.pow || 1 });
       if (!(T.n % 2)) T.pow = 1;
       return;
     }
@@ -1099,7 +1122,10 @@ export class StandingDetector {
         }
       }
       T.first = true;
-      T.lo = T.hi = T.acc;
+      // (el giro siguiente se mide desde el extremo donde se dio la vuelta: medido desde aquí, unos 30° después, uno que llegaba
+      // justo se quedaba corto para siempre, repetición tras repetición)
+      if (T.ext > 0) T.lo = T.acc;
+      else T.hi = T.acc;
     }
   }
 }

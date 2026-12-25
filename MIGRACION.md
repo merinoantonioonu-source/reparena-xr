@@ -176,7 +176,7 @@ npm run build          # la versión publicable, en dist/
   cortinilla; EMPEZAR siempre a la vista con lo de la última vez; la tira rápida de la muñeca en plena ronda, también en
   plancha; y cada ejercicio recuerda todo lo suyo, también lo de RepArena XR y la Travesía) — falta que el usuario lo pruebe
   en las gafas
-- [ ] **Todos los ejercicios, más reales y más jugables** (encargo del usuario del 23/12/2026: «mejora el realismo de los
+- [x] **Todos los ejercicios, más reales y más jugables** (encargo del usuario del 23/12/2026: «mejora el realismo de los
   escenarios de Arcos y aplica todas las mejoras que consideres convenientes en todos los ejercicios»; los Arcos, ya hechos)
   - [x] **Limpieza** · Sin lo que solo servía con el juego antiguo
   - [x] **Los robots de Arcos y los voladores del río** (pedido del usuario a mitad del encargo) · Los robots caen del cielo,
@@ -186,7 +186,7 @@ npm run build          # la versión publicable, en dist/
   - [x] **PR F** · Toques, Flow y los ejercicios de suelo
   - [x] **PR H** (antes del G; pedido del usuario a mitad del encargo) · Los enemigos, más reales, más dramáticos y más agresivos:
     en su aspecto y en cómo se mueven
-  - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
+  - [x] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
 - [x] **Las cortinillas, rehechas** (PR 208; encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora
   su estética, la claridad de la información que presentan y las caricaturas que contienen») — falta que el usuario lo vea en las gafas
 - [x] **Los sonidos de serie, rehechos** (PR 209; encargo del usuario del 25/12/2026: «puedes hacer un repaso de los efectos de sonido del
@@ -436,6 +436,58 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
 
+- **Jugabilidad y funcionamiento** (PR G, el último del encargo del 23/12/2026). Se jugaron los ejercicios de los seis modos en el
+  navegador con un cuerpo simulado que hace las repeticiones, esquiva y apunta (cómo, abajo). Lo que hay que saber:
+  - **Las perfectas** (`grade`, `OVER` y `ChainDef.quick` en `standing.ts`): se juzgaban en el instante de pasar por lo pedido, con la pesa aún
+    subiendo, así que en los curls, la elevación frontal, los antebrazos, el swing, la sentadilla con salto y el patinador no podía salir
+    ninguna (de los 51 curls grabados en las gafas del usuario, 1; ahora, 25). Ahora, con la repetición acabada. Lo que hace falta para que
+    **cuente** no cambia: `tests/replay` sigue dando las mismas repeticiones (`OLD_PERFECT` dice qué capturas llevaban la marca vieja).
+    Como la perfecta quita el doble, con enemigos duros la oleada se acaba con menos repeticiones de las pedidas (ya pasaba con las sentadillas).
+  - **El ritmo de Combate** (`src/combat/pace.ts`): salían al de una tabla. En los curls, que se tardan casi el doble de lo que decía, acababas
+    rodeado por bien que lo hicieras; en los de piernas, que dan dos rayos por repetición, se pasaba media oleada sin nadie. Lo aprendido, en
+    `reparenaxr-pace` (no viaja con la sincronización: es de quien lleva las gafas).
+  - **Las series de Toques** (`series.ts`), **las figuras de las pompas** (`bars/targets.ts`) y **la furia del jefe de la Travesía** (`BOSS_FURY`)
+    son lo que quita la monotonía: la oleada pide lo mismo y dura lo mismo.
+  - **Barras**: las pompas, siempre listas para la repetición siguiente (`BarField.pace`: lo que tarda la persona) y se revientan con la cabeza
+    (`TOUCH`, 6 cm); antes contaba media dominada si la pompa estaba a mano. Colgado se cuentan segundos y la ronda se guarda (`HOOKS.hangSec`).
+    La cuerda resbala a los 2,8 s de parar (`ROPE.slideAfter`), no en cada remo.
+  - **Subir o bajar de rango** (`rankfit.ts`, `GameSystem.rankAsk`, `endMenu`): el usuario eligió el resumen, con un botón más que solo sale
+    cuando toca. En Barras colgado no hay perfectas: vale como tal ganar sin soltarse.
+  - **Los voladores del parapente y de la Travesía volando** cogen carrerilla: antes, una vez lanzados, no había forma de esquivarlos de lado.
+  - **Ajustes que no hacían nada**: «Los rayos iluminan» (`SHOT_FLASH`) y «La música manda» (`rushIn`, `gateGlow`, `BEAT` para todos) ya
+    funcionan; los de lo aplazado no se ofrecen (`SOON`, `rules.ts`; lo guardado no se toca). Las fichas de Rivales, solo las de quien sale.
+  - **La página**: `index.html` y `pick.ts` puestos al día; `page-pick.test.ts` comprueba que cada ejercicio tiene su ficha.
+  - **Las cortinillas `trek-curl`, `trek-curl2`, `trek-frontsq` y `trek-jsquat`** se quedan dibujadas y con su texto (`EX_DRAWN`,
+    `catalog.ts`) aunque esos cuatro ejercicios ya no se ofrecen en la Travesía: nunca se pudieron jugar.
+  - **Jugar solo en el navegador**: `window.__rx.game` da acceso a la partida; el cuerpo simulado son la cabeza y las manos puestas en cada
+    fotograma, justo antes del paso del mundo, con los movimientos de `tests/unit/exercises.test.ts` (`GOOD`). En Combate, la física va en otro
+    hilo: hay que ceder el paso entre fotogramas (`await`), o los enemigos no andan. El rango y los ajustes de cada ejercicio se recuerdan
+    entre rondas: ponlos **después** del ejercicio.
+  - **La memoria de la tarjeta gráfica crecía sin parar**: con la reserva de dibujos de los menús llena (a los pocos menús), cada dibujo nuevo
+    se tiraba de la lista nada más nacer y ya nadie lo soltaba: unos 10 MB por ronda (el resumen) y unos 25 por cada paseo por las pestañas,
+    y se repintaba todo cada vez. Ahora la reserva es `TexKeep` (`src/ui/ra/tex-keep.ts`, pura, con su prueba): lo recién pintado entra en uso
+    y se va lo más viejo. Y de cada enemigo que salía se quedaba la tabla de sus huesos: `freeBones` (`flesh.ts`) al quitarlo. Puede ser parte
+    de los tirones que se quedaban hasta salir de la app (el vuelo de pie sobre el mapa): *sin confirmar en las gafas*. Se comprueba con
+    `renderer.info.memory.textures` al acabar varias rondas iguales: desde la segunda o la tercera no debe subir (los seis modos, probados; el
+    montón de JavaScript tampoco crece). El diagnóstico dice cuántas hay («Memoria: …»).
+  - **Lo que se prepara en el menú se perdía**: los modos piden sus copias (`warmKeep`) al arrancar, antes que la partida, que es quien
+    engancha la lista (`warmHook`): hasta entonces `warmKeep` no hacía nada. El primer arco, el primer biombo, la primera cuchilla, los
+    objetivos de Toques, las pompas, la cuerda, el cielo, el mar… se compilaban al aparecer, en plena ronda (un tirón cada uno). Ahora
+    esperan en `early`: el menú deja hechos 82 sombreadores en vez de 54 y, al empezar la primera ronda, hay 133-139 en vez de 112 (en las
+    gafas se compilan casi todos ahí, con la carátula en negro: puede durar algo más). Lo que se hacía al necesitarlo, también en el menú: el
+    cofre del descanso (`Rewards.chestMake`), el río de los abdominales y uno de cada reto suyo (`RiverScene.samples`), los tentáculos del
+    charco, y el suelo y el lago de la montaña de la cuerda. Y al empezar la ronda, antes de compilar lo que falte, se le pone el cómic a lo
+    recién hecho (`comicScan` en `warmHook`): sin él se compilaba otra versión y la buena, segundo y medio después. Cómo se ha comprobado:
+    una ronda pintada con cada ejercicio, apuntando en `renderBufferDirect` quién añade un programa a `renderer.info.programs` pasada la
+    carátula: ninguno.
+  - **El grupo de esas copias no se recorre** (`updateMatrixWorld` vacío y `noComic`): Three recoloca en cada fotograma también lo escondido, y
+    ahí hay unos 3.200 objetos (casi todo, huesos), más que en el resto de la escena. Recolocarla pasa de 1,95 a 0,70 ms por fotograma, y el
+    repaso del cómic, de 1,3 a 0,7 ms (medido en el ordenador, en el menú; en las gafas, varias veces más).
+  - **La partida simulada** (`tests/e2e/run.mjs`): quien no dispara ya no ve salir al siguiente (el ritmo): entre los dos jefes se quita el
+    primero. Nuevo: la ronda colgado se guarda y el resumen propone subir de rango, sube solo al pulsarlo y se deshace.
+  - **Medido con el Chromium sin gafas** (dibujos y miles de triángulos por imagen): el bosque de Combate de noche, 111-122 y 293-295; las tres
+    compuertas abriéndose a la vez, 124 y 74 en la fortaleza y 157 y 290 en el bosque; dominadas, 60-63 y 83-85; remo, 62-72 y 64-68; la
+    Travesía con su jefe, 84-138 y 249-316. El tope sigue siendo 217 y 401 000. *Falta verlo en las gafas.*
 - **Los sonidos de serie, rehechos** (PR 209). Lo que hay que saber:
   - **Lo que se encontró**: los 66 fabricados al vuelo eran pitidos y ruido filtrado, cada uno a un volumen; seis o siete hacían de comodín
     (el golpe de chapa valía para la roca, el cristal, el barril y el escudo; la bocina, para cambiar de brazo); siempre el mismo archivo,
@@ -1735,6 +1787,10 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 ## Fallos conocidos
 
+- PR G: **sin confirmar en las gafas**. Lo que más conviene mirar: si las perfectas salen con naturalidad en los curls (ni imposibles ni
+  regaladas), si los enemigos salen a tu paso y no te quedas mirando, si las pompas esperan donde llega la cabeza y si el botón de subir de
+  rango se entiende. El relámpago con la frase de la canción solo se ha probado con un pulso marcado, sin Spotify de verdad. Los tirones que
+  se quedan tras el vuelo de pie sobre el mapa siguen a la espera del diagnóstico del usuario: aquí no se puede volar sin su clave.
 - PR 36: **sin confirmar en las gafas**. Rehacer el menú principal ya no crea ningún dibujo (medido en el ordenador: 0
   lienzos y 0 píxeles por pulsación; antes, 65 y 11 millones). El marcador se repinta (y se sube) una vez por segundo por el
   reloj; si en las gafas se nota, se puede pintar el reloj aparte. Los paneles de UIKit de la escena siguen cargándose

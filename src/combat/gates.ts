@@ -5,19 +5,24 @@
  *  - Abierta, la baliza gira y echa sus haces rojos; cerrada, se apaga.
  *  - Es sólida con la física de IWSDK: los pilares, los bloques de los lados y el túnel, cuerpos fijos; las puertas,
  *    cuerpos que se mueven con ellas. Y los zombis la rodean (Obstacle), como la bola de energía.
- *  - Al abrirse, suena y echa vapor a los lados.
+ *  - Al abrirse, suena y echa lo del sitio: el vapor de sus cilindros en la fortaleza y, en los demás, el polvo del umbral.
  */
 import { Color, createSystem, Entity, Group, Mesh, MeshBasicMaterial, Object3D, ShaderMaterial, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState, PhysicsSystem, Quaternion, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState, Gate, Obstacle } from './components.js';
 import { SND } from '../audio/sound.js';
-import { Puffs } from '../style/comic-fx.js';
-import { GATE_LIGHT } from '../scene-assets/gate.scene-asset.js';
-import { type GatePlace, gateSpot, PLACE } from '../env/gate-look.js';
+import { vfx } from '../style/vfx.js';
+import { GATE_LIGHT, gateGlow } from '../scene-assets/gate.scene-asset.js';
+import { BEAT } from '../core/beat-hub.js';
+import { GAME } from '../core/state.js';
+import { on as setOn, settings } from '../core/values.js';
+import { gateLook, type GatePlace, gateSpot, PLACE } from '../env/gate-look.js';
 
 /** De qué son las compuertas de cada sitio (gate-look.ts): así suenan al abrirse. */
 const DOOR_OF: Record<GatePlace, 'acero' | 'madera' | 'hierro'> = { arena: 'acero', nature: 'madera', village: 'madera', sky: 'madera', island: 'madera', cliff: 'hierro', cemetery: 'hierro' };
 
 const WHITE = new Color(0xffffff);
+/** Lo que echa una compuerta al abrirse, de joven a vieja: vapor o el polvo de su sitio (`DUST` toma el color del barro de su base). */
+const STEAM = [new Color(0xe6edf3), new Color(0xa9b5c1)] as const, DUST = [new Color(), new Color()] as const;
 
 /** Lo que se lleva de cada compuerta: sus piezas que se mueven y sus cuerpos de física. */
 interface GateRt {
@@ -37,7 +42,7 @@ interface GateRt {
   /** Sus cuerpos quietos (los de `SOLIDS`, en su orden): al cambiar la distancia de las compuertas, van con ella. */
   solids: Entity[];
   lastOpen: number;
-  /** ¿Se le pidió abrirse el fotograma anterior? (al pedírselo, suena y echa vapor) */
+  /** ¿Se le pidió abrirse el fotograma anterior? (al pedírselo, suena y echa vapor o polvo) */
   was: boolean;
   /** Lo que lleva esperando, abierta, a que salga el que tiene dentro (s). */
   wait: number;
@@ -65,19 +70,18 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
   private q2 = new Quaternion();
   private up = new Vector3(0, 1, 0);
   private pose = { position: new Vector3(), quaternion: new Quaternion() };
-  private puffs = new Puffs();
+  private blown = 0;
   private sp = new Vector3();
   private sv = new Vector3();
   private gq = new Quaternion();
 
-  /** Para las pruebas: el vapor lanzado y las bocanadas que se han visto a la vez como mucho. */
-  steam(): { added: number; peak: number } {
-    return { added: this.puffs.added, peak: this.puffs.peak };
+  /** Para las pruebas: las bocanadas (de vapor o de polvo) que han echado las compuertas y las partículas que se ven ahora. */
+  steam(): { added: number; seen: number } {
+    return { added: this.blown, seen: vfx().matter.count() };
   }
 
   init(): void {
     this.physics = this.world.getSystem(PhysicsSystem)!;
-    this.world.createTransformEntity(this.puffs.group);
     this.cleanupFuncs.push(this.queries.gates.subscribe('qualify', (e) => this.setup(e)));
     for (const e of this.queries.gates.entities) this.setup(e);
   }
@@ -232,6 +236,7 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
 
   update(delta: number, time: number): void {
     const dt = Math.min(delta, 0.05);
+    this.pulse();
     for (const e of this.queries.gates.entities) {
       const r = this.rt.get(e);
       if (!r) continue;
@@ -301,7 +306,17 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
         else r.body.color.copy(GATE_LIGHT).multiplyScalar(Math.sin(time * 12) > 0 ? 1 : 0.75);
       }
     }
-    this.puffs.update(dt);
+  }
+
+  // con ritmo («La música manda»), las tiras de luz de los pilares dan un golpe de luz en cada pulso y se apagan un poco hasta el siguiente
+  private lit = false;
+  private pulse(): void {
+    const beat = settings.mode === 'combat' && GAME.phase === 'playing' && setOn('musicLead') && BEAT.period() > 0;
+    if (beat) {
+      const b = BEAT.now();
+      gateGlow(0.45 + 0.95 * Math.exp(-4 * (b - Math.floor(b))));
+    } else if (this.lit) gateGlow(1);
+    this.lit = beat;
   }
 
   /** ¿Hay algún enemigo vivo en su túnel o entre las puertas? (antes se cerraba a los 3,2 s y alguno se quedaba dentro) */
@@ -317,17 +332,24 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
     return false;
   }
 
-  // al abrirse: el ruido de la compuerta y seis bocanadas de vapor a cada lado, que salen hacia fuera (RepArena: SND.door y
-  // fx.steam, en el marco de la compuerta)
+  // al abrirse: el ruido de la compuerta y seis bocanadas a cada lado: en la fortaleza, el vapor de sus cilindros, que sale hacia fuera;
+  // en los demás sitios, el polvo que levantan las hojas al arrastrar por el umbral
   private opened(r: GateRt): void {
     SND.door(r.root.localToWorld(this.sp.set(0, 0.3, 0.5)), DOOR_OF[PLACE.now]);
     r.root.getWorldQuaternion(this.gq);
+    const steam = PLACE.now === 'arena', M = vfx().matter, R = Math.random, [a, b] = steam ? STEAM : DUST;
+    if (!steam) DUST[1].copy(DUST[0].setHex(gateLook(PLACE.now).dirt).lerp(WHITE, 0.1)).lerp(WHITE, 0.25);
     for (let side = -1; side <= 1; side += 2) {
       for (let i = 0; i < 6; i++) {
-        r.root.localToWorld(this.sp.set(side * 1.3, 0.3 + i * 0.25, 0.4));
-        this.sv.set(side * (0.8 + Math.random()), 0.2 + Math.random() * 0.6, 0.1 + Math.random() * 0.5).applyQuaternion(this.gq);
-        this.puffs.add(this.sp, this.sv, 0.55 + Math.random() * 0.3, 1 + Math.random() * 0.6);
+        if (steam) this.sp.set(side * 1.3, 0.3 + i * 0.25, 0.4);
+        else this.sp.set(side * (0.1 + 0.22 * i), 0.1, 0.4);
+        r.root.localToWorld(this.sp);
+        if (steam) this.sv.set(side * (0.9 + R()), 0.25 + R() * 0.6, 0.1 + R() * 0.5);
+        else this.sv.set(side * (0.2 + 0.5 * R()), 0.15 + 0.3 * R(), 0.2 + 0.5 * R());
+        this.sv.applyQuaternion(this.gq);
+        M.emit(this.sp.x, this.sp.y, this.sp.z, this.sv.x, this.sv.y, this.sv.z, 0.17 + 0.09 * R(), 3.4, 1 + 0.7 * R(), a, b, steam ? 0.55 : 0.5, 1.5, steam ? -0.1 : 0);
       }
     }
+    this.blown += 12;
   }
 }

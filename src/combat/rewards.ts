@@ -4,13 +4,15 @@
  *    siguiente espera a que elijas; si el menú se va sin elegir, vuelve;
  *  - el escudo, el combo de hierro, la escarcha y la onda en cada disparo perfecto, el corazón y la calma;
  *  - el enemigo dorado (un halo dorado que se ve también por delante del cuerpo, y ×3 puntos);
- *  - el relámpago (20 s en los que llegan el doble de seguidos y todo vale el doble);
+ *  - el relámpago (20 s en los que llegan el doble de seguidos y todo vale el doble); con música, empieza con una frase de la canción,
+ *    con su cuenta atrás al compás, y cada canción nueva trae uno («La música manda»);
  *  - el cofre del descanso (el del Pirate Kit), que se abre saltando: una mejora más, una vida o 300 puntos;
  *  - la carrera contra tu récord (en el marcador), que se guarda donde RepArena.
  */
 import { AdditiveBlending, AssetManager, CanvasTexture, Group, Object3D, Sprite, SpriteMaterial, Vector3, World } from '@iwsdk/core';
-import { chestRoll, Ghost, GHOST_KEY, goldRoll, HIST_KEY, Perks, PERKS, rushPlan, RUSH_SECS, RUSH_SPAWN_K, type PerkNote } from './perks.js';
+import { chestRoll, Ghost, GHOST_KEY, goldRoll, HIST_KEY, Perks, PERKS, rushIn, rushPlan, RUSH_PHRASE, RUSH_SECS, RUSH_SONG, RUSH_SPAWN_K, type PerkNote } from './perks.js';
 import type { FoeTarget } from './enemies.js';
+import { BEAT } from '../core/beat-hub.js';
 import { store } from '../core/settings.js';
 import { num, on, settings } from '../core/values.js';
 import { GAME, HOOKS } from '../core/state.js';
@@ -18,6 +20,7 @@ import { head } from '../input/hand-model.js';
 import { SND } from '../audio/sound.js';
 import { haptic } from '../input/hand-system.js';
 import { STAND_EX } from '../exercise/standing.js';
+import { warmKeep } from '../style/warm.js';
 
 /** Lo que los premios piden a la partida. */
 export interface RewardHost {
@@ -26,6 +29,8 @@ export interface RewardHost {
   addLife(): boolean;
   /** Un logro en grande (trofeo dorado). */
   trophy(title: string, sub?: string, color?: string): void;
+  /** La canción que suena ('' si no se sabe). */
+  song(): string;
 }
 
 // un halo de luz (una textura con un degradado redondo, una sola para todos)
@@ -50,8 +55,10 @@ function glowSprite(color: number, size: number, opacity: number): Sprite {
 export class Rewards {
   readonly perks = new Perks();
   readonly ghost = new Ghost();
-  /** El relámpago: si va, lo que le queda y cuándo empieza (-1: no toca). */
-  readonly rush = { on: false, left: 0, planT: -1 };
+  /** El relámpago: si va, lo que le queda y cuándo empieza (-1: no toca); `wait`, espera a la frase de la canción que viene. */
+  readonly rush = { on: false, left: 0, planT: -1, wait: false };
+  private song = '';
+  private bossWave = false;
   private panelOn = false;
   private gold: { t: FoeTarget; s: Sprite }[] = [];
   private goldN = 0;
@@ -122,6 +129,8 @@ export class Rewards {
   waveStart(i: number, bossWave: boolean): void {
     this.perks.waveStart();
     this.goldN = 0;
+    this.bossWave = bossWave;
+    this.song = this.host.song();
     this.rush.planT = rushPlan(i, bossWave, this.surpriseOn());
     this.lateStart = false;
   }
@@ -157,7 +166,7 @@ export class Rewards {
   /** En plena oleada: el relámpago, el halo de los dorados, la escarcha y la carrera contra tu récord. */
   playStep(dt: number, t: number, playing: boolean): void {
     if (playing) this.rushStep(dt);
-    else if (this.rush.on || this.rush.planT > 0) this.rushStop(true);
+    else if (this.rush.on || this.rush.wait || this.rush.planT > 0) this.rushStop(true);
     for (let i = this.gold.length - 1; i >= 0; i--) {
       const g = this.gold[i];
       if (!g.t.alive) {
@@ -177,8 +186,7 @@ export class Rewards {
       }
     }
     if (playing && this.ghost.step(dt, GAME.reps, this.ghostOn())) {
-      this.host.message('¡NUEVO RÉCORD!', 2.2);
-      this.host.trophy('¡NUEVO RÉCORD!', `Más repeticiones que en tu mejor ronda (${this.ghost.best?.n ?? 0})`);
+      this.host.message('¡NUEVO RÉCORD!', 2.2); // (el cartel grande y su sonido los pone la carrera: «¡RÉCORD DE REPETICIONES!»)
       haptic('left', 0.6, 120);
       haptic('right', 0.6, 120);
       this.host.sparks(this.v.copy(head.p).addScaledVector(GAME.fwd, 1.2), 40, 0xffd14d, 3);
@@ -278,22 +286,41 @@ export class Rewards {
   // ---------------------------------------------------------------- el relámpago
 
   private rushStep(dt: number): void {
-    const R = this.rush;
-    if (R.planT > 0 && !R.on) {
-      R.planT -= dt;
-      if (R.planT <= 0) {
-        R.planT = -1;
-        R.on = true;
-        R.left = RUSH_SECS;
-        this.host.message('¡RELÁMPAGO! Puntos ×2', 1.8);
-        SND.turbo();
+    const R = this.rush, lead = on('musicLead') && BEAT.period() > 0;
+    // (cada canción nueva trae el suyo, menos con el jefe)
+    const song = this.host.song();
+    if (song !== this.song) {
+      if (lead && this.song && song && !this.bossWave && this.surpriseOn() && !R.on && !R.wait && R.planT <= 0) R.planT = RUSH_SONG;
+      this.song = song;
+    }
+    if (R.planT > 0 && !R.on && (R.planT -= dt) <= 0) {
+      R.planT = -1;
+      if (lead) R.wait = true;
+      else this.rushGo();
+    }
+    // (con ritmo, a la frase que viene, con sus tres últimos pulsos contados)
+    if (R.wait && !lead) this.rushGo();
+    else if (R.wait && BEAT.hit) {
+      const n = rushIn(BEAT.now());
+      if (n === RUSH_PHRASE) this.rushGo();
+      else if (n <= 3) {
+        this.host.message(`Relámpago en ${n}`, 0.7);
+        SND.beep(n === 1 ? 1.2 : 1);
       }
     }
     if (R.on && (R.left -= dt) <= 0) this.rushStop(false);
   }
+  private rushGo(): void {
+    const R = this.rush;
+    R.wait = false;
+    R.on = true;
+    R.left = RUSH_SECS;
+    this.host.message('¡RELÁMPAGO! Puntos ×2', 1.8);
+    SND.turbo();
+  }
   private rushStop(quiet: boolean): void {
     if (this.rush.on && !quiet) this.host.message('Fin del relámpago', 1.1);
-    this.rush.on = false;
+    this.rush.on = this.rush.wait = false;
     this.rush.left = 0;
   }
 
@@ -320,24 +347,31 @@ export class Rewards {
 
   // ---------------------------------------------------------------- el cofre del descanso
 
+  /** El cofre, hecho una vez en cuanto carga su kit (lo pide la partida en el menú): hacerlo al salir, en pleno descanso, daba un tirón. */
+  chestMake(): boolean {
+    const C = this.chest;
+    if (C.closed) return true;
+    const scene = AssetManager.getGLTF('island-kit')?.scene;
+    const closed = scene?.getObjectByName('Chest_Closed'), open = scene?.getObjectByName('Chest_Gold');
+    if (!closed || !open) return false;
+    C.closed = closed.clone();
+    C.open = open.clone();
+    for (const o of [C.closed, C.open]) {
+      o.position.set(0, 0, 0);
+      o.rotation.set(0, 0, 0);
+      o.scale.setScalar(0.65);
+      C.g.add(o);
+      warmKeep(o.clone());
+    }
+    C.glow = glowSprite(0xffd166, 0.9, 0.5);
+    C.glow.position.y = 0.35;
+    C.g.add(C.glow);
+    return true;
+  }
+
   private chestShow(): void {
     const C = this.chest;
-    if (!C.closed) {
-      const scene = AssetManager.getGLTF('island-kit')?.scene;
-      const closed = scene?.getObjectByName('Chest_Closed'), open = scene?.getObjectByName('Chest_Gold');
-      if (!closed || !open) return; // (aún no ha cargado la isla: este descanso, sin cofre)
-      C.closed = closed.clone();
-      C.open = open.clone();
-      for (const o of [C.closed, C.open]) {
-        o.position.set(0, 0, 0);
-        o.rotation.set(0, 0, 0);
-        o.scale.setScalar(0.65);
-        C.g.add(o);
-      }
-      C.glow = glowSprite(0xffd166, 0.9, 0.5);
-      C.glow.position.y = 0.35;
-      C.g.add(C.glow);
-    }
+    if (!this.chestMake()) return; // (aún no ha cargado la isla: este descanso, sin cofre)
     Object.assign(C, { on: true, opened: false, t: 0, vy: 0, lastY: head.p.y, said: false });
     // delante y a un lado (RepArena: 0,7 m a la derecha y 1,3 m delante), girado hacia ti
     const f = GAME.fwd;

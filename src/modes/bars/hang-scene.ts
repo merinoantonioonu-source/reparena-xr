@@ -314,6 +314,7 @@ export class HangScene {
       return;
     }
     const vortexOn = s.door && s.hang && s.pit === 'vortex', poolOn = s.door && !vortexOn;
+    if (GAME.phase !== 'playing') this.ensureTentacles(); // (en el menú: hechos al colgarte, los cinco de golpe, la imagen se paraba)
     if (s.hang) this.stage();
     this.setForest(s.door && s.hang, true); // (el aro de tu sitio, tampoco: tu sitio es la barra, y flotaba sobre el remolino)
     // (el claro, alrededor de la barra y de cara a donde miras colgado; si solo se ajusta un poco, no se mueve)

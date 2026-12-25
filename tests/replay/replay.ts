@@ -128,10 +128,11 @@ export function replay(capture: string | BBParsed, opts: { cfg?: (c: StandCfg) =
 
 /** ¿Coinciden lo grabado y lo reproducido? Cada suceso, el mismo y como mucho a `tol` fotogramas. Devuelve lo que no casa.
  * (Si la captura empieza a mitad, en sus primeros 2 s no se sabe cuándo empezó la subida de antes: de esas repeticiones no
- * se comparan «perfecta» ni «rápida».) */
-export function mismatches(r: ReplayResult, tol = 2): { recorded: ReplayEvent[]; replayed: ReplayEvent[] } {
+ * se comparan «perfecta» ni «rápida».) `marks`: false, no se comparan en ninguna (capturas de cuando la perfecta se juzgaba de otra
+ * forma). */
+export function mismatches(r: ReplayResult, tol = 2, marks = true): { recorded: ReplayEvent[]; replayed: ReplayEvent[] } {
   const a = [...r.recorded], b = [...r.replayed], used = new Set<number>(), miss: ReplayEvent[] = [], t0 = r.frames[0]?.t ?? 0;
-  const tok = (e: ReplayEvent): string => (r.from && e.t - t0 < 2 ? e.tok.replace(/^[rR]f?/, 'r') : e.tok);
+  const tok = (e: ReplayEvent): string => (!marks || (r.from && e.t - t0 < 2) ? e.tok.replace(/^[rR]f?/, 'r') : e.tok);
   for (const e of a) {
     const k = b.findIndex((x, j) => !used.has(j) && tok(x) === tok(e) && Math.abs(x.i - e.i) <= tol);
     if (k < 0) miss.push(e);

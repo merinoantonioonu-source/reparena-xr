@@ -21,7 +21,6 @@ export const ABS_HINT: Record<HintKey, { t: string; how: string; col: string }> 
   grab: { t: 'Piña', how: 'Estira el brazo y cógela', col: '#ffd166' },
   twist: { t: 'Uvas', how: 'Gira y cógelas cruzando', col: '#c99bff' },
   snake: { t: 'Perlas', how: 'Cógelas con la cabeza', col: '#ffd166' },
-  meteor: { t: 'Meteorito', how: 'Mira su sombra: aparta la cabeza', col: '#ff8a3d' },
   shield: { t: 'Bolas de plasma', how: 'Medio tumbado, brazos arriba ante la cara: escudo', col: '#3cf0c6' },
   bugs: { t: 'Bichos', how: 'Abdominal explosivo: la onda los revienta', col: '#ffe14d' },
   boss: { t: 'El jefe', how: 'Esquiva lo que lanza', col: '#ff3b5c' },

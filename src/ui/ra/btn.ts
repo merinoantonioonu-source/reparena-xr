@@ -16,6 +16,7 @@ import { settings } from '../../core/values.js';
 import { SND } from '../../audio/sound.js';
 import { clamp, FB, fitFont, mkCanvas, rr, TAU } from '../canvas-kit.js';
 import { comicOn, drawFoeCard, drawIcon, drawRank, hexDim, keyc, lazyPanel, STY, type FoeCard, type LazyPanel, type RaPanel } from './kit.js';
+import { TexKeep, type Kept } from './tex-keep.js';
 
 /** Lo que se separa la tecla de la bandeja, en metros reales: 2 mm, lo justo para que no parpadeen al coincidir (el menú, del
  * todo plano: modelo A del usuario; antes flotaba 12 mm, con relieve). */
@@ -71,27 +72,27 @@ export interface Widget {
 
 // ---------------------------------------------------------------- la caché de teclas pintadas
 
-interface KeyTex {
+interface KeyTex extends Kept {
   c: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   tex: CanvasTexture & { _keyc?: KeyTex };
-  refs: number;
-  t: number;
 }
-const KEYTEX = new Map<string, KeyTex>(), KEYTEX_MAX = 6e6;
+/** Los dibujos guardados (los sueltos, hasta 6 millones de píxeles: unos 32 MB en la tarjeta gráfica). */
+const KEYTEX = new TexKeep<KeyTex>(6e6, (e) => e.tex.dispose());
+const keyTex = (c: HTMLCanvasElement): KeyTex => {
+  const tex = new CanvasTexture(c) as KeyTex['tex'];
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
+  return (tex._keyc = { c, ctx: c.getContext('2d')!, tex, refs: 0, t: 0, px: c.width * c.height });
+};
 
 function keyCached(w: Btn): void {
   const sig = w.sig2();
   if (w.sig === sig) return;
-  let e = KEYTEX.get(sig);
+  let e = KEYTEX.take(sig, performance.now());
   if (!e) {
     // nueva: se pinta una vez en su propio lienzo, que ya no cambia
-    const p = w.own, c = mkCanvas(p.W, p.H), ctx = c.getContext('2d')!, tex = new CanvasTexture(c) as KeyTex['tex'];
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 8;
-    e = { c, ctx, tex, refs: 0, t: 0 };
-    tex._keyc = e;
-    const was = w.p;
+    const p = w.own, was = w.p, { c, ctx, tex } = (e = keyTex(mkCanvas(p.W, p.H)));
     w.p = { c, ctx, tex, mesh: p.mesh, w: p.w, h: p.h, W: p.W, H: p.H }; // (sin tocar su propio lienzo: no se crea)
     w.sig = sig;
     w.flat = 'paint';
@@ -101,18 +102,16 @@ function keyCached(w: Btn): void {
       w.flat = true;
       w.p = was;
     }
-    KEYTEX.set(sig, e);
-    keycTrim();
+    KEYTEX.add(sig, e, performance.now());
   }
-  keyUse(w, e);
+  keyWear(w, e);
   w.sig = sig;
 }
-function keyUse(w: Btn, e: KeyTex): void {
-  const m = w.mesh.material as MeshBasicMaterial, old = (m.map as KeyTex['tex'] | null)?._keyc;
-  if (old === e) return;
-  if (old) old.refs--;
-  e.refs++;
-  e.t = performance.now();
+/** La tecla se pone ese dibujo (que ya cuenta como en uso) y suelta el que llevara. */
+function keyWear(w: Btn, e: KeyTex): void {
+  const m = w.mesh.material as MeshBasicMaterial, old = m.map;
+  keyFree(old);
+  if (old === e.tex) return;
   m.map = e.tex;
   m.needsUpdate = true;
   w.mesh.userData.ownTex = w.own.ready() ? w.own.tex : undefined; // (su propio lienzo, si llegó a tenerlo)
@@ -131,19 +130,12 @@ function ownMap(w: Btn): void {
  * no, se pinta una vez (paint, en un lienzo de W × H px). Cuenta como usado hasta que se suelta con `keyFree` (lo hace
  * `disposeTree` al quitar el menú). Así, rehacer un menú igual no pinta ni sube nada. */
 export function cachedTex(sig: string, W: number, H: number, paint: (c: CanvasRenderingContext2D, W: number, H: number) => void): CanvasTexture {
-  let e = KEYTEX.get(sig);
+  let e = KEYTEX.take(sig, performance.now());
   if (!e) {
-    const c = mkCanvas(Math.max(2, Math.round(W)), Math.max(2, Math.round(H))), ctx = c.getContext('2d')!, tex = new CanvasTexture(c) as KeyTex['tex'];
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 8;
-    e = { c, ctx, tex, refs: 0, t: 0 };
-    tex._keyc = e;
-    paint(ctx, c.width, c.height);
-    KEYTEX.set(sig, e);
-    keycTrim();
+    e = keyTex(mkCanvas(Math.max(2, Math.round(W)), Math.max(2, Math.round(H))));
+    paint(e.ctx, e.c.width, e.c.height);
+    KEYTEX.add(sig, e, performance.now());
   }
-  e.refs++;
-  e.t = performance.now();
   return e.tex;
 }
 /** Un plano con un dibujo guardado (sin contorno ni rayo propio). */
@@ -157,23 +149,8 @@ export function cachedQuad(sig: string, w: number, h: number, pxPerM: number, pa
 /** Suelta una textura guardada (al quitar el menú); devuelve si lo era. */
 export function keyFree(tex: unknown): boolean {
   const e = (tex as KeyTex['tex'] | null)?._keyc;
-  if (e) {
-    e.refs = Math.max(0, e.refs - 1);
-    e.t = performance.now();
-  }
+  if (e) KEYTEX.free(e, performance.now());
   return !!e;
-}
-function keycTrim(): void {
-  let px = 0;
-  for (const e of KEYTEX.values()) if (!e.refs) px += e.c.width * e.c.height;
-  if (px <= KEYTEX_MAX) return;
-  for (const [k, e] of [...KEYTEX].sort((a, b) => a[1].t - b[1].t)) {
-    if (px <= KEYTEX_MAX) break;
-    if (e.refs) continue;
-    KEYTEX.delete(k);
-    e.tex.dispose();
-    px -= e.c.width * e.c.height;
-  }
 }
 
 // ---------------------------------------------------------------- la tecla

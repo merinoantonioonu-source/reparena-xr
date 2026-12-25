@@ -569,7 +569,7 @@ describe('el asistente de calibración del vuelo en plancha', () => {
       // (al empezar ya cuenta como visto, y el ajuste de la próxima partida se apaga solo)
       if (again) expect(s.of('set').some((e) => e.key === 'flyPractice' && e.val === 0)).toBe(true);
     }
-    // desde la pausa: en el próximo descanso (el cofre)
+    // desde la pausa: tras el próximo portal (la partida le da entonces un descanso); y, si la ronda se acaba antes, en la siguiente
     const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} });
@@ -578,8 +578,10 @@ describe('el asistente de calibración del vuelo en plancha', () => {
     s.until(() => false, 72 * 1.5);
     expect(s.r.coaching).toBe(false);
     s.r.coachAgain();
+    expect(s.r.coachWant).toBe(true);
     s.until(() => false, 72 * 1.5);
-    expect(s.r.coaching).toBe(false); // (jugando, no: espera al descanso)
+    expect(s.r.coaching).toBe(false); // (jugando, no: espera al portal)
+    expect(s.of('set').some((e) => e.key === 'flyPractice' && e.val === 1)).toBe(true);
     s.env.state = 'rest';
     s.until(() => false, 72 * 1.5);
     expect(s.r.coaching).toBe(true);

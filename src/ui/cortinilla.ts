@@ -5,7 +5,7 @@
  * aquí encima (cortinilla-textos.ts), siempre con lo que tienes puesto, con la misma letra y a un tamaño que se lee en las gafas
  * (1600 px en 62°: unos 26 por grado; nada baja de 30 px). Son quietas. Si el dibujo no ha cargado, la carátula del duelo de siempre.
  */
-import { exOk } from '../core/catalog.js';
+import { exDrawn } from '../core/catalog.js';
 import { FB, FD, fitFont, rr } from './canvas-kit.js';
 import type { Cort, CortKind, CortLink } from './cortinilla-textos.js';
 
@@ -42,7 +42,7 @@ export const cortTall = (n: number): number => CORT_H + Math.ceil(n / 3) * (HIGH
 export const cortUrl = (art: string, base = '/'): string => `${base}cortinillas/${art}.webp`;
 
 /** La de la ficha del ejercicio en el menú: su figura sola, en grande (`public/cortinillas/fichas`); null si ese ejercicio no está en ese modo. */
-export const fichaUrl = (mode: string, ex: string, base = '/'): string | null => (exOk(mode, ex) ? `${base}cortinillas/fichas/${mode}-${ex}.webp` : null);
+export const fichaUrl = (mode: string, ex: string, base = '/'): string | null => (exDrawn(mode, ex) ? `${base}cortinillas/fichas/${mode}-${ex}.webp` : null);
 
 /** Los números de la ronda. */
 export interface CortRound {

@@ -150,6 +150,12 @@ export const REC_DEF: RecDef[] = [
   ['dist', 'DISTANCIA', (l) => (l.mode === 'arcs' || l.mode === 'trek' ? Math.floor(l.dist || 0) : 0), (r) => r.dist as number, (v) => `${v} m`],
 ];
 
+/** Desde cuánto se celebra cada récord: quien solo había jugado un momento batía «2 repeticiones» a la tercera, con un cartel por cada
+ * cosa. La marca se bate igual; el cartel espera a que haya algo que celebrar. */
+export const REC_MIN: Record<string, number> = { reps: 10, hold: 10, time: 60, score: 1000, combo: 10, perfect: 10, dist: 100 };
+/** «a, b y c». */
+const andList = (l: string[]): string => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`);
+
 /* ---------- La campaña ---------- */
 export const CAMP_REG: [string, string][] = [['Campo de entrenamiento', 'arena'], ['Bosque del eco', 'nature'], ['Isla del capitán', 'island'], ['Fortaleza de hierro', 'arena'], ['Bosque sombrío', 'nature'], ['Isla de los tiburones', 'island'], ['Ciudadela del general', 'arena']];
 export const CAMP_N = CAMP_REG.length * 5, CAMP_WAVES = [3, 3, 4, 4, 5];
@@ -333,7 +339,8 @@ export class Career {
   }
 
   /** En plena ronda: en cuanto superas una marca de este modo y ejercicio (al fallo, aparte), su aviso grande (una vez por
-   * ronda cada una; solo si ya tenías marca; en las sesiones, no). */
+   * ronda cada una; solo si ya tenías marca y pasa de `REC_MIN`; en las sesiones, no). Las que caen a la vez (las repeticiones, las
+   * perfectas y el combo suben juntas), en uno solo: antes salían cuatro o cinco carteles seguidos. */
   recLive(l: LiveStats): void {
     if (!l.playing || l.session) return;
     const REC = this.rec;
@@ -342,14 +349,19 @@ export class Career {
       const H = this.hist().filter((r) => r.ex === l.exercise && r.mode === l.mode && !!r.fail === !!l.toFail);
       for (const [k, , , old] of REC_DEF) REC.best[k] = H.reduce((a, r) => Math.max(a, +old(r) || 0), 0);
     }
+    const now1: [string, string, string][] = [];
     for (const [k, name, now, , txt] of REC_DEF) {
       const v = now(l), b = REC.best[k];
-      if (!REC.got[k] && b > 0 && v > b) {
+      if (!REC.got[k] && b > 0 && v > b && v >= REC_MIN[k]) {
         REC.got[k] = true;
-        this.env.trophy(`¡RÉCORD DE ${name}!`, `${txt(v)}${l.toFail ? ' al fallo' : ''} · antes, ${txt(b)}`);
-        this.env.cheer('¡NUEVO RÉCORD!', '#ffd166', 1.6);
+        now1.push([name, txt(v), txt(b)]);
       }
     }
+    if (!now1.length) return;
+    const fail = l.toFail ? ' al fallo' : '';
+    if (now1.length === 1) this.env.trophy(`¡RÉCORD DE ${now1[0][0]}!`, `${now1[0][1]}${fail} · antes, ${now1[0][2]}`);
+    else this.env.trophy(`¡${now1.length} RÉCORDS A LA VEZ!`, andList(now1.map((r) => r[1])) + fail);
+    this.env.cheer('¡NUEVO RÉCORD!', '#ffd166', 1.6);
   }
 
   /* ---------- Al acabar cada ronda ---------- */

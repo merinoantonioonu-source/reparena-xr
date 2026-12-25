@@ -89,7 +89,7 @@ const mk = (k: PieceKind, at: number, o: Parameters<typeof piece>[5] = {}, id = 
 const decks = (l: Put[]): Array<[number, number]> => l.filter((p) => p.n === 'Dock').map((p) => [placedDeck(p)[0], placedDeck(p)[1]] as [number, number]).sort((a, b) => a[0] - b[0]);
 /** Dónde acaban las TABLAS de un tramo (a lo largo): la caja entera trae también los postes, que sobresalen. */
 const placedDeck = (p: Put): [number, number] => {
-  const d = deck(), c = p.ds - ((d.z0 + d.z1) / 2) * p.sz;
+  const d = deck(), c = p.ds + (p.ry ? 1 : -1) * ((d.z0 + d.z1) / 2) * p.sz; // (uno sí y otro no va del revés: los postes, a los dos lados)
   return [c - (DOCK_LEN / 2) * p.sz, c + (DOCK_LEN / 2) * p.sz];
 };
 
@@ -199,6 +199,10 @@ describe('el suelo', () => {
       expect(p.sx * (deck().x1 - deck().x0)).toBeCloseTo(DOCK_W, 3);
       expect(p.u).toBeCloseTo(0, 1);
     }
+  });
+  it('hay postes a los dos lados: uno sí y otro no, el tramo va del revés (y las tablas siguen juntas y centradas)', () => {
+    const l = floorPuts(0, 30, [], []).sort((p, q) => p.ds - q.ds), side = l.map((p) => Math.sign(placed(p).max[0] + placed(p).min[0]));
+    for (let i = 1; i < l.length; i++) expect(side[i], `tramo ${i}`).toBe(-side[i - 1]);
   });
   it('un tramo de muelle sale igual pidas el intervalo que pidas (rejilla fija)', () => {
     const key = (p: Put): string => JSON.stringify(p);

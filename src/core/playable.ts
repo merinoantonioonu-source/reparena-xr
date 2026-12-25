@@ -1,16 +1,16 @@
 /**
- * Qué modos y ejercicios se pueden jugar ya en RepArena XR (los demás salen en gris en los menús y se encienden con su PR):
- * RepArena los tiene todos; aquí llegan poco a poco (Combate, Arcos, Toques, Barras y la Travesía hasta ahora). Sin IWSDK.
+ * Qué modos y ejercicios se pueden jugar: lo que ofrecen los menús, la página y las misiones. Los del catálogo (`MODE_EX`) que no
+ * están aquí no salen en ningún sitio. Sin IWSDK.
  */
 import { MODE_EX } from './catalog.js';
 
-/** Los ejercicios de Combate que ya hay (de pie y, desde el PR 11, los de suelo y sentado). */
+/** Los ejercicios de Combate: de pie, sentado y en el suelo. */
 export const COMBAT_PLAY_EX = ['squat', 'lunge', 'jsquat', 'slunge', 'skater', 'curl', 'curl2', 'twist', 'fraise', 'thruster', 'frontsq', 'swing', 'dlrow', 'dips', 'splank', 'superman', 'fpress', 'pushup', 'plank1', 'inchworm'];
 
-/** Los modos que ya se pueden jugar. Cada PR de modo (15 a 18) añade el suyo. */
+/** Los modos que se pueden jugar. */
 export const PLAY_MODES: string[] = ['combat', 'arcs', 'touch', 'bars', 'trek', 'flow'];
 
-/** Los ejercicios que ya se pueden jugar en cada modo (los de MODE_EX del modo que ya están). */
+/** Los ejercicios que se pueden jugar en cada modo (de los de `MODE_EX`). */
 export const PLAY_MODE_EX: Record<string, string[]> = {
   combat: COMBAT_PLAY_EX,
   arcs: ['squat', 'abs'], // (con abdominales: tumbado, medio tumbado y sentado; RepArena XR)

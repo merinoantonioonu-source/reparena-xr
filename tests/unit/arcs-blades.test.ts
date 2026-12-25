@@ -90,4 +90,18 @@ describe('las cuchillas', () => {
     expect(m.filter((x) => x.kind === 'single').map((x) => x.drop)).toEqual(q.map((x) => x.drop));
     for (const b of blades) expect(['spin', 'wheel', 'sweep']).toContain(b.blade);
   });
+
+  it('nunca parten lo que va seguido: el burpee (la plancha y su valla), la ráfaga de vallas ni el zigzag', () => {
+    const q: ArcSpec[] = [];
+    for (let i = 0; i < 40; i++) q.push(
+      { kind: 'plank', drop: 0, tilt: 0, hp: 1, gap: 0.1, burpee: true }, { kind: 'jump', drop: 0, tilt: 0, hp: 1, gap: 1.6 },
+      { kind: 'jump', drop: 0, tilt: 0, hp: 1, gap: 0.4, burst: true }, { kind: 'jump', drop: 0, tilt: 0, hp: 1, gap: 0.4 }, { kind: 'jump', drop: 0, tilt: 0, hp: 1, gap: 1.4 },
+    );
+    const m = bladeMix(q, mkEnv({ arcBlades: 80 }), 1);
+    expect(m.filter((x) => x.kind === 'blade').length).toBeGreaterThan(20);
+    m.forEach((x, i) => {
+      if (x.burpee) expect(m[i + 1].kind).toBe('jump');
+      if (x.gap === 0.4) expect(m[i + 1].kind).toBe('jump');
+    });
+  });
 });

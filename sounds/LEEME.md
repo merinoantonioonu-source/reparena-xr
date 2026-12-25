@@ -119,7 +119,7 @@ espada láser y la normal con la metálica. Si solo pones la normal, suena con l
 | --- | --- |
 | `orbe` | Coges un orbe o tocas una diana en Arcos; cuentas una repetición en las paradas del mapa. |
 | `moneda` | Coges un orbe dorado de una oleada, una perla (abdominales) o un premio que sale flotando. |
-| `monedas` | Cae el enemigo dorado, o coges la fruta dorada de la Travesía. |
+| `monedas` | Cae el enemigo dorado, coges la fruta dorada de la Travesía o rematas la oleada con el aro dorado (Toques) o la pompa dorada (Barras). |
 | `gema` | Coges una gema. |
 | `cofre` | Se abre un cofre (Combate, Travesía y la cuerda de Barras). |
 | `fruta` | Coges una fruta. |
@@ -148,8 +148,8 @@ a su tono; los de serie están todos en la misma escala (Re mayor), para que no 
 | `perfecta` | Repetición PERFECTA: completa y al ritmo pedido. |
 | `a-medias` | Repetición a medias: no bajaste o no subiste lo suficiente («¡Baja más!» o similar); se corta el combo. |
 | `fallo` | Un rayo apuntado no da a ningún enemigo, se te escapa una diana de Flow o una pompa de Barras. |
-| `combo` | Cada 10 repeticiones seguidas sin fallar (×10, ×20…). |
-| `pitido` | La cuenta atrás de segundos (volver de la pausa, aguantar, colocar el equipo) y el aviso de que llega una valla en Arcos; el de serie, una nota más aguda en cada paso. |
+| `combo` | Cada 10 repeticiones seguidas sin fallar (×10, ×20…) y el racimo de pompas entero (Barras). |
+| `pitido` | La cuenta atrás de segundos (volver de la pausa, aguantar, colocar el equipo, el «3, 2, 1» del relámpago con música) y el aviso de que llega una valla en Arcos; el de serie, una nota más aguda en cada paso. |
 | `oleada` | Empieza una oleada. |
 | `victoria` | Ganas la ronda o superas una oleada con descanso. |
 | `derrota` | Pierdes la ronda (al quedarte sin vidas). |

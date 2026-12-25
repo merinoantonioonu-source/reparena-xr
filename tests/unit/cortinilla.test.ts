@@ -3,7 +3,8 @@
 // la ronda, como los cuenta el marcador.
 import { existsSync, readdirSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EX_NAMES, MODE_EX } from '../../src/core/catalog.js';
+import { EX_DRAWN, EX_NAMES, exOk, MODE_EX } from '../../src/core/catalog.js';
+import { SOON } from '../../src/core/rules.js';
 import { initSettings, setSetting } from '../../src/core/settings.js';
 import { settings } from '../../src/core/values.js';
 import { CORT_H, CORT_W, cortCards, cortDraw, cortFacts, cortImage, cortSlot, cortTall, cortUrl, fichaUrl } from '../../src/ui/cortinilla.js';
@@ -13,9 +14,11 @@ import { Mem } from './mem.js';
 
 const BASE: CortIn = { mode: 'combat', exercise: 'squat', fire: 'hands', splHold: 3, supHold: 2, hangPit: 'pool', barRope: false, barPara: '', trekAuto: false, trekFly: false, flap: false, standFly: false, comboBase: 'stand', comboMoves: ['squat', 'jump'], comboSeq: true, absMoves: ['crunch', 'twist', 'knee'], flowLegs: true };
 const of = (o: Partial<CortIn>): Cort => cortOf({ ...BASE, ...o })!;
+/** Los que tienen la suya: los que se juegan y los cuatro de la Travesía que la tienen hecha y no se ofrecen (`EX_DRAWN`). */
+const DRAWN: Record<string, string[]> = Object.fromEntries(Object.entries(MODE_EX).map(([m, exs]) => [m, [...exs, ...(EX_DRAWN[m] ?? [])]]));
 /** Todas: las de serie de cada ejercicio y las variantes. */
 const ALL: Cort[] = [
-  ...Object.entries(MODE_EX).flatMap(([mode, exs]) => exs.map((exercise) => of({ mode, exercise }))),
+  ...Object.entries(DRAWN).flatMap(([mode, exs]) => exs.map((exercise) => of({ mode, exercise }))),
   of({ mode: 'bars', exercise: 'row', barRope: true }), of({ mode: 'bars', exercise: 'row', barPara: 'sky' }), of({ mode: 'bars', exercise: 'hang', hangPit: 'vortex' }),
   of({ mode: 'trek', exercise: 'pushup', trekFly: true }), of({ mode: 'trek', exercise: 'pushup', trekFly: true, flap: true }), of({ mode: 'trek', exercise: 'pushup', trekAuto: true }), of({ mode: 'trek', exercise: 'lunge', trekAuto: true }),
   of({ mode: 'trek', exercise: 'squat', standFly: true }), of({ mode: 'trek', exercise: 'lunge', standFly: true }),
@@ -25,14 +28,15 @@ const ALL: Cort[] = [
 describe('cada ejercicio tiene la suya', () => {
   it('su dibujo y su ficha del menú, en public/cortinillas', () => {
     let n = 0;
-    for (const [mode, exs] of Object.entries(MODE_EX))
+    for (const [mode, exs] of Object.entries(DRAWN))
       for (const exercise of exs) {
         const who = `${mode} · ${exercise}`, f = fichaUrl(mode, exercise, 'public/')!;
         expect(of({ mode, exercise }).art, who).toBe(`${mode}-${exercise}`); // (ninguno enseña la de otro)
         expect(existsSync(f), f).toBe(true);
         n++;
       }
-    expect(n).toBe(39);
+    expect(n).toBe(39); // (35 que se juegan y los 4 guardados)
+    for (const [mode, exs] of Object.entries(EX_DRAWN)) for (const x of exs) expect(exOk(mode, x), `${mode} · ${x}`).toBe(false); // (si se juega ya, sobra ahí)
     for (const c of ALL) expect(existsSync(cortUrl(c.art, 'public/')), c.art).toBe(true);
     expect(cortOf({ ...BASE, mode: 'arcs', exercise: 'curl' })).toBeNull(); // (un ejercicio que no está en ese modo)
     expect(fichaUrl('arcs', 'curl')).toBeNull();
@@ -201,8 +205,9 @@ describe('con los ajustes de verdad', () => {
     expect(cortIn().fire).toBe('gaze');
     put({ aim: 'auto' });
     expect(cortIn().fire).toBe('auto');
+    // (las pistolas están aplazadas, `SOON`: guardadas de antes no cuentan, y la cortinilla dice cómo sale el rayo de verdad)
     put({ aim: 'hands', pistol: 1 });
-    expect(cortIn().fire).toBe('pistol');
+    expect(cortIn().fire).toBe(SOON.pistol ? 'hands' : 'pistol');
   });
   it('colgado, los segundos; en la Travesía, los metros hasta el cofre; en la cuerda, los suyos', () => {
     put({ mode: 'bars', exercise: 'hang', toFail: 0, waves: 3, hangTime: 20, hangInc: 5 });

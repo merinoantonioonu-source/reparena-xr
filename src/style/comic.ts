@@ -10,7 +10,7 @@
  * los colores que cambia el juego; al quitarlo («Realista»), todo vuelve a ser como antes.
  * Adaptado a la versión de Three de IWSDK: el punto donde se juntan las luces ya no es el de r128.
  */
-import { BackSide, BufferAttribute, Color, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, Vector4 } from '@iwsdk/core';
+import { BackSide, BufferAttribute, Color, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, SkinnedMesh, UIKit, Vector3, Vector4 } from '@iwsdk/core';
 import type { BufferGeometry, Material, MeshStandardMaterial, Object3D, Texture } from '@iwsdk/core';
 import { swayInto, type Sway } from './wind.js';
 import { stony } from './rock-grain.js';
@@ -330,8 +330,10 @@ function outlAdd(mesh: Mesh): void {
   COMIC.ol.set(mesh, o);
 }
 
-// ¿Es un panel de UIKit? (tienen sus propios materiales: el cómic no los toca)
+// ¿Hay que saltárselo? (`skipUI`: los paneles de UIKit, que tienen sus propios materiales, y lo que pide no llevar cómic, como los mapas de
+// verdad del vuelo sobre el mapa: `userData.noComic`)
 export type SkipTest = (o: Object3D) => boolean;
+export const skipUI: SkipTest = (o) => o instanceof UIKit.Component || !!o.userData.noComic;
 
 // Recorre lo que cuelga de root (sin entrar en los paneles): prepara sus materiales y, en cómic, pone los contornos que falten
 const _meshes: Mesh[] = [];

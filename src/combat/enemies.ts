@@ -9,7 +9,7 @@
  */
 import { modelTexture } from '../style/tex-upload.js';
 import { bodyShadow, foeShadow } from '../style/foot-shadow.js';
-import { fleshOf, type Flesh } from '../style/flesh.js';
+import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { PAL, vfx } from '../style/vfx.js';
 import { Feint, Footfall, lungeAt, pickBlow, Temper, type Mood } from './drama.js';
 import { ELITE_COL, ELITES, SHIELD_HITS, SHIELD_POW, type Elite } from './elite.js';
@@ -48,8 +48,10 @@ import { throwK } from './foes.js';
 import { dv, rankIdx } from '../core/settings.js';
 import { num, str } from '../core/values.js';
 import { Gait, gaitPlan, paceOf, travelOf } from './gait.js';
+import { eliteShots } from './pace.js';
 import type { LockTarget } from './lockline.js';
 import { SND } from '../audio/sound.js';
+import { BEAT } from '../core/beat-hub.js';
 import { VOICE_PITCH } from '../audio/catalog.js';
 import { GAME, HOOKS } from '../core/state.js';
 import { comicScan, fadeCopy } from '../style/comic.js';
@@ -311,6 +313,14 @@ export class EnemySystem extends createSystem(
     return n;
   }
 
+  /** Los disparos que le quedan a uno (de tierra, volador o de las trampillas), si cada uno quita dmg: con su escudo y, el que se divide,
+   * los de sus dos pequeños. */
+  shotsLeft(e: Entity, dmg: number): number {
+    if (e.getValue(Foe, 'state') === FoeState.Dead) return 0;
+    const rt = e.object3D?.userData.rt as FoeRuntime | undefined;
+    return Math.max(1, (e.getValue(Foe, 'hp') ?? 1) / dmg) + (rt?.shield ?? 0) + (rt?.elite === 'split' && !rt.mini ? eliteShots('split') : 0);
+  }
+
   /** ¿Está ya cargado su modelo? (los que no son los de siempre, IWSDK los carga después de arrancar) */
   ready(kind: string): boolean {
     const d = FOE_DEF[kind];
@@ -510,7 +520,10 @@ export class EnemySystem extends createSystem(
   private remove(e: Entity, keep = false): void {
     const rt = e.object3D?.userData.rt as FoeRuntime | undefined;
     if (rt) {
-      if (!keep) rt.mixer.stopAllAction();
+      if (!keep) {
+        rt.mixer.stopAllAction();
+        freeBones(rt.model);
+      }
       if (rt.fade) for (const m of rt.fade) m.dispose();
       rt.target.removed = true;
       const i = this.targets.indexOf(rt.target);
@@ -726,6 +739,7 @@ export class EnemySystem extends createSystem(
     if (!C.model) return;
     C.mixer?.stopAllAction();
     if (C.fade) for (const m of C.fade) m.dispose();
+    freeBones(C.model);
     C.g.remove(C.model);
     C.model = null;
     C.mixer = null;
@@ -947,9 +961,9 @@ export class EnemySystem extends createSystem(
       }
     }
     const playing = GAME.phase === 'playing';
-    // el pulso (con «Ritmo» marcado: Opciones → Sonido): golpean en el pulso y, esperando, bailan a su compás (RepArena:
-    // beatP, BEAT.hit; el de la canción de Spotify llega con el PR 22)
-    const P = num('bpm') > 0 ? 60 / num('bpm') : 0, bk = P ? Math.floor(time / P) : -1;
+    // el pulso de la música (el marcado o el de la canción de Spotify): golpean en él y, esperando, bailan a su compás. Con el reloj
+    // de la partida, que va enganchado a la canción (con uno propio, daban en el contratiempo)
+    const P = BEAT.period(), bk = P ? Math.floor(BEAT.now()) : -1;
     this.beatHit = P > 0 && bk !== this.beatK && this.beatK >= 0;
     this.beatK = bk;
     const alone = this.last && !this.lastWas; // (acaba de quedarse solo: se revuelve y te ruge)
@@ -1091,8 +1105,11 @@ export class EnemySystem extends createSystem(
             this.anim(rt, rt.blow, 0.25, true, 0);
             if (!d.thrower) this.block?.start(rt.target);
             roar(p, d.voice, d.heavy ? 0.8 : 1);
-          } else if (P && rt.actions.get('dance')) this.anim(rt, 'dance', 0.3, false, rt.actions.get('dance')!.getClip().duration / (2 * P));
-          else this.anim(rt, 'idle', 0.3);
+          } else if (P && rt.actions.get('dance')) {
+            const a = rt.actions.get('dance')!, D = a.getClip().duration, now = rt.current !== 'dance';
+            this.anim(rt, 'dance', 0.3, false, D / (2 * P));
+            if (now) a.time = ((BEAT.now() / 2) % 1) * D; // (empiece cuando empiece, a la vez que los demás y con el pulso)
+          } else this.anim(rt, 'idle', 0.3);
         } else if (playing && !GAME.between && g.tauntNow(dt, dv('walkTime', GAME.ramp), dist)) {
           // la amenaza a media distancia (una vez por avance, si hay tiempo)
           newState = FoeState.Taunt;

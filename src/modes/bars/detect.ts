@@ -21,6 +21,8 @@ import { dipOne, eqAxes, eqKind, eqLocal, eqPose, eqTopY, type EqPose } from './
 /** Los colores de cada nivel de carga y el daño que añade (RepArena: POW_COL y POW_DMG). */
 export const POW_COL = [0x3cf0c6, 0xffd166, 0xff8a2a, 0xff3cf0];
 export const POW_DMG = [0, 1, 2, 4];
+/** Lo que hay que pasar de lo pedido para que una subida a ritmo normal sea perfecta (m). */
+const BAR_OVER = 0.02;
 export const powHex = (p: number): string => '#' + POW_COL[p - 1].toString(16).padStart(6, '0');
 export const powRgb = (p: number): [number, number, number] => {
   const c = POW_COL[p - 1];
@@ -31,6 +33,8 @@ export const powRgb = (p: number): [number, number, number] => {
 export interface BarHits {
   /** `dur`: lo que tardó la subida (s; desde que despega de abajo hasta arriba). */
   rep(o: { perfect: boolean; fast: boolean; dur?: number }, env: BarsEnv, out: BarEvent[]): void;
+  /** La última repetición era perfecta (ya había contado): le quita al jefe el otro punto de vida. */
+  better?(env: BarsEnv, out: BarEvent[]): void;
   blast(p: number, from: Vector3, env: BarsEnv, out: BarEvent[]): void;
 }
 
@@ -100,6 +104,9 @@ export class BarDetector {
   letGo = 0;
   /** ¿Esta subida ya contó al reventar un objetivo con la cabeza? */
   contact = false;
+  /** ¿Ya se sabe si es perfecta? Y lo más alto que ha llegado arriba. */
+  private good = false;
+  private peak = 0;
   nextWave = 0;
   resume = false;
   /** ¿Ya se colgó en esta ronda (la arena ya está puesta)? */
@@ -248,14 +255,26 @@ export class BarDetector {
         this.det = 'top';
         // aprende hacia dónde se desplaza la cabeza al subir (en el remo, hacia los pies)
         this.drift.lerp(_bl.set(HL.x - this.refXZ.x, 0, HL.z - this.refXZ.z), this.drift.lengthSq() ? 0.5 : 1);
-        this.rep({ perfect: dur >= pt * 0.5 && dur < 6, fast: pt > 0 && dur < pt * 0.25, dur }, env, out, hits);
+        this.good = dur >= pt * 0.5 && dur < 6;
+        // (al reventarlo con la cabeza ya contó, antes de llegar arriba: la perfecta, al llegar)
+        if (this.contact && this.good) this.better(env, out, hits);
+        this.rep({ perfect: this.good, fast: pt > 0 && dur < pt * 0.25, dur }, env, out, hits);
+        this.peak = y;
         this.pwT = 0;
         this.pw = 1;
       } else if (y < this.ref + 0.05) {
-        if (this.max - this.ref > req * 0.55) out.push({ type: 'partial', text: '¡Más arriba!' });
+        // (si ya contó al reventar una pompa, no: «¡Bien!» y detrás «¡Más arriba!» no se entendía)
+        if (this.max - this.ref > req * 0.55 && !this.contact) out.push({ type: 'partial', text: '¡Más arriba!' });
         this.det = 'down';
       }
     } else {
+      // a ritmo normal se llega arriba en menos de lo que pide la perfecta (medido hasta rozar lo pedido, solo salía subiendo a
+      // cámara lenta): se mira también al empezar a bajar, si pasaste de lo pedido y no fue un tirón
+      this.peak = Math.max(this.peak, y);
+      if (!this.good && y < this.peak - 0.015) {
+        this.good = true;
+        if (t - this.t0 >= pt * 0.5 && t - this.t0 < 6 && this.peak - this.ref >= req + BAR_OVER) this.better(env, out, hits);
+      }
       // arriba (la barbilla por encima de la barra; en el remo, el pecho en la barra): aguantar carga ×2, ×3, ×4; al
       // empezar a bajar, sale la onda con esa carga
       if (y - this.ref >= req - 0.03) {
@@ -288,6 +307,12 @@ export class BarDetector {
     out.push({ type: 'rep', perfect: o.perfect, fast: o.fast, contact: false });
     if (o.perfect) out.push({ type: 'snd', name: 'perfect', args: [] });
     hits?.rep(o, env, out);
+  }
+
+  /** La repetición que ya contó resulta ser perfecta (se sabe al llegar arriba o al empezar a bajar). */
+  private better(env: BarsEnv, out: BarEvent[], hits?: BarHits): void {
+    out.push({ type: 'better' }, { type: 'snd', name: 'perfect', args: [] });
+    hits?.better?.(env, out);
   }
 
   /** Un nivel más de carga aguantando arriba (RepArena: barPower). */

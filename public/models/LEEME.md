@@ -36,7 +36,7 @@ solo triángulos, sobre los mismos vértices). Si cambias uno de los dos archivo
 pruebas `far-models.test.ts` y `no-float.test.ts` avisan si no casan.
 
 Los retratos de cada enemigo para sus fichas del menú (`../retratos/*.png`, 192 px) se hacen con estos modelos y la piel del juego:
-`node tests/retratos-xr.mjs [nombre…]`. (Los de los drones y los avispones, que no se pueden elegir, son los de antes.)
+`node tests/retratos-xr.mjs [nombre…]`.
 
 | `frutas.glb` | Las **frutas** de la Travesía (Food Kit, de [Kenney](https://kenney.nl), **CC0** 1.0, dominio público): manzana, plátano, cerezas, naranja, pera, fresa, piña, sandía, limón y uvas, cada una bajo un nodo de primer nivel con su nombre en inglés (`Apple`, `Banana`, `Cherries`, `Orange`, `Pear`, `Strawberry`, `Pineapple`, `Watermelon`, `Lemon`, `Grapes`), de colores lisos y sin texturas (unos 3.000 triángulos en total). Copiados de [m4gr3d/Godot-Android-Samples](https://github.com/m4gr3d/Godot-Android-Samples) (`apps/gltf_viewer/godot/gltfs/food_kit`) y unidos en un solo archivo con `tests/frutas-glb.mjs` (junta sus mallas y colores sin tocarlos; solo quita las extensiones VRM y «sin luz» y los UV, que sin texturas no hacen falta). |
 

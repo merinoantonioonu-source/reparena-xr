@@ -199,9 +199,9 @@ try {
   if (tarde.length) throw new Error('han llegado tarde (sin cargar por adelantado): ' + tarde.join(', '));
   console.log(`  ✓ ninguno llega tarde (quedan ${snd.sound.warm} por cargar)`);
   // el vapor: cada compuerta que se abre echa doce bocanadas (seis a cada lado) y se llegan a ver
-  const vap = await until('la compuerta echa vapor', (s) => s.steam && s.steam.added >= 12 && s.steam.peak > 0, 30);
+  const vap = await until('la compuerta echa vapor', (s) => s.steam && s.steam.added >= 12 && s.steam.seen > 0, 30);
   await shot('3-vapor');
-  console.log(`  ✓ la compuerta echa vapor (${vap.steam.added} bocanadas, hasta ${vap.steam.peak} a la vez)`);
+  console.log(`  ✓ la compuerta echa vapor (${vap.steam.added} bocanadas)`);
   await shot('3-rayo');
   // a medias: la flecha baja 40 cm; con la sentadilla pidiendo 60 (solo para esta prueba) no llega y sale el aviso, en
   // grande en el suelo
@@ -262,8 +262,15 @@ try {
   // los jefes: el de una clase (el zombi verde, a lo grande) y el de los voladores (el dragón), los primeros de la cola
   await page.evaluate(() => window.__rx.game.queue.unshift({ kind: 'zgreenboss', hp: 4 }, { kind: 'dragon', hp: 4 }));
   await until('sale el jefe zombi verde, a lo grande', (s) => s.foes.some((f) => f.kind === 'zgreen' && f.boss && f.y > 1.2), 60);
-  await until('sale el dragón, el jefe de los voladores', (s) => s.foes.some((f) => f.kind === 'dragon' && f.boss), 60);
   await shot('8-jefes');
+  // (nadie más sale mientras no dé tiempo a derribar a los que hay —src/combat/pace.ts—, y aquí nadie dispara: se quitan y, sin nadie
+  // delante, el siguiente sale enseguida)
+  await page.evaluate(() => {
+    for (const p of window.__rx.game.pending) p.gate = null;
+    window.__rx.enemies.clear();
+  });
+  await until('sale el dragón, el jefe de los voladores', (s) => s.foes.some((f) => f.kind === 'dragon' && f.boss), 60);
+  await shot('8b-dragon');
   // terminar la ronda (como «Terminar ronda» en la pausa): fundido a negro, el resumen y la ronda en el historial (el de
   // RepArena: las dos versiones lo comparten)
   await page.evaluate(() => window.__rx.game.endRound(false, true));
@@ -467,11 +474,29 @@ try {
   if (!hung.trees || hung.scale !== 1 || hung.floor || hung.gate || hung.pad || Math.abs(hung.side - 48) > 3) throw new Error('Barras, colgado: el bosque de noche o el marcador no están como deben: ' + JSON.stringify(hung));
   await shot('10b-colgado');
   console.log(`  ✓ Barras: colgado, el bosque de noche con el marcador a ${hung.side}° de donde miras`);
+  // doce segundos colgado y la ronda, ganada sin soltarse (con otras dos ya apuntadas): cuenta en el historial y el resumen propone subir
+  // de rango, con un botón que solo cambia si se pulsa
+  const rango = () => page.evaluate(() => JSON.parse(localStorage.getItem('reparena3-settings')).rank);
+  await page.evaluate(() => window.__rx.setSetting('rank', 'cabo'));
   await page.evaluate(() => {
-    delete window.__rx.game.bars().bar.detect;
-    window.__rx.game.endRound(false, true);
+    const rx = window.__rx;
+    delete rx.game.bars().bar.detect;
+    for (let i = 0; i < 12; i++) rx.HOOKS.hangSec();
+    localStorage.setItem('reparena3-rankfit', JSON.stringify({ 'bars|hang': { up: 2, down: 0, rank: 2 } }));
+    rx.game.endRound(true);
   });
   await until('Barras, colgado: el resumen', (s) => s.menu === 'summary' && s.phase === 'over', 20);
+  const hungRow = await page.evaluate(() => JSON.parse(localStorage.getItem('reparena3-history') || '[]').at(-1));
+  if (hungRow?.ex !== 'hang' || hungRow.reps < 12) throw new Error('la ronda colgado no se guarda: ' + JSON.stringify(hungRow));
+  const fitKey = (press) => page.evaluate((go) => {
+    const b = window.__rxMenu.UI.menu.widgets.find((w) => w.badge !== undefined);
+    if (go) b?.onPress();
+    return window.__rxMenu.UI.menu.widgets.find((w) => w.badge !== undefined)?.label ?? '';
+  }, press);
+  const seenFit = [await fitKey(false), await rango(), await fitKey(true), await rango(), await fitKey(true), await rango()];
+  if (seenFit.join('|') !== 'Subir a Sargento|cabo|Ya en Sargento|sargento|Subir a Sargento|cabo') throw new Error('la propuesta de rango del resumen no va: ' + JSON.stringify(seenFit));
+  await shot('10d-rango');
+  console.log(`  ✓ la ronda colgado cuenta (${hungRow.reps} s) y el resumen propone subir a Sargento: solo cambia al pulsarlo`);
   // y en el taichí de Flow, el mismo bosque: con el aro de tu sitio y en calma
   await page.evaluate(() => {
     const rx = window.__rx;

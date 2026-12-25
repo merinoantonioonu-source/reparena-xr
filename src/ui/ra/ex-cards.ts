@@ -47,9 +47,8 @@ export const fichaImg = (mode: string, ex: string): HTMLImageElement | null => {
 };
 
 /** Pinta la ficha en la tecla (W × H px; `tc`, el color del texto): la imagen arriba, recortada para llenar su hueco sin
- * deformarse, y el nombre debajo. Sin imagen, el nombre solo, en grande. La elegida lleva un marco amarillo (su color claro se
- * confundía con el de las que aún no se pueden jugar, que salen apagadas). */
-export function paintFicha(c: CanvasRenderingContext2D, W: number, H: number, tc: string, name: string, img: HTMLImageElement | null, state: 'sel' | 'off' | '' = ''): void {
+ * deformarse, y el nombre debajo. Sin imagen, el nombre solo, en grande. La elegida lleva un marco amarillo. */
+export function paintFicha(c: CanvasRenderingContext2D, W: number, H: number, tc: string, name: string, img: HTMLImageElement | null, state: 'sel' | '' = ''): void {
   const m = Math.max(3, Math.round(H * 0.05)), labH = img ? H * 0.34 : H;
   if (img) {
     const x = m, y = m, w = W - m * 2, h = H - labH - m;
@@ -57,7 +56,6 @@ export function paintFicha(c: CanvasRenderingContext2D, W: number, H: number, tc
     c.save();
     rr(c, x, y, w, h, Math.min(h * 0.16, 14));
     c.clip();
-    if (state === 'off') c.globalAlpha = 0.3;
     c.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
     c.restore();
   }

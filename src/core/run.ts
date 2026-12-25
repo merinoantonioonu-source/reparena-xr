@@ -52,6 +52,8 @@ export interface RunStats {
   kg: number;
   /** Los metros recorridos (Arcos y Travesía). */
   dist?: number;
+  /** Barras: las veces que te soltaste. */
+  falls?: number;
 }
 
 /** Lo que se guarda (RepArena: saveRun). Nada si no hiciste ninguna repetición. */
@@ -65,10 +67,10 @@ export interface Summary {
   title: string;
   where: string;
   sub: string;
-  /** El número grande y su unidad, las perfectas (%), las estrellas (0-3) y la medalla. */
+  /** El número grande y su unidad, las perfectas (%; colgado no las hay: null), las estrellas (0-3) y la medalla. */
   got: number;
   unit: string;
-  pct: number;
+  pct: number | null;
   stars: number;
   medal: string | null;
   /** Las tres casillas y el logro más importante (o null). */
@@ -76,6 +78,8 @@ export interface Summary {
   chip: [string, string] | null;
   /** En la campaña: el nivel jugado, sus estrellas y el siguiente (null si no hay). */
   camp: { lv: number; stars: number; next: number | null } | null;
+  /** Proponer otro rango (src/core/rankfit.ts): subir o bajar, de cuál a cuál, y si ya lo has pulsado. */
+  fit: { up: boolean; from: string; to: string; done: boolean } | null;
 }
 
 /** Los logros del resumen en su orden (RepArena: sumChips): el cofre y el nivel nuevo primero; luego el primer logro de la
@@ -100,8 +104,9 @@ export interface CareerBits {
 export function summaryOf(s: RunStats, manual: boolean, waveNow: number, nWaves: number, exName: string, hist: { ex?: string; mode?: string; reps?: number; fail?: number }[], career: CareerBits | null = null): Summary {
   const prevBest = hist.filter((r) => r.ex === s.ex).reduce((a, r) => Math.max(a, r.reps || 0), 0);
   const failBest = hist.filter((r) => r.ex === s.ex && r.mode === s.mode && r.fail).reduce((a, r) => Math.max(a, r.fail || 0), 0);
-  const got = s.reps, pr = s.reps ? s.perfect / s.reps : 0, mm = Math.floor(s.time / 60), ss = String(Math.round(s.time % 60)).padStart(2, '0');
-  const stars = got ? 1 + (pr >= 0.5 ? 1 : 0) + (s.win && pr >= 0.75 ? 1 : 0) : 0;
+  const hang = s.ex === 'hang', got = s.reps, pr = s.reps ? s.perfect / s.reps : 0, mm = Math.floor(s.time / 60), ss = String(Math.round(s.time % 60)).padStart(2, '0');
+  // (colgado se cuentan segundos y no hay perfectas: la medalla sale de aguantar sin soltarte)
+  const stars = !got ? 0 : hang ? (s.win ? (s.falls ? 2 : 3) : 1) : 1 + (pr >= 0.5 ? 1 : 0) + (s.win && pr >= 0.75 ? 1 : 0);
   const sub = s.failWave !== null && got ? `Al fallo: oleada ${waveNow}${failBest ? ` · tu récord, ${failBest}` : ''}` : !s.win && !manual ? `Oleada ${waveNow}${nWaves ? ` de ${nWaves}` : ''}` : s.win ? 'Zona despejada' : 'Ronda terminada';
   // los logros, del más importante al menos: se enseña el primero
   const chips: [string, string][] = [];
@@ -117,12 +122,13 @@ export function summaryOf(s: RunStats, manual: boolean, waveNow: number, nWaves:
     where: exName,
     sub,
     got,
-    unit: 'repeticiones',
-    pct: Math.round(pr * 100),
+    unit: hang ? (got === 1 ? 'segundo colgado' : 'segundos colgado') : got === 1 ? 'repetición' : 'repeticiones',
+    pct: hang ? null : Math.round(pr * 100),
     stars,
     medal: career?.arcs ? (career.arcs.medal ? career.arcs.medal[0] : null) : ['', 'bronce', 'plata', 'oro'][stars] || null, // (en Arcos, por los que pasaste sin que te dieran)
     tiles: [[String(s.score), 'puntos'], [`${mm}:${ss}`, 'tiempo'], [`${Math.round(kcalOf(s.ex, s.work, s.time - s.work, s.kg))}`, 'kcal (aprox.)']],
     chip: all[0] ?? null,
     camp: null,
+    fit: null,
   };
 }

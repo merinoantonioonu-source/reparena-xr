@@ -1,7 +1,7 @@
 /**
  * Más vida para los Arcos con abdominales (RepArena XR; el usuario: «los abdominales son algo aburridos… sugiéreme cosas», y
- * de las siete propuestas, «haz todas»). Lógica pura, sin IWSDK (se prueba en tests/unit/arcs-abs-plus.test.ts); lo que se ve,
- * src/modes/arcs/abs-plus-look.ts, y quien lo junta todo, ArcsSystem.
+ * de las siete propuestas, «haz todas»; los meteoritos, quitados luego a petición suya). Lógica pura, sin IWSDK (se prueba en
+ * tests/unit/arcs-abs-plus.test.ts); lo que se ve, src/modes/arcs/abs-plus-look.ts, y quien lo junta todo, ArcsSystem.
  *
  * 1. **Al ritmo y con la racha** (`absTier`): con la racha, el tempo sube (salen más seguidos y algo más deprisa) y la pista
  *    cambia de color, tramo a tramo; con música, todo sale a compás (como los arcos).
@@ -10,9 +10,8 @@
  * 3. **Los bichos** (`AbsBugs`): se plantan sobre tus piernas; **cada abdominal explosivo lanza solo un rayo desde cada
  *    mano** (ArcsSystem). Si no los derribas a tiempo, muerden.
  * 4. **La serpiente de orbes** (`AbsSnake`): una fila de perlas que sube, baja y va de lado a lado; se sigue con la cabeza.
- * 5. **Los meteoritos** (`AbsMeteor`): caen hacia tu cara, con su sombra donde van a dar; se esquivan rodando la cabeza a un lado.
- * 6. **El escudo** (`AbsShield`): tres bolas de plasma seguidas hacia la cara; se paran medio tumbado y con los brazos arriba.
- * 7. **El remo** (`AbsRow`): cada abdominal es una palada que te lleva río abajo (más deprisa, llega todo antes); sin remar, la
+ * 5. **El escudo** (`AbsShield`): tres bolas de plasma seguidas hacia la cara; se paran medio tumbado y con los brazos arriba.
+ * 6. **El remo** (`AbsRow`): cada abdominal es una palada que te lleva río abajo (más deprisa, llega todo antes); sin remar, la
  *    corriente te lleva despacio.
  *
  * Los abdominales los cuenta `SitUps` (de tumbado a sentado; rápido, el tramo del medio en menos de 0,6 s). Lo que subes al incorporarte lo
@@ -45,11 +44,6 @@ export const ABSX = {
   snakeR: 0.2,
   snakeX: 0.2,
   snakeOk: 6,
-  /** El meteorito: lo que tarda en caer (s), lo que hay que apartarse de donde da (m) y de dónde viene (m por delante y arriba). */
-  meteorT: 2.4,
-  meteorR: 0.17,
-  meteorZ: 4.5,
-  meteorY: 5.5,
   /** El escudo: las bolas, cada cuánto llegan (s), lo que tardan en llegar (s) y la franja de media altura (fracción). */
   shieldN: 3,
   shieldEvery: 0.9,
@@ -190,8 +184,8 @@ export const ABS_TINT = [0x3cf0c6, 0x7fd4ff, 0xc8ff3a, 0xffd166, 0xff7fd8] as co
 // ---------------------------------------------------------------------------------------------- lo común de los retos nuevos
 
 /** Los retos nuevos. */
-export type AbsXKind = 'snake' | 'meteor' | 'shield' | 'bugs';
-export const ABSX_KINDS: AbsXKind[] = ['snake', 'meteor', 'shield', 'bugs'];
+export type AbsXKind = 'snake' | 'shield' | 'bugs';
+export const ABSX_KINDS: AbsXKind[] = ['snake', 'shield', 'bugs'];
 
 /** Lo que tienen todos (lo que mira ArcsSystem). */
 export interface AbsChallenge {
@@ -284,90 +278,7 @@ export class AbsSnake implements AbsChallenge {
   }
 }
 
-// ---------------------------------------------------------------------------------------------- 5. los meteoritos
-
-/** Un meteorito que cae desde delante y arriba hacia donde tenías la cara (algo a un lado), con su sombra donde va a dar: se
- * esquiva rodando la cabeza al otro lado (o incorporándote: lo que cuenta es apartarse). */
-export class AbsMeteor implements AbsChallenge {
-  readonly kind = 'meteor' as const;
-  t = 0;
-  judged = false;
-  alive = true;
-  danger = false;
-  beep = 0;
-  readonly T = ABSX.meteorT;
-  /** Dónde da y de dónde sale (en la arena) y dónde va ahora. */
-  readonly aim = { x: 0, y: 0, z: 0 };
-  readonly from = { x: 0, y: 0, z: 0 };
-  readonly pos = { x: 0, y: 0, z: 0 };
-  private warnT = 0;
-  /** Lo que espera antes de caer (s: para llegarte cuando llegaría lo que sale con él). */
-  private wait: number;
-
-  constructor(readonly side: 1 | -1, env: ArcsEnv, wait = 0) {
-    this.wait = wait;
-    this.aimAt(env);
-  }
-
-  /** ¿Ya cae? (antes, ni se ve ni su sombra) */
-  get falling(): boolean {
-    return this.wait <= 0;
-  }
-
-  /** Apunta a donde tienes ahora la cara (algo a un lado). */
-  private aimAt(env: ArcsEnv): void {
-    const side = this.side, H = env.head;
-    this.aim.x = clamp(H.x + side * 0.05, -0.35, 0.35);
-    this.aim.y = H.y;
-    this.aim.z = H.z;
-    this.from.x = this.aim.x + side * 1.2;
-    this.from.y = this.aim.y + ABSX.meteorY;
-    this.from.z = this.aim.z - ABSX.meteorZ;
-    Object.assign(this.pos, this.from);
-  }
-
-  /** Lo que se ha acercado (0 a 1). */
-  get k(): number {
-    return Math.min(1, this.t / this.T);
-  }
-
-  /** Lo lejos que te queda la cabeza de donde da (m; lo de altura cuenta algo menos). */
-  private away(H: { x: number; y: number; z: number }): number {
-    return Math.hypot(H.x - this.aim.x, H.z - this.aim.z, (H.y - this.aim.y) * 0.6);
-  }
-
-  update(dt: number, env: ArcsEnv, _body: AbsBody, _hands: AbsHands, playing: boolean): AbsOutcome | null {
-    this.beep = 0;
-    if (this.wait > 0) {
-      this.wait -= dt;
-      if (this.wait <= 0) this.aimAt(env);
-      return null;
-    }
-    this.t += dt;
-    const k = this.k, F = this.from, A = this.aim, H = env.head;
-    // (cae cada vez más deprisa, en curva)
-    this.pos.x = F.x + (A.x - F.x) * k;
-    this.pos.z = F.z + (A.z - F.z) * k;
-    this.pos.y = F.y + (A.y - F.y) * k * k;
-    const bad = this.away(H) < ABSX.meteorR;
-    this.danger = !this.judged && k > 0.5 && bad;
-    if (this.danger) {
-      this.warnT -= dt;
-      if (this.warnT <= 0) {
-        this.warnT = 0.16;
-        this.beep = 1 + k * 0.5;
-      }
-    }
-    if (this.t > this.T + 1) this.alive = false;
-    if (this.judged || k < 1) return null;
-    this.judged = true;
-    if (!playing) return null;
-    const o = outcome(A.x, A.y, A.z);
-    return bad ? hurt(o, `¡Rueda la cabeza a la ${this.side > 0 ? 'izquierda' : 'derecha'}!`) : pass(o, this.away(H) > ABSX.meteorR + 0.08, '¡Esquivado!');
-  }
-}
-
-// ---------------------------------------------------------------------------------------------- 6. el escudo
+// ---------------------------------------------------------------------------------------------- 5. el escudo
 
 /** Tres bolas de plasma seguidas hacia tu cara: se paran aguantando medio tumbado y con los brazos arriba, delante de la cara
  * (las manos que se ven; sin ninguna, solo cuenta la altura). Todas paradas, una repetición; si pasa una, te da. */

@@ -6,17 +6,21 @@
 import { DEEP_EX, FOES_DEF } from './catalog.js';
 import { num, settings, str } from './values.js';
 
+/** Lo que aún no está (aplazado por el usuario): las pistolas, la defensa con gestos, los cortes de Toques y la habitación escaneada. Hasta
+ * que llegue no sale en los menús ni en la página —antes se podía activar y no pasaba nada— y, si alguien lo tenía puesto, no cuenta. */
+export const SOON = { pistol: true, guard: true, cuts: true, room: true };
+
 // De pie con las manos libres: sentadillas y zancadas (se apunta con las manos y valen las pistolas)
 export const handsFree = (): boolean => settings.exercise === 'squat' || settings.exercise === 'lunge' || settings.exercise === 'slunge' || settings.exercise === 'skater';
 // Con pesas en las manos (no se abre la pausa juntando los dedos)
 export const holdsWeights = (): boolean => ['curl', 'curl2', 'twist', 'press', 'press2', 'fraise', 'thruster', 'frontsq', 'swing', 'chop', 'dlrow', 'fpress'].includes(settings.exercise);
-// En plancha sobre una mano: arañas por los dos costados, cada brazo dispara a su lado
+// En plancha sobre una mano: bichos por los dos costados, cada brazo dispara a su lado
 export const oneArm = (): boolean => settings.exercise === 'plank1';
 export const isCombat = (): boolean => settings.mode === 'combat';
 export const deepOn = (): boolean => num('deepDrop') > 0 && DEEP_EX.includes(settings.exercise) && isCombat();
-export const pistolOn = (): boolean => !!settings.pistol && handsFree() && settings.mode === 'combat';
+export const pistolOn = (): boolean => !SOON.pistol && !!settings.pistol && handsFree() && settings.mode === 'combat';
 export const isBars = (): boolean => settings.mode === 'bars';
-// Postura en el suelo (flexiones y plancha): arañas, trampillas, calibración y marcador bajos
+// Postura en el suelo (flexiones y plancha): trampillas, calibración y marcador bajos
 export const isFloor = (): boolean => ['pushup', 'pike', 'plank1', 'plankrow', 'superman', 'abs', 'splank', 'fpress'].includes(settings.exercise) || (settings.exercise === 'combo' && settings.comboBase !== 'stand');
 // Sentado en el borde de una silla (fondos): la cabeza, a media altura
 export const isSeated = (): boolean => settings.exercise === 'dips';
@@ -28,7 +32,7 @@ export const skyFoes = (): boolean => isCombat() && settings.exercise === 'fpres
 export const isTiny = (): boolean => settings.mode !== 'touch' && settings.mode !== 'trek' && (settings.exercise === 'pushup' || settings.exercise === 'pike' || settings.exercise === 'inchworm' || oneArm());
 
 // Enemigos de la partida: los elegidos de cada grupo (foeList), si alguno de ellos sale en esta partida (foeOn) y, de
-// ahí, el reparto: solo por tierra, solo voladores o mezcla. La plancha con un brazo trae siempre arañas y el superman,
+// ahí, el reparto: solo por tierra, solo voladores o mezcla. La plancha con un brazo trae siempre bichos de las trampillas y el superman,
 // voladores bajos
 export function foeList(k: string): string[] {
   return String(settings[k] || '').split(',').filter(Boolean);
@@ -38,7 +42,7 @@ export const foeOnly = (): string => (oneArm() || settings.exercise === 'superma
 export const groundList = (): string[] => {
   const k = isTiny() ? 'foesHatch' : 'foesGate', l = foeList(k);
   if (foeOnly() === 'fly') return [];
-  return l.length ? l : oneArm() ? ['spider'] : foeOnly() === 'ground' ? FOES_DEF[k].split(',') : l;
+  return l.length ? l : oneArm() ? FOES_DEF[k].split(',') : foeOnly() === 'ground' ? FOES_DEF[k].split(',') : l;
 };
 export const flyList = (): string[] => {
   const l = foeList('foesFly');
@@ -71,6 +75,6 @@ export const aimManual = (): boolean => isCombat() && !pistolOn() && !autoAim();
 // Espadas: en Combate contra robots (sentadillas o zancadas) y en Toques de pie; solo se ven si llevas los mandos
 // Los puños (elegido por el usuario: «cargas y golpeas»): en Combate, con los brazos libres y sin espadas
 export const fistsOn = (): boolean => !!settings.fists && handsFree() && settings.mode === 'combat' && !swordSet();
-export const swordSet = (): boolean => settings.sword !== 'off' && (isCombat() ? handsFree() && foes() === 'robots' : settings.mode === 'touch' && (['squat', 'lunge', 'jump', 'slam'].includes(settings.exercise) || (settings.exercise === 'combo' && settings.comboBase === 'stand')));
+export const swordSet = (): boolean => settings.sword !== 'off' && (isCombat() ? handsFree() && foes() === 'robots' : !SOON.cuts && settings.mode === 'touch' && (['squat', 'lunge', 'jump', 'slam'].includes(settings.exercise) || (settings.exercise === 'combo' && settings.comboBase === 'stand')));
 // Cada repetición da un disparo por mano (dos pistolas o dos manos que lanzan); con una espada y el bláster, uno cada uno
 export const twoShots = (): boolean => isCombat() && handsFree() && ((pistolOn() && !swordSet()) || (aimManual() && settings.aim === 'hands'));

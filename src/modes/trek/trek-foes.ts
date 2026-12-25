@@ -106,8 +106,9 @@ interface BossRig {
   seen: boolean;
   slamT: number;
   squash: number;
-  /** Lanzando (s que quedan de su gesto). */
+  /** Lanzando (s que quedan de su gesto) y, furioso, lo que falta para que vuelva a resoplar humo (s). */
   windT: number;
+  snortT: number;
 }
 
 /** Lo que le hace falta de la Travesía. */
@@ -429,13 +430,13 @@ export class TrekFoes {
     root.visible = false;
     this.H.root.add(root);
     warmKeep(AssetManager.getGLTF(B.asset)!.scene);
-    this.bosses.push({ root, m, p: null, from: 0, to: 0, leapT: -1, dizzy: false, dieT: -1, starT: 0, seen: false, slamT: -1, squash: 0, windT: 0 });
+    this.bosses.push({ root, m, p: null, from: 0, to: 0, leapT: -1, dizzy: false, dieT: -1, starT: 0, seen: false, slamT: -1, squash: 0, windT: 0, snortT: 0 });
     for (const p of this.H.runner.live) if (p.k === 'boss' && p.n % BOSSES.length === i) this.takeBoss(p);
   }
   takeBoss(p: Piece): void {
     const b = this.bosses[p.n % BOSSES.length];
     if (!b || b.p === p) return;
-    Object.assign(b, { p, leapT: -1, dieT: -1, dizzy: false, seen: false, slamT: -1, squash: 0, windT: 0 });
+    Object.assign(b, { p, leapT: -1, dieT: -1, dizzy: false, seen: false, slamT: -1, squash: 0, windT: 0, snortT: 0 });
     b.root.scale.set(1, 1, 1);
     b.root.visible = true;
     b.m.reset();
@@ -577,9 +578,17 @@ export class TrekFoes {
       b.root.rotation.set(0.07 * w * Math.sin(this.clock * 2.1), ry, 0.12 * w * Math.sin(this.clock * 2.9), 'YXZ');
       if (lite) continue;
       const wounds = Math.min(1, p.got / BOSS_HP);
-      b.m.feel(0.6 + 0.4 * wounds, b.dieT > LEAP_T ? 'dead' : b.dizzy ? 'dizzy' : b.windT > 0.12 ? 'windup' : b.windT > 0 ? 'strike' : '', b.dieT >= 0 ? 1 : 0.8 * wounds);
+      // (cada supersalto que recibe lo enfurece: los ojos, encendidos, y la cabeza, echando humo; y lanza más deprisa: `BOSS_FURY`)
+      b.m.feel(0.3 + 0.35 * Math.min(2, p.got), b.dieT > LEAP_T ? 'dead' : b.dizzy ? 'dizzy' : b.windT > 0.12 ? 'windup' : b.windT > 0 ? 'strike' : '', b.dieT >= 0 ? 1 : 0.8 * wounds);
       b.m.body?.ground.set(0, 0, R.v);
       b.m.update(dt);
+      if (p.got && b.dieT < 0 && b.leapT < 0 && !b.dizzy && (b.snortT -= dt) < 0) {
+        b.snortT = p.got > 1 ? 0.07 : 0.16;
+        for (const side of [-1, 1]) {
+          this.H.world3({ s: s - 0.1, u: 0.42 * side - R.uShift, y: y + 0.86 * BOSS_H }, this.at);
+          V.matter.emit(this.at.x, this.at.y, this.at.z, side * (0.4 + 0.4 * p.got) * (0.7 + 0.6 * Math.random()), 0.7 + 0.5 * Math.random(), 0.2, 0.13, 3.2, 1, PAL.soot[0], PAL.soot[1], 0.8, 1.6, -0.3);
+        }
+      }
       foeShadow(this.bp.x, this.bp.z, 0.95 * b.root.scale.x, y, 1, this.H.gy(s) + R.dip);
     }
   }

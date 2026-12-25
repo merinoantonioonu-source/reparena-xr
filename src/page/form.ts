@@ -175,6 +175,15 @@ export function resetGroup(g: string): void {
   syncForm();
 }
 
+/** Lo que hay que saber de cada modo antes de elegir su ejercicio (bajo las fichas). */
+const MODE_NOTE: Record<string, string> = {
+  arcs: 'En Arcos no disparas: esquivas lo que llega. De serie va «Al fallo»: sin fin, hasta que te quedes sin vidas.',
+  bars: 'Barras usa la barra de dominadas o las paralelas. No hay que colocarlas antes: se ponen solas donde te agarres, si te miras las manos un momento.',
+  touch: 'En Toques no disparas: metes la cabeza en los aros y tocas con la mano que piden los diamantes que vienen hacia ti; entre un toque y otro, vuelve a la postura de partida.',
+  trek: 'En la Travesía no disparas: cada repetición te empuja por el recorrido. No quita vidas: si chocas, frenas y se rompe la racha.',
+  flow: 'En Flow no disparas: rompes dianas con los bastones o sigues tus estelas de luz, al ritmo de la música (el de la canción de Spotify o el que pongas en «Ritmo de la música»). No quita vidas.',
+};
+
 /** Pone la página al día con los ajustes: lo elegido, qué se ve y los valores. */
 export function syncForm(): void {
   const m = $<HTMLInputElement>(`#mode-${settings.mode}`);
@@ -208,8 +217,8 @@ export function syncForm(): void {
   if (st) st.textContent = `4 · Opciones de ${MODE_NAMES[settings.mode]} · ${EX_NAMES[settings.exercise]}`;
   const note = $('#exNote');
   if (note) {
-    note.hidden = !['arcs', 'bars', 'touch', 'flow'].includes(settings.mode);
-    note.textContent = ({ arcs: 'El modo Arcos es solo para sentadillas.', bars: 'El modo Barras usa la barra de dominadas o las paralelas. Remo, dominadas y colgado solo se juegan en él.', touch: 'En Toques no disparas: metes la cabeza en los aros y tocas con la mano que piden los diamantes que vienen hacia ti; entre un toque y otro, vuelve a la postura de partida.', flow: 'En Flow no disparas: rompes dianas con los bastones o sigues cintas con las manos, al ritmo de la música (el de la canción de Spotify o el que pongas en «Ritmo de la música»). No quita vidas.' } as Record<string, string>)[settings.mode] || '';
+    note.textContent = MODE_NOTE[settings.mode] ?? '';
+    note.hidden = !MODE_NOTE[settings.mode];
   }
   // (cada campo y sus casillas, buscados una vez: uno a uno, con más de 200 ajustes, se notaba)
   const wraps = new Map<string, HTMLElement>(), inputs = new Map<string, HTMLInputElement[]>();

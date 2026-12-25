@@ -126,12 +126,10 @@ export function devFoes(): [string, string, string | null][] {
   }
   for (const [k, n] of FOE_HATCH) {
     L.push(['h:' + k, n + ' (trampilla)', k]);
-    if (k === 'spider') L.push(['h:spider_h', 'Araña pesada (trampilla)', null]);
   }
   for (const [k, n] of FOE_FLY) {
     if (k === 'dragon') continue;
     L.push(['f:' + k, n, k]);
-    if (k === 'drone') L.push(['f:bomber', 'Bombardero', null]);
   }
   return L;
 }
