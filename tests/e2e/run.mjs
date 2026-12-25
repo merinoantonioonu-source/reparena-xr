@@ -189,10 +189,15 @@ try {
   console.log('  ✓ el rayo le da a un zombi');
   // el sonido: se abre con el primer toque, IWSDK carga los archivos y suena lo de la partida
   const snd = await until('el sonido se abre y tiene sus archivos cargados (y suena el impacto, que llega con el rayo)', (s) => s.sound?.running && s.sound.loaded[0] === s.sound.loaded[1] && s.sound.loaded[1] > 0 && !!s.sound.played.impacto, 30);
-  const played = snd.sound.played, want = ['oleada', 'compuerta', 'carga', 'carga-nivel', 'impacto'].filter((n) => !played[n]);
+  const played = snd.sound.played, want = ['oleada', 'carga', 'carga-nivel', 'impacto'].filter((n) => !played[n]);
+  if (!Object.keys(played).some((n) => n.startsWith('compuerta'))) want.push('compuerta');
   if (!played.rayo && !played['rayo-cargado']) want.push('rayo');
   if (want.length) throw new Error('no han sonado: ' + want.join(', ') + '\nsonidos: ' + JSON.stringify(snd.sound));
   console.log(`  ✓ suenan la oleada, la compuerta, la carga, el rayo y el impacto (${Object.keys(played).length} distintos)`);
+  // los del modo se cargan por adelantado: en la partida, ninguno llega tarde
+  const tarde = snd.sound.cold.filter((n) => !['clic', 'tic', 'menu-abre', 'menu-cierra'].includes(n));
+  if (tarde.length) throw new Error('han llegado tarde (sin cargar por adelantado): ' + tarde.join(', '));
+  console.log(`  ✓ ninguno llega tarde (quedan ${snd.sound.warm} por cargar)`);
   // el vapor: cada compuerta que se abre echa doce bocanadas (seis a cada lado) y se llegan a ver
   const vap = await until('la compuerta echa vapor', (s) => s.steam && s.steam.added >= 12 && s.steam.peak > 0, 30);
   await shot('3-vapor');
@@ -210,7 +215,7 @@ try {
   await shot('4-aviso');
   // los voladores (con los de tierra, uno de cada): sale uno por el hueco de una compuerta, vuela hacia ti y zumba
   const fl = await until('sale un volador (abeja o murciélago) y vuela hacia ti', (s) => s.foes.some((f) => f.fly && f.state === 'walk' && f.y > 0.8 && f.z > -9), 120);
-  if (!fl.sound.played['zumbido-dron']) throw new Error('el volador no zumba\nsonidos: ' + JSON.stringify(fl.sound.played));
+  if (!Object.keys(fl.sound.played).some((n) => n.startsWith('vuelo-'))) throw new Error('el volador no zumba\nsonidos: ' + JSON.stringify(fl.sound.played));
   console.log('  ✓ el volador zumba');
   await shot('5-volador');
   // derribar a un volador: el rayo sale solo al más cercano; muerto, cae al suelo como un cuerpo suelto

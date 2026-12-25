@@ -12,7 +12,10 @@ import { Flyer, Foe, FoeState, Gate, Obstacle } from './components.js';
 import { SND } from '../audio/sound.js';
 import { Puffs } from '../style/comic-fx.js';
 import { GATE_LIGHT } from '../scene-assets/gate.scene-asset.js';
-import { gateSpot } from '../env/gate-look.js';
+import { type GatePlace, gateSpot, PLACE } from '../env/gate-look.js';
+
+/** De qué son las compuertas de cada sitio (gate-look.ts): así suenan al abrirse. */
+const DOOR_OF: Record<GatePlace, 'acero' | 'madera' | 'hierro'> = { arena: 'acero', nature: 'madera', village: 'madera', sky: 'madera', island: 'madera', cliff: 'hierro', cemetery: 'hierro' };
 
 const WHITE = new Color(0xffffff);
 
@@ -317,7 +320,7 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
   // al abrirse: el ruido de la compuerta y seis bocanadas de vapor a cada lado, que salen hacia fuera (RepArena: SND.door y
   // fx.steam, en el marco de la compuerta)
   private opened(r: GateRt): void {
-    SND.door(r.root.localToWorld(this.sp.set(0, 0.3, 0.5)));
+    SND.door(r.root.localToWorld(this.sp.set(0, 0.3, 0.5)), DOOR_OF[PLACE.now]);
     r.root.getWorldQuaternion(this.gq);
     for (let side = -1; side <= 1; side += 2) {
       for (let i = 0; i < 6; i++) {

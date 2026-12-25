@@ -957,7 +957,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       // de la vista; echado, donde se lee en esa postura (src/ui/view-slots.ts)
       this.trophyNear = placeBig('trophy', this.trophyHome, this.trophyHomeQ);
       o.visible = true;
-      SND.combo();
+      SND.trophy();
       haptic('left', 0.7, 160);
       haptic('right', 0.7, 160);
     }
@@ -1308,7 +1308,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       const turned = this.recenter();
       this.placeBoard();
       this.restT = 3;
-      SND.charge();
+      SND.ready();
       this.trek()?.calibrated(y, turned);
       this.message(this.mapFree() ? 'PREPÁRATE · VUELO LIBRE' : this.taiFree() ? 'PREPÁRATE · TAICHÍ SIN FIN' : nWaves() ? `PREPÁRATE · ${nWaves()} ${settings.mode === 'trek' ? 'TRAMOS' : 'OLEADAS'}` : 'PREPÁRATE · AL FALLO', 3);
       return;
@@ -1329,7 +1329,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     hs?.inchLayout(inch, reach);
     this.placeBoard();
     this.restT = 3;
-    SND.charge();
+    SND.ready();
     this.trek()?.calibrated(y, turned); // (la Travesía en plancha: la altura de la cabeza arriba de la plancha)
     this.message(this.mapFree() ? 'PREPÁRATE · VUELO LIBRE' : settings.mode === 'trek' ? `PREPÁRATE · ${nWaves() ? `${nWaves()} TRAMOS` : 'SIN FIN'}` : '¡Bien! A punto', 3);
   }
@@ -1603,7 +1603,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.rw.onKill(t);
     if (boss) {
       this.message('¡JEFE DESTRUIDO!', 2.2, '#ffd166');
-      SND.combo();
+      SND.trophy();
     }
   }
 
@@ -1772,7 +1772,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     diagEvent(`cambio de brazo: ${side === 'left' ? 'izquierdo' : 'derecho'}`);
     this.message(txt, 3, ALT_COL, true);
     this.floorWarn(txt, ALT_COL, false);
-    SND.horn();
+    SND.swap();
     haptic(side, 0.8, 220);
   }
 
@@ -1893,7 +1893,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       this.fx.sparks.burst(p, 12, 0xffe073, 1.6, 0.025);
       this.fx.flashes.at(p, 0xfff2b3, 0.3, 0.12);
     }
-    SND.tick();
+    SND.top();
     for (const s of SIDES) if (!side || s === side) haptic(s, 0.5, 40);
   }
 
@@ -2154,6 +2154,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       const hp = this.tmpB.copy(hands[side].wrist).lerp(e.center(this.tmpA), 0.5);
       this.fx.sparks.burst(hp, 26, c.perfect ? 0xffd166 : 0xff8a3d, 3, 0.04);
       this.fx.flashes.at(hp, 0xfff0c0, 0.5, 0.1);
+      SND.punch(hp, 1.25);
       SND.boltHit(hp, c.pow > 1 ? 2 : 1);
       haptic(side, 1, 90);
       this.enemies.hit(e.entity, c.dmg, c.pow, this.tmpC.copy(v).setY(0).normalize(), c.perfect);
@@ -2164,7 +2165,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.fx.sparks.burst(hp, 14, 0xffd98a, 2.5, 0.035);
     this.fx.flashes.at(hp, 0xfff0c0, 0.35, 0.08);
     if (this.enemies.isMachine(e.entity)) SND.metalHit(hp); // (a un robot, chapa)
-    else SND.squish(hp);
+    else SND.punch(hp);
     haptic(side, 0.9, 60);
     if (PUNCH.n <= 2) this.message('¡Golpe!', 0.6);
   };

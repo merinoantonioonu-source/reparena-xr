@@ -417,14 +417,14 @@ export class MapSystem extends createSystem({}) {
         if (I.live && I.kick) {
           haptic('left', 0.7, 90);
           haptic('right', 0.7, 90);
-          SND.whoosh(head.p);
+          SND.boost(head.p);
           HOOKS.say(`¡Impulso! Marcha ${Math.round(F.gear)}`, '#3cf0c6', 1.2, false);
         } else if (I.live && g0 > 0 && F.gear <= 0) HOOKS.say('Frenado · un impulso adelante para arrancar', '#ffd166', 2.5, false);
         // la flexión de golpe: una subida brusca o un picado (vibración fuerte y golpe de aire; las primeras veces, dicho)
         if (I.live && F.jolted) {
           haptic('left', 0.8, 180);
           haptic('right', 0.8, 180);
-          SND.whoosh(head.p);
+          SND.gust(head.p);
           if (this.toldJolt++ < 4) HOOKS.say(F.jolted > 0 ? '¡Arriba!' : '¡Picado!', '#3cf0c6', 1.2, false);
           diagEvent(`mapa: ${F.jolted > 0 ? 'subida brusca' : 'picado'} · a ${Math.round(F.alt - F.ground)} m del suelo`);
         }
@@ -1061,7 +1061,7 @@ export class MapSystem extends createSystem({}) {
     const E = F.ev;
     if (E.fruit) {
       HOOKS.score(MAP.fruitPts * E.fruit, false);
-      SND.orb(head.p, false);
+      SND.fruit(head.p);
       HOOKS.sparks(this.v.set(head.p.x, head.p.y - 0.3, head.p.z - 1.2), 14, 0xffd166);
       haptic('left', 0.3, 50);
       haptic('right', 0.3, 50);
@@ -1069,7 +1069,7 @@ export class MapSystem extends createSystem({}) {
     }
     if (E.turbo) {
       HOOKS.say('¡TURBO!', '#3cf0c6', 1.6, false);
-      SND.orb(head.p, true);
+      SND.turbo();
       haptic('left', 0.9, 200);
       haptic('right', 0.9, 200);
     }
@@ -1106,7 +1106,7 @@ export class MapSystem extends createSystem({}) {
     const name = { push: 'flexiones', burpee: 'burpees', jsquat: 'sentadillas con salto' }[RS.kind];
     if (E.pad) HOOKS.say('¡Poco combustible! Busca el helipuerto', '#ffa020', 3, false);
     if (E.landed) {
-      SND.whoosh(head.p);
+      SND.land(head.p);
       haptic('left', 0.6, 120);
       haptic('right', 0.6, 120);
     }
@@ -1123,14 +1123,14 @@ export class MapSystem extends createSystem({}) {
     }
     if (E.done) {
       HOOKS.score(ROOF.pts, true);
-      SND.perfect();
+      SND.ready();
       haptic('left', 0.9, 200);
       haptic('right', 0.9, 200);
       HOOKS.say(`¡Depósito lleno! +${ROOF.pts} · Salta para despegar`, '#ffd166', 4, false);
       diagEvent(`mapa de pie: parada ${RS.stops} hecha (${name})`);
     }
     if (E.takeoff) {
-      SND.whoosh(head.p);
+      SND.takeoff(head.p);
       haptic('left', 0.8, 160);
       haptic('right', 0.8, 160);
       HOOKS.say('¡Despegas!', '#3cf0c6', 1.2, false);
@@ -1151,32 +1151,32 @@ export class MapSystem extends createSystem({}) {
     if (o.braking && !this.wasBraking) {
       haptic('left', 0.4, 80);
       haptic('right', 0.4, 80);
-      SND.whoosh(head.p, 'flyer');
+      SND.gust(head.p, 0.7);
     }
     if (o.braking && o.gear <= 0 && S.flap++ % 400 === 0) HOOKS.say('Parado · zancada adelante para arrancar', '#ffd166', 2.5, false);
     this.wasBraking = o.braking;
     if (o.kick) {
       haptic('left', 0.7, 90);
       haptic('right', 0.7, 90);
-      SND.whoosh(head.p);
+      SND.boost(head.p);
       HOOKS.say(`¡Impulso! Marcha ${Math.round(o.gear)}`, '#3cf0c6', 1.2, false);
     }
     if (o.rocket) {
       haptic('left', 1, 260);
       haptic('right', 1, 260);
-      SND.whoosh(head.p);
+      SND.takeoff(head.p);
       HOOKS.say('¡COHETE!', '#ffd166', 1.6, false);
       diagEvent(`mapa de pie: cohete · a ${Math.round(F.alt - F.ground)} m del suelo`);
     } else if (o.jolt) {
       haptic('left', 0.8, 180);
       haptic('right', 0.8, 180);
-      SND.whoosh(head.p);
+      SND.gust(head.p);
       if (this.toldJolt++ < 4) HOOKS.say('¡Arriba!', '#3cf0c6', 1.2, false);
     }
     if (o.diving && !this.wasDiving) {
       haptic('left', 0.6, 120);
       haptic('right', 0.6, 120);
-      SND.whoosh(head.p);
+      SND.gust(head.p);
       if (S.dive++ < 3) HOOKS.say('¡Picado! Levántate para remontar', '#3cf0c6', 1.4, false);
       diagEvent('mapa de pie: picado');
     }
@@ -1202,7 +1202,7 @@ export class MapSystem extends createSystem({}) {
     this.pop.visible = true;
     this.popT = 0;
     HOOKS.score(F.lastPts, true);
-    SND.perfect();
+    SND.hoop();
     haptic('left', 0.6, 80);
     haptic('right', 0.6, 80);
     HOOKS.say(F.free ? `¡Aro ${F.got}! +${F.lastPts}` : `¡${F.city.route[done].name}!`, '#3cf0c6', 1.6, false);

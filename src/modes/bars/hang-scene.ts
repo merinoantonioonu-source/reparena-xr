@@ -9,7 +9,7 @@ import {
   AdditiveBlending, AnimationMixer, AssetManager, BufferGeometry, CircleGeometry, Color, DoubleSide, FogExp2, Float32BufferAttribute, Group, LoopOnce, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3,
 } from '@iwsdk/core';
 import type { AnimationAction, AnimationClip, Object3D, SkinnedMesh } from '@iwsdk/core';
-import { SND } from '../../audio/sound.js';
+import { loopSound, SND, type SoundLoop } from '../../audio/sound.js';
 import { GAME, LITE, VIEW } from '../../core/state.js';
 import { on as setOn, str } from '../../core/values.js';
 import { haptic } from '../../input/hand-system.js';
@@ -375,6 +375,12 @@ export class HangScene {
       haptic('right', 0.5, 80);
     }
     this.vortex.visible = vortexOn && this.R > 0.01;
+    // (lo que chupa: más fuerte y más grave cuanto más abierto; al cerrarse, se apaga)
+    if (vortexOn && this.R > 0.04) {
+      this.suck ??= loopSound('remolino', 0.1);
+      this.suck?.set(this.tmp.set(s.x, 0.1, s.z));
+      this.suck?.mix(0.25 + 0.75 * this.R, 1.18 - 0.2 * this.R);
+    } else this.hush();
     if (this.engulfT > 0) this.engulfT -= dt;
     if (this.vortex.visible) {
       const R = VX_R0 * this.R;
@@ -397,8 +403,16 @@ export class HangScene {
     if (this.forestOn) this.stepForest(dt, 'hang', s.x, s.z, this.vortex.visible ? VX_R0 * this.R : 0);
   }
 
+  /** El ruido del remolino, mientras está abierto. */
+  private suck: SoundLoop | null = null;
+  private hush(): void {
+    this.suck?.stop();
+    this.suck = null;
+  }
+
   /** Quita todo (al acabar la ronda). */
   clear(): void {
+    this.hush();
     this.setForest(false);
     this.pool.visible = this.vortex.visible = false;
     this.R = 0;

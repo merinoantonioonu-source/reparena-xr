@@ -114,9 +114,10 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   hueco grande para lo que pasa ahora (celebraciones, el descanso con la oleada siguiente y tu récord); abajo, tu rango.
   Los **logros importantes** (un récord, el récord al fallo, el cofre) salen además en grande, en un **trofeo dorado**
   arriba, por encima de lo que llega. Letras de RepArena (Rubik y Bungee), con tildes.
-- **Sonido** con el de IWSDK (en 3D: se oye de dónde viene): los de RepArena (tus archivos de `sounds/`, sustituibles
-  por nombre, y los que allí se fabricaban al vuelo, grabados como archivos), con la voz de cada zombi, la compuerta que
-  suena y echa vapor al abrirse y el ambiente de la arena (a 0 mientras suena Spotify).
+- **Sonido** con el de IWSDK (en 3D: se oye de dónde viene): tus archivos de `sounds/` (sustituibles por nombre) y, donde no
+  hay uno tuyo, los de serie: más de cien sonidos hechos para el juego, los que más se repiten con varias versiones que se
+  turnan, con la voz de cada enemigo, el vuelo de cada volador, la compuerta que suena a lo que es (acero, madera o hierro)
+  y echa vapor al abrirse y el ambiente de la arena (a 0 mientras suena Spotify).
 
 - **Ejercicios de suelo y sentado**: **fondos en silla** (baja doblando los
   codos: como la sentadilla, con su carga ×2-×4), **plancha lateral** (cada pocos segundos aguantados con la cadera
@@ -245,11 +246,12 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/core/values.ts`, `src/core/rules.ts` | Los valores de ahora y lo que se deduce de ellos (de pie, en el suelo, qué enemigos salen, cómo se apunta…) |
 | `src/core/catalog.ts`, `src/core/dev-state.ts` | Ejercicios, modos, enemigos y rangos; el modo desarrollador y su tabla |
 | `src/audio/sound.ts` | El sonido sobre el de IWSDK (AudioSource): los efectos de RepArena (`SND`), volumen, ambiente y compresor |
-| `src/audio/catalog.ts` | Los sonidos por nombre: el archivo de cada uno (el tuyo o el de serie) y a qué distancia se oye |
+| `src/audio/catalog.ts` | Los sonidos por nombre: los archivos de cada uno (los tuyos o los de serie, con sus versiones), a qué distancia se oye y cuáles se cargan por adelantado en cada modo |
 | `src/env/lamps.ts` | Las luces de los sitios cuando oscurece: los faroles, las velas y las calabazas del cementerio (su llama, su resplandor y su charco de luz, en un solo dibujo) y las ventanas de las casas (con prueba) |
 | `src/env/join.ts` | Las piezas sueltas de un sitio que comparten material, en una sola malla: la isla y el cementerio pedían más dibujos que el bosque (puro, con prueba) |
 | `src/audio/ambience.ts` | Lo que se oye de fondo en cada sitio y a cada hora: olas, brisa, grillos, el río, la lluvia, y quién canta (puro, con prueba) |
-| `sounds/` | Tus sonidos (la lista, en su `LEEME.md`) y los de serie (`de-serie/`) |
+| `sounds/` | Tus sonidos (la lista, en su `LEEME.md`) y los de serie (`de-serie/`; de dónde salen y con qué licencia, `CREDITOS.md`) |
+| `tools/sonidos/` | El taller: las recetas con las que se hacen los sonidos de serie (Python; no hace falta para jugar) |
 | `src/ui/board-ring.ts` | El rosco doble del marcador (la oleada, tu récord y la racha), pintado en un lienzo |
 | `src/ui/view.ts` | Dónde salen los avisos de la vista: siguen la mirada sin ladearse; tumbado, en el suelo bajo la cara; no tapan lo que viene |
 | `src/ui/view-slots.ts`, `src/ui/board-spot.ts` | Dónde va cada aviso y el marcador en cada postura (de pie, boca abajo, boca arriba, con los voladores bajando del cielo y de lado), para que se lean enteros: puro, con prueba |

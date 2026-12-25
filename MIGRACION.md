@@ -189,6 +189,9 @@ npm run build          # la versión publicable, en dist/
   - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
 - [x] **Las cortinillas, rehechas** (PR 208; encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora
   su estética, la claridad de la información que presentan y las caricaturas que contienen») — falta que el usuario lo vea en las gafas
+- [x] **Los sonidos de serie, rehechos** (PR 209; encargo del usuario del 25/12/2026: «puedes hacer un repaso de los efectos de sonido del
+  juego, que a veces son horrorosos (siempre que no sean los MP3 subidos por mí, porque esos están bien), y crear sonidos y efectos
+  sonoros más profesionales y adecuados para cada caso») — falta que el usuario los oiga en las gafas
 
 ## Los PR
 
@@ -433,6 +436,19 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
 
+- **Los sonidos de serie, rehechos** (PR 209). Lo que hay que saber:
+  - **Lo que se encontró**: los 66 fabricados al vuelo eran pitidos y ruido filtrado, cada uno a un volumen; seis o siete hacían de comodín
+    (el golpe de chapa valía para la roca, el cristal, el barril y el escudo; la bocina, para cambiar de brazo); siempre el mismo archivo,
+    con el tono al azar también en los avisos (desafinaban entre ellos); los continuos cortaban en seco (un chasquido) y el primero de cada
+    clase llegaba tarde (IWSDK lo cargaba al pedirlo).
+  - **Los MP3 del usuario (`sounds/*.mp3`) no se tocan**, y mandan. Los nuevos, 210 archivos `.ogg` en `sounds/de-serie/`, salen de las
+    recetas de `tools/sonidos/` (con su `LEEME.md`; licencias en `sounds/CREDITOS.md`), al volumen de los suyos.
+  - **Versiones** (`soundUrls`: `nombre`, `nombre-2`…): cada fuente lleva la suya y se turnan. **`cue`** en `SOUNDS`: a su tono. **Carga por
+    adelantado**: `warmList(modo)`, tres a la vez desde el primer toque; la partida simulada falla si algo llega tarde (`SOUND.cold`).
+  - **Continuos** (`loopSound`): entran y salen en 0,12 s, `mix(volumen, tono)` mientras suenan y, en pausa, callan solos. Nuevos en el juego:
+    el láser de Arcos, el remolino, el haz de la espada láser, y cada volador con el suyo (`FLY_LOOP`).
+  - **No se han podido oír al hacerlos**: se han comprobado midiendo (volumen, picos, arranque, empalme) y con un clasificador de sonidos.
+    Lo que diga el usuario al oírlos en las gafas, manda.
 - **Las cortinillas, rehechas** (PR 208; encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora su
   estética, la claridad de la información que presentan y las caricaturas que contienen»). Lo que hay que saber:
   - **Lo que se encontró**: 7 de los 39 ejercicios enseñaban la cortinilla de otro (con su nombre y su figura: el press de pecho, la
@@ -1541,7 +1557,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   profundidad pedida (`__rx.game.stCfg`). El estado (`__rx.snapshot()`) trae el ejercicio, el aviso y la carga del suelo.
 
 - PR 5 → PR 6: cada efecto, con su nombre de RepArena: `SND.bolt(pos, L)`, `SND.door(pos)`… (`src/audio/sound.ts`).
-  Uno nuevo: `playSound('nombre', pos, volumen, tono)`, con su fila en `SOUNDS` (`src/audio/catalog.ts`), su archivo de
+  (Al día en AGENTS.md: «Un efecto de sonido».) Uno nuevo: `playSound('nombre', pos, volumen, tono)`, con su fila en `SOUNDS` (`src/audio/catalog.ts`), su archivo de
   serie en `sounds/de-serie/` y su línea en `sounds/LEEME.md` (la prueba lo exige). Los de Combate se preparan al arrancar
   (`PRE_FLAT`/`PRE_POS`); un modo nuevo, que prepare los suyos. Los bucles que siguen a algo que se mueve (zumbidos de los
   voladores, espada láser, remolino, arcos) ya están grabados (`sounds/de-serie/*.ogg`); su función, `loopSound` (PR 8c). En desarrollo, la consola apunta cada sonido (`rxdbg sonido`).
@@ -1805,7 +1821,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   de chispas, sí); el icono de la mano sobre el diamante es un dibujo sencillo con la inicial (D o I).
 - PR 16: la realidad mixta (los objetivos a 4 m en vez de 6,5) llega con el PR 21 (`ar: false` en el sistema).
 - PR 15: **Arcos más sencillo de adorno que en RepArena**: sin la rejilla de la arena, los postes laterales, la tormenta roja del
-  cielo ni el zumbido continuo de los láseres; la pared sin franjas y sin la apertura de las compuertas. Los números (velocidades,
+  cielo ni el zumbido continuo de los láseres (lo tienen desde el PR 209); la pared sin franjas y sin la apertura de las compuertas. Los números (velocidades,
   huecos, láser, fiebre, orbes, fantasma, medalla) son los de RepArena, comparados con su código (`tests/compare/arcs-*`). Los
   arcos se miden en las gafas: ver si hace falta más adorno o si el rendimiento aguanta.
 - PR 15: Arcos solo se juega con sentadilla de momento (`PLAY_MODE_EX.arcs`); con cada ejercicio de pie nuevo se amplía.

@@ -135,7 +135,7 @@ export class Rocks {
           sm.opacity = 0.15 + 0.6 * k;
           if (!r.near && k > 0.55) {
             r.near = true;
-            SND.whoosh(r.to, 'arc');
+            SND.pass(r.to);
           }
         }
         const side = play ? rockParry(p, hands) : null;
@@ -144,7 +144,7 @@ export class Rocks {
           r.fly = false;
           r.shade.visible = false;
           r.vel.multiplyScalar(-0.45).add(this.prev.set(Math.random() * 2 - 1, 2.2, 0));
-          SND.metalHit(p, false);
+          SND.stone(p);
           HOOKS.sparks(p, 16, 0xffcc80);
           // (el estallido, algo por delante de la mano: pegado a los ojos llenaría la vista)
           r.fx.hit(this.p.copy(p).sub(GAME.head).setLength(Math.max(0.9, p.distanceTo(GAME.head))).add(GAME.head));
@@ -158,7 +158,7 @@ export class Rocks {
           if (play && p.distanceTo(GAME.head) < ROCK_HIT) {
             HOOKS.sparks(p, 12, 0xccb399);
             r.fx.hit(this.p.copy(r.from).sub(GAME.head).setLength(1.1).add(GAME.head)); // (a 1,1 m, hacia de donde vino)
-            SND.metalHit(p, false);
+            SND.stone(p);
             HOOKS.say('¡Pedrada!', '#ff3b5c', 1.0);
             HOOKS.playerHit(1);
             r.on = false;
