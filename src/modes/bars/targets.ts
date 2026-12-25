@@ -9,6 +9,9 @@
  *  - Revienta al llegar arriba (la repetición le da) o si la cabeza lo alcanza subiendo (esa subida cuenta).
  *  - Si esperas más de «Espera» (barWait), la pompa se escapa y la avispa te pica; vuelven a la cola de la oleada.
  *  - Las avispas amagan picarte mientras esperan (más a menudo cuanto más esperas).
+ *  - Para que no sean todas iguales (RepArena XR): a veces llegan dos seguidas y luego hay un respiro; a veces la pompa es un racimo, que
+ *    al reventar suelta tres pequeñas delante de la cara y estallan una a una mientras aguantas arriba (puntos de más; si bajas, se van);
+ *    y la última de cada oleada sin jefe es dorada (el triple).
  * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import { Vector3 } from 'three';
@@ -33,7 +36,10 @@ export const TGT: Record<string, TargetKind> = {
   drone: { rig: 'drone', scale: 0.65, r: 0.13 },
   hornet: { rig: 'stinger', scale: 0.8, r: 0.09, wasp: true },
   carrier: { rig: 'carrier', scale: 1.3, r: 0.28, boss: true },
+  mini: { r: 0.06 },
 };
+/** El racimo: cuántas pequeñas suelta, lo que hay que aguantar arriba para cada una (s), lo que da cada una y todas. */
+export const CLUSTER = { n: 3, hold: 0.4, pts: 50, all: 150 };
 /** Las gotas de colores al reventar una pompa (RepArena: BUBBLE_SPLASH). */
 export const BUBBLE_SPLASH: [number, number, number][] = [[1, 0.45, 0.85], [0.45, 0.85, 1], [1, 0.95, 0.45], [0.55, 1, 0.6]];
 
@@ -42,13 +48,33 @@ export interface TargetSpec {
   hp: number;
   /** Su fuerza (las vidas que quita cada golpe), si la tiene. */
   fk?: string;
+  /** Lo que se espera tras ella hasta la siguiente, en veces lo que dura una repetición. */
+  wait?: number;
+  /** Las pequeñas que suelta al reventar y si es la dorada. */
+  split?: number;
+  gold?: boolean;
+  /** Una de las pequeñas: de dónde sale y dónde se queda (en la arena), y si es la última. */
+  at?: Vector3;
+  to?: Vector3;
+  last?: boolean;
+  /** Hace falta ya (estás subiendo): sale de cerca, nunca de una compuerta. */
+  now?: boolean;
 }
 
 /** Lo que dura una repetición de cada ejercicio de barras (RepArena: repTimeOf(ex, 'bars')). */
 export const BAR_REP_T: Record<string, number> = { row: 2.6, pullup: 3.2, hang: 1 };
-/** Entre un objetivo y el siguiente, lo que dura una repetición (±15 %): nunca llegan dos a la vez, y llegan espaciados
- * de forma pareja sin ser un metrónomo (RepArena: barGap). */
-export const barGap = (env: BarsEnv): number => (BAR_REP_T[env.str('exercise')] ?? 3.2) * rand(env, 0.85, 1.15);
+/** Entre un objetivo y el siguiente, lo que dura una repetición (`rep`, la tuya; ±15 %): llegan espaciados de forma pareja sin ser un
+ * metrónomo. */
+export const barGap = (env: BarsEnv, wait = 1, rep = BAR_REP_T[env.str('exercise')] ?? 3.2): number => rep * wait * rand(env, 0.85, 1.15);
+/** Tras reventar uno, lo que tarda en salir el siguiente (s) y, tras una pareja, el respiro (en veces lo que dura tu repetición). */
+const NEXT = 0.3, BREATH = 0.75;
+/** Subiendo con el siguiente aún de camino, acude a donde llegará tu cabeza (s: lo que tarda en recorrer casi dos tercios de lo que le
+ * queda): reventarlo es con la cabeza y a la vista, no de lejos. */
+const DASH = 0.1;
+/** Reventarlo con la cabeza cuenta si te falta menos que esto para la altura pedida (m). */
+const TOUCH = 0.06;
+/** Lo que se aparta de su sitio cada uno que espera detrás, en el remo (m, hacia los pies y hacia arriba): por donde se mira. */
+const ROW_NEXT = [0.36, 0.2];
 
 /** Las repeticiones, si es jefe y los segundos de colgado de la oleada i (RepArena: waveReps, isBossWave, hangSecs). */
 export const waveReps = (env: BarsEnv, i: number): number => env.sesWave(i) || Math.max(1, Math.round(env.s('repsWave') + env.s('repsInc') * i));
@@ -67,8 +93,17 @@ export function buildBarWave(env: BarsEnv, i: number): TargetSpec[] {
     boss = { kind: bugs ? 'queen' : 'bigbubble', hp: b };
     total -= b;
   }
-  for (; total > 0; total--) list.push({ kind: bugs ? 'wasp' : 'bubble', hp: 1 });
+  // sueltas, de dos en dos o, las pompas, en racimo (de media, al mismo ritmo); nunca dos racimos seguidos: aguantar arriba cansa
+  let prev = '';
+  while (total > 0) {
+    const r = env.rnd(), fig = r < 0.3 && total > 1 && list.length ? 'dos' : r < 0.55 && !bugs && prev !== 'racimo' && list.length ? 'racimo' : 'una', kind = bugs ? 'wasp' : 'bubble';
+    if (fig === 'dos') list.push({ kind, hp: 1, wait: 0.25 }, { kind, hp: 1, wait: 1.75 });
+    else list.push({ kind, hp: 1, ...(fig === 'racimo' ? { split: CLUSTER.n } : null) });
+    total -= fig === 'dos' ? 2 : 1;
+    prev = fig;
+  }
   if (boss) list.push(boss);
+  else if (!bugs && list.length) list[list.length - 1] = { kind: 'bubble', hp: 1, gold: true };
   return list;
 }
 
@@ -111,8 +146,8 @@ export function barNextSide(bar: BarDetector, env: BarsEnv): number {
   bar.acc -= 1;
   return (bar.side = -(bar.side || 1));
 }
-/** El sitio donde espera el idx-ésimo de la fila (en la arena) (RepArena: barSlot): el primero, arriba; los demás,
- * detrás, 42 cm cada uno y algo más altos. */
+/** El sitio donde espera el idx-ésimo de la fila (en la arena): el primero, arriba; los demás, al lado (en la barra) o hacia los pies (en
+ * el remo), 42 cm cada uno y algo más altos. */
 export function barSlot(idx: number, out: Vector3, side: number, bar: BarDetector, env: BarsEnv): Vector3 {
   barTopPoint(out, bar, env);
   if (barSidesOn(env) && side) {
@@ -122,14 +157,15 @@ export function barSlot(idx: number, out: Vector3, side: number, bar: BarDetecto
   }
   if (!idx) return out;
   const e = barPose(env), w = toWorld(env.arena, out, _bw);
-  if (eqKind(env.str('exercise')) === 'door') eqAxes(e, _ba);
-  else {
-    _ba.set(w.x - e.x, 0, w.z - e.z);
-    if (_ba.lengthSq() < 1e-4) eqAxes(e, null, _ba);
-    _ba.normalize();
+  if (eqKind(env.str('exercise')) === 'door') {
+    eqAxes(e, _ba);
+    w.addScaledVector(_ba, 0.42 * idx);
+    w.y += 0.06;
+  } else {
+    // (en el remo, hacia los pies y algo más altos: detrás de la coronilla no se veían)
+    w.addScaledVector(barFront(w, _ba, env), ROW_NEXT[0] * idx);
+    w.y += ROW_NEXT[1] * idx;
   }
-  w.addScaledVector(_ba, 0.42 * idx);
-  w.y += 0.06;
   return toArena(env.arena, w, out);
 }
 /** Hacia dónde está «delante» para los que llegan (en el mundo, desde su sitio w): en la barra, hacia donde miras (o la
@@ -168,7 +204,7 @@ export function gateAhead(w: Vector3, dir: Vector3, env: BarsEnv): number {
   return pick;
 }
 
-export type TargetMode = 'approach' | 'wait' | 'attack' | 'flee' | 'leave';
+export type TargetMode = 'approach' | 'wait' | 'attack' | 'flee' | 'leave' | 'mini';
 
 export class HeadTarget {
   readonly type = 'target';
@@ -220,6 +256,14 @@ export class HeadTarget {
   guide = false;
   readonly hasGuide: boolean;
   readonly buzz: boolean;
+  /** La dorada, las que suelta al reventar y, si es una de ellas, si es la última. */
+  readonly gold: boolean;
+  private readonly split: number;
+  private readonly last: boolean;
+  /** Las pequeñas: por encima de esta altura (m sobre la de abajo) cuenta como aguantar arriba. */
+  private upTo = 0;
+  /** Lo que lleva acudiendo a tu cabeza (s). */
+  private dashT = 0;
 
   constructor(spec: TargetSpec, private field: BarField, env: BarsEnv, out: BarEvent[]) {
     const K = TGT[spec.kind], bar = field.bar, door = eqKind(env.str('exercise')) === 'door';
@@ -233,6 +277,21 @@ export class HeadTarget {
     this.uPh = this.bubble ? rand(env, 0, 6) : 0;
     this.scale = K.scale || 1;
     this.shell.setScalar(K.r);
+    this.gold = !!spec.gold;
+    this.split = spec.split ?? 0;
+    this.last = !!spec.last;
+    if (spec.at && spec.to) {
+      // (una de las pequeñas del racimo: sale de donde reventó la grande y se queda delante de la cara)
+      this.hasGuide = this.buzz = false;
+      this.side = this.speed = 0;
+      this.mode = 'mini';
+      // (arriba es donde reventó la grande, que se alcanza con la cabeza antes de acabar la subida)
+      this.upTo = Math.min(barReq(env) - 0.05, env.head.p.y - bar.ref - 0.02);
+      this.pos.copy(spec.at);
+      this.disp.copy(spec.at);
+      this.slot.copy(spec.to);
+      return;
+    }
     this.hasGuide = door;
     this.side = barNextSide(bar, env); // por un lado (izquierda y derecha, por turnos: los dos brazos por igual) o al centro
     barSlot(this.slotIndex(), this.slot, this.side, bar, env);
@@ -262,7 +321,7 @@ export class HeadTarget {
       w.y += rand(env, 0.15, 0.35);
       toArena(env.arena, w, this.pos);
       if (!this.bubble && K.wasp) out.push({ type: 'snd', name: 'hiss', args: [toWorld(env.arena, this.pos, new Vector3()), K.boss ? 0.6 : 0.9, 'wasp'] });
-    } else if (this.bubble || (gi = gateAhead(toWorld(env.arena, this.slot, _bw), barFront(_bw, _ba, env), env)) < 0) {
+    } else if (this.bubble || spec.now || (gi = gateAhead(toWorld(env.arena, this.slot, _bw), barFront(_bw, _ba, env), env)) < 0) {
       // (en la barra) llega flotando desde delante, desde donde miras (sin compuertas a la vista, también los bichos)
       const w = toWorld(env.arena, this.slot, _bw), dir = barFront(w, _ba, env);
       const a = rand(env, -0.5, 0.5) * -dir.z, b = rand(env, 0.1, 0.4), c = rand(env, -0.5, 0.5) * dir.x;
@@ -301,12 +360,17 @@ export class HeadTarget {
     const bar = this.field.bar, HL = bar.hl;
     this.t += dt;
     const play = env.state === 'play', idx = this.slotIndex();
-    if (this.mode === 'approach' || this.mode === 'wait') barSlot(idx, this.slot, this.side, bar, env);
+    // (mientras estás arriba, el siguiente espera apartado: en su sitio te quedaría dentro de la cara, y delante del racimo)
+    const back = play && bar.det === 'top' ? (this.field.firstMini() ? 2 : 1) : 0;
+    if (this.mode === 'approach' || this.mode === 'wait') barSlot(idx + back, this.slot, this.side, bar, env);
     // si la cabeza lo alcanza mientras subes, revienta aunque no haya llegado a su sitio y esa subida cuenta como
-    // repetición. Solo subiendo: colgado o bajando, un roce no regala nada
-    if (play && this.alive && (this.mode === 'approach' || this.mode === 'wait') && !bar.contact && bar.det === 'rising' && toWorld(env.arena, this.pos, _bw).distanceTo(env.head.p) < this.radius + 0.09) {
+    // repetición. Solo subiendo (colgado o bajando, un roce no regala nada) y ya casi arriba: si no, media subida valía o no según
+    // hubiera llegado la pompa
+    if (play && this.alive && (this.mode === 'approach' || this.mode === 'wait') && !bar.contact && bar.det === 'rising' && env.head.p.y - bar.ref >= barReq(env) - TOUCH && toWorld(env.arena, this.pos, _bw).distanceTo(env.head.p) < this.radius + 0.09) {
       // cuenta como la repetición de esta subida (si era el último, la oleada acaba ya y la subida no llegaría a contar)
       bar.contact = true;
+      this.field.last = this;
+      this.field.beat();
       out.push({ type: 'rep', perfect: false, fast: false, contact: true });
       this.onHit(1, false, env, out);
       if (!this.alive) {
@@ -320,7 +384,11 @@ export class HeadTarget {
         if (d < 0.03) {
           this.mode = 'wait';
           this.waitT = 0;
-        } else this.pos.addScaledVector(to.divideScalar(d), Math.min(d, this.speed * dt));
+        } else {
+          this.dashT = play && !idx && this.field.up ? this.dashT + dt : 0;
+          const v = Math.max(this.speed, (d / DASH) * Math.min(1, this.dashT / 0.1));
+          this.pos.addScaledVector(to.divideScalar(d), Math.min(d, v * dt));
+        }
       }
     } else if (this.mode === 'wait') {
       this.pos.lerp(this.slot, 1 - Math.exp(-dt * 6));
@@ -377,12 +445,28 @@ export class HeadTarget {
         this.alive = false;
         return;
       }
+    } else if (this.mode === 'mini') {
+      // las del racimo: mientras aguantas arriba, revienta la primera que quede; al bajar, se escapan
+      this.pos.lerp(this.slot, 1 - Math.exp(-dt * 9));
+      if (bar.det === 'down' || !play) {
+        this.mode = 'leave';
+        this.t = 0;
+      } else if (env.head.p.y - bar.ref >= this.upTo && this.field.firstMini() === this) {
+        this.waitT += dt;
+        if (this.waitT >= CLUSTER.hold) {
+          this.alive = false;
+          this.deadAt = this.center(new Vector3(), env);
+          out.push({ type: 'snd', name: 'pop', args: [this.deadAt, false] }, { type: 'bonus', pts: this.last ? CLUSTER.pts + CLUSTER.all : CLUSTER.pts, text: this.last ? '¡RACIMO ENTERO!' : '' });
+          for (const col of BUBBLE_SPLASH) out.push({ type: 'fx', name: 'droplets', at: this.deadAt, args: [3, col, 1, 0.02] });
+          return;
+        }
+      }
     } else if (this.mode === 'leave') {
       const k = Math.min(1, this.t / 1.1);
       this.pos.y += dt * 0.5;
       this.fade = 1 - k;
       if (k >= 1) {
-        out.push({ type: 'snd', name: 'pop', args: [this.center(new Vector3(), env), false] });
+        if (this.kind !== 'mini') out.push({ type: 'snd', name: 'pop', args: [this.center(new Vector3(), env), false] });
         this.alive = false;
         return;
       }
@@ -465,12 +549,14 @@ export class HeadTarget {
    * subida y material, como rigDebris). */
   private pop(env: BarsEnv, out: BarEvent[]): void {
     this.alive = false;
+    this.field.next(env);
     const c = this.center(new Vector3(), env), big = !!this.K.boss;
     this.deadAt = c.clone();
     if (this.bubble) {
       out.push({ type: 'snd', name: 'pop', args: [c, big] });
       for (const col of BUBBLE_SPLASH) out.push({ type: 'fx', name: 'droplets', at: c, args: [big ? 14 : 8, col, big ? 2.4 : 1.9, big ? 0.04 : 0.032] });
       out.push({ type: 'fx', name: 'glow', at: c, args: [[1, 1, 1], big ? 0.5 : 0.3, 0.1] }); // (solo revienta: sin chispas ni estrellas de cómic)
+      if (this.split) this.field.cluster(this.split, this.pos, env, out);
     } else if (this.K.wasp) {
       out.push({ type: 'fx', name: 'ichor', at: c, args: [big ? 30 : 20, big ? 1.8 : 1.3] });
       out.push({ type: 'fx', name: 'glow', at: c, args: [[0.6, 1, 0.3], big ? 0.5 : 0.3, 0.12] });
@@ -482,9 +568,10 @@ export class HeadTarget {
       out.push({ type: 'fx', name: 'debris', at: c, args: [big ? 2.4 : 1.6, 0.5, 'carbon'] });
     }
   }
-  /** No llegaste a tiempo: vuelve a la cola de la oleada; el bicho te pica y la pompa se escapa (RepArena: timeout). */
+  /** No llegaste a tiempo: vuelve a la cola de la oleada (la dorada sigue siendo la última); el bicho te pica y la pompa se escapa. */
   private timeout(env: BarsEnv, out: BarEvent[]): void {
-    this.field.queue.push({ kind: this.kind, hp: this.hp });
+    const q = this.field.queue, gold = q.length > 0 && !!q[q.length - 1].gold;
+    q.splice(gold ? q.length - 1 : q.length, 0, { kind: this.kind, hp: this.hp, ...(this.gold ? { gold: true } : null), ...(this.split ? { split: this.split } : null) });
     this.hp = 0;
     out.push({ type: 'comboReset' });
     this.t = 0;
@@ -509,6 +596,19 @@ export class BarField implements BarHits {
   readonly targets: HeadTarget[] = [];
   queue: TargetSpec[] = [];
   spawnTimer = 0;
+  /** El último que ha recibido un cabezazo. */
+  last: HeadTarget | null = null;
+  /** Lo que dura una repetición de esta persona (s; 0, aún no se sabe), lo que ha pasado desde la última y lo que pedía esperar el último
+   * que salió. */
+  pace = 0;
+  private since = 99;
+  private lull = 1;
+  /** ¿Estás subiendo a por el siguiente? Desde que arrancas: el detector lo da por subida a los 10 cm, y a buen ritmo ya es tarde. */
+  up = false;
+  private y0 = 0;
+  private vy = 0;
+  /** ¿Ya se ha dicho qué se hace con un racimo? */
+  private told = false;
 
   constructor(readonly bar: BarDetector) {}
 
@@ -519,46 +619,86 @@ export class BarField implements BarHits {
     this.bar.startWave(env.str('exercise') === 'hang' ? hangSecs(env, i) : 0);
     this.spawnTimer = 0.6;
   }
-  /** Al acabar la ronda: fuera todos. */
+  /** Al empezar y al acabar la ronda: fuera todos (y el ritmo, por aprender: el del remo no es el de las dominadas). */
   clear(): void {
     this.targets.length = 0;
     this.queue = [];
+    this.pace = 0;
+    this.since = 99;
   }
   /** El primero de la fila (RepArena: frontTarget). */
   front(): HeadTarget | undefined {
     for (const e of this.targets) if (e.alive && (e.mode === 'approach' || e.mode === 'wait')) return e;
     return undefined;
   }
+  /** Los que quedan por reventar (sin las pequeñas de los racimos, que son de regalo). */
   alive(): number {
     let n = 0;
-    for (const e of this.targets) if (e.alive) n++;
+    for (const e of this.targets) if (e.alive && e.kind !== 'mini') n++;
     return n;
+  }
+  /** La primera de las pequeñas del racimo que sigue ahí. */
+  firstMini(): HeadTarget | undefined {
+    for (const e of this.targets) if (e.alive && e.mode === 'mini') return e;
+    return undefined;
+  }
+  /** Un racimo revienta en `at` (en la arena): sus n pequeñas se abren en fila delante de la cara, a dos palmos, en lo más alto. */
+  cluster(n: number, at: Vector3, env: BarsEnv, out: BarEvent[]): void {
+    const top = toWorld(env.arena, barTopPoint(_bw, this.bar, env), _bw), F = barFront(top, _tG, env), L = _tA.set(-F.z, 0, F.x);
+    if (env.str('exercise') === 'row') F.set(F.x * 0.7, 0.7, F.z * 0.7); // (colgado boca arriba se mira hacia los pies y algo hacia arriba)
+    for (let i = 0; i < n; i++) {
+      const to = top.clone().addScaledVector(F, 0.42).addScaledVector(L, (i - (n - 1) / 2) * 0.18);
+      to.y += 0.05;
+      this.targets.push(new HeadTarget({ kind: 'mini', hp: 1, at: at.clone(), to: toArena(env.arena, to, to), last: i === n - 1 }, this, env, out));
+    }
+    if (!this.told) out.push({ type: 'say', text: '¡Aguanta arriba!', col: '#3cf0c6', dur: 1.4, toast: true });
+    this.told = true;
   }
   /** ¿Superada la oleada? (sin cola ni objetivos; colgado, cuando `bar.hold >= bar.need`). */
   cleared(): boolean {
-    return !this.queue.length && !this.alive();
+    return !this.queue.length && !this.targets.some((e) => e.alive);
   }
-  /** Sale el siguiente de la cola (RepArena: spawnFromQueue). */
-  spawn(env: BarsEnv, out: BarEvent[]): HeadTarget | undefined {
+  /** Lo que dura tu repetición (s): la que se va aprendiendo o, al empezar, la de siempre. */
+  repT(env: BarsEnv): number {
+    return this.pace || (BAR_REP_T[env.str('exercise')] ?? 3.2);
+  }
+  /** Has hecho otra repetición: de ahí sale tu ritmo (un parón largo no cuenta). */
+  beat(): void {
+    if (this.since < 9) this.pace += (clamp(this.since, 1.4, 7) - this.pace) * (this.pace ? 0.35 : 1);
+    this.since = 0;
+  }
+  /** Uno ha reventado: el siguiente sale ya, para que lo tengas esperando arriba (tras una pareja, un respiro). Con el reloj solo, a
+   * buen ritmo la mitad no llegaban a verse: reventaban de lejos, nada más salir. */
+  next(env: BarsEnv): void {
+    this.spawnTimer = Math.min(this.spawnTimer, this.lull > 1 ? BREATH * this.repT(env) : NEXT);
+  }
+  /** Sale el siguiente de la cola (`now`: hace falta ya). */
+  spawn(env: BarsEnv, out: BarEvent[], now = false): HeadTarget | undefined {
     const spec = this.queue.shift();
     if (!spec) return undefined;
-    const e = new HeadTarget(spec, this, env, out);
+    const e = new HeadTarget(now ? { ...spec, now } : spec, this, env, out);
     if (spec.fk) e.fk = spec.fk;
     this.targets.push(e);
+    this.lull = spec.wait ?? 1;
+    this.spawnTimer = barGap(env, spec.wait, this.repT(env));
     return e;
   }
-  /** Con state === 'play', cada fotograma: sale otro cuando toca y hay menos de dos (RepArena: gameStep; `k`, lo que
-   * aceleran las mejoras, perkSpawnK; `beatOk`, si toca por el ritmo). */
+  /** Con state === 'play', cada fotograma: sale otro cuando toca y hay menos de dos (`k`, lo que aceleran las mejoras; `beatOk`, si toca
+   * por el ritmo) o, si estás subiendo y no hay ninguno a la vista, ya. */
   spawnStep(dt: number, env: BarsEnv, out: BarEvent[], k = 1, beatOk = true): void {
     this.spawnTimer -= dt * k;
-    if (this.spawnTimer <= 0 && this.queue.length && this.alive() < 2 && beatOk) {
-      this.spawn(env, out);
-      this.spawnTimer = barGap(env);
-    }
+    this.since += dt;
+    if (!this.queue.length) return;
+    if (this.up && !this.front()) this.spawn(env, out, true);
+    else if (this.spawnTimer <= 0 && this.alive() < 2 && beatOk) this.spawn(env, out);
   }
   /** Cada fotograma (detrás del detector): mueve a los vivos y quita los que ya no están. */
   update(dt: number, t: number, env: BarsEnv, out: BarEvent[]): void {
     toArena(env.arena, env.head.p, this.bar.hl);
+    const y = env.head.p.y, det = this.bar.det;
+    this.vy += ((y - this.y0) / Math.max(1e-3, dt) - this.vy) * Math.min(1, dt * 25);
+    this.y0 = y;
+    this.up = env.state === 'play' && !this.bar.contact && (det === 'rising' || (det === 'down' && this.vy > 0.15 && y > this.bar.ref + 0.015));
     for (const e of this.targets) if (e.alive) e.update(dt, t, env, out);
     let j = 0;
     for (const e of this.targets) if (e.alive) this.targets[j++] = e;
@@ -568,16 +708,20 @@ export class BarField implements BarHits {
   /** La repetición le da al primero (RepArena: barRep, tras registerRep): si no ha llegado, la onda del cabezazo lo
    * alcanza igual; si no hay ninguno, sale ya el siguiente (ninguna repetición se pierde). */
   rep(o: { perfect: boolean; fast: boolean }, env: BarsEnv, out: BarEvent[]): void {
-    let tg = this.front();
-    if (!tg && this.queue.length) {
-      this.spawn(env, out);
-      this.spawnTimer = barGap(env);
-      tg = this.front();
-    }
+    this.beat();
+    const tg = this.front() ?? this.spawn(env, out, true);
     if (!tg) return;
     const c = tg.center(new Vector3(), env), h = env.head.p.clone().add(_ce.set(0, 0.08, 0));
     if (c.distanceTo(h) > 0.35) for (let i = 0; i <= 10; i++) out.push({ type: 'fx', name: 'trail', at: h.clone().lerp(c, i / 10), args: [[0.3, 1, 0.85], 0.06, 0.3] });
+    this.last = tg;
     tg.onHit(o.perfect ? 2 : 1, o.perfect, env, out);
+    if (!tg.alive) out.push({ type: 'killed', target: tg });
+  }
+  /** Esa repetición era perfecta: si el que la recibió sigue en pie (el jefe), le quita el otro punto. */
+  better(env: BarsEnv, out: BarEvent[]): void {
+    const tg = this.last;
+    if (!tg?.alive || tg !== this.front()) return;
+    tg.onHit(1, true, env, out);
     if (!tg.alive) out.push({ type: 'killed', target: tg });
   }
   /** La onda al bajar con carga (RepArena: barBlast): ×2, ×3, más daño al que viene; con ×4, a todos los que esperan. */

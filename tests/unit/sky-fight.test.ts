@@ -181,6 +181,44 @@ describe('el combate en el parapente: los voladores', () => {
   });
 });
 
+describe('el combate en el parapente: apartarse al verlos venir', () => {
+  /** Vuela 60 s y, cada vez que uno se lanza o escupe, tira del brazo contrario `react` s después (la cabeza tarda en irse 14 cm). */
+  const fly = (seed: number, wave: number, react: number): { hurt: number; dodge: number } => {
+    const S = new SkyFight(seeded(seed));
+    S.reset(0);
+    S.startWave(wave, 40, false);
+    let wait = -1, till = -1, side = 1, head = 0, steer = 0, now = 0;
+    const evs = run(S, 60, (t, Q) => {
+      now = t;
+      for (const E of Q.ev) if ((E.k === 'lunge' || E.k === 'fire') && wait < 0 && t > till) wait = react;
+      if (wait > 0 && (wait -= DT) <= 0) {
+        side = -side;
+        till = now + 2;
+        wait = -1;
+      }
+      head += ((t < till ? side * 0.14 : 0) - head) * (1 - Math.exp(-DT / 0.15));
+      const s = Math.sign(head) * Math.max(0, Math.min(1, (Math.abs(head) - 0.03) / 0.11));
+      steer += (s - steer) * (1 - Math.exp(-DT / 0.15));
+      return mkIn({ steer });
+    });
+    return { hurt: evs.filter((e) => e.k === 'hurt').length, dodge: evs.filter((e) => e.k === 'dodge').length };
+  };
+  it('reaccionando en cuanto se lanzan (0,35 s), tirar de un brazo basta casi siempre; tarde, te dan', () => {
+    for (const wave of [0, 1, 2]) {
+      const quick = { hurt: 0, dodge: 0 }, late = { hurt: 0, dodge: 0 };
+      for (let sd = 1; sd <= 6; sd++) {
+        const a = fly(sd * 13, wave, 0.35), b = fly(sd * 13, wave, 1.2);
+        quick.hurt += a.hurt;
+        quick.dodge += a.dodge;
+        late.hurt += b.hurt;
+        late.dodge += b.dodge;
+      }
+      expect(quick.hurt / (quick.hurt + quick.dodge)).toBeLessThan(0.15);
+      expect(late.hurt / (late.hurt + late.dodge)).toBeGreaterThan(quick.hurt / (quick.hurt + quick.dodge) + 0.15);
+    }
+  });
+});
+
 describe('el combate en el parapente: tus disparos', () => {
   // (un dragón quieto delante, para apuntar)
   const withFoes = (): SkyFight => {

@@ -1,7 +1,7 @@
 // Las oleadas (src/combat/waves.ts): la resistencia de los que salen suma las repeticiones, el jefe en la última, la
 // escalera (primero los fáciles) y lo que sale aquí de cada uno de RepArena.
 import { describe, expect, it } from 'vitest';
-import { buildWave, FOE_TIER, isBossWave, ladderTop, rampAfter, repPoints, spawnGap, xrFoe, type WaveEnv } from '../../src/combat/waves.js';
+import { buildWave, FOE_TIER, isBossWave, ladderTop, rampAfter, repPoints, xrFoe, type WaveEnv } from '../../src/combat/waves.js';
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 const env = (o: Partial<WaveEnv> = {}): WaveEnv => ({ reps: 12, twoShots: false, foes: 'robots', ground: ['zombie', 'yeti', 'raptor'], fly: [], waves: 5, rank: 2, ladder: true, hp: () => 2, tier: (k) => FOE_TIER[k] || 2, rnd: rng(1), ...o });
@@ -49,7 +49,5 @@ describe('las oleadas', () => {
     expect(rampAfter(true, 0, 12, 0, 0, 0.6).up).toBe(false);
     expect(repPoints(false, 1)).toBe(55);
     expect(repPoints(true, 10)).toBe(200);
-    expect(spawnGap([{ kind: 'zombie', hp: 2 }], 2.3, false, false, 0, 0)).toBeCloseTo(3.91);
-    expect(spawnGap([{ kind: 'zombie', hp: 2 }], 2.3, false, false, 4, 0)).toBe(4);
   });
 });

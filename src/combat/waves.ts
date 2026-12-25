@@ -20,6 +20,8 @@ export interface WaveSpec {
   /** RepArena XR: su rasgo de élite (src/combat/elite.ts) y si es el jefe errante. */
   elite?: string;
   roam?: boolean;
+  /** Lo que se espera tras él hasta el siguiente (s): spawnPlan (src/combat/pace.ts). */
+  wait?: number;
 }
 
 /** Lo que mira buildWave de los ajustes y de la partida. */
@@ -71,8 +73,10 @@ export function xrFoe(kind: string, tiny = false): { k: string; boss: boolean } 
 /** Lo que ha subido la dificultad creciente (de 0 a 0,6) tras lvl oleadas superadas con soltura (RepArena: rampK). */
 export const rampK = (ramp: number, lvl: number, cap: number): number => (ramp > 0 ? Math.min(cap, (ramp / 100) * lvl) : 0);
 
-/** Lo que tarda una repetición de cada ejercicio de pie (s) (RepArena: repTimeOf). */
-export const REP_TIME: Record<string, number> = { squat: 2.3, curl: 1.3, curl2: 2.0, twist: 1.6, press2: 2.0, fraise: 2.4, thruster: 3.4, frontsq: 3.0, jsquat: 2.6, swing: 2.0, chop: 2.4, dlrow: 3.0, lunge: 2.6, press: 1.6 };
+/** Lo que tarda una repetición de cada ejercicio de pie (s), mientras no se sepa lo que tardas tú (src/combat/pace.ts). El curl, por lo
+ * que tarda el usuario en las grabaciones de sus gafas (1,6-2,2 s; decía 1,3); la sentadilla con elevación, con su bajada y su subida
+ * de brazos (decía 3). */
+export const REP_TIME: Record<string, number> = { squat: 2.3, curl: 2.0, curl2: 2.0, twist: 1.6, press2: 2.0, fraise: 2.4, thruster: 3.4, frontsq: 3.6, jsquat: 2.6, swing: 2.0, chop: 2.4, dlrow: 3.0, lunge: 2.6, press: 1.6 };
 
 /**
  * Lo que tarda una repetición de cualquier ejercicio (s) (RepArena: repTimeOf, src/00_core.js), con los ajustes que la
@@ -195,14 +199,6 @@ export function buildWave(i: number, env: WaveEnv, seen: Set<string>): { list: W
   }
   if (boss) list.push(boss);
   return { list, fresh };
-}
-
-/** Lo que tiene que esperar entre uno y otro (RepArena: startWave → spawnInterval): con la resistencia media de la oleada
- * y lo que tarda una repetición, o «Separación entre enemigos» si la has puesto; con la dificultad creciente, algo menos. */
-export function spawnGap(list: WaveSpec[], repTime: number, flyersOnly: boolean, twoShots: boolean, gapSetting: number, rampK: number): number {
-  const avgHp = list.reduce((a, e) => a + e.hp, 0) / Math.max(1, list.length);
-  const auto = flyersOnly ? repTime * (twoShots ? 0.55 : 0.95) : Math.max(1.0, Math.min(15, avgHp * repTime * 0.85));
-  return (gapSetting > 0 ? gapSetting : auto) / (1 + rampK * 0.35);
 }
 
 /** ¿Sube la dificultad creciente tras la oleada? Solo superada con soltura: como mucho un 20 % de las repeticiones en golpes

@@ -1,7 +1,7 @@
 // Los premios (src/combat/perks.ts): las cartas cada tres oleadas y solo ganadas, la oleada que espera, la que te toca al
 // azar, el escudo, el combo de hierro, el corazón, los puntos y la carrera contra tu récord.
 import { describe, expect, it } from 'vitest';
-import { Ghost, Perks, rushPlan } from '../../src/combat/perks.js';
+import { Ghost, Perks, rushIn, rushPlan } from '../../src/combat/perks.js';
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 
@@ -62,5 +62,17 @@ describe('los premios', () => {
     expect(g.text(11, true)?.[0]).toBe('¡RÉCORD! +1');
     expect(g.end(11, true, {})?.['combat:squat'].n).toBe(11);
     expect(g.end(9, true, {})).toBe(null);
+    // (superar una ronda que se dejó a la segunda: el marcador lo dice, pero no se celebra hasta diez)
+    g.reset('combat', 'squat', true, { 'combat:squat': { n: 2, tl: null } }, []);
+    expect([3, 9].map((n) => g.step(1 / 30, n, true))).toEqual([false, false]);
+    expect(g.text(9, true)?.[0]).toBe('¡RÉCORD! +7');
+    expect([g.step(1 / 30, 10, true), g.step(1 / 30, 11, true)]).toEqual([true, false]);
+  });
+});
+
+describe('el relámpago, con la música', () => {
+  it('empieza con una frase: los pulsos que faltan, de 16 a 1, y vuelta a empezar', () => {
+    expect([0, 0.9, 1, 13, 14.5, 15.99, 16, 31, 32].map(rushIn)).toEqual([16, 16, 15, 3, 2, 1, 16, 1, 16]);
+    expect(rushIn(-1)).toBe(1); // (antes de la referencia: la frase empieza en ella)
   });
 });

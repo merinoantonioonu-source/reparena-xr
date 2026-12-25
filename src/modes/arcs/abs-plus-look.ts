@@ -6,8 +6,6 @@
  * - **la onda del abdominal explosivo** contra los bichos (pedido del usuario: «como una explosión de un campo de fuerza
  *   desde el usuario, una esfera cuyo núcleo es el usuario y que se expande reventando a los voladores»): una esfera de panal
  *   turquesa que crece desde tu cabeza y se desvanece;
- * - **los meteoritos**: rocas en llamas (las de los jefes, src/style/missile-fx.ts) y su sombra donde van a dar, que crece y se
- *   oscurece mientras caen, como los meteoritos de Combate;
  * - **el escudo**: bolas de plasma y, con los brazos arriba a media altura, un escudo hexagonal de luz delante de la cara (el
  *   campo de fuerza de los arcos);
  * - **los bichos**: la abeja y el murciélago del catálogo, que se plantan sobre tus piernas, se echan atrás antes de morder y
@@ -18,7 +16,7 @@
  *
  * Todo hecho la primera vez que hace falta (o al cargar sus modelos) y reutilizado: en plena ronda no se crea nada.
  */
-import { AdditiveBlending, AssetManager, CircleGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, AssetManager, CircleGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, Mesh, MeshStandardMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UnsignedByteType, Vector3 } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { Bolts } from '../../combat/bolt.js';
 import { boltColor } from '../../combat/fx.js';
@@ -31,7 +29,7 @@ import { Missile, type MissileKind } from '../../style/missile-fx.js';
 import { PAL, vfx } from '../../style/vfx.js';
 import { warmKeep } from '../../style/warm.js';
 import type { AbsBody } from './abs.js';
-import { ABOSS, ABSX, type AbossState, type AbsBoss, type AbsBugs, type AbsMeteor, type AbsShield, type AbsSnake } from './abs-plus.js';
+import { ABOSS, ABSX, type AbossState, type AbsBoss, type AbsBugs, type AbsShield, type AbsSnake } from './abs-plus.js';
 import { fieldMaterial, fieldMesh } from './wall-looks.js';
 
 const ease = (k: number): number => 1 - (1 - k) * (1 - k);
@@ -95,7 +93,7 @@ const BOSSES: { foe: string; h: number; ball: MissileKind; size: number }[] = [
   { foe: 'greendemon', h: 2.4, ball: 'greenFire', size: 0.17 },
 ];
 
-/** Una mancha redonda y blanda (la sombra de los meteoritos y el halo de las perlas). */
+/** Una mancha redonda y blanda (el halo de las perlas). */
 function blob(): DataTexture {
   const n = 32, d = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d.set([255, 255, 255, Math.round(255 * Math.pow(Math.max(0, 1 - Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2), 0.7))], (y * n + x) * 4);
@@ -109,8 +107,6 @@ export class AbsPlusLook {
   readonly root = new Group();
   // la serpiente
   private readonly pearls: { m: Mesh; halo: Sprite; owner: AbsSnake | null; i: number }[] = [];
-  // los meteoritos
-  private readonly meteors: { fx: Missile; shade: Mesh; owner: AbsMeteor | null; done: boolean; started: boolean }[] = [];
   // el escudo
   private readonly plasma: { fx: Missile; owner: AbsShield | null; i: number; done: boolean }[] = [];
   private shieldDisc!: Mesh;
@@ -143,7 +139,7 @@ export class AbsPlusLook {
   /** Los rayos del abdominal explosivo (al jefe mareado). */
   private readonly bolts = new Bolts({ sparks: (p, n, hex) => HOOKS.sparks(p, n, hex), zap: (p) => SND.zap(p) }, 4);
 
-  /** Lo de siempre (sin modelos): perlas, meteoritos, plasma y el escudo. */
+  /** Lo de siempre (sin modelos): perlas, plasma y el escudo. */
   build(): void {
     if (this.built) return;
     this.built = true;
@@ -161,16 +157,6 @@ export class AbsPlusLook {
       m.visible = false;
       this.root.add(m);
       this.pearls.push({ m, halo, owner: null, i: 0 });
-    }
-    // los meteoritos y su sombra
-    const sg = new CircleGeometry(1, 24).rotateX(-Math.PI / 2);
-    for (let i = 0; i < 3; i++) {
-      const fx = new Missile({ kind: 'meteor', size: 0.12 }), shade = new Mesh(sg, new MeshBasicMaterial({ color: 0x140c08, map: this.shadeTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }));
-      shade.userData.noInk = true;
-      shade.renderOrder = 1;
-      shade.visible = false;
-      this.root.add(fx.group, shade);
-      this.meteors.push({ fx, shade, owner: null, done: false, started: false });
     }
     // el plasma y el escudo (un hexágono de campo de fuerza)
     for (let i = 0; i < ABSX.shieldN * 2; i++) {
@@ -221,43 +207,6 @@ export class AbsPlusLook {
       const at = this.v.set(S.px[S.picked], S.py[S.picked], S.pz(S.picked));
       HOOKS.sparks(at, 12, 0xffd166);
       SND.orb(at, false);
-    }
-  }
-
-  // ---------------------------------------------------------------- los meteoritos
-
-  takeMeteor(M: AbsMeteor): boolean {
-    const s = this.meteors.find((x) => !x.owner);
-    if (!s) return false;
-    Object.assign(s, { owner: M, done: false, started: false });
-    return true;
-  }
-  stepMeteor(M: AbsMeteor, dt: number, eye: Vector3, hurt: boolean): void {
-    const s = this.meteors.find((x) => x.owner === M);
-    if (!s || !M.falling) return;
-    if (!s.started) {
-      // (empieza a caer: su sombra donde va a dar y su silbido)
-      s.started = true;
-      s.shade.position.set(M.aim.x, 0.012, M.aim.z);
-      s.shade.visible = true;
-      SND.whoosh(this.v.set(M.from.x, M.from.y, M.from.z), 'throw');
-    }
-    const k = M.k;
-    if (!s.done) {
-      s.fx.fly(this.v.set(M.pos.x, M.pos.y, M.pos.z), dt, eye);
-      const sm = s.shade.material as MeshBasicMaterial;
-      s.shade.scale.setScalar(0.36 * (0.3 + 0.7 * k * k));
-      sm.opacity = 0.15 + 0.6 * k;
-      if (M.judged) {
-        s.done = true;
-        s.shade.visible = false;
-        // (te da: estalla a un metro, hacia de donde vino; si no, se estrella a tu lado)
-        if (hurt) s.fx.hit(this.w.set(M.from.x, M.from.y, M.from.z).sub(eye).setLength(1.1).add(eye), true);
-        else {
-          s.fx.hit(this.w.set(M.aim.x, 0.08, M.aim.z), true);
-          SND.explosion(this.w);
-        }
-      }
     }
   }
 
@@ -543,11 +492,6 @@ export class AbsPlusLook {
       P.owner = null;
       P.m.visible = false;
     }
-    for (const s of this.meteors) if (s.owner === c) {
-      if (!s.done) s.fx.stop();
-      s.owner = null;
-      s.shade.visible = false;
-    }
     for (const P of this.plasma) if (P.owner === c) {
       if (!P.done) P.fx.stop();
       P.owner = null;
@@ -565,11 +509,6 @@ export class AbsPlusLook {
       P.owner = null;
       P.m.visible = false;
     }
-    for (const s of this.meteors) {
-      s.owner = null;
-      s.shade.visible = false;
-      s.fx.stop();
-    }
     for (const P of this.plasma) {
       P.owner = null;
       P.fx.stop();
@@ -584,7 +523,6 @@ export class AbsPlusLook {
     if (this.shieldDisc) this.shieldDisc.visible = false;
   }
 
-  /** Un rayo de `from` a `to` (el abdominal explosivo; el de Combate, con su fogonazo). */
   /** La onda del abdominal explosivo: sale de `at` (tu cabeza). */
   blast(at: Vector3): void {
     this.blastAt.copy(at);
@@ -611,6 +549,7 @@ export class AbsPlusLook {
     return r;
   }
 
+  /** Un rayo de `from` a `to` (el del abdominal explosivo al jefe mareado; el de Combate, con su fogonazo). */
   zap(from: Vector3, to: Vector3): void {
     this.bolts.start(from, to, 1, boltColor(false, 1), 1 + from.distanceTo(to) / 6);
   }
@@ -624,7 +563,6 @@ export class AbsPlusLook {
   /** Cada fotograma: las bolas (lo que sueltan al volar) y los rayos. */
   tick(dt: number, eye: Vector3): void {
     this.bolts.update(dt, eye);
-    for (const s of this.meteors) s.fx.update(dt);
     for (const P of this.plasma) P.fx.update(dt);
   }
 }

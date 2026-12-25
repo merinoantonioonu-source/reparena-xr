@@ -14,12 +14,15 @@ export const FOE_GATE: [string, string][] = [['robot', 'Robots'], ['imp', 'Diabl
   ['skeleton', 'Esqueleto pirata'], ['captain', 'Capitán Barbarroja'], ['sharky', 'Tiburón'], ['mako', 'Tiburón gris'],
   ['demon', 'Demonio'], ['greendemon', 'Demonio verde'], ['cyclops', 'Cíclope'], ['yeti', 'Yeti'], ['skull', 'Calavera'], ['alien', 'Alien'], ['alientall', 'Alien alto'],
   ['skelminion', 'Esqueleto esbirro'], ['skelwarrior', 'Esqueleto guerrero'], ['skelmage', 'Esqueleto mago']];
-export const FOE_HATCH: [string, string][] = [['spider', 'Arañas'], ['crab', 'Cangrejo'], ['mushroom', 'Seta'], ['skull', 'Calavera']];
-export const FOE_FLY: [string, string][] = [['drone', 'Drones'], ['hornet', 'Avispones'], ['bee', 'Abeja'], ['bat', 'Murciélago'], ['cthulhu', 'Cthulhu'], ['dragon', 'Dragón (jefe)']];
+export const FOE_HATCH: [string, string][] = [['crab', 'Cangrejo'], ['mushroom', 'Seta'], ['skull', 'Calavera']];
+export const FOE_FLY: [string, string][] = [['bee', 'Abeja'], ['bat', 'Murciélago'], ['cthulhu', 'Cthulhu'], ['dragon', 'Dragón (jefe)']];
+/** Los que ya no hay (los drones, los avispones y las arañas, sin modelo) y quién sale en su lugar: si los tenías marcados, se leen
+ * como estos (`clampSetting`). En las fichas salían ellos, con su retrato, y luego aparecían una abeja o un cangrejo. */
+export const FOE_OLD: Record<string, string> = { drone: 'bee', hornet: 'bat', spider: 'crab,mushroom' };
 export const PIRATE_GATE = ['skeleton', 'captain', 'sharky', 'mako']; // los piratas (Pirate Kit)
 // Los que tienen retrato (public/retratos/<nombre>.png: hechos con sus modelos, `node tests/retratos-xr.mjs [nombre…]`)
 export const FOE_PIC = ['robot', 'imp', 'puglin', 'thrower', 'zombie', 'zgreen', 'zchubby', 'raptor', 'skeleton', 'captain', 'sharky', 'mako', 'demon', 'greendemon', 'cyclops', 'yeti', 'skull', 'alien', 'alientall',
-  'spider', 'crab', 'mushroom', 'drone', 'hornet', 'bee', 'bat', 'cthulhu', 'dragon', 'skelminion', 'skelwarrior', 'skelmage'];
+  'crab', 'mushroom', 'bee', 'bat', 'cthulhu', 'dragon', 'skelminion', 'skelwarrior', 'skelmage'];
 export const CUTE_GATE = ['demon', 'greendemon', 'cyclops', 'yeti', 'skull', 'alien', 'alientall']; // los monstruitos (Cute Animated Monsters)
 // Atajo de antes (y de los bloques de una sesión): solo los de tierra, solo voladores o los dos
 export const FOE_CATS: [string, string][] = [['robots', 'Por tierra'], ['flyers', 'Voladores'], ['mix', 'Mezcla']];
@@ -35,7 +38,7 @@ export const MODE_EX: Record<string, string[]> = {
   // leñador, que no aportaba nada; su código sigue, por si vuelven, y su historial se sigue viendo)
   combat: ['squat', 'lunge', 'jsquat', 'slunge', 'skater', 'pushup', 'inchworm', 'dips', 'curl', 'curl2', 'twist', 'fraise', 'thruster', 'frontsq', 'swing', 'dlrow', 'plank1', 'splank', 'superman', 'fpress'], arcs: ['squat', 'abs'], // (Arcos con abdominales: RepArena XR)
   bars: ['row', 'pullup', 'hang'], touch: ['slam', 'jump', 'abs', 'pushup', 'combo'], // (en Toques, sentadillas y zancadas pasan a ser el Slam)
-  trek: ['squat', 'lunge', 'jsquat', 'frontsq', 'curl', 'curl2', 'pushup'], // (de pie se avanza por el sendero; con flexiones, en plancha: RepArena XR)
+  trek: ['squat', 'lunge', 'pushup'], // (de pie se avanza por el recorrido; con flexiones, en plancha. Con salto, con elevación y con los curls no se juega: salían en gris)
   flow: ['flowbat', 'flowtai'] // (RepArena XR: golpear dianas con bastones o seguir cintas al ritmo de la música)
 };
 
@@ -82,4 +85,4 @@ export const RANK_VALS_XR: Record<string, (number | string)[]> = {
 export const DEEP_EX = ['squat', 'lunge', 'jsquat', 'thruster', 'frontsq', 'dlrow'];
 
 // Los enemigos de serie de cada grupo (los mismos que el esquema: si un grupo se queda vacío, se vuelve a estos)
-export const FOES_DEF: Record<string, string> = { foesGate: 'robot,imp,puglin,zombie,raptor', foesHatch: 'spider', foesFly: 'drone,hornet' };
+export const FOES_DEF: Record<string, string> = { foesGate: 'robot,imp,puglin,zombie,raptor', foesHatch: 'crab,mushroom', foesFly: 'bee,bat' };

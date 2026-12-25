@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { ArmShot, ARM, FF, FlyFoes, type FfIn } from '../../src/modes/trek/plat/fly-foes.js';
 import { MAP_FF } from '../../src/modes/trek/plat/runner.js';
-import { FLY } from '../../src/modes/trek/plat/fly.js';
+import { FLY, flyIn, Glider } from '../../src/modes/trek/plat/fly.js';
 import { course, DT, piece as mk, rng, Sim } from './plat-sim.js';
 
 const you = (o: Partial<FfIn> = {}): FfIn => ({ u: 0, a: 6, vu: 0, va: 0, fight: true, ...o });
@@ -53,6 +53,37 @@ describe('los voladores del vuelo', () => {
     }
     expect(b).toContain('dodge');
     expect(b).not.toContain('hurt');
+  });
+  it('volando, escorarse del todo al verlos lanzarse o escupir (medio segundo de reacción) basta; dejarlo para el final, no', () => {
+    const fly = (kind: 'bee' | 'cthulhu', react: number): string[] => {
+      const S = new FlyFoes(rng(5)), G = new Glider(), I = flyIn(), out: string[] = [];
+      I.range = 0.15;
+      S.spawn(kind);
+      let wait = -1, till = -1, side = 1, head = 0;
+      for (let t = 0; t < 40; t += DT) {
+        I.side = head;
+        G.step(DT, I);
+        G.alt = 6;
+        S.step(DT, you({ u: G.u, a: 6, vu: G.vU }));
+        for (const e of S.ev) {
+          if ((e.k === 'go' || e.k === 'fire') && wait < 0 && t > till) wait = react;
+          if (e.k === 'hurt' || e.k === 'dodge') out.push(e.k);
+        }
+        if (wait > 0 && (wait -= DT) <= 0) {
+          side = G.u > 0 ? -1 : 1;
+          till = t + 1.1;
+          wait = -1;
+        }
+        head += ((t < till ? side * 0.15 : 0) - head) * (1 - Math.exp(-DT / 0.13));
+      }
+      return out;
+    };
+    for (const kind of ['bee', 'cthulhu'] as const) {
+      const ok = fly(kind, 0.5);
+      expect(ok.length).toBeGreaterThan(3);
+      expect(ok).not.toContain('hurt');
+    }
+    expect(fly('bee', 1.2)).toContain('hurt');
   });
   it('nunca atacan dos a la vez', () => {
     const F = new FlyFoes(rng(7));

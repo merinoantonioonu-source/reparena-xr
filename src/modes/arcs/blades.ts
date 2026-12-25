@@ -177,10 +177,13 @@ export class BladeCore {
   }
 }
 
+/** Lo que va seguido: con menos hueco que esto (s), nada se mete en medio. */
+const TIED = 0.6;
 /**
  * Mete las cuchillas en la cola de la oleada (RepArena XR: la cola de RepArena no se toca; se le añaden): por cada hueco,
  * con «Cuchillas» % de probabilidad, una cuchilla al azar entre las tres; con la dificultad, a veces dos o tres seguidas de
- * clases distintas (una ráfaga).
+ * clases distintas (una ráfaga). Nunca en medio de lo que va seguido (un burpee, una ráfaga de vallas, un túnel, un zigzag…:
+ * el hueco corto lo dice), que se quedaba partido: tras la plancha del burpee salía una cuchilla en vez de la valla.
  */
 export function bladeMix(queue: ArcSpec[], env: ArcsEnv, hard: number): ArcSpec[] {
   const p = clamp((env.s('arcBlades') || 0) / 100, 0, 0.8);
@@ -188,6 +191,7 @@ export function bladeMix(queue: ArcSpec[], env: ArcsEnv, hard: number): ArcSpec[
   const out: ArcSpec[] = [];
   for (const q of queue) {
     out.push(q);
+    if (q.burpee || (q.gap !== undefined && q.gap < TIED)) continue;
     if (env.rnd() >= p) continue;
     const n = env.rnd() < 0.25 + 0.35 * hard ? 2 + (env.rnd() < hard * 0.5 ? 1 : 0) : 1;
     let last = -1;

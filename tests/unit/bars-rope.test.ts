@@ -235,6 +235,7 @@ describe('el avance por la cuerda', () => {
     }
     let top = R.s, minV = 0;
     expect(top).toBeGreaterThan(R.start + 3);
+    expect(R.ev.some((e) => e.t === 'slip')).toBe(false); // (a buen ritmo, no)
     for (let k = 0; k < 8 / DT; k++) {
       R.step(DT, true);
       top = Math.max(top, R.s);
@@ -246,6 +247,22 @@ describe('el avance por la cuerda', () => {
     expect(R.ev.some((e) => e.t === 'slip')).toBe(true);
     for (let k = 0; k < 600 / DT; k++) R.step(DT, true);
     expect(R.s).toBeGreaterThanOrEqual(R.start);
+  });
+
+  it('bajando despacio y descansando un instante abajo, tampoco se resbala: solo si paras', () => {
+    const R = new RopeRun(new RopeCourse(lens, 3));
+    R.startWave(1);
+    // tirar en 0,9 s, 0,2 s arriba, bajar en 1,6 s y 0,5 s abajo
+    for (let n = 0; n < 6; n++) {
+      for (let t = 0; t < 3.2; t += DT) {
+        R.pull(t < 0.9 ? t / 0.9 : t < 1.1 ? 1 : Math.max(0, 1 - (t - 1.1) / 1.6));
+        if (Math.abs(t - 0.9) < DT / 2) R.rep(n * 3.2 + t, false);
+        R.step(DT, true);
+      }
+    }
+    expect(R.ev.filter((e) => e.t === 'slip')).toHaveLength(0);
+    for (let k = 0; k < 3 / DT; k++) R.step(DT, true);
+    expect(R.ev.filter((e) => e.t === 'slip')).toHaveLength(1);
   });
 
   it('cada remo es un tirón: subes mientras tiras, sigues un poco al bajar (inercia) y luego paras (no es una marcha continua)', () => {

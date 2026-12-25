@@ -49,10 +49,11 @@ function mkWorld(over: Record<string, unknown> = {}) {
   const hangY = top - 0.45;
   let t = 0;
   /** Un fotograma con la cabeza a la altura y (velocidad de la cabeza según cuánto se mueve). */
-  const step = (y: number, x = 0) => {
+  const step = (y: number, x = 0) => at(y, 0.1, x);
+  const at = (y: number, z: number, x = 0) => {
     t += DT;
     const prev = env.head.p.clone();
-    env.head.p.set(x, y, 0.1);
+    env.head.p.set(x, y, z);
     env.head.speed = env.head.speed * 0.85 + (prev.distanceTo(env.head.p) / DT) * 0.15;
     if (env.state === 'mount') bar.mountStep(DT, env, out);
     apply();
@@ -92,7 +93,7 @@ function mkWorld(over: Record<string, unknown> = {}) {
     for (let i = 0; i < 72 * down; i++) step(hangY + amp * (1 - i / (72 * down)));
     for (let i = 0; i < 36; i++) step(hangY);
   };
-  return { settings, env, bar, field, log, step, mount, pull, grip, hangY, top, count: (type: string) => log.filter((e) => e.type === type).length };
+  return { settings, env, bar, field, log, step, at, mount, pull, grip, hangY, top, count: (type: string) => log.filter((e) => e.type === type).length };
 }
 
 describe('el modo Barras', () => {
@@ -224,6 +225,110 @@ describe('el modo Barras', () => {
     expect(w.count('rep')).toBe(1); // (la subida no cuenta otra vez al llegar arriba)
   });
 
+  it('la perfecta sale subiendo a ritmo normal y pasando un poco de lo pedido, con pompa o sin ella; justa o de un tirón, no', () => {
+    // (sin pompa a la vista)
+    const alone = (amp: number, up: number, hold = 0): string[] => {
+      const w = mkWorld();
+      w.mount();
+      w.field.clear();
+      w.pull(amp, up, 1, hold);
+      return w.log.filter((e) => e.type === 'rep' || e.type === 'better').map((e) => (e.type === 'rep' ? (e.perfect ? 'perfecta' : 'bien') : 'mejor'));
+    };
+    expect(alone(0.36, 1.5)).toEqual(['perfecta']); // (despacio: se sabe al llegar)
+    expect(alone(0.36, 0.7, 0.2)).toEqual(['bien', 'mejor']); // (a ritmo normal: al empezar a bajar)
+    expect(alone(0.318, 0.7, 0.2)).toEqual(['bien']); // (lo justo)
+    expect(alone(0.36, 0.3)).toEqual(['bien']); // (de un tirón)
+    // con una pompa esperando: cuenta al reventarla y, al llegar arriba, resulta perfecta
+    const w = mkWorld();
+    w.mount();
+    for (let i = 0; i < 72 * 4; i++) w.step(w.hangY);
+    w.pull(0.36, 0.9, 1, 0.2);
+    expect([w.count('rep'), w.count('better')]).toEqual([1, 1]);
+    // (casi arriba, sin llegar, no; pero si ya ha contado, tampoco se le dice «¡Más arriba!»)
+    const v = mkWorld();
+    v.mount();
+    for (let i = 0; i < 72 * 4; i++) v.step(v.hangY);
+    v.pull(0.26, 0.9, 1, 0.2);
+    expect([v.count('rep'), v.count('better'), v.count('partial')]).toEqual([1, 0, 0]);
+    // (a medias, no cuenta: tampoco con la pompa esperando en su sitio)
+    const h = mkWorld();
+    h.mount();
+    for (let i = 0; i < 72 * 4; i++) h.step(h.hangY);
+    h.pull(0.22, 0.9, 1, 0.2);
+    expect([h.count('rep'), h.count('partial')]).toEqual([0, 1]);
+  });
+
+  it('a tu ritmo, cada subida revienta la suya con la cabeza y a la vista: ninguna se va sin verse', () => {
+    for (const ex of ['pullup', 'row']) for (const [up, down, rest] of [[0.5, 0.5, 0.4], [0.8, 1, 0.5], [1.2, 1.5, 1.2], [1.5, 2, 3]]) {
+      const w = mkWorld({ exercise: ex, repsWave: 12, repsInc: 0, barArrive: 4, powHold: 9 });
+      if (ex === 'row') Object.assign(w.env.eq.xr.dip, { x: 0, z: 0, yaw: 0, set: true });
+      const base = ex === 'row' ? 0.5 : w.hangY, amp = ex === 'row' ? 0.3 : 0.36, z = ex === 'row' ? 0.45 : 0.1;
+      w.env.head.p.set(0, base, z);
+      w.bar.reset();
+      w.bar.mounted(w.env, []);
+      w.env.state = 'play';
+      w.field.startWave(w.env, 0);
+      const at: number[] = [], seen = new Map<HeadTarget, number>(), who = `${ex}, ${up + down + rest} s`;
+      const go = (y: number): void => {
+        const n = w.log.length;
+        w.at(y, z);
+        for (const t of w.field.targets) if (t.kind !== 'mini') seen.set(t, (seen.get(t) ?? 0) + DT);
+        for (const e of w.log.slice(n)) if (e.type === 'killed' && e.target.kind !== 'mini') at.push(e.target.deadAt!.distanceTo(w.env.head.p));
+      };
+      for (let r = 0; r < 12; r++) {
+        for (let i = 0; i < 72 * rest; i++) go(base);
+        for (let i = 0; i < 72 * up; i++) go(base + amp * (0.5 - 0.5 * Math.cos((Math.PI * i) / (72 * up))));
+        for (let i = 0; i < 72 * down; i++) go(base + amp * (0.5 + 0.5 * Math.cos((Math.PI * i) / (72 * down))));
+      }
+      expect(at, who).toHaveLength(12);
+      expect(Math.max(...at), `${who}: revienta en la cabeza`).toBeLessThan(up < 0.6 ? 0.4 : 0.3);
+      const t = [...seen.values()].slice(1); // (la primera, si empiezas a la primera de cambio, acude)
+      expect(Math.min(...t), `${who}: se ve venir`).toBeGreaterThan(0.9);
+      expect(w.field.targets.length + w.field.queue.length).toBe(0);
+    }
+  });
+
+  it('arriba, la siguiente espera apartada: ni dentro de la cara ni delante del racimo; en el remo, por donde se mira', () => {
+    for (const ex of ['pullup', 'row']) {
+      const w = mkWorld({ exercise: ex, powHold: 9 });
+      if (ex === 'row') Object.assign(w.env.eq.xr.dip, { x: 0, z: 0, yaw: 0, set: true });
+      const base = ex === 'row' ? 0.5 : w.hangY, amp = ex === 'row' ? 0.33 : 0.36, z = ex === 'row' ? 0.45 : 0.1;
+      w.env.head.p.set(0, base, z);
+      w.bar.reset();
+      w.bar.mounted(w.env, []);
+      w.env.state = 'play';
+      w.field.queue = [{ kind: 'bubble', hp: 1, split: 3 }, { kind: 'bubble', hp: 1 }, { kind: 'bubble', hp: 1 }];
+      w.field.spawnTimer = 0;
+      for (let i = 0; i < 72 * 6; i++) w.at(base, z);
+      expect(w.field.alive()).toBe(2);
+      if (ex === 'row') expect(w.field.targets[1].pos.z, 'hacia los pies').toBeLessThan(w.field.targets[0].pos.z - 0.2);
+      for (let i = 0; i < 60; i++) w.at(base + amp * (i / 60), z);
+      let near = 9;
+      for (let i = 0; i < 72 * 1.6; i++) {
+        w.at(base + amp, z);
+        if (i > 20) for (const t of w.field.targets) if (t.kind === 'bubble') near = Math.min(near, t.center(new Vector3(), w.env).distanceTo(w.env.head.p));
+      }
+      expect(near, ex).toBeGreaterThan(0.35);
+      expect(w.count('bonus')).toBe(3);
+      // (al bajar, vuelve a su sitio)
+      for (let i = 0; i < 40; i++) w.at(base + amp * (1 - i / 40), z);
+      for (let i = 0; i < 72 * 4; i++) w.at(base, z);
+      expect(w.field.front()!.mode).toBe('wait');
+    }
+  });
+  it('la perfecta le quita al jefe el otro punto de vida', () => {
+    const w = mkWorld();
+    w.mount();
+    w.field.queue = [{ kind: 'bigbubble', hp: 4 }];
+    w.field.targets.length = 0;
+    w.field.spawnTimer = 0;
+    for (let i = 0; i < 72 * 4; i++) w.step(w.hangY);
+    const boss = w.field.front()!;
+    expect(boss.kind).toBe('bigbubble');
+    w.pull(0.36, 0.9, 1, 0.2);
+    expect(boss.hp).toBe(2);
+  });
+
   it('la oleada del jefe: los normales y, al final, uno grande que aguanta varios cabezazos', () => {
     const w = mkWorld({ repsWave: 10, repsInc: 0, barTarget: 'bugs' });
     const q = buildBarWave(w.env, 4);
@@ -231,6 +336,75 @@ describe('el modo Barras', () => {
     expect(q[7]).toEqual({ kind: 'queen', hp: 3 });
     expect(q.slice(0, 7).every((s) => s.kind === 'wasp' && s.hp === 1)).toBe(true);
     expect(buildBarWave(mkWorld({ exercise: 'hang' }).env, 0)).toEqual([]);
+  });
+
+  it('no son todas iguales: sueltas, de dos en dos y en racimo, a la misma media, y la última dorada', () => {
+    const kinds = { dos: 0, racimo: 0, una: 0 };
+    let waits = 0, n = 0;
+    for (let seed = 1; seed < 60; seed++) {
+      const w = mkWorld({ repsWave: 12, repsInc: 0 });
+      w.env.rnd = rng(seed);
+      const q = buildBarWave(w.env, 0);
+      expect(q).toHaveLength(12);
+      expect(q.every((s) => s.hp === 1 && s.kind === 'bubble')).toBe(true);
+      expect(q.filter((s) => s.gold)).toEqual([q[11]]);
+      expect(q[0].split || q[0].wait).toBeFalsy(); // (la primera, una suelta: abre boca)
+      q.slice(0, 11).forEach((s, i) => {
+        if (s.split) expect(q[i + 1].split, 'dos racimos seguidos').toBeFalsy();
+        if (s.split) kinds.racimo++;
+        else if (s.wait === 0.25) kinds.dos++;
+        else if (!s.wait) kinds.una++;
+        waits += s.wait ?? 1;
+        n++;
+      });
+    }
+    expect(waits / n).toBeGreaterThan(0.93);
+    expect(waits / n).toBeLessThan(1.07);
+    expect(Math.min(...Object.values(kinds))).toBeGreaterThan(50);
+    const bugs = mkWorld({ repsWave: 12, repsInc: 0, barTarget: 'bugs' });
+    expect(buildBarWave(bugs.env, 0).some((s) => s.split || s.gold)).toBe(false);
+  });
+
+  it('el racimo: sus tres pequeñas revientan una a una mientras aguantas arriba; si bajas, se van', () => {
+    const go = (hold: number): { w: ReturnType<typeof mkWorld>; bonus: BarEvent[]; near: number } => {
+      const w = mkWorld({ powHold: 9 }); // (sin la onda del aguante)
+      w.mount();
+      w.field.queue = [{ kind: 'bubble', hp: 1, split: 3 }, { kind: 'bubble', hp: 1 }];
+      w.field.targets.length = 0;
+      w.field.spawnTimer = 0;
+      for (let i = 0; i < 72 * 3; i++) w.step(w.hangY);
+      let near = 9;
+      const old = w.env.head.p, look = (): void => {
+        for (const t of w.field.targets) if (t.kind === 'mini' && t.alive) near = Math.min(near, t.center(new Vector3(), w.env).distanceTo(old));
+      };
+      for (let i = 0; i < 60; i++) w.step(w.hangY + 0.36 * (i / 60));
+      expect(w.field.targets.filter((t) => t.kind === 'mini')).toHaveLength(3);
+      for (let i = 0; i < 72 * hold; i++) {
+        w.step(w.hangY + 0.36);
+        look();
+      }
+      for (let i = 0; i < 72; i++) w.step(w.hangY + 0.36 * (1 - i / 72));
+      for (let i = 0; i < 72 * 2; i++) w.step(w.hangY);
+      return { w, bonus: w.log.filter((e) => e.type === 'bonus'), near };
+    };
+    const a = go(1.35);
+    expect(a.bonus.map((e) => e.type === 'bonus' && [e.pts, e.text])).toEqual([[50, ''], [50, ''], [200, '¡RACIMO ENTERO!']]);
+    expect(a.near).toBeGreaterThan(0.12); // (a la vista, nunca dentro de la cara)
+    expect(a.w.count('rep')).toBe(1);
+    expect(a.w.field.alive()).toBe(1); // (la siguiente ya está esperando; las pequeñas no cuentan)
+    // (vale aguantar donde reventó la grande, aunque no llegues a lo más alto)
+    const c = mkWorld({ powHold: 9 });
+    c.mount();
+    c.field.queue = [{ kind: 'bubble', hp: 1, split: 3 }];
+    c.field.targets.length = 0;
+    c.field.spawnTimer = 0;
+    for (let i = 0; i < 72 * 3; i++) c.step(c.hangY);
+    c.pull(0.26, 0.8, 1, 1.4);
+    expect(c.count('bonus')).toBe(3);
+    const b = go(0);
+    expect(b.bonus.length).toBeLessThan(3);
+    expect(b.w.field.targets.some((t) => t.kind === 'mini')).toBe(false);
+    expect(b.w.log.some((e) => e.type === 'comboReset')).toBe(false); // (no pasa nada si se van)
   });
 
   it('en el remo, lo que llega baja por donde se mira colgado (unos 30° hacia arriba, hacia los pies), no a plomo', () => {

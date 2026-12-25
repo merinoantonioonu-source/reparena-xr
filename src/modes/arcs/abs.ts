@@ -349,8 +349,8 @@ export interface AbsSpec {
 /**
  * La cola de una oleada (`total` retos, cada uno una repetición). La primera, siempre la ola (te incorporas: así se mide lo
  * que subes sentado); luego, de todo, y con la dificultad (`hard`, de 0 a 1) más abdominales completos (viga y ola pegadas)
- * y giros dobles (una diana a cada lado, seguidas). Con `extra`, los retos nuevos (abs-plus.ts: la serpiente, el meteorito, el
- * escudo y los bichos), cada uno con su probabilidad (0 a 1) en lugar de uno de los de siempre.
+ * y giros dobles (una diana a cada lado, seguidas). Con `extra`, los retos nuevos (abs-plus.ts: la serpiente, el escudo
+ * y los bichos), cada uno con su probabilidad (0 a 1) en lugar de uno de los de siempre.
  */
 export function buildAbsWave(total: number, hard: number, rnd: () => number, extra: Partial<Record<AbsXKind, number>> = {}): AbsSpec[] {
   const q: AbsSpec[] = [];

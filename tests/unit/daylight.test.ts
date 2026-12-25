@@ -1,7 +1,7 @@
 // La luz de cada hora y de cada tiempo en lo dibujado (src/style/daylight.ts): el paisaje cambia del todo; los enemigos, los obstáculos
 // y los avisos se leen tan bien como de día.
 import { describe, expect, it } from 'vitest';
-import { asLand, finalLight, GROVE_DIR, GROVE_LIGHT, landDir, lerpLight, lightFor, matte, newLight, NOON, photoLen, photoLight, setLight, shadeLen, type Daylight, type RGB } from '../../src/style/daylight.js';
+import { asLand, finalLight, GROVE_DIR, GROVE_LIGHT, landDir, lerpLight, lightFor, matte, newLight, NOON, photoLen, photoLight, setLight, shadeLen, SHOT_FLASH, shotFade, shotFlash, type Daylight, type RGB } from '../../src/style/daylight.js';
 import type { Phase, Weather } from '../../src/env/sky-plan.js';
 
 const PHASES: Phase[] = ['dia', 'tarde', 'ocaso', 'noche', 'alba'], SKIES: Weather[] = ['claro', 'niebla', 'lluvia', 'nieve', 'tormenta'];
@@ -85,6 +85,23 @@ describe('de una hora a otra', () => {
     const night = lightFor('noche', 'tormenta'), out = newLight();
     expect(lum(finalLight(night, 0, 0, 1, out).land)).toBeGreaterThan(0.95);
     expect(lum(finalLight(copy(NOON), 0, 0, 1, out).land)).toBeCloseTo(1.02, 1);
+  });
+
+  it('cada disparo aclara lo de alrededor, bastante menos que un relámpago, y se apaga en dos décimas', () => {
+    const night = lightFor('noche', 'claro'), out = newLight(), at = (L: number): number => {
+      SHOT_FLASH.k = 0;
+      shotFlash(L);
+      return lum(finalLight(night, 0, 0, SHOT_FLASH.k, out).land);
+    };
+    expect(at(0)).toBeGreaterThan(1.6 * lum(night.land));
+    expect(at(4)).toBeGreaterThan(at(0)); // (con carga, más)
+    expect(at(4)).toBeLessThan(0.75);
+    shotFlash(0); // (uno flojo encima de uno fuerte no lo apaga)
+    expect(SHOT_FLASH.k).toBeCloseTo(0.54, 5);
+    for (let i = 0; i < 0.2 * 72; i++) shotFade(1 / 72);
+    expect(SHOT_FLASH.k).toBeLessThan(0.1);
+    for (let i = 0; i < 72; i++) shotFade(1 / 72);
+    expect(SHOT_FLASH.k).toBe(0);
   });
 });
 

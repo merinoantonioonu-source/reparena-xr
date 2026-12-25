@@ -18,7 +18,7 @@ import { eventLook, lerpLook, skyLook, wavePlan, type Phase, type SkyLook, type 
 import { ARENA_DAY, arenaSky, lerpArena, newArenaSky } from './arena-sky.js';
 import { LAMP, lampFor, lampLight } from './lamps.js';
 import { RIVER_DAY, RIVER_SKY } from '../modes/arcs/river-water.js';
-import { GROVE_LIGHT, finalLight, landDir, lerpLight, lightFor, newLight, NOON, photoLen, photoLight, setLight, shadeLen } from '../style/daylight.js';
+import { GROVE_LIGHT, finalLight, landDir, lerpLight, lightFor, newLight, NOON, photoLen, photoLight, setLight, shadeLen, SHOT_FLASH, shotFade } from '../style/daylight.js';
 import { SHADE } from '../style/foot-shadow.js';
 import { GUST, stepGust, windFor } from '../style/wind.js';
 import { AROUND } from '../audio/ambience.js';
@@ -351,10 +351,10 @@ export class EnvSystem extends createSystem({}) {
     if (ev) eventLook(this.lookTo, ev);
     this.evK += ((ev ? 1 : 0) - this.evK) * Math.min(1, dt * 0.8);
     // (el estilo cómic no usa las luces: en el eclipse se apaga su brillo; lo que brilla por sí mismo —las cuentas de vida, los
-    // aros, los rayos— se sigue viendo. La hora, en `stepLight`)
+    // aros, los rayos— se sigue viendo, y cada disparo lo alumbra un instante. La hora, en `stepLight`)
     this.eclK += ((ev === 'eclipse' ? 1 : 0) - this.eclK) * Math.min(1, dt * 0.8);
     if (this.comicK0 < 0) this.comicK0 = COMIC.uK.value;
-    COMIC.uK.value = this.comicK0 * (1 - 0.68 * this.eclK);
+    COMIC.uK.value = this.comicK0 * (1 - 0.68 * this.eclK * (1 - SHOT_FLASH.k));
     lerpLook(this.look, this.lookTo, k);
     lerpArena(this.arena, arenaSky(this.phase, this.wx, ev, this.arenaTo), k);
     const L = this.look, day = this.scenery.visible && !this.panoWanted();
@@ -375,6 +375,7 @@ export class EnvSystem extends createSystem({}) {
     }
     this.scenery.setLook(day ? L : null, this.flash);
     this.stepLight(k);
+    shotFade(dt);
     this.tintLights(day || this.evK > 0.02, L);
     // la lluvia y la nieve (con un menú abierto, sin ellas: va más fluido)
     const r = this.world.renderer, xs = r.xr.isPresenting ? r.xr.getSession() : null, BL = xs?.renderState?.baseLayer as { framebufferHeight?: number } | undefined;
@@ -414,7 +415,7 @@ export class EnvSystem extends createSystem({}) {
     const f = by === this.lightBy ? k : 1; // (otra foto: su luz, con ella)
     this.lightBy = by;
     lerpLight(this.light, this.lightTo, f);
-    const N = finalLight(this.light, STORM.k, this.eclK, this.flash, this.lightNow), A = COMIC.land, F = COMIC.fig;
+    const N = finalLight(this.light, STORM.k, this.eclK, Math.max(this.flash, SHOT_FLASH.k), this.lightNow), A = COMIC.land, F = COMIC.fig;
     A.sun.value.setRGB(N.land[0], N.land[1], N.land[2]);
     A.shadow.value.setRGB(N.landDark[0], N.landDark[1], N.landDark[2]);
     A.sat.value = N.sat;

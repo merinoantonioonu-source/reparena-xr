@@ -183,7 +183,7 @@ button{font:inherit;cursor:pointer}
 .career .lvl small{font-weight:500;color:var(--muted);font-size:.75rem}
 .career .mis{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
 .career .mis li{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}
-.career .mis li em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+.career .mis li em{flex:none;white-space:nowrap;font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
 .career .mis li.done span{color:var(--teal)}.career .mis li.done em{color:var(--teal);font-weight:700}
 .career .chest{margin:8px 0 0;font-size:.8rem;color:var(--muted)}
 .career .shield{margin:4px 0 0;font-size:.8rem;color:#7fd4ff}.career .shield b{color:#bfeaff}

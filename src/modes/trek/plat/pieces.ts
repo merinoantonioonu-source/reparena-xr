@@ -128,10 +128,20 @@ function dockLine(ds0: number, u0: number, ds1: number, u1: number, out: Put[]):
   }
 }
 
-/** Un tramo de muelle del suelo: de `a` a `b`, con la cara de arriba en y = 0 y los postes hasta `GROUND_Y`. */
+/** Un tramo de muelle del suelo: de `a` a `b`, con la cara de arriba en y = 0 y los postes hasta `GROUND_Y`. El modelo solo lleva
+ * postes a un lado: uno sí y otro no (según su sitio en la rejilla) va del revés, y así los hay a los dos. */
 function dockAt(a: number, b: number, out: Put[]): void {
-  out.push(dockPut(a, b, 0, -GROUND_Y / (DK.top - DK.bottom)));
+  const P = dockPut(a, b, 0, -GROUND_Y / (DK.top - DK.bottom)), mid = dockMid(P);
+  if (Math.floor(mid / DOCK_LEN + 1e-6) & 1) {
+    P.ry = Math.PI;
+    P.ds = 2 * mid - P.ds;
+    P.u = -P.u;
+  }
+  out.push(P);
 }
+
+/** El centro de las tablas de un tramo de muelle, a lo largo (m), vaya del derecho o del revés. */
+const dockMid = (P: Put): number => P.ds + (P.ry ? 1 : -1) * ((DK.z0 + DK.z1) / 2) * P.sz;
 
 /** Tablas de `a` a `b` sin huecos (tramos casi de `DOCK_LEN`, ni estirados ni encogidos de más). */
 function dockRun(a: number, b: number, top: number, sy: number, out: Put[]): void {
@@ -211,7 +221,7 @@ function rockSegs(s0: number, s1: number, holes: ReadonlyArray<readonly [number,
   const nearHole = (s: number): boolean => holes.some(([x, y]) => Math.abs(s - x) < 0.06 || Math.abs(s - y) < 0.06);
   for (const P of tmp) {
     // (el trozo de muelle que tocaba: de a a b a lo largo)
-    const half = (P.sz * DOCK_LEN) / 2, mid = P.ds - ((DK.z0 + DK.z1) / 2) * P.sz, a = mid - half, b = mid + half;
+    const half = (P.sz * DOCK_LEN) / 2, mid = dockMid(P), a = mid - half, b = mid + half;
     const cuts = [a, b];
     for (const [x, y] of narrow) for (const c of [x, y]) if (c > a + 0.05 && c < b - 0.05) cuts.push(c);
     cuts.sort((m, n) => m - n);
@@ -360,7 +370,7 @@ export function coastFloorPuts(s0: number, s1: number, holes: ReadonlyArray<read
   const n0 = out.length;
   floorPuts(s0, s1, holes, out);
   for (let i = n0, n = out.length; i < n; i++) {
-    const P = out[i], mid = P.ds - ((DK.z0 + DK.z1) / 2) * P.sz;
+    const P = out[i], mid = dockMid(P);
     for (const u of [-DOCK_W / 2 + 0.12, DOCK_W / 2 - 0.12]) out.push(standPole(mid, u, SEA_Y - 0.8, 0.75 - SEA_Y, 0.75));
   }
   return out;

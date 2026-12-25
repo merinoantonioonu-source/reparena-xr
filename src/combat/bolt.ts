@@ -7,9 +7,12 @@
  *  - Color, grosor y filamentos crecen con la intensidad del disparo (L: 0 normal, 1 perfecto, 2-4 cargas).
  * Cada rayo es una sola malla de cintas de cara a los ojos (halo ancho y tenue, y núcleo casi blanco), con la textura de un
  * degradado de lado a lado. Todo se reserva al crearlo: en cada fotograma no se crea nada.
- * Sin luz propia: en Cómic la escena no se ilumina con luces puntuales (RepArena tampoco lo hacía en Cómic).
+ * Sin luz propia: en Cómic la escena no se ilumina con luces puntuales. El fogonazo de cada disparo («Los rayos iluminan») aclara un
+ * instante todo lo dibujado (`shotFlash`, src/style/daylight.ts).
  */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3 } from '@iwsdk/core';
+import { on } from '../core/values.js';
+import { shotFlash } from '../style/daylight.js';
 
 const LT_SEG = 420, LT_FLICK = 0.045, TAIL = 0.55; // TAIL: largo de la estela (fracción del recorrido)
 const MAIN_N = 65, FIL_N = 9, FIL_MAX = 16; // (puntos del haz con 6 niveles de quiebros; de cada filamento; filamentos como mucho)
@@ -317,6 +320,7 @@ export class Bolts {
     let b = this.list.find((x) => !x.busy);
     if (!b) b = this.list.reduce((o, x) => (x.age > o.age ? x : o));
     b.start(from, to, L, hex, scale);
+    if (on('boltLight')) shotFlash(L);
     return b;
   }
 

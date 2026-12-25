@@ -160,6 +160,13 @@ class Pool {
     this.alive = 2; // (hay algo que mover: se suben los números este fotograma y el siguiente)
   }
 
+  /** Las que hay vivas (para las pruebas). */
+  count(): number {
+    let k = 0;
+    for (let i = 0; i < this.n; i++) if (this.age[i] >= 0) k++;
+    return k;
+  }
+
   update(dt: number): void {
     if (this.alive <= 0) return;
     let any = false;
@@ -201,6 +208,7 @@ export const PAL = {
   frost: [C(0xffffff), C(0x9fd8ff)],
   slimeGlow: [C(0xe8ff9a), C(0x4cc81a)],
   smoke: [C(0x4a423c), C(0xa49c94)],
+  soot: [C(0x1c1613), C(0x5c534c)],
   greenSmoke: [C(0x1e2a1c), C(0x6a7a62)],
   dust: [C(0xa8916c), C(0xcab89a)],
   snow: [C(0xf6fbff), C(0xd4e6f4)],

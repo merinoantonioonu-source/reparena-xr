@@ -8,16 +8,23 @@
  * hands) y aplica los sucesos que devuelve, en su orden (ver TouchEvent en env.ts). Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 import type { TouchEnv, TouchEvent } from './env.js';
-import { CUT_MOVES, SLAM_HAND, SLAM_HEAD, SWORD_CUTS, TCH_MOVES, TouchTarget, gateLead, isFloor, pick, pickW, sampleHands, tchPeriod, type TouchPart, type TouchState } from './targets.js';
+import { comboRhythm, touchSeries } from './series.js';
+import { CUT_MOVES, HAND_MOVES, SLAM_HAND, SLAM_HEAD, SWORD_CUTS, TCH_MOVES, TouchTarget, gateLead, isFloor, pick, pickW, sampleHands, tchPeriod, type TouchPart, type TouchState } from './targets.js';
 
-/** La separación mínima entre objetivos en el suelo (s; RepArena XR). */
-export const TCH_FLOOR_GAP = 2;
+/** La separación mínima entre objetivos en el suelo y, dentro de una serie, de pie (s; RepArena XR). */
+export const TCH_FLOOR_GAP = 2, TCH_UP_GAP = 1.1;
 
 /** Un objetivo de la cola de la oleada: su movimiento y, en el Slam, su lado (−1 o 1). */
 export interface TouchSpec {
   move: string;
   hp: number;
   side?: number;
+  /** Las series (series.ts): cuánto se espera tras él, en veces la separación (0: el siguiente llega a la vez); lo exigente que es, de 0
+   * a 1; los segundos que se aguanta dentro del aro; y el dorado que remata la oleada. */
+  wait?: number;
+  lvl?: number;
+  hold?: number;
+  gold?: boolean;
 }
 
 /** Los movimientos elegidos del combinado, según su postura (RepArena: comboMoves). */
@@ -29,7 +36,7 @@ export function comboMoves(env: TouchEnv): string[] {
 /** ¿Espadas en Toques? (RepArena: swordSet, en Toques: el ajuste y un ejercicio de pie). */
 export const swordSet = (env: TouchEnv): boolean => env.str('sword') !== 'off' && (['squat', 'lunge', 'jump', 'slam'].includes(env.str('exercise')) || (env.str('exercise') === 'combo' && env.str('comboBase') === 'stand'));
 
-/** Los objetivos de la oleada i (RepArena: buildTouchWave), con las mismas llamadas al azar. */
+/** Los objetivos de la oleada i (RepArena: buildTouchWave): en series (series.ts); con espadas, sueltos. */
 export function buildTouchWave(tch: TouchState, i: number): TouchSpec[] {
   const env = tch.env, n = env.waveReps(i), list: TouchSpec[] = [], ex = env.str('exercise');
   if (ex === 'combo') {
@@ -39,7 +46,11 @@ export function buildTouchWave(tch: TouchState, i: number): TouchSpec[] {
       if (swordSet(env) && (m === 'punch' || m === 'reach')) m = pick(env, CUT_MOVES);
       list.push({ move: m, hp: 1 });
     }
-  } else if (ex === 'slam') {
+    return swordSet(env) ? list : comboRhythm(list, env.str('comboOrder') === 'seq' ? mv.length : 0, (m) => !HAND_MOVES.includes(m) && !CUT_MOVES.includes(m));
+  }
+  const series = swordSet(env) ? null : touchSeries(ex, n, env.s('tchHands'), env.str('absMoves').split(','), env.rnd);
+  if (series) return series;
+  if (ex === 'slam') {
     // alternando de lado, sin repetir mucho el mismo movimiento
     let side = env.rnd() < 0.5 ? -1 : 1, prev = '';
     for (let k = 0; k < n; k++) {
@@ -74,12 +85,13 @@ export function snapBeat(tch: TouchState, c: number): number {
   return tch.beat0 + k * P - off;
 }
 
-/** La separación hasta el siguiente (la plancha, más su aguante); con ritmo, en pulsos enteros (RepArena: tchGapFor). */
-export function tchGapFor(env: TouchEnv, move: string): number {
+/** La separación hasta el siguiente (los que se aguantan, más su aguante); con ritmo, en pulsos enteros (RepArena: tchGapFor). */
+export function tchGapFor(env: TouchEnv, x: Pick<TouchSpec, 'move' | 'wait' | 'hold'>): number {
+  if (x.wait === 0) return 0; // (el siguiente llega a la vez: el otro pulsador, el diamante del mate)
   // (en el suelo, al menos 2 s entre uno y otro: tumbado o en plancha no da tiempo a menos, ni a volver a la postura de
   // partida; en RepArena XR, docs/ERGONOMIA.md)
-  const gap = !isFloor(env) ? env.dv('tchGap') : Math.max(TCH_FLOOR_GAP, env.dv('tchGap'));
-  const P = tchPeriod(env), base = gap + (move === 'plank' ? env.s('plankHold') : 0);
+  const g0 = env.dv('tchGap'), gap = Math.max(isFloor(env) ? TCH_FLOOR_GAP : Math.min(g0, TCH_UP_GAP), g0 * (x.wait ?? 1));
+  const P = tchPeriod(env), base = gap + (x.move === 'plank' ? env.s('plankHold') : (x.hold ?? 0));
   return P ? Math.max(1, Math.round(base / P)) * P : base;
 }
 
@@ -102,7 +114,7 @@ export const touchLeft = (tch: TouchState): boolean => tch.touches.some((x) => x
 /**
  * Un fotograma (RepArena: touchStep): saca el siguiente de la cola (`queue`, la de la oleada: se le quita) cuando le toca,
  * mira las manos y mueve y juzga los objetivos. Devuelve los sucesos (el mismo arreglo cada vez: aplícalos antes del
- * paso siguiente). `t`, el reloj de la partida (para el serpenteo de las amebas). Deja en tch.gatesOpen si las
+ * paso siguiente). `t`, el reloj de la partida (para el serpenteo de los aros). Deja en tch.gatesOpen si las
  * compuertas de delante tienen que estar abiertas (la partida les pone openT = max(openT, 0,6)).
  */
 export function touchStep(tch: TouchState, queue: TouchSpec[], dt: number, t: number): TouchEvent[] {
@@ -111,9 +123,9 @@ export function touchStep(tch: TouchState, queue: TouchSpec[], dt: number, t: nu
   tch.gatesOpen = false;
   if (st !== 'paused') tch.clock += dt;
   if (st === 'play' && queue.length && tch.clock >= tch.nextArrive - env.dv('tchArrive') * gateLead(env)) {
-    const spec = queue.shift() as TouchSpec, x = new TouchTarget(tch, spec.move, Math.max(tch.nextArrive, tch.clock + 0.3), spec.side);
+    const spec = queue.shift() as TouchSpec, x = new TouchTarget(tch, spec.move, Math.max(tch.nextArrive, tch.clock + 0.3), spec.side, spec);
     tch.touches.push(x);
-    tch.nextArrive = Math.max(tch.nextArrive, tch.clock) + tchGapFor(env, spec.move);
+    tch.nextArrive = Math.max(tch.nextArrive, tch.clock) + tchGapFor(env, spec);
     tch.ev.push({ type: 'spawn', t: x });
   }
   if (st === 'paused') return tch.ev;

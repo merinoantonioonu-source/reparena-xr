@@ -164,6 +164,11 @@ export function rushPlan(i: number, bossWave: boolean, on: boolean, rnd: () => n
 }
 /** Lo que dura (s) y cuánto más deprisa llegan mientras tanto. */
 export const RUSH_SECS = 20, RUSH_SPAWN_K = 2;
+/** Con ritmo («La música manda»), el relámpago empieza con una frase de la canción: cada cuántos pulsos hay una (cuatro compases) y
+ * los segundos que se espera, con una canción nueva, a saber su compás. */
+export const RUSH_PHRASE = 16, RUSH_SONG = 3;
+/** Los pulsos que faltan para la frase que viene, con `beat` pulsos contados desde la referencia: de 1 a 16. */
+export const rushIn = (beat: number): number => RUSH_PHRASE - (((Math.floor(beat) % RUSH_PHRASE) + RUSH_PHRASE) % RUSH_PHRASE);
 
 /** ¿Sale cofre en este descanso? (RepArena: chestMaybe, un 35 %) */
 export const chestRoll = (on: boolean, rnd: () => number = Math.random): boolean => on && rnd() <= 0.35;
@@ -197,7 +202,8 @@ export class Ghost {
     }
   }
 
-  /** Cada fotograma de la partida: devuelve true al batir el récord (una vez). */
+  /** Cada fotograma de la partida: devuelve true al batir el récord (una vez, y desde diez repeticiones: superar una ronda que se dejó
+   * a la segunda no es para celebrarlo). */
   step(dt: number, n: number, on: boolean): boolean {
     if (!on) return false;
     this.tT += dt;
@@ -206,7 +212,7 @@ export class Ghost {
       this.tl.push(n);
     }
     const B = this.best;
-    if (B && B.n > 0 && !this.beat && n > B.n) return (this.beat = true);
+    if (B && B.n > 0 && !this.beat && n > B.n && n >= 10) return (this.beat = true);
     return false;
   }
 
@@ -215,14 +221,14 @@ export class Ghost {
   at(n: number, on: boolean): { g: number; n: number; best: number; beat: boolean } | null {
     const B = this.best;
     if (!on || !B || !B.n || !B.tl || !B.tl.length) return null;
-    return { g: B.tl[Math.min(B.tl.length - 1, this.tl.length)] || 0, n, best: B.n, beat: this.beat };
+    return { g: B.tl[Math.min(B.tl.length - 1, this.tl.length)] || 0, n, best: B.n, beat: n > B.n };
   }
 
   /** Para el marcador: cuántas llevas de más o de menos que tu récord en este momento. */
   text(n: number, on: boolean): PerkNote {
     const B = this.best;
     if (!on || !B || !B.n) return null;
-    if (this.beat) return [`¡RÉCORD! +${n - B.n}`, '#ffd166'];
+    if (n > B.n) return [`¡RÉCORD! +${n - B.n}`, '#ffd166'];
     if (!B.tl || !B.tl.length) return [`RÉCORD ${B.n} · FALTAN ${B.n - n + 1}`, '#a49fc8'];
     const g = B.tl[Math.min(B.tl.length - 1, this.tl.length)] || 0, d = n - g;
     return [`RÉCORD ${d >= 0 ? '+' : '−'}${Math.abs(d)}`, d >= 0 ? '#3cf0c6' : '#ff8a3d'];

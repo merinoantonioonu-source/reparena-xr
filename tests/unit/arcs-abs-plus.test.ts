@@ -1,8 +1,8 @@
-// Más vida para los abdominales (src/modes/arcs/abs-plus.ts): el ritmo con la racha, el jefe, los bichos, la serpiente, los
-// meteoritos, el escudo y el remo, cada uno con la cabeza (y las manos) donde hay que llevarlas y donde no.
+// Más vida para los abdominales (src/modes/arcs/abs-plus.ts): el ritmo con la racha, el jefe, los bichos, la serpiente,
+// el escudo y el remo, cada uno con la cabeza (y las manos) donde hay que llevarlas y donde no.
 import { describe, expect, it } from 'vitest';
 import { AbsBody, buildAbsWave, type AbsHands, type AbsOutcome } from '../../src/modes/arcs/abs';
-import { ABOSS, ABSX, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SITCAL, SitCal, SitUps, type AbsChallenge } from '../../src/modes/arcs/abs-plus';
+import { ABOSS, ABSX, AbsBoss, AbsBugs, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SITCAL, SitCal, SitUps, type AbsChallenge } from '../../src/modes/arcs/abs-plus';
 import { BANK_MAX, BANK_MIN, bankX, RIVER } from '../../src/modes/arcs/river-bank';
 import type { ArcsEnv } from '../../src/modes/arcs/env';
 
@@ -130,17 +130,6 @@ describe('abdominales: la serpiente de orbes', () => {
   });
 });
 
-describe('abdominales: los meteoritos', () => {
-  it('cae donde tenías la cara: rodando la cabeza al otro lado, esquivado; quieto, te da', () => {
-    const E = env(), M = new AbsMeteor(1, E);
-    expect(run(M, E, () => {})).toMatchObject({ kind: 'hurt', hurt: true, say: ['¡Rueda la cabeza a la izquierda!', '#ff3b5c', 1.3, true] });
-    const E2 = env(), M2 = new AbsMeteor(1, E2);
-    expect(run(M2, E2, (t, E3) => {
-      if (t > 1.2) E3.head.x = -0.2;
-    })).toMatchObject({ kind: 'pass', rep: true });
-  });
-});
-
 describe('abdominales: el escudo', () => {
   it('medio tumbado y con los brazos delante de la cara, las tres paradas; tumbado o con los brazos abajo, te da', () => {
     const B = body(), E = env();
@@ -243,11 +232,11 @@ describe('abdominales: el jefe del final de la oleada', () => {
 });
 
 describe('abdominales: la oleada con los retos nuevos', () => {
-  it('salen los cuatro (y sin ellos, la cola de siempre: la misma con la misma semilla)', () => {
+  it('salen los tres (y sin ellos, la cola de siempre: la misma con la misma semilla)', () => {
     let s = 5;
     const r1 = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const q = buildAbsWave(300, 0.5, r1, { snake: 0.1, meteor: 0.1, shield: 0.1, bugs: 0.1 });
-    for (const k of ['snake', 'meteor', 'shield', 'bugs']) expect(q.some((x) => x.kind === k)).toBe(true);
+    const q = buildAbsWave(300, 0.5, r1, { snake: 0.1, shield: 0.1, bugs: 0.1 });
+    for (const k of ['snake', 'shield', 'bugs']) expect(q.some((x) => x.kind === k)).toBe(true);
     expect(q[0].kind).toBe('wave');
     s = 5;
     const a = buildAbsWave(50, 0.5, r1);

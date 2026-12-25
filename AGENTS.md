@@ -157,6 +157,17 @@ tabla de `README.md` dice qué hace cada archivo.
   `src/modes/trek/trek-foes.ts`; los que esperan a un lado del bosque, en su tablado (`asidePuts`).
 - **Oleadas** (`src/combat/waves.ts`, de RepArena): `buildWave` da la cola de cada oleada con los nombres de RepArena
   (`impthrow`, `zombieboss`…); `xrFoe` dice cuál es aquí y si es jefe (`bossDef`). Los puntos y el combo, en `GAME`.
+- **Cuándo sale cada uno** (`src/combat/pace.ts`, puro): `PaceMeter` mide lo que tarda de verdad la persona en cada repetición (por
+  ejercicio, en `reparenaxr-pace`; cambia entre oleadas), `spawnPlan` reparte la cola en tandas (`WaveSpec.wait`) y `fits` —con
+  `GameSystem.roomFor`— no deja salir a nadie mientras no dé tiempo a derribar a los que hay y a él. **En una prueba en la que nadie
+  dispara no sale el siguiente**: quita a los que haya (`enemies.clear()`). Con «Segundos entre apariciones» puesto, manda él.
+- **La perfecta** se juzga con la repetición **acabada** (`grade`, `OVER` y `ChainDef.quick` en `standing.ts`; `meets` en
+  `touch/targets.ts`; `BAR_OVER` y el suceso `better` en `bars/detect.ts`): al pasar justo por lo pedido no se puede haber pasado ya de
+  ello. Un ejercicio nuevo, con su prueba de que a buen ritmo sale (`exercises.test.ts`).
+- **Las series de Toques** (`src/modes/touch/series.ts`, puro; `TouchSpec.wait/lvl/hold/gold`) y **las figuras de Barras** (`dos`,
+  `racimo` y la dorada, en `bars/targets.ts`; su paso, el de la persona: `BarField.pace`): una serie nueva, en `SERIES`, con su respiro.
+- **Lo aplazado por el usuario no se ofrece** (`SOON`, `src/core/rules.ts`: pistolas, guardia, cortes de Toques y habitación): sus
+  ajustes se esconden con su `cond` y sus reglas dicen que no aunque estén guardados. Al hacer uno, quítalo de ahí.
 - **Paneles informativos** (el marcador, `src/ui/board-draw.ts`; el aviso del centro, el breve, el del suelo, la carga, la
   oleada y el logro, `src/ui/info-draw.ts`): lienzos como en RepArena (no UIKit: el texto se salía), que se repintan solo si
   cambia lo que enseñan; cada texto, con `fitFont`.
@@ -178,12 +189,16 @@ tabla de `README.md` dice qué hace cada archivo.
   `recLive`: los avisos grandes). Qué modos y ejercicios se pueden jugar aquí lo dice `playMode`/`playEx` del hub: las
   misiones de variedad solo piden lo que ya hay. El menú principal enseña las metas y la columna HOY, y Opciones → Progreso. La campaña (`src/core/campaign.ts`:
   `campBegin`, `campEnd`; `HOOKS.campPlay`) pone los ajustes del nivel por encima de los tuyos con `OVERLAY`: no se guardan.
+  Colgado de la barra se cuentan segundos (`HOOKS.hangSec` → `GAME.reps`, `RunStats.falls`). **Subir o bajar de rango**: `fitAdd`
+  (`src/core/rankfit.ts`, puro; `reparena3-rankfit`, un renglón por modo y ejercicio) desde `GameSystem.rankAsk`; el botón, en `endMenu`
+  si hay `Summary.fit`. Al deshacer, `setSetting('rank', …)` devuelve los valores de ese rango.
 - **La página web** (`index.html`, `src/page/`; la de RepArena, con su CSS en `page.css`): lo primero que se ve en el ordenador y
   en el navegador de las gafas. Cada apartado es una `<section>` de `.main` con `id` y `data-toc` (el índice y la app del
   móvil salen de ahí); el formulario de ajustes sale de `SCHEMA` y todo cambio pasa por `setSetting`. La escena de IWSDK
   vive en `#stage`, escondida tras la página; «Probar en el ordenador» y VR la enseñan. En el móvil (`html.app`, que pone
   el `<head>`), la página es una app (`src/page/app.ts`). Lo que llega con PR posteriores (Spotify, sesiones, sincronización,
-  pulsómetro, tabla del desarrollador) añade su apartado con su `id`.
+  pulsómetro, tabla del desarrollador) añade su apartado con su `id`. Las fichas de los ejercicios, en `index.html`; lo que dicen de más
+  (lo que necesitas) y cómo será la ronda, en `src/page/pick.ts`; `page-pick.test.ts` comprueba que está cada uno que se puede jugar.
 - **Dibujos que cambian** (lienzos): `texUploadHook` (`src/style/tex-upload.ts`) los sube al empezar el fotograma (en las
   gafas, IWSDK los subía con la imagen abierta y el menú perdía trozos). Aun así, no repintes un lienzo en cada fotograma ni
   para iluminar algo: mueve piezas o cambia el color del material (las teclas planas, el deslizador).
@@ -221,6 +236,7 @@ tabla de `README.md` dice qué hace cada archivo.
   funden en una malla por material (`fuse`, `src/scene-assets/lib/site.ts`) y se pintan con uno solo, `siteMaterial()`, que mira en
   cada punto su parte (`aPart`, vestida por `GATE_SKIN`) y su color de serie (`aBase`): `sitePaint(geometría, {part, color})`. Pieza a
   pieza eran 30 dibujos por compuerta. Lo que solo se ve abierto o encendido (el velo del túnel, el haz de la baliza), con `visible`.
+  Lo que sueltan al abrirse (vapor en la fortaleza, el polvo del sitio en los demás), `GateSystem.opened` en `vfx().matter`.
 - **Arcos por el paisaje** (con un fondo realista, sin compuertas; `src/modes/arcs/land.ts`, puro, y `land-look.ts`): `LANDVIEW`
   (`src/core/state.ts`) lo pone `ArcsSystem.stepLand` al principio de cada fotograma —también en el menú— y lo leen la pasarela
   (`trackSize(…, road)`: larga, `ROAD`), `EnvSystem` (sin suelo de la arena ni entorno; su niebla) y lo que sale (`rise` en vez de

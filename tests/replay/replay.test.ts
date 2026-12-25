@@ -119,6 +119,9 @@ const DIR = join(__dirname, 'capturas');
 // 'antes': grabadas con una versión anterior del filtro, que ya no se puede reproducir igual: solo se comprueba que se leen
 // y se reproducen; lo que hace el filtro de ahora con ellas lo prueban curl-robusto.test.ts y curl2-robusto.test.ts)
 const BEFORE: Record<string, string[] | 'antes'> = { 'curl-mancuerna-rayo-al-llegar-arriba.txt': ['curl'], 'curl-mancuerna-sin-bola-y-rayos-escondida.txt': 'antes' };
+// (de cuando en los curls no salía ninguna perfecta —se juzgaba al pasar justo por lo pedido—: las repeticiones, las cargas y los
+// rayos tienen que ser los mismos; la marca de perfecta, no)
+const OLD_PERFECT = new Set(['curl-mancuerna-rayo-al-llegar-arriba.txt', 'curl-mancuerna-sin-bola-y-rayos-escondida.txt', 'curl2-kettlebell-rayos-a-destiempo.txt']);
 const files = readdirSync(DIR).filter((f) => f.endsWith('.txt'));
 describe.runIf(files.length)('capturas de las gafas', () => {
   for (const f of files)
@@ -126,7 +129,7 @@ describe.runIf(files.length)('capturas de las gafas', () => {
       it(`${f} (${k + 1}): reproducida, los mismos sucesos`, () => {
         const b = BEFORE[f], old = Array.isArray(b) && b.includes(bbParse(text).ex), r = replay(text, old ? { cfg: (c) => ({ ...c, robust: false }) } : {});
         if (b === 'antes') return void expect(r.frames.length).toBeGreaterThan(100);
-        const m = mismatches(r);
+        const m = mismatches(r, 2, !OLD_PERFECT.has(f));
         expect(m.recorded).toEqual([]);
         expect(m.replayed).toEqual([]);
       });

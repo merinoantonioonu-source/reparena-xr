@@ -7,7 +7,7 @@
  * aquí se pinta, suena y puntúa. La partida (GameSystem) pasa las oleadas con lo que este sistema le dice (`waveCleared`).
  */
 import { createSystem, Group, Mesh, MeshBasicMaterial, CylinderGeometry, Quaternion, Vector3, XRAnchor, type Entity } from '@iwsdk/core';
-import type { Material, Object3D, PerspectiveCamera, Scene } from '@iwsdk/core';
+import type { Object3D, PerspectiveCamera, Scene } from '@iwsdk/core';
 import { SND } from '../../audio/sound.js';
 import { dv, nWaves, store, waveReps } from '../../core/settings.js';
 import { GAME, HOOKS, type CenterInfo } from '../../core/state.js';
@@ -18,7 +18,8 @@ import { haptic } from '../../input/hand-system.js';
 import { setSetting } from '../../core/settings.js';
 import { BugLook, type Bug } from './bug-look.js';
 import { HangScene } from './hang-scene.js';
-import { BUBBLE_SPLASH, createBubble, createDipBars, createDoorBar, type BarRigParts, type BubbleParts } from '../../scene-assets/bars.scene-asset.js';
+import { BUBBLE_SPLASH, createBubble, createDipBars, createDoorBar, dressBubble, type BarRigParts, type BubbleParts } from '../../scene-assets/bars.scene-asset.js';
+import { warmKeep } from '../../style/warm.js';
 import { BarDetector, powRgb } from './detect.js';
 import { ANCHOR_MAKE_T, ANCHOR_SAFE_T } from './anchor-guard.js';
 import { askRoomAnchor, ROOM, roomRisk, roomSafe } from './room-anchor.js';
@@ -42,7 +43,7 @@ import { RopeScene } from './rope-scene.js';
 import { eqAxes } from './equip.js';
 import { ParaFlight } from './para-flight.js';
 import { paraSky, paraWanted } from '../trek/map/map-key.js';
-import { isBossWave } from '../../combat/waves.js';
+import { isBossWave, repPoints } from '../../combat/waves.js';
 import type { BarHits } from './detect.js';
 
 /** Dónde está la partida de Barras: colgándose (la cuenta atrás), jugando o descansando. */
@@ -53,7 +54,6 @@ interface TEntry {
   grp: Group;
   bubble?: BubbleParts;
   bug?: Bug;
-  own: Material[];
 }
 
 const SND_MAP = SND as unknown as Record<string, (...a: unknown[]) => void>;
@@ -105,6 +105,8 @@ export class BarsSystem extends createSystem({}) {
   private line!: Mesh;
   private hang!: HangScene;
   private entries: TEntry[] = [];
+  /** Las veces que te has soltado en esta ronda. */
+  falls = 0;
   private bugs!: BugLook;
   private clock = 0;
   private gates: GateSystem | null = null;
@@ -205,6 +207,7 @@ export class BarsSystem extends createSystem({}) {
     this.line.visible = false;
     this.root.add(this.line);
     this.bugs = new BugLook(this.root);
+    this.stockBubbles();
     this.hang = new HangScene(this.root, this.world.scene);
     // la arena de siempre (compuertas, suelo, valle y nubes), que de noche se esconde en el bosque (y en el cañón de la cuerda)
     const arena = ['arena-floor', 'gate-left', 'gate-center', 'gate-right', 'comic-valley', 'comic-clouds', 'player-pad'];
@@ -345,6 +348,7 @@ export class BarsSystem extends createSystem({}) {
   /** Empieza la ronda (RepArena: barReset y barToMount(0)): a colgarse. */
   begin(): void {
     this.clear();
+    this.falls = 0;
     this.bar.reset();
     this.bar.toMount(0, false);
     this.mstate = 'mount';
@@ -961,8 +965,19 @@ export class BarsSystem extends createSystem({}) {
           else HOOKS.say('¡Bien!', '#ffffff', 1, false);
         }
         break;
+      case 'better':
+        HOOKS.arcBetter();
+        if (GAME.combo % 10 !== 0) HOOKS.say('¡PERFECTA!', '#3cf0c6', 1, false);
+        break;
+      case 'bonus':
+        HOOKS.score(ev.pts, false);
+        if (ev.text) {
+          HOOKS.say(ev.text, '#ffd166', 1.2, false);
+          SND.combo();
+        }
+        break;
       case 'hangSec':
-        HOOKS.score(10, true);
+        HOOKS.hangSec();
         break;
       case 'partial':
         HOOKS.say(ev.text, WARN, 1.4, true);
@@ -971,6 +986,7 @@ export class BarsSystem extends createSystem({}) {
         // con el remolino abierto, te traga y la oleada termina; en la barra de puerta, los tentáculos del charco te agarran
         if (ev.door && str('exercise') === 'hang' && str('hangPit') === 'vortex') {
           this.hang.engulf(ev.at);
+          this.falls++;
           HOOKS.playerHit(1, true);
           if (GAME.phase === 'playing') {
             HOOKS.say('¡TE ENGULLÓ EL REMOLINO!', '#ff6ab4', 2, false);
@@ -984,7 +1000,10 @@ export class BarsSystem extends createSystem({}) {
           HOOKS.sparks(ev.at, 8, 0xff8a4d);
         }
         // (en el parapente no quita vidas: te has ido de las paralelas y planea solo hasta que vuelvas)
-        if (!this.para.on) HOOKS.playerHit(1, true);
+        if (!this.para.on) {
+          this.falls++;
+          HOOKS.playerHit(1, true);
+        }
         diagEvent(`Barras: caída (${ev.reason})`);
         if (GAME.phase === 'playing') {
           HOOKS.say(this.para.on ? 'A las paralelas' : ev.text, ev.col, 1.8, false);
@@ -1010,6 +1029,13 @@ export class BarsSystem extends createSystem({}) {
       case 'killed': {
         const t = ev.target as HeadTarget;
         HOOKS.foeDown(t.kind, !!t.K.boss, t);
+        if (t.gold) {
+          // la dorada que remata la oleada: el triple de lo que vale su repetición
+          HOOKS.score(2 * repPoints(false, GAME.combo), false);
+          HOOKS.say('¡DORADA! ×3', '#ffd166', 1.6, false);
+          HOOKS.sparks(t.center(this.tmp, this.env), 50, 0xffcf4a);
+          SND.combo();
+        }
         break;
       }
       case 'comboReset':
@@ -1060,28 +1086,19 @@ export class BarsSystem extends createSystem({}) {
     this.rig.grp.position.set(e.x, 0, e.z);
     this.rig.grp.rotation.y = e.yaw;
     // brilla al colocar y cuando toca colgarse
-    this.rig.glowMat.opacity = this.mstate === 'mount' ? 0.55 + 0.25 * Math.sin(this.clock * 5) : 0.3;
+    this.rig.glowMat.uniforms.uA.value = this.mstate === 'mount' ? 0.8 + 0.35 * Math.sin(this.clock * 5) : 0.4;
   }
 
   private add(t: HeadTarget): void {
-    const e: TEntry = { t, grp: new Group(), own: [] };
-    if (t.bubble) {
-      const b = createBubble(t.kind === 'bigbubble');
-      e.bubble = b;
-      e.grp = b.grp;
-      e.own = b.own;
-    } else {
+    const e: TEntry = { t, grp: this.root };
+    if (t.bubble) e.grp = (e.bubble = this.takeBubble(t.kind === 'bigbubble', t.gold, t.kind === 'mini')).grp;
+    else {
       // el bicho: la abeja del catálogo (de una reserva: src/modes/bars/bug-look.ts)
       const bug = this.bugs.take(t);
       if (bug) {
         e.bug = bug;
         e.grp = bug.grp;
-      } else {
-        const b = createBubble(); // (sin el modelo: una pompa)
-        e.bubble = b;
-        e.grp = b.grp;
-        e.own = b.own;
-      }
+      } else e.grp = (e.bubble = this.takeBubble(false, false, false)).grp; // (sin el modelo: una pompa)
     }
     e.grp.position.copy(t.disp);
     if (!e.bug) this.root.add(e.grp);
@@ -1091,8 +1108,22 @@ export class BarsSystem extends createSystem({}) {
   private free(e: TEntry): void {
     if (e.bug) return this.bugs.give(e.bug);
     this.root.remove(e.grp);
-    // (la forma de las pompas es de todas: solo se sueltan sus materiales)
-    for (const m of e.own) m.dispose();
+    if (e.bubble) this.spare[e.bubble.eye ? 'big' : 'one'].push(e.bubble);
+  }
+
+  /** Las pompas libres. Se hacen al arrancar y se reutilizan: hechas al salir y soltadas al reventar, las gafas volvían a preparar su
+   * dibujo en plena serie, con un parón cada vez. */
+  private readonly spare: Record<'one' | 'big', BubbleParts[]> = { one: [], big: [] };
+  private takeBubble(big: boolean, gold: boolean, mini: boolean): BubbleParts {
+    const b = this.spare[big ? 'big' : 'one'].pop() ?? createBubble(big);
+    dressBubble(b, gold, mini);
+    return b;
+  }
+  private stockBubbles(): void {
+    for (let i = 0; i < 8; i++) this.spare.one.push(createBubble());
+    this.spare.big.push(createBubble(true));
+    warmKeep(createBubble(true).grp);
+    warmKeep(createDoorBar().grp);
   }
 
   private syncTargets(dt: number): void {
@@ -1102,7 +1133,7 @@ export class BarsSystem extends createSystem({}) {
       const e = this.entries[i], t = e.t;
       if (!t.alive) {
         // reventado: la pompa estalla salpicando gotas irisadas, de cuatro colores (RepArena: BUBBLE_SPLASH), y se va
-        if (e.bubble) for (const col of BUBBLE_SPLASH) HOOKS.sparks(t.center(this.tmp, this.env), t.kind === 'bigbubble' ? 12 : 7, col);
+        if (e.bubble) for (const col of BUBBLE_SPLASH) HOOKS.sparks(t.center(this.tmp, this.env), t.kind === 'bigbubble' ? 12 : t.kind === 'mini' ? 2 : 7, col);
         if (!e.bubble) HOOKS.sparks(t.center(this.tmp, this.env), 16, 0xb8ff5a);
         // (el bicho reventado de un cabezazo cae dando tumbos; el que se fue tras picarte, no)
         if (e.bug && t.deadAt) this.bugs.burst(e.bug);

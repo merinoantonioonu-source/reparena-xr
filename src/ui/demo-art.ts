@@ -1,7 +1,7 @@
 /**
  * La caricatura del ejercicio (RepArena, src/62_demo.js: de DL a drawFoe): un monigote visto de lado repite el movimiento
  * correcto; al completar la repetición sale el rayo (o revientas la pompa, o pasas la cabeza por el aro…) y cae el robot,
- * el volador o la araña que toque, todo esquemático. Debajo, una línea por cosa: el ejercicio y el modo, lo que haces,
+ * el volador o el bicho que toque, todo esquemático. Debajo, una línea por cosa: el ejercicio y el modo, lo que haces,
  * cómo sale una PERFECTA y el extra. Solo dibujo en un lienzo 2D: sin IWSDK ni three (se prueba sin navegador). Lo que
  * depende de los ajustes llega en DemoOpts.
  * Coordenadas: metros, x hacia delante (el monigote mira a la derecha), y hacia arriba, suelo en y = 0.
@@ -35,7 +35,7 @@ export interface Joints { hip: V2; neck: V2; sh: V2; head: V2; legF: [V2, V2]; l
  * barra…), lo alto de su escena (high, m) y lo que se hace, en una frase corta: tiene que caber entera (desc). */
 export interface DemoDef {
   P: number; keys: [number, Pose][]; fire: number | number[]; low?: number | number[]; src?: string | string[]; desc: string;
-  high?: number; tiny?: boolean; spider?: boolean; chair?: boolean; dumb?: boolean; bar?: boolean; kb?: boolean; ball?: boolean;
+  high?: number; tiny?: boolean; hatch?: boolean; chair?: boolean; dumb?: boolean; bar?: boolean; kb?: boolean; ball?: boolean;
   door?: number; dip?: number; dipX?: number; iwLine?: number; custom?: string; fix?: (P: Pose) => Pose;
   /** Dónde se pone en la escena (de su ancho; sin él, algo a la izquierda). */
   x0?: number;
@@ -147,7 +147,7 @@ export const DEMO: Record<string, DemoDef> = {
   swing: { P: 2.2, kb: true, keys: [[0, P_(HINGE, { armF: { ang: [-28, -28] }, armB: { ang: [-30, -30] } })], [0.45, P_(STAND, ST_ARMS([92, 92], [90, 90]))], [0.6, P_(STAND, ST_ARMS([88, 88], [86, 86]))], [1, P_(HINGE, { armF: { ang: [-28, -28] }, armB: { ang: [-30, -30] } })]], fire: 0.47, src: 'armF', desc: 'Espalda recta: empuja la cadera adelante y la pesa sube sola.' },
   chop: { P: 2.6, high: 2.3, ball: true, keys: [[0, P_(STAND, ST_ARMS([150, 160], [146, 156]))], [0.4, P_(SQUAT, { hip: [-0.14, 0.66], torso: 34, ...ST_ARMS([40, 30], [36, 26]) })], [0.55, P_(SQUAT, { hip: [-0.14, 0.66], torso: 34, ...ST_ARMS([40, 30], [36, 26]) })], [1, P_(STAND, ST_ARMS([150, 160], [146, 156]))]], fire: 0.42, src: 'armF', desc: 'Baja la pesa en diagonal hasta la rodilla contraria, girando el tronco.' },
   dlrow: { P: 3.0, bar: true, keys: [[0, STAND], [0.35, HINGE], [0.5, HINGE], [0.85, STAND], [1, STAND]], fire: 0.84, low: 0.42, desc: 'Baja la barra pegada a las piernas, cadera atrás, y ponte de pie.' },
-  plank1: { P: 2.6, high: 1.3, keys: [[0, PLANK_UP], [0.3, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.55, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.8, PLANK_UP], [1, PLANK_UP]], fire: 0.35, src: 'armF', tiny: true, spider: true, desc: 'En plancha, levanta un brazo al frente: el rayo sale de esa mano.' },
+  plank1: { P: 2.6, high: 1.3, keys: [[0, PLANK_UP], [0.3, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.55, P_(PLANK_UP, { armF: { ang: [100, 100] } })], [0.8, PLANK_UP], [1, PLANK_UP]], fire: 0.35, src: 'armF', tiny: true, hatch: true, desc: 'En plancha, levanta un brazo al frente: el rayo sale de esa mano.' },
   splank: { P: 3.2, high: 1.5, flyY: 0.85, keys: [[0, SPLANK_A], [0.5, P_(SPLANK_A, { hip: [-0.36, 0.2] })], [1, SPLANK_A]], fire: 0.9, src: 'armB', low: 0.5, desc: 'De lado sobre el antebrazo, cadera arriba: aguanta y dispara.' },
   fpress: { P: 2.6, high: 1.7, flyY: 1.3, sky: true, dumb: true, keys: [[0, FP_UP], [0.4, FP_DN], [0.55, FP_DN], [0.9, FP_UP], [1, FP_UP]], fire: 0.84, low: 0.47, src: 'armF', desc: 'Boca arriba: baja las pesas al pecho y súbelas del todo.' },
   superman: { P: 3.2, high: 1.3, x0: 0.48, keys: [[0, SUPER_DN], [0.3, SUPER_UP], [0.75, SUPER_UP], [1, SUPER_DN]], fire: 0.84, low: 0.5, flyY: 0.55, flyers: true, desc: 'Boca abajo, brazos estirados: sube el tronco y aguanta.' },
@@ -160,7 +160,7 @@ export const DEMO: Record<string, DemoDef> = {
 };
 // El Flow: con un bastón en cada mano, un golpe con cada una y, luego, agacharse al triángulo; el taichí, lento, las manos con sus cintas
 const FL_A = P_(STAND, ST_ARMS([150, 168], [48, 70])), FL_B = P_(STAND, ST_ARMS([48, 70], [150, 168]));
-DEMO.flowbat = { P: 3.4, high: 2.35, keys: [[0, FL_A], [0.1, FL_A], [0.2, FL_B], [0.36, FL_B], [0.46, FL_A], [0.62, P_(SQUAT, ST_ARMS([70, 95], [60, 85]))], [0.8, P_(SQUAT, ST_ARMS([70, 95], [60, 85]))], [1, FL_A]], fire: [0.16, 0.42], desc: 'Rompe cada diana con el bastón de su color; agáchate a los triángulos.' };
+DEMO.flowbat = { P: 3.4, high: 2.6, keys: [[0, FL_A], [0.1, FL_A], [0.2, FL_B], [0.36, FL_B], [0.46, FL_A], [0.62, P_(SQUAT, ST_ARMS([70, 95], [60, 85]))], [0.8, P_(SQUAT, ST_ARMS([70, 95], [60, 85]))], [1, FL_A]], fire: [0.16, 0.42], desc: 'Rompe cada diana con el bastón de su color; agáchate a los triángulos.' };
 DEMO.flowtai = { P: 6, keys: [[0, P_(STAND, ST_ARMS([28, 48], [16, 34]))], [0.35, P_(STAND, ST_ARMS([98, 112], [84, 98]))], [0.7, P_(STAND, { hip: [-0.12, 0.74], torso: 8, ...ST_ARMS([62, 84], [44, 66]) })], [1, P_(STAND, ST_ARMS([28, 48], [16, 34]))]], fire: -1, desc: 'Lento y respirando: lleva cada mano encima de su cinta.' };
 // Flexión inchworm: de pie, te doblas, caminas con las manos hasta la plancha (la cabeza, a la línea del suelo: carga) y
 // vuelves; al ponerte de pie, dispara y sale la onda
@@ -238,11 +238,11 @@ export function demoTips(ex: string, mode: string, o: DemoOpts): { perfect: stri
   return { perfect, extra };
 }
 
-/** Lo que enseña la caricatura: el ejercicio (D), los enemigos de Combate (null en los demás modos: 'flyers', 'spider',
+/** Lo que enseña la caricatura: el ejercicio (D), los enemigos de Combate (null en los demás modos: 'flyers', 'hatch',
  * 'robots' o 'mix'), lo que haces (what) y sus consejos (tips). */
 export function demoInfo(ex: string, mode: string, o: DemoOpts): { D: DemoDef; foesKind: string | null; what: string; tips: { perfect: string; extra: string } } {
   const D = DEMO[ex] || DEMO.squat;
-  const foesKind = mode === 'combat' ? (D.flyers || D.sky ? 'flyers' : D.spider ? 'spider' : o.foes) : null;
+  const foesKind = mode === 'combat' ? (D.flyers || D.sky ? 'flyers' : D.hatch ? 'hatch' : o.foes) : null;
   let what: string;
   if (mode === 'arcs') what = ex === 'abs' ? 'Baja el río: túmbate bajo el puente, siéntate a por la fruta.' : 'Agáchate a tiempo: el arco pasa por encima de la cabeza.';
   else if (mode === 'bars') what = ex === 'hang' ? '' : 'Cada subida revienta con la cabeza la pompa que espera arriba.';
@@ -251,7 +251,7 @@ export function demoInfo(ex: string, mode: string, o: DemoOpts): { D: DemoDef; f
   else if (mode === 'trek' && ex === 'lunge') what = num('trekAuto') > 0 ? 'El sendero viene solo: baja, inclínate o salta para esquivar.' : 'Cada bajada te empuja; cambia de pierna cuando te avise.';
   else if (mode === 'trek') what = ex === 'pushup' && num('trekAuto') > 0 ? 'El sendero viene solo: baja, escórate o salta para esquivar.' : ex === 'pushup' ? 'Cada flexión te empuja; una explosiva, un salto.' : 'Cada repetición te empuja por el sendero; si paras, te paras.';
   else {
-    const foe = foesKind === 'flyers' ? 'al volador' : foesKind === 'spider' ? 'a la araña' : foesKind === 'mix' ? 'al enemigo' : D.tiny ? 'a la araña' : 'al robot';
+    const foe = foesKind === 'flyers' ? 'al volador' : foesKind === 'hatch' || (D.tiny && foesKind !== 'mix') ? 'al bicho' : 'al enemigo';
     what = o.sword ? `Con la espada, corta ${foe} con un tajo amplio al subir.` : o.pistol ? `Cada repetición carga la pistola: dispara ${foe} con el gatillo.` : `Cada repetición lanza un rayo ${foe} más cercano.`;
   }
   return { D, foesKind, what, tips: demoTips(ex, mode, o) };
@@ -362,14 +362,15 @@ export function demoScene(c: CanvasRenderingContext2D, W: number, sH: number, ex
     if (boost > 0.05) { c.globalAlpha = boost; c.fillStyle = DC.gold; c.font = `bold ${Math.round(s * 0.16)}px ${FD}`; c.fillText('»»', X(0.45), Y(1.0)); c.globalAlpha = 1; }
   } else if (mode === 'combat') {
     // un enemigo entra por la derecha y cae con la repetición
-    const fl = foesKind === 'flyers' || (foesKind === 'mix' && cyc % 2 === 1), sp = D.tiny || foesKind === 'spider';
+    const fl = foesKind === 'flyers' || (foesKind === 'mix' && cyc % 2 === 1), sp = D.tiny || foesKind === 'hatch';
     const prev = fires.filter((f) => f >= 0 && f <= u).length, nxt = fires.find((f) => f > u);
     const startU = prev ? fires[prev - 1] + 0.22 : 0, endU = nxt != null ? nxt : 1 + (fires[0] >= 0 ? fires[0] : 0);
-    const k = clamp((u - startU) / Math.max(0.05, endU - startU), 0, 1), ex_ = sp ? 0.85 : fl ? 1.25 : 1.55;
-    const fy0 = D.flyY ?? 1.45, ePos: V2 = D.sky && fl ? [lerp(J.head[0] + 0.5, J.head[0] + 0.16, k), lerp(2.6, fy0, k)] : [lerp(2.6, ex_, k), sp ? 0.05 : fl ? fy0 : 0];
-    if (fi < 0) drawFoe(c, X, Y, s, ePos, fl ? 'flyer' : sp ? 'spider' : 'robot', t);
+    // (entra por el borde, sin salirse del cartel: en las escenas de cerca, como el superman, se veía a medias)
+    const far = Math.min(2.6, (W * 0.95 - X(0)) / s - 0.26), k = clamp((u - startU) / Math.max(0.05, endU - startU), 0, 1), ex_ = Math.min(far, sp ? 0.85 : fl ? 1.25 : 1.55);
+    const fy0 = D.flyY ?? 1.45, ePos: V2 = D.sky && fl ? [lerp(J.head[0] + 0.5, J.head[0] + 0.16, k), lerp(2.6, fy0, k)] : [lerp(far, ex_, k), sp ? 0.05 : fl ? fy0 : 0];
+    if (fi < 0) drawFoe(c, X, Y, s, ePos, fl ? 'flyer' : sp ? 'crab' : 'robot', t);
     if (fi >= 0) { // rayo y explosión
-      const p = (u - fires[fi]) / 0.22, kp = D.sky && fl ? [J.head[0] + 0.16, fy0] : [lerp(2.6, ex_, 1), ePos[1]], src = srcs[fi] || 'chest';
+      const p = (u - fires[fi]) / 0.22, kp = D.sky && fl ? [J.head[0] + 0.16, fy0] : [ex_, ePos[1]], src = srcs[fi] || 'chest';
       const sO: V2 = src === 'bar' ? [0.05 * TW_Z, 0.75 + (1.12 - 0.75) * TW_Z] : src === 'chest' ? [J.neck[0] + 0.18, J.neck[1] - 0.18] : (src === 'armB' ? J.armB[1] : J.armF[1]);
       const tgt = [kp[0], kp[1] + (fl ? 0 : sp ? 0.04 : 0.45)];
       if (o.sword && !fl && !sp) { c.strokeStyle = '#d8dcff'; c.lineWidth = s * 0.04; c.beginPath(); c.arc(X(sO[0]), Y(sO[1]), s * 0.55, -1.2, 0.9); c.stroke(); }
@@ -399,24 +400,30 @@ function demoBolt(c: CanvasRenderingContext2D, x0: number, y0: number, x1: numbe
   for (const [col, w] of [['rgba(60,240,198,.5)', 9], ['#e8fffa', 3]] as const) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke(); }
   c.restore();
 }
-// Los enemigos, esquemáticos: el robot cuadrado que camina, el dron con rotores y la araña
+// Los enemigos, esquemáticos: el robot que camina, la abeja y el cangrejo de las trampillas
 function drawFoe(c: CanvasRenderingContext2D, X: Map1, Y: Map1, s: number, p: V2, kind: string, t: number): void {
   c.save();
+  const eye = (x: number, y: number, r: number) => { c.fillStyle = DC.red; c.shadowColor = DC.red; c.shadowBlur = 10; c.beginPath(); c.arc(X(x), Y(y), s * r, 0, TAU); c.fill(); c.shadowBlur = 0; };
   if (kind === 'robot') {
     const x = p[0], st = Math.sin(t * 8) * 0.06;
     c.strokeStyle = '#9aa0b0'; c.lineWidth = s * 0.05; c.beginPath(); c.moveTo(X(x - 0.06), Y(0.45)); c.lineTo(X(x - 0.06 + st), Y(0)); c.moveTo(X(x + 0.06), Y(0.45)); c.lineTo(X(x + 0.06 - st), Y(0)); c.stroke();
     c.fillStyle = '#5b5f72'; c.fillRect(X(x - 0.17), Y(0.95), s * 0.34, s * 0.5); c.fillStyle = '#7d8296'; c.fillRect(X(x - 0.12), Y(1.13), s * 0.24, s * 0.18);
-    c.fillStyle = DC.red; c.shadowColor = DC.red; c.shadowBlur = 10; c.beginPath(); c.arc(X(x - 0.06), Y(1.05), s * 0.03, 0, TAU); c.fill();
+    eye(x - 0.06, 1.05, 0.03);
   } else if (kind === 'flyer') {
-    const x = p[0], y = p[1] + Math.sin(t * 3) * 0.05;
-    c.fillStyle = '#5b5f72'; c.beginPath(); c.ellipse(X(x), Y(y), s * 0.14, s * 0.07, 0, 0, TAU); c.fill();
-    c.strokeStyle = '#c9c4e8'; c.lineWidth = 2; for (const dx of [-0.16, 0.16]) { c.beginPath(); c.ellipse(X(x + dx), Y(y + 0.07), s * (0.08 + 0.02 * Math.sin(t * 40)), s * 0.015, 0, 0, TAU); c.stroke(); }
-    c.fillStyle = DC.red; c.shadowColor = DC.red; c.shadowBlur = 10; c.beginPath(); c.arc(X(x - 0.08), Y(y), s * 0.025, 0, TAU); c.fill();
+    // (el cuerpo a rayas, el aguijón detrás y las alas, que baten)
+    const x = p[0], y = p[1] + Math.sin(t * 3) * 0.05, a = 0.5 + 0.45 * Math.sin(t * 34);
+    c.fillStyle = 'rgba(214,232,255,.75)'; for (const dx of [-0.03, 0.05]) { c.beginPath(); c.ellipse(X(x + dx), Y(y + 0.13), s * 0.05, s * 0.11, dx < 0 ? -a : a, 0, TAU); c.fill(); }
+    c.fillStyle = '#3a3450'; c.beginPath(); c.moveTo(X(x + 0.12), Y(y + 0.03)); c.lineTo(X(x + 0.22), Y(y - 0.03)); c.lineTo(X(x + 0.12), Y(y - 0.04)); c.fill();
+    c.fillStyle = DC.gold; c.beginPath(); c.ellipse(X(x), Y(y), s * 0.15, s * 0.09, 0, 0, TAU); c.fill();
+    c.strokeStyle = '#3a3450'; c.lineWidth = s * 0.03; for (const dx of [-0.01, 0.07]) { c.beginPath(); c.moveTo(X(x + dx), Y(y + 0.075)); c.lineTo(X(x + dx), Y(y - 0.075)); c.stroke(); }
+    eye(x - 0.09, y + 0.02, 0.026);
   } else {
-    const x = p[0];
-    c.strokeStyle = '#7d8296'; c.lineWidth = 2; for (let i = 0; i < 4; i++) { const a = 0.4 + i * 0.25 + Math.sin(t * 10 + i) * 0.08; c.beginPath(); c.moveTo(X(x), Y(0.08)); c.lineTo(X(x - Math.cos(a) * 0.16), Y(0.12)); c.lineTo(X(x - Math.cos(a) * 0.22), Y(0)); c.moveTo(X(x), Y(0.08)); c.lineTo(X(x + Math.cos(a) * 0.16), Y(0.12)); c.lineTo(X(x + Math.cos(a) * 0.22), Y(0)); c.stroke(); }
-    c.fillStyle = '#4a4e60'; c.beginPath(); c.ellipse(X(x), Y(0.09), s * 0.09, s * 0.06, 0, 0, TAU); c.fill();
-    c.fillStyle = DC.red; c.shadowColor = DC.red; c.shadowBlur = 8; c.beginPath(); c.arc(X(x - 0.05), Y(0.1), s * 0.018, 0, TAU); c.fill();
+    // (el caparazón, las patas que corren y las dos pinzas en alto)
+    const x = p[0], q = Math.sin(t * 9) * 0.02;
+    c.strokeStyle = '#c4502f'; c.lineWidth = Math.max(2, s * 0.022); for (const side of [-1, 1]) for (let i = 0; i < 2; i++) { const w = 0.1 + i * 0.05, up = (i ? q : -q) * side; c.beginPath(); c.moveTo(X(x + side * 0.05), Y(0.09)); c.lineTo(X(x + side * w), Y(0.11 + up)); c.lineTo(X(x + side * (w + 0.03)), Y(0)); c.stroke(); }
+    c.fillStyle = '#e8683c'; for (const side of [-1, 1]) { c.beginPath(); c.arc(X(x + side * 0.12), Y(0.2 + q * side), s * 0.045, side < 0 ? 0.5 : -0.9, side < 0 ? 5.4 : 4); c.lineTo(X(x + side * 0.12), Y(0.2 + q * side)); c.fill(); }
+    c.beginPath(); c.ellipse(X(x), Y(0.1), s * 0.1, s * 0.065, 0, 0, TAU); c.fill();
+    eye(x - 0.04, 0.13, 0.018);
   }
   c.restore();
 }

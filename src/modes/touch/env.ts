@@ -55,7 +55,7 @@ export type TouchEvent =
   | { type: 'hint'; text: string }
   /** Vibración del mando (haptic(side, v, ms)). */
   | { type: 'haptic'; side: Side; v: number; ms: number }
-  /** Empieza a aguantar dentro de la ameba de plancha (SND.charge()). */
+  /** Empieza a aguantar dentro del aro de plancha (SND.charge()). */
   | { type: 'charge'; t: TouchTarget }
   /** Ha llegado y espera, con ritmo (SND.tick()). */
   | { type: 'tick'; t: TouchTarget }
@@ -63,7 +63,7 @@ export type TouchEvent =
   | { type: 'hold'; t: TouchTarget; left: number; beep: number }
   /**
    * Tocado (registerRep(perfect, false); stats.kills++; say(text, color, 0.8, false); si perfect, SND.perfect(); y luego lo
-   * suyo: la ameba estalla —t.part 'head', sigue viva en 'burst'—, el bloque se parte —'cut': haptic(t.by, 0.7, 60) y
+   * suyo: el aro estalla —t.part 'head', sigue viva en 'burst'—, el bloque se parte —'cut': haptic(t.by, 0.7, 60) y
    * SND.swordSlice—, el pulsador del suelo —t.move 'floor'— o el diamante; en las manos, antes haptic(t.by, 0.5, 50) y en el
    * pulsador además haptic(t.by, 0.8, 70)). La posición, t.at (en la arena).
    */

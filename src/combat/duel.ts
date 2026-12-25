@@ -98,18 +98,18 @@ export function duelBoss(e: DuelEnv): DuelBoss {
     const r0 = e.waveReps(0), ba = e.dv('barArrive');
     return { draw: 'tentacle', name: 'El tentáculo', note: 'Sube y revienta las pompas', bars: [['Objetivos', clamp(r0 / 20, 0.1, 1), `${r0}`], ['Llegada', clamp(1 - ba / 8, 0.1, 1), `${ba} s`], ['Golpe', 0.34, '1 vida']] };
   }
-  const F = e.foes, tiny = e.tiny, G0 = e.ground.length ? e.ground : [tiny ? 'spider' : 'robot'], ground = F === 'robots' || (F === 'mix' && Math.floor(bi / 5) % 2 === 0);
+  const F = e.foes, tiny = e.tiny, G0 = e.ground.length ? e.ground : [tiny ? 'crab' : 'robot'], ground = F === 'robots' || (F === 'mix' && Math.floor(bi / 5) % 2 === 0);
   let k: string, pre: string;
   if (!ground) {
     k = e.fly.includes('dragon') ? 'dragon' : 'carrier';
     pre = 'f:';
   } else {
-    k = !tiny && G0.includes('captain') ? 'captain' : G0.length === 1 ? G0[0] : G0.includes(tiny ? 'spider' : 'robot') ? (tiny ? 'spider' : 'robot') : G0[0];
+    k = !tiny && G0.includes('captain') ? 'captain' : G0.length === 1 ? G0[0] : !tiny && G0.includes('robot') ? 'robot' : G0[0];
     pre = tiny ? 'h:' : 'g:';
   }
   // (la resistencia del jefe, como en buildWave: el 30 % de los disparos de su oleada, 4 como poco)
-  const name = k === 'carrier' ? 'La nodriza' : k === 'robot' ? 'El titán' : k === 'spider' ? 'Araña gigante' : foeName(k);
-  const D = e.devFoe(pre + (k === 'carrier' ? 'drone' : k)), tier = e.foeTier(k === 'carrier' ? 'drone' : k);
+  const name = k === 'carrier' ? foeName('dragon') : k === 'robot' ? 'El Coloso' : foeName(k); // (sin el dragón marcado, sale él igual)
+  const D = e.devFoe(pre + (k === 'carrier' ? 'dragon' : k)), tier = e.foeTier(k === 'carrier' ? 'dragon' : k);
   const hp = Math.max(4, Math.round(e.waveReps(bi) * (e.twoShots ? 2 : 1) * 0.3));
   return { draw: DUEL_DRAW[k] || 'yeti', name, note, bars: [['Resistencia', clamp(hp / 24, 0.1, 1), `${hp}`], ['Fuerza', clamp(D.str / 3, 0.1, 1), `${D.str} ${D.str === 1 ? 'vida' : 'vidas'}`], ['Dureza', clamp(tier / 4, 0.1, 1), `${tier}/4`]] };
 }

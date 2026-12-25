@@ -31,7 +31,7 @@ import { BladeCore, bladeMix, type BladeKind } from './blades.js';
 import { SCREEN, standMix, StandXCore, type StandOutcome, type StandXKind } from './stand-plus.js';
 import { ScreenLooks, type RoofParts } from './stand-plus-look.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
-import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX, ABSX_KINDS, AbsBoss, AbsBugs, AbsMeteor, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
+import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX, ABSX_KINDS, AbsBoss, AbsBugs, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
 import { AbsPlusLook, type AbsBugTarget } from './abs-plus-look.js';
 import { RiverScene, type AntRun } from './river-look.js';
 import { AbsHintsLook } from './abs-hints-look.js';
@@ -171,7 +171,7 @@ export class ArcsSystem extends createSystem({}) {
   private absQueue: AbsSpec[] = [];
   readonly absBody = new AbsBody();
   private readonly absHands: AbsHands = { l: { ok: false, x: 0, y: 0, z: 0 }, r: { ok: false, x: 0, y: 0, z: 0 } };
-  /** Lo nuevo de los abdominales (abs-plus.ts): los retos nuevos (la serpiente, los meteoritos, el escudo y los bichos), lo que
+  /** Lo nuevo de los abdominales (abs-plus.ts): los retos nuevos (la serpiente, el escudo y los bichos), lo que
    * se ve de ellos, los abdominales contados, el remo, el jefe del final de cada oleada (y si ya salió en esta), el tramo de la
    * racha y lo deprisa que va todo (el remo por la racha). */
   private xs: AbsChallenge[] = [];
@@ -470,7 +470,7 @@ export class ArcsSystem extends createSystem({}) {
   startWave(total: number): void {
     if (this.absOn) {
       // (los abdominales: su cola, más espaciada —tumbado se reacciona más despacio—)
-      this.absQueue = buildAbsWave(total, arxHard(this.env), rnd, { snake: num('absSnake') / 100, meteor: 0, shield: num('absShield') / 100, bugs: num('absBugs') / 100 });
+      this.absQueue = buildAbsWave(total, arxHard(this.env), rnd, { snake: num('absSnake') / 100, shield: num('absShield') / 100, bugs: num('absBugs') / 100 });
       // (el jefe, al acabar la oleada; cada oleada, el suyo)
       this.boss.stop();
       this.dropBigFall();
@@ -1122,17 +1122,14 @@ export class ArcsSystem extends createSystem({}) {
 
   // ---------------------------------------------------------------- lo nuevo de los abdominales (abs-plus.ts)
 
-  /** Un reto nuevo: la serpiente, el meteorito, el escudo o los bichos (si aún no hay con qué pintarlo, una viga). Los que no
-   * avanzan con la pista (el meteorito y el escudo) esperan a llegarte cuando llegaría lo que sale ahora. */
+  /** Un reto nuevo: la serpiente, el escudo o los bichos (si aún no hay con qué pintarlo, una viga). El escudo, que no
+   * avanza con la pista, espera a llegarte cuando llegaría lo que sale ahora. */
   private spawnX(spec: AbsSpec): void {
     const B = this.absBody, E = this.env, sp = arxSpeed(E, this.arx), travel = (E.arenaDepth - 0.9) / Math.max(0.5, sp * ABS.speedK * this.flowK);
     let c: AbsChallenge | null = null;
     if (spec.kind === 'snake') {
       const S = new AbsSnake(spec.side, B, E, sp, rnd);
       if (this.xlook.takeSnake(S)) c = S;
-    } else if (spec.kind === 'meteor') {
-      const M = new AbsMeteor(spec.side, E, Math.max(0, travel - 2.4));
-      if (this.xlook.takeMeteor(M)) c = M;
     } else if (spec.kind === 'shield') {
       const S = new AbsShield(E, Math.max(0, travel - 1.8));
       if (this.xlook.takeShield(S)) c = S;
@@ -1151,7 +1148,6 @@ export class ArcsSystem extends createSystem({}) {
   private stepX(c: AbsChallenge, dt: number, judging: boolean): void {
     const out = c.update(c.kind === 'snake' ? dt * this.flowK : dt, this.env, this.absBody, this.absHands, judging);
     if (c instanceof AbsSnake) this.xlook.stepSnake(c, this.clock);
-    else if (c instanceof AbsMeteor) this.xlook.stepMeteor(c, dt, head.p, !!out?.hurt);
     else if (c instanceof AbsShield) this.xlook.stepShield(c, dt, head.p, this.absHands);
     else if (c instanceof AbsBugs) this.xlook.stepBugs(c, dt, head.p, this.env.arenaDepth);
     if (c.beep) SND.beep(c.beep);
@@ -1243,7 +1239,7 @@ export class ArcsSystem extends createSystem({}) {
         const d = c.touch ? c.at.z - c.z : hz - c.z;
         if (d < 9) this.hintPut(c.kind, c.side, d);
       }
-      for (const c of this.xs) if (!c.judged) this.hintPut(c.kind, (c as { side?: number }).side ?? 1, c.kind === 'meteor' && !(c as AbsMeteor).falling ? 4 : 0.5);
+      for (const c of this.xs) if (!c.judged) this.hintPut(c.kind, (c as { side?: number }).side ?? 1, 0.5);
     }
     this.hints.update(on && GAME.phase === 'playing', dt, this.hk[0], this.hs[0], this.hk[1], this.hs[1]);
   }

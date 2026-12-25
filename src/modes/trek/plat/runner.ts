@@ -52,7 +52,7 @@ import { ECHO_COL, EchoTrack } from '../../../core/ctrl-echo.js';
 import { calDone, MOVE_CAL, MoveCal, type CalEv, type CalKey, type MoveCalData, type PlankCal, type StandCal } from '../../../core/move-cal.js';
 import { plankDraft, plankMoves, type PlankDraft, type PlankSig } from './plank-cal.js';
 import { standMoves, tuneStand, type StandSig } from '../map/stand-cal.js';
-import { GATE_BOUNCE, GATE_HELP, GATE_LO, GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
+import { GATE_BOUNCE, GATE_HELP, GATE_LO, GATE_R, ARCH_CLEAR, BERRY_R, CRACK_W, FLY_KINDS, FLY_V, LAND_D, PILLAR_W, RING_R, UPDRAFT_W, ASK_AHEAD, LANE_NEED, ARMS_KINDS, CLIMB_SLOPE, CLIMB_SWAY, GRIP_NARROW, GRIP_WIDE, PAW_R, PAW_U, REACH_NEED, SLAP_VY, SLIT_ROLL, TILT_NEED, WAVE_WIN, BOSS_WIND_LUNGE, BOSS_WIND_PRONE, CANNON_AT, isPirate, BOB_EARLY_MIN, BOB_EARLY_S, BOB_OK, bobY, SINK_GRACE, SINK_IDLE, SINK_V, COL_ASK, COL_OK, COL_WARN, CRAB_U, FLUID, FOE_V, FOE_WAKE, BOX_CLEAR, platTune, ARMS_DY, ARMS_IN, ARMS_OUT, ARMS_SH, GLIDE_CATCH, GLIDE_DROP, GLIDE_LIFT, GLIDE_V, glideArc, glideU, BOSSES, BOSS_AWAY, BOSS_DIZZY, BOSS_DUCK, BOSS_FLY, BOSS_FURY, BOSS_GAP, BOSS_HOP_T, BOSS_HP, BOSS_LIFT, BOSS_PTS, BOSS_STEP, BOSS_THROWS, BOSS_WIND, BOSS_Z, type BossShot, CLIFF_WALL, LEAN_K, ROCKFALL_T, ASIDE_U, FIRE_AT, FIRE_DUR, FIRE_R, FIRE_WIND, QUAKE_AT, QUAKE_V, QUAKE_WIN, QUAKE_WIND, WALKERS, FORK_PICK, FORK_RAMP, FORK_U, SPRING_DEEP, SPRING_LIFT, SPRING_V, SPIT_FAR, SPIT_FREE, SPIT_NEAR, SPIT_R, SPIT_V, SPIT_WIND, FRUIT_WIN, GHOST_DT, HALT, HALT_BRAKE, LAND_PAST, PLAT_GEMS, PLAT_GHOST, PLAT_SEE, STOP_AT, type Course, type Piece, type PieceKind, type PlatEnv, type PlatEv, type PlatPos, type PlatSnd } from './types.js';
 
 /** La Travesía de plataformas va más deprisa que la clásica (la «Velocidad de avance» por esto) y acelera antes (m/s² de
  * más mientras empuja una repetición). */
@@ -113,6 +113,8 @@ export const WARN_AT = 4, WARN_S = 1.4, SIDE_WARN_AT = 6, SIDE_WARN_S = 1.8;
 /** Mientras pasa bajo ti: la ventana del tronco (m, o lo que recorres en LOG_WIN_S si es más) y la del obstáculo a un lado
  * (m). */
 export const LOG_WIN = 0.45, LOG_WIN_S = 0.3, SIDE_WIN = 0.35;
+/** Desde cuánto antes de un reto y hasta cuánto después (s) lo que haces es por él (`dodging`): el gesto y levantarse. */
+export const DODGE_AHEAD = 1.1, DODGE_BACK = 1.2;
 /** Lo que queda atrás de una pieza antes de quitarla (m). */
 export const BEHIND = 8;
 /** Cuántos segundos antes de un obstáculo a un lado el centro deja de seguir a la cabeza. */
@@ -300,7 +302,7 @@ export class Runner {
   private wristsT = 0;
   /** El asistente de calibración de los mandos (src/core/move-cal.ts; propuesto por el usuario): en plancha (plank-cal.ts) y
    * de pie sobre el mapa (stand-cal.ts). Sale solo la primera vez (ya calibrado, antes del primer tramo, con el mundo
-   * esperando) y cuando lo pidas desde la pausa (`coachWant`: en el próximo cofre; sobre el mapa, ya). Lo medido (lo guardado
+   * esperando) y cuando lo pidas desde la pausa (`coachWant`: tras el próximo portal; sobre el mapa, ya). Lo medido (lo guardado
    * en `reparenaxr-movecal`; mientras se calibra, el borrador) y lo que se lee para él. */
   readonly coach = new MoveCal<PlankSig>();
   readonly standCoach = new MoveCal<StandSig>();
@@ -514,10 +516,13 @@ export class Runner {
     this.coach.press(k);
     this.standCoach.press(k);
   }
-  /** Desde la pausa, «Calibrar los mandos»: en el próximo cofre (sobre el mapa, ya; o ya, si aún no ha empezado el primer
-   * tramo). */
+  /** Desde la pausa, «Calibrar los mandos»: tras el próximo portal (sobre el mapa, ya; o ya, si aún no ha empezado el primer
+   * tramo). Sobre el recorrido queda además apuntado en su ajuste: si la partida se acaba antes de otro portal, sale en la
+   * siguiente. */
   coachAgain(): void {
-    if ((this.fly || this.standMap) && !this.coaching) this.coachWant = true;
+    if (!(this.fly || this.standMap) || this.coaching) return;
+    this.coachWant = true;
+    if (this.flyGate) this.ev.push({ t: 'set', key: 'flyPractice', val: 1 });
   }
 
   /** Lo guardado del asistente. */
@@ -708,7 +713,24 @@ export class Runner {
   /** Lo que tarda el jefe en lanzar desde que avisa (s): de pie, BOSS_WIND; en plancha y en zancada, más (bajar una flexión
    * o una zancada lleva más que agacharse: docs/PLAN-ERGONOMIA-Y-CUESTAS.md, 4.2). */
   get bossWind(): number {
-    return this.prone ? BOSS_WIND_PRONE : this.lunge ? BOSS_WIND_LUNGE : BOSS_WIND;
+    return (this.prone ? BOSS_WIND_PRONE : this.lunge ? BOSS_WIND_LUNGE : BOSS_WIND) * this.fury.wind;
+  }
+  /** Lo enfurecido que está el jefe: los golpes que lleva (`BOSS_FURY`). */
+  private get fury(): { wind: number; gap: number } {
+    return BOSS_FURY[Math.min(BOSS_FURY.length - 1, this.fight?.p.got ?? 0)];
+  }
+  /** ¿Estás con un reto —agachándote, cogiendo impulso, en el aire, peleando con el jefe— y no con una repetición? Entonces, bajar a
+   * medias es lo que toca: el juego no lo corrige («¡Baja más!» salía al esquivar bien). Volando, siempre: a media flexión se vuela
+   * recto. */
+  get dodging(): boolean {
+    if (this.fight || this.hop || this.stop || this.fly) return true;
+    const d = this.tk.dist, hz = this.env.head.z, v = Math.max(1, this.tk.v);
+    for (const p of this.live) {
+      if (p.k === 'floor' || p.k === 'chest' || (p.k === 'fruit' && !p.gold) || (p.lane && p.lane !== this.lane)) continue;
+      const z = (p.k === 'quake' ? p.at - Math.max(0, p.fx) : p.at + p.walk) - d + hz;
+      if (z > -p.len - DODGE_BACK * v && z < DODGE_AHEAD * v) return true;
+    }
+    return this.spits.length > 0;
   }
   /** ¿En plancha? (la Travesía con flexiones: elegido por el usuario, en sus dos formas) */
   get prone(): boolean {
@@ -2533,6 +2555,7 @@ export class Runner {
       if (M.takeoff) {
         // (tras dos mareos sin supersalto, vale un salto sin más: que la pelea siempre se pueda acabar)
         if (M.deepT < DEEP_WIN || F.misses >= 2) this.bossHop(F);
+        else if (this.prone) this.say('¡Otra seguida!', COL_ASK, 0.9, false); // (en plancha, la primera de las dos: aún no hay nada mal)
         else this.say('¡Más hondo! Sentadilla honda y salta', COL_WARN, 1.4, true);
         return;
       }
@@ -2575,7 +2598,7 @@ export class Runner {
     const s = F.shot, ok = s === 'high' ? M.down >= BOSS_DUCK : s === 'low' ? F.air : Math.abs(H.x - F.aim.x) >= BOSS_AWAY;
     F.shot = null;
     F.shots++;
-    F.t = -BOSS_GAP;
+    F.t = -BOSS_GAP * this.fury.gap;
     this.ev.push({ t: 'bdodge', p: F.p, ok });
     if (ok) {
       this.passed++;

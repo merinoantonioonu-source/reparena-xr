@@ -11,7 +11,7 @@
  *
  * Lógica pura (sin IWSDK): se prueba en tests/unit/settings.test.ts. Hay que llamar a initSettings() al arrancar.
  */
-import { EX_NAMES, LEGACY_MODES, MODE_NAMES, RANKS, RANK_VALS, RANK_VALS_XR, exFor, exOk, modeFor } from './catalog.js';
+import { EX_NAMES, FOE_OLD, LEGACY_MODES, MODE_NAMES, RANKS, RANK_VALS, RANK_VALS_XR, exFor, exOk, modeFor } from './catalog.js';
 import { DEV, DEV_FACTORY, type DevTable } from './dev-state.js';
 import { foeCatPatch, foeList, foesHas, isBars, isCombat } from './rules.js';
 import { FIELD, SCHEMA, type FieldDef } from './schema.js';
@@ -63,10 +63,11 @@ export function decimals(f: FieldDef): number {
   return (f.step ?? 1) < 1 ? (String(f.step).split('.')[1] || '').length : 0;
 }
 
-/** Un valor dentro de lo que admite el ajuste (como clampSetting de RepArena). */
+/** Un valor dentro de lo que admite el ajuste (como clampSetting de RepArena); en las listas, los enemigos que ya no hay se leen como
+ * el que sale en su lugar (`FOE_OLD`). */
 export function clampSetting(f: FieldDef, v: unknown): SettingValue {
   if (f.type === 'multi') {
-    const sel = String(v || '').split(','), out = (f.opts ?? []).map((o) => o[0]).filter((k) => sel.includes(k));
+    const sel = String(v || '').split(',').flatMap((k) => (FOE_OLD[k] ?? k).split(',')), out = (f.opts ?? []).map((o) => o[0]).filter((k) => sel.includes(k));
     return out.length ? out.join(',') : f.empty ? '' : f.def;
   }
   if (f.type === 'choice') return (f.opts ?? []).some((o) => o[0] === v) ? (v as string) : f.def;

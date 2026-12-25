@@ -35,12 +35,13 @@ const TAU = Math.PI * 2;
 
 /** Los números de la cuerda:
  * - `perRep`: metros de cuerda que pide cada repetición del tramo (con «Repeticiones por oleada»).
- * - `slide`: lo que resbalas sin remar (m/s, en lo más empinado), `slideAfter`: lo que tarda en empezar (s).
+ * - `slide`: lo que resbalas sin remar (m/s, en lo más empinado), `slideAfter`: lo que tarda en empezar (s: más de lo que se tarda en
+ *   bajar y volver a tirar, o resbalabas en cada remo, también a buen ritmo).
  * - `vert`: lo que se frena el avance cuanto más empinado (×, en vertical; arriba pide más esfuerzo).
  * - `pitch`: la cuesta del cable al salir y al llegar a la cima (rad: de unos 25° a unos 48°; entre medias, crece poco a poco).
  * - `clear`: lo que queda, como poco, entre la cuerda y el suelo (m; salvo al llegar a las estaciones), y `treeU`: lo cerca de
  *   la cuerda que puede haber un árbol (a un lado). */
-export const ROPE = { perRep: 1.7, slide: 0.1, slideAfter: 1.2, vert: 0.7, pitch: [0.44, 0.84] as [number, number], clear: 7, treeU: 9 };
+export const ROPE = { perRep: 1.7, slide: 0.1, slideAfter: 2.8, vert: 0.7, pitch: [0.44, 0.84] as [number, number], clear: 7, treeU: 9 };
 /** Cada remo, un tirón (pedido del usuario: «tiene que notarse el impulso, con cierta inercia cuando baja; no un movimiento
  * constante»): la parte que se sube mientras tiras (`share`), lo pegado que va a los brazos (1/s) y lo que dura la inercia
  * al soltar (s: lleva el resto del remo mientras bajas y se apaga). */

@@ -4,7 +4,7 @@
  * la postura de partida entre un toque y el siguiente. Lo que se ve (el aro de neón, el diamante, el pulsador, el bloque)
  * lo pinta la partida a partir de lo que hay aquí (`at`, `q`, `mode`, `popT`, `scale`…) y de los sucesos.
  *
- * Vienen hacia ti aros de neón (las «amebas»: mete la cabeza por el hueco) y diamantes con la mano que los toca dibujada
+ * Vienen hacia ti aros de neón (mete la cabeza por el hueco) y diamantes con la mano que los toca dibujada
  * (izquierda azul, derecha naranja). Cada uno espera un momento delante de ti; si no lo tocas, pasa de largo y te golpea.
  * Entre un toque y el siguiente hay que volver a la postura de partida: la cabeza a su altura (o al centro, tras una a un
  * lado) y la mano atrás. Con espadas, los diamantes de pie son bloques que se cortan en la dirección de su flecha.
@@ -25,9 +25,13 @@ export const pick = <T>(env: TouchEnv, arr: readonly T[]): T => arr[Math.floor(e
 
 /** Los colores de cada parte: la cabeza turquesa, la izquierda azul, la derecha naranja (RepArena: TCH_COL). */
 export const TCH_COL = { head: 0x3cf0c6, left: 0x4aa8ff, right: 0xff9a3c } as const;
+/** Lo centrada que tiene que pasar la cabeza para la perfecta (en radios del aro) y lo que se espera, como mucho, a verlo (s). */
+export const PERFECT_RAD = 0.5, JUDGE = 0.2;
+/** El del dorado que remata cada oleada (series.ts). */
+export const TCH_GOLD = 0xffcf4a;
 export const HAND_NAME: Record<Side, string> = { left: 'izquierda', right: 'derecha' };
 
-// Slam (de pie): cada objetivo obliga a moverse de verdad, y alternan de lado: amebas muy abajo (sentadilla profunda), a un
+// Slam (de pie): cada objetivo obliga a moverse de verdad, y alternan de lado: aros muy abajo (sentadilla profunda), a un
 // lado (zancada lateral), delante y abajo (zancada) o arriba (salto); diamantes a ras de suelo (agacharse a tocarlos) o
 // por encima de la cabeza (estirarse de puntillas); floor: pulsadores en el suelo. Con su peso al elegir.
 export const SLAM_HEAD: [string, number][] = [['duck', 3], ['lside', 4], ['lfwd', 2], ['jump', 2]];
@@ -38,8 +42,8 @@ export function pickW(env: TouchEnv, L: [string, number][]): string {
   for (const [m, w] of L) if ((r -= w) <= 0) return m;
   return L[0][0];
 }
-/** Los movimientos de cada ejercicio: los de la cabeza (amebas) y los de las manos (diamantes). En flexiones, solo
- * amebas: las manos están apoyadas. */
+/** Los movimientos de cada ejercicio: los de la cabeza (aros) y los de las manos (diamantes). En flexiones, solo
+ * aros: las manos están apoyadas. */
 export const TCH_MOVES: Record<string, [string[], string[]]> = {
   slam: [SLAM_HEAD.map((x) => x[0]), SLAM_HAND.map((x) => x[0])],
   squat: [['squat'], ['punch']],
@@ -96,9 +100,9 @@ export interface MoveSpec {
   part: TouchPart;
   /** La mano que lo toca (el oblicuo, la contraria; con una espada, la de la espada). */
   hand: Side;
-  /** Hacia dónde mira la ameba (de cara a ti). */
+  /** Hacia dónde mira el aro (de cara a ti). */
   n: Vector3;
-  /** El radio del hueco de la ameba (m). */
+  /** El radio del hueco del aro (m). */
   r: number;
   /** Segundos que hay que aguantar dentro (la plancha); 0 si no. */
   hold: number;
@@ -116,14 +120,15 @@ export interface MoveSpec {
 
 /**
  * Dónde aparece cada movimiento (RepArena: moveSpec): `S`, tu altura de partida (TCH.ref); `sd0`, el lado (−1 izquierda,
- * 1 derecha; 0, al azar). Las mismas llamadas al azar, en el mismo orden.
+ * 1 derecha; 0, al azar); `lvl`, en las series, lo exigente que es, de 0 a 1 (sin él, al azar): lo que se baja en el agachado
+ * y la flexión, lo que se sube en el abdominal.
  */
-export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveSpec {
+export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0, lvl?: number): MoveSpec {
   const r = env.s('tchRing') / 100, D = env.ar ? 4 : 6.5, side = sd0 || (env.rnd() < 0.5 ? -1 : 1);
   const sd = env.dv('squatDepth') / 100, pd = env.dv('pushDepth') / 100, jh = env.s('jumpHeight') / 100;
   const o: MoveSpec = { move, part: CUT_MOVES.includes(move) ? 'cut' : HAND_MOVES.includes(move) ? 'hand' : 'head', hand: side < 0 ? 'left' : 'right', n: new Vector3(0, 0, 1), r, hold: 0, pos: new Vector3(), from: new Vector3(), ang: 0, yaw: 0, normal: null, cutDir: null, gate: false };
-  const rin = r * 0.75; // la cabeza está dentro si su centro cae a menos de esto del centro de la ameba
-  const R3 = (a: number, b: number) => rand(env, a, b);
+  const rin = r * 0.75; // la cabeza está dentro si su centro cae a menos de esto del centro del aro
+  const R3 = (a: number, b: number) => rand(env, a, b), LV = (a: number, b: number) => (lvl === undefined ? R3(a, b) : a + (b - a) * lvl);
   if (move === 'lunge') {
     const ld = env.dv('lungeDepth') / 100, lo = rin + 0.05; // un paso por delante
     o.pos.set(R3(-0.06, 0.06), S - R3(Math.max(lo, ld * 0.55), Math.max(lo + 0.03, ld)), -0.3);
@@ -135,7 +140,8 @@ export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveS
   // de suelo o, en el suelo, un pulsador que hay que golpear con la mano; nunca por debajo de media altura
   else if (move === 'duck') {
     const lo = rin + 0.05, dd = sd + env.s('slamDeep') / 100;
-    o.pos.set(side * R3(0, 0.12), Math.max(S * 0.5, S - R3(Math.max(lo, dd), Math.max(lo + 0.04, dd + 0.1))), -0.05);
+    // (en la escalera, el primero algo más arriba que de costumbre: se nota que cada uno baja más)
+    o.pos.set(side * R3(0, 0.12), Math.max(S * 0.5, S - LV(Math.max(lo, lvl === undefined ? dd : dd - 0.14), Math.max(lo + 0.04, dd + 0.1))), -0.05);
   } else if (move === 'lside') {
     const dd = (env.s('slamDeep') / 100) * 0.6;
     o.pos.set(side * R3(0.42, 0.62), S - R3(0.12, 0.24) - dd, -0.06);
@@ -152,7 +158,8 @@ export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveS
     o.r = clamp(r * 0.65, 0.07, 0.13);
     const ri = o.r * 0.75;
     // en la flexión, a veces algo desplazada hacia un hombro: obliga a cargar el peso en ese brazo
-    const px = move === 'push' && env.rnd() < 0.6 ? side * R3(0.07, 0.14) : 0;
+    // (en el péndulo, siempre: a un hombro y al otro; en la escalera y el aguante, al centro)
+    const px = move === 'push' && lvl === undefined && (sd0 || env.rnd() < 0.6) ? side * R3(0.07, 0.14) : 0;
     // altura sobre el suelo: entre la mínima y la máxima de los ajustes (0: según la bajada en la flexión), y siempre algo
     // por debajo de tu cabeza en plancha, para que haya que bajar
     let lo = S - Math.max(ri + 0.05, pd), hi = S - Math.max(ri + 0.03, pd * 0.6);
@@ -161,7 +168,7 @@ export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveS
     const top = S - ri - 0.03;
     hi = Math.min(Math.max(lo, hi), top);
     lo = Math.min(lo, hi);
-    if (move === 'push') o.pos.set(px, R3(lo, hi), -0.06);
+    if (move === 'push') o.pos.set(px, LV(hi, lo), -0.06);
     else o.pos.set(0, S, -0.06);
     if (move === 'plank') {
       o.r *= 1.15;
@@ -186,7 +193,7 @@ export function moveSpec(env: TouchEnv, S: number, move: string, sd0 = 0): MoveS
     else if (move === 'side') o.pos.set(side * R3(0.36, 0.46), clamp(S - 0.02, 0.08, 0.25) + R3(0, 0.06), -R - R3(0.1, 0.3));
     else {
       // el abdominal: en el arco del tronco, entre «Tronco elevado» mínimo y máximo
-      const th = (R3(env.s('abMin'), Math.max(env.s('abMin'), env.s('abMax'))) * Math.PI) / 180, ph = 0;
+      const th = (LV(env.s('abMin'), Math.max(env.s('abMin'), env.s('abMax'))) * Math.PI) / 180, ph = 0;
       o.pos.copy(hip).add(new Vector3(R * Math.sin(th) * Math.sin(ph), R * Math.sin(th) * Math.cos(ph), R * Math.cos(th)));
       o.n.set(Math.cos(th) * Math.sin(ph), Math.cos(th) * Math.cos(ph), -Math.sin(th)).normalize().negate(); // de cara a ti
     }
@@ -253,7 +260,7 @@ export interface TouchState {
   seq: number;
   /** El pulso del ritmo: cuándo cayó uno (en env.now()). */
   beat0: number;
-  /** La cabeza: si ha vuelto, a qué altura tocó, cuánto se movía la ameba y su lado. */
+  /** La cabeza: si ha vuelto, a qué altura tocó, cuánto se movía el aro y su lado. */
   headArm: { armed: boolean; hitY: number; d: number; dx: number };
   arm: Record<Side, Arm>;
   /** Pausa entre indicaciones. */
@@ -388,25 +395,36 @@ export class TouchTarget implements MoveSpec {
   outT = 0;
   /** Lo que lleva estallando o pasando de largo. */
   popT = 0;
-  /** Su fase (el serpenteo de la ameba). */
+  /** Su fase (el serpenteo del aro). */
   ph: number;
-  /** Dónde está (RepArena: root.position, en la arena), dónde estaba el fotograma anterior y su giro (las amebas). */
+  /** Dónde está (RepArena: root.position, en la arena), dónde estaba el fotograma anterior y su giro (los aros). */
   at: Vector3;
   prevPos: Vector3;
   q = new Quaternion();
   q0 = new Quaternion();
   /** La cabeza respecto al hueco (0 en el centro, 1 en el borde), de la última comprobación. */
   rad = 0;
+  /** Cuándo ha entrado la cabeza en el aro (−1, aún no) y lo más centrada que ha estado. */
+  private inT = -1;
+  private best = 9;
   /** La mano (o la espada) que lo ha tocado. */
   by: Side | null = null;
+  /** El dorado: el remate de la oleada (vale el triple). */
+  gold = false;
   /** Fallado: hacia dónde se va y su tamaño (se encoge). */
   dir = new Vector3();
   scale = 1;
 
-  constructor(readonly tch: TouchState, move: string, arriveAt: number, side = 0) {
+  constructor(readonly tch: TouchState, move: string, arriveAt: number, side = 0, o: { lvl?: number; hold?: number; gold?: boolean } = {}) {
     const env = tch.env;
     if (CUT_MOVES.includes(move) && !env.swordActive()) move = env.str('exercise') === 'slam' ? 'low' : 'punch'; // sin mandos no hay espada: diamante
-    Object.assign(this, moveSpec(env, tch.ref, move, side));
+    Object.assign(this, moveSpec(env, tch.ref, move, side, o.lvl));
+    this.gold = !!o.gold && this.part === 'head';
+    if (o.hold && this.part === 'head') {
+      // (el aguante: el aro, algo más ancho, que hay que estar dentro sin salirse)
+      this.hold = o.hold;
+      this.r *= 1.2;
+    }
     this.spawnT = tch.clock;
     this.arriveAt = arriveAt;
     this.win = env.s('tchWindow');
@@ -420,7 +438,7 @@ export class TouchTarget implements MoveSpec {
   }
 
   /**
-   * ¿Está tocando? Cabeza: su centro dentro del hueco de la ameba (también si la cruza entre dos fotogramas); mano: la que
+   * ¿Está tocando? Cabeza: su centro dentro del hueco del aro (también si la cruza entre dos fotogramas); mano: la que
    * pide el diamante, con cualquier dedo, nudillo o la muñeca, en todo su recorrido desde el fotograma anterior.
    */
   touching(): boolean {
@@ -484,7 +502,7 @@ export class TouchTarget implements MoveSpec {
     return false;
   }
 
-  /** La ameba no viene quieta: serpentea de lado a lado y sube y baja mientras se acerca (cada vez menos, para poder
+  /** El aro no viene quieto: serpentea de lado a lado y sube y baja mientras se acerca (cada vez menos, para poder
    * acertarla al llegar: k, lo recorrido), se bambolea inclinándose y, esperando, sigue flotando un poco. */
   sway(k: number, t: number): void {
     if (this.part !== 'head') return;
@@ -505,7 +523,7 @@ export class TouchTarget implements MoveSpec {
       this.at.lerpVectors(this.from, this.pos, e);
       this.sway(k, t);
       // también vale tocarlo mientras viaja, si atinas
-      if (play && this.touching() && this.ready()) this.grab();
+      if (play && this.meets(c)) this.grab();
       else if (k >= 1) {
         this.mode = 'wait';
         if (tchPeriod(tch.env)) tch.ev.push({ type: 'tick', t: this });
@@ -513,7 +531,7 @@ export class TouchTarget implements MoveSpec {
     } else if (this.mode === 'wait') {
       this.at.copy(this.pos);
       this.sway(1, t);
-      if (play && this.touching() && this.ready()) this.grab();
+      if (play && this.meets(c)) this.grab();
       else if (c > this.arriveAt + this.win) this.miss();
     } else if (this.mode === 'hold') {
       // plancha: aguanta la cabeza dentro (quieta, en su sitio)
@@ -529,7 +547,7 @@ export class TouchTarget implements MoveSpec {
         tch.ev.push({ type: 'hold', t: this, left, beep: 1 + (this.hold - left) * 0.1 });
       }
     } else if (this.mode === 'burst') {
-      // la ameba estalla (0,22 s)
+      // el aro estalla (0,22 s)
       this.popT += dt;
       if (Math.min(1, this.popT / 0.22) >= 1) {
         this.dispose();
@@ -551,6 +569,21 @@ export class TouchTarget implements MoveSpec {
     this.prevPos.copy(this.at);
   }
 
+  /**
+   * ¿Tocado ya? La mano, en cuanto toca. La cabeza, un instante después de entrar en el aro: al rozar el borde aún no se sabe lo
+   * centrada que va (se juzgaba ahí, y la perfecta casi no salía por bien que se hiciera). Estalla al llegar al centro, al dejar de
+   * acercarse a él, al salir o, como mucho, a las JUDGE.
+   */
+  private meets(c: number): boolean {
+    const on = this.touching() && this.ready();
+    if (this.part !== 'head' || this.hold) return on;
+    if (!on) return this.inT >= 0; // (ha entrado y ha salido: cuenta)
+    if (this.inT < 0) this.inT = c;
+    const closer = this.rad < this.best - 0.005;
+    this.best = Math.min(this.best, this.rad);
+    return this.best < PERFECT_RAD || !closer || c - this.inT >= JUDGE;
+  }
+
   /** Tocado: la plancha empieza a aguantar; lo demás, acertado. */
   private grab(): void {
     if (this.hold) {
@@ -562,11 +595,11 @@ export class TouchTarget implements MoveSpec {
   hit(): void {
     if (this.judged) return;
     this.judged = true;
-    const tch = this.tch, env = tch.env, P = tchPeriod(env), dt_ = Math.abs(tch.clock - this.arriveAt);
-    const perfect = this.hold ? this.outT === 0 : P ? dt_ < 0.15 : this.part === 'head' ? this.rad < 0.4 : dt_ < 0.3;
+    const tch = this.tch, env = tch.env, P = tchPeriod(env), dt_ = Math.abs((this.inT >= 0 ? this.inT : tch.clock) - this.arriveAt);
+    const perfect = this.hold ? this.outT === 0 : P ? dt_ < 0.15 : this.part === 'head' ? this.best < PERFECT_RAD : dt_ < 0.3;
     tch.ev.push({ type: 'hit', t: this, perfect, text: perfect ? '¡PERFECTO!' : this.hold ? '¡Aguantado!' : '¡Bien!', color: perfect ? '#3cf0c6' : '#ffffff' });
     if (this.part === 'head') {
-      // hay que volver a la postura de partida antes de la siguiente ameba
+      // hay que volver a la postura de partida antes del siguiente aro
       Object.assign(tch.headArm, { armed: false, hitY: env.head.y, d: this.pos.y - tch.ref, dx: this.pos.x });
       this.mode = 'burst';
       this.popT = 0;

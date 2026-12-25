@@ -47,6 +47,35 @@ describe('el modo Toques', () => {
     expect(ev.some((e) => e.type === 'miss')).toBe(false);
   });
 
+  it('la perfecta, por lo centrada que pasa la cabeza, y no por cómo roza el borde al entrar', () => {
+    // (baja a velocidad de persona hasta el aro, `off` m a un lado de su centro)
+    const down = (off: number, v: number, stop = 0): { hits: TouchEvent[]; late: number } => {
+      const { tch, head } = setup(), x = new TouchTarget(tch, 'squat', 1);
+      tch.touches.push(x);
+      let t0 = -1, inAt = -1, late = 0;
+      const ev = run(tch, [], 2.6, (t) => {
+        if (x.judged) {
+          if (t0 < 0) late = t - inAt;
+          t0 = t;
+          return;
+        }
+        if (x.mode !== 'wait') return void head.set(x.pos.x + off, 1.6, x.pos.z);
+        const y = Math.max(x.pos.y + stop, 1.6 - v * (t - 1));
+        head.set(x.at.x + off, y, x.at.z);
+        if (inAt < 0 && x.touching()) inAt = t;
+      });
+      return { hits: ev.filter((e) => e.type === 'hit'), late };
+    };
+    for (const v of [0.4, 0.8, 1.5]) {
+      const { hits, late } = down(0, v);
+      expect(hits, `${v}`).toHaveLength(1);
+      expect(hits[0], `${v}`).toMatchObject({ perfect: true });
+      expect(late, `${v}`).toBeLessThan(0.23); // (estalla enseguida)
+    }
+    expect(down(0.11, 0.8).hits).toMatchObject([{ perfect: false }]);
+    expect(down(0, 0.8, 0.1).hits).toMatchObject([{ perfect: false }]); // (se queda en el borde de arriba)
+  });
+
   it('con la cabeza fuera, el aro se pierde, cuesta una vida y se dice cómo se hacía', () => {
     const { tch, head } = setup();
     const x = new TouchTarget(tch, 'squat', 1);

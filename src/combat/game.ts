@@ -70,13 +70,15 @@ import { BOARD_AR, BOARD_W, floorBoard, type FloorBoard, type FloorScene } from 
 import { blackOutHook, keepInBlack } from '../ui/black-out.js';
 import { HitEdge } from '../ui/hit-edge.js';
 import { bodyDir } from '../input/body-dir.js';
-import { HIST_KEY, kcalOf, runRecord, summaryOf, type RunStats } from '../core/run.js';
+import { HIST_KEY, kcalOf, runRecord, summaryOf, type RunStats, type Summary } from '../core/run.js';
+import { FIT_KEY, fitAdd, type FitBook } from '../core/rankfit.js';
 import { career, history, progressNow } from './career-hub.js';
 import { CAMP, campBegin, campEnd, campLeave } from '../core/campaign.js';
 import { dayBoard, dayLive, type DayBoard } from '../core/today.js';
 import type { LiveStats } from '../core/career.js';
 import { PERKS } from './perks.js';
-import { buildWave, foeTierOf, isBossWave, killPoints, rampAfter, rampK, repPoints, repTimeOf, spawnGap, xrFoe, type WaveEnv, type WaveSpec } from './waves.js';
+import { fits, PACE, PACE_KEY, PaceMeter, paceRow, shotsFor, spawnPlan, type PaceRow } from './pace.js';
+import { buildWave, foeTierOf, isBossWave, killPoints, rampAfter, rampK, repPoints, repTimeOf, xrFoe, type WaveEnv, type WaveSpec } from './waves.js';
 import { Flight, skySpawn, type FlyGate } from './flight.js';
 import { FlyerSystem } from './flyers.js';
 import { ArcsSystem } from '../modes/arcs/arcs-system.js';
@@ -94,8 +96,8 @@ import { tramoBiome, worldLenFor, worldNo, worldOf, worldStart, WORLDS, type Wor
 import { trekBoardSpot, type BoardSpot } from '../modes/trek/board-spot.js';
 import { curEx } from '../ui/fields.js';
 import { PLAY_MODES, playableEx } from '../core/playable.js';
-import { dv, onSettingsChange, nLives, nWaves, RAMP_CAP, rankIdx, rankName, setSetting, store, waveReps } from '../core/settings.js';
-import { EX_NAMES, EX_SHORT, MODE_NAMES } from '../core/catalog.js';
+import { comboId, dv, hangSecs, onSettingsChange, nLives, nWaves, RAMP_CAP, rankIdx, rankName, setSetting, store, waveReps } from '../core/settings.js';
+import { EX_NAMES, EX_SHORT, MODE_NAMES, RANKS } from '../core/catalog.js';
 import { gateDist, num, on, settings, str } from '../core/values.js';
 import { gateSpot } from '../env/gate-look.js';
 import { flyCardOf, type FlyCardIn } from '../ui/fly-card.js';
@@ -256,7 +258,6 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   // oleadas
   private queue: WaveSpec[] = [];
   private seen = new Set<string>();
-  private gap = 2;
   private restT = 0;
   /** La chuleta de los mandos (vuelos y parapente; pedido del usuario: «que el usuario tenga que darle a Aceptar para que
    * desaparezca el panel explicativo de los mandos, porque no da tiempo a leerlo»): sin enseñar, esperando el Aceptar o ya
@@ -278,6 +279,12 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   /** De dónde sale y dónde espera el siguiente que baja del cielo (el press de pecho). */
   private readonly sky = { start: new Vector3(), hover: new Vector3() };
   private spawnT = 0;
+  /** Tu ritmo de verdad en este ejercicio: a él salen los enemigos (src/combat/pace.ts). */
+  private readonly pace = new PaceMeter();
+  private paceNow: PaceRow = { k: 1, d: 1, s: 1, n: 0 };
+  private repT = 2.4;
+  /** Lo que tarda en llegar uno en esta oleada (s; 0, no se mira: el superman, en el que esperan a que descanses). */
+  private walkT = 14;
   /** El suceso de la oleada anterior (nunca dos seguidas). */
   private prevEv: WaveEvent | '' = '';
   private msgT = 0;
@@ -441,6 +448,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         return true;
       },
       trophy: (t, s, c) => this.trophy(t, s, c),
+      song: () => String((spotify().st as { item?: { id?: string } | null } | null)?.item?.id ?? ''),
     });
     this.enemies.slowOf = (t) => this.rw.slow(t);
     GAME.maxLives = GAME.lives = nLives(); // (las de tu rango)
@@ -451,6 +459,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       return true;
     };
     HOOKS.arcRep = (perfect, calm) => this.arcRep(perfect, calm);
+    HOOKS.arcBetter = () => {
+      GAME.perfect++;
+      GAME.score += repPoints(true, GAME.combo, this.rw.ptsK(true) * GAME.ptsK) - repPoints(false, GAME.combo, this.rw.ptsK(false) * GAME.ptsK);
+    };
     HOOKS.foeDown = (k, b, t) => this.onFoeDown(k, b, (t as FoeTarget | undefined) ?? null);
     HOOKS.score = (pts, combo) => {
       GAME.score += pts;
@@ -458,6 +470,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         GAME.combo++;
         GAME.bestCombo = Math.max(GAME.bestCombo, GAME.combo);
       }
+    };
+    HOOKS.hangSec = () => {
+      GAME.reps++;
+      this.waveDone++;
+      HOOKS.score(10, true);
     };
     HOOKS.startRound = () => this.startRound();
     HOOKS.rigHome = () => {
@@ -1126,7 +1143,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // (RepArena XR: algunos de élite y, a veces, el jefe errante; la oleada pide las mismas repeticiones)
     if (!tiny && w.list.length && settings.mode === 'combat') spiceWave(w.list, { i, rank: rankIdx(), elites: on('cbElite'), roam: on('cbRoam'), bossWave: isBossWave(i, nWaves()), ground: env.foes === 'flyers' ? [] : ground, isGround: (k) => { const x = xrFoe(k); return !x.boss && !!FOE_DEF[x.k] && !FOE_DEF[x.k].fly; }, rnd: Math.random });
     this.queue = w.list;
-    this.waveTarget = env.reps;
+    this.waveTarget = barsMode && settings.exercise === 'hang' ? hangSecs(i) : env.reps; // (colgado, segundos)
     // (RepArena XR: a veces, un suceso en la oleada: eclipse, meteoritos, niebla cerrada o lluvia de oro)
     const evCan: WaveEvent[] = ['eclipse', 'fog'];
     // (los meteoritos, no con la vista en la pesa —los curls, la elevación frontal, los antebrazos, el swing, el peso muerto—:
@@ -1141,9 +1158,16 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (touchMode) this.touch()?.startWave(i, i > 0 ? WAVE_INTRO : 0); // (en Toques, los objetivos que van llegando)
     if (flowMode) this.flow()?.startWave(i, i > 0 ? WAVE_INTRO : 0); // (en el Flow, su coreografía al compás)
     const rk = rampK(num('ramp'), this.rampLvl, RAMP_CAP);
-    this.gap = spawnGap(this.queue, repTimeOf(settings.exercise, settings.mode, num), env.foes === 'flyers', env.twoShots, num('spawnGap'), rk);
     this.spawnT = 0.6;
     this.maxAlive = Math.max(1, Math.round(dv('maxAlive', this.rampLvl)));
+    // cada cuánto salen: a tu ritmo, medido en la oleada (o la ronda) anterior, y en tandas. El superman, siempre de uno en uno (los
+    // voladores esperan a que descanses para picar)
+    this.repT = repTimeOf(settings.exercise, settings.mode, num);
+    this.paceNow = paceRow(store(PACE_KEY), settings.exercise, env.twoShots ? 2 : 1);
+    this.pace.start();
+    const P = this.paceNow, sup = settings.exercise === 'superman', walk = env.foes === 'flyers' ? 40 / Math.max(1, dv('flySpeed', this.rampLvl)) : dv('walkTime', this.rampLvl);
+    this.walkT = sup ? 0 : walk;
+    spawnPlan(this.queue, { rep: this.repT * P.k, shots: P.s, dmg: P.d, max: this.maxAlive, walk, gap: num('spawnGap'), ramp: rk, group: sup ? 1 : 3 }, (n) => !!this.queue[n].roam || xrFoe(this.queue[n].kind, tiny).boss);
     GAME.foeSpeed = Math.min(2.2, Math.max(0.4, SQUAT_SPAWN_DIST / Math.max(1, dv('walkTime', this.rampLvl))));
     this.stCfg = this.readCfg(this.rampLvl);
     BB.markCfg(this.clock, this.stCfg);
@@ -1213,7 +1237,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   // Oleada superada: la dificultad creciente sube si ha sido con soltura; la última gana la ronda; si no, el descanso
   // (Ajustes → Partida: «Descanso entre oleadas») y la siguiente (RepArena: el final de 'play' en gameStep)
   private waveCleared(): void {
-    const r = rampAfter(true, GAME.taken - this.taken0, this.waveTarget, num('ramp'), this.rampLvl, RAMP_CAP);
+    this.paceLearn();
+    const r = rampAfter(true, GAME.taken - this.taken0, settings.exercise === 'hang' ? 0 : this.waveTarget, num('ramp'), this.rampLvl, RAMP_CAP);
     if (r.up) this.rampLvl++;
     this.rampNote = r.note;
     this.rampUp = r.up;
@@ -1224,17 +1249,31 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     }
     GAME.between = true;
     WAVE_EV.kind = ''; // (el suceso se acaba con su oleada)
-    // (volando sobre el recorrido, sin descanso ni parada: el portal ya es el logro, y el vuelo sigue —pedido del usuario—)
-    const flyOn = settings.mode === 'trek' && !!this.trek()?.runner.flyGate;
-    this.restT = flyOn ? 0 : num('rest');
+    // (volando sobre el recorrido, sin descanso ni parada: el portal ya es el logro, y el vuelo sigue —pedido del usuario—;
+    // salvo que desde la pausa se haya pedido calibrar los mandos: el asistente empieza aquí, y el mundo espera)
+    const R = settings.mode === 'trek' ? this.trek()?.runner : null, flyOn = !!R?.flyGate;
+    this.restT = flyOn ? (R!.coachWant ? 3 : 0) : num('rest');
     this.resting = true;
     this.rw.waveCleared();
     if (!flyOn) {
       SND.victory();
       const done = settings.mode === 'trek' ? '¡Tramo superado!' : '¡Oleada superada!';
-      this.message(r.note ? `${done} ${r.note}` : done, 2.5, '#3cf0c6', true);
+      // (agarrado a una barra, lo que importa es que ya te puedes soltar; colgado, además, cuánto pide la siguiente)
+      const next = settings.mode !== 'bars' ? r.note : settings.exercise === 'hang' ? `Suéltate: la próxima, ${hangSecs(GAME.wave)} s` : 'Suéltate y descansa';
+      this.message(next ? `${done} ${next}` : done, 2.5, '#3cf0c6', true);
     }
     if (this.restT <= 0 && !this.rw.waits()) this.endRest();
+  }
+
+  // lo que se ha medido de tu ritmo en la oleada, para la siguiente y para la próxima ronda con este ejercicio
+  private paceLearn(): void {
+    if (settings.mode !== 'combat') return;
+    const now = this.pace.learn(this.paceNow, this.repT, twoShots() ? 2 : 1);
+    this.pace.start(); // (una vez por oleada: la última se acaba y, con ella, la ronda)
+    if (now === this.paceNow) return;
+    this.paceNow = now;
+    store(PACE_KEY, { ...store<Record<string, PaceRow>>(PACE_KEY), [settings.exercise]: now });
+    diagEvent(`ritmo de ${settings.exercise}: ${(this.repT * now.k).toFixed(1)} s por repetición, ${now.s.toFixed(1)} disparos de ${now.d.toFixed(1)}`);
   }
 
   // se acaba el descanso: la carta que no elegiste, al azar, y la oleada siguiente
@@ -1372,6 +1411,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     spotify().roundEnd(); // (la música se pausa al acabar la ronda y vuelve en la siguiente)
     GAME.paused = false;
     GAME.resumeT = 0;
+    if (!GAME.between) this.paceLearn(); // (también de la oleada en que te derriban)
     GAME.phase = 'over';
     GAME.between = false;
     this.chargePow = 0;
@@ -1393,6 +1433,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // fundido a negro (RepArena: endRun y showOutcome; al terminarla tú, enseguida)
     const hist = history(), s = this.runStats(win), P0 = progressNow(hist);
     this.saveRun(win, s); // (con su experiencia, misiones y escudos: la carrera)
+    const fit = this.rankAsk(win, manual, s);
     const P = progressNow(), gain = career().take();
     const AX = settings.mode === 'arcs' ? this.arcs()?.end(GAME.score, GAME.reps, GAME.taken) ?? null : null; // (medalla, metros, orbes y fantasma)
     const TX = settings.mode === 'trek' ? this.trek()?.end(GAME.score) ?? null : null; // (la Travesía: medalla, metros, frutas y fantasma)
@@ -1411,6 +1452,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       sum.medal = ['', 'bronce', 'plata', 'oro'][c.stars] || null;
     }
     campEnd(); // (los ajustes del nivel, fuera: el resumen ya está hecho)
+    sum.fit = fit;
     this.summary = sum;
     this.outT = 0;
     // (RepArena: OUT_FADE y OUT_DELAY; el resumen sale ya en negro)
@@ -1421,13 +1463,23 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.cOut.count = win ? '¡VICTORIA!' : 'DERROTA';
   }
 
+  // Tras la ronda: ¿toca proponer otro rango en este ejercicio? (pedido del usuario: src/core/rankfit.ts). Colgado no hay perfectas:
+  // cuenta ganarla sin soltarse
+  private rankAsk(win: boolean, manual: boolean, s: RunStats): Summary['fit'] {
+    const rank = rankIdx(), old = store<FitBook>(FIT_KEY), perfect = s.ex === 'hang' ? (s.falls ? 0 : s.reps) : s.perfect;
+    const { book, ask } = fitAdd(old, { id: comboId(), rank, top: RANKS.length - 1, win, manual, campaign: !!CAMP.run, endless: !nWaves(), reps: s.reps, perfect });
+    if (book !== old) store(FIT_KEY, book);
+    return ask && { up: ask === 'up', from: RANKS[rank][0], to: RANKS[rank + (ask === 'up' ? 1 : -1)][0], done: false };
+  }
+
   // La ronda, al historial (el de RepArena: las dos versiones comparten tu progreso) y a tu carrera (RepArena: saveRun y
   // careerRun). Nada si no hiciste ninguna repetición
   private saveRun(win: boolean, s: RunStats): void {
     const row = runRecord(s);
     if (!row) return;
     store(HIST_KEY, [...history(), row].slice(-400));
-    career().run({ reps: s.reps, perfect: s.perfect, mins: s.time / 60, combo: s.bestCombo, win, taken: GAME.taken, falls: 0, mode: s.mode, ex: s.ex, hang: false }, CAMP.run);
+    const falls = s.falls ?? 0;
+    career().run({ reps: s.reps, perfect: s.perfect, mins: s.time / 60, combo: s.bestCombo, win, taken: s.ex === 'hang' ? GAME.taken - falls : GAME.taken, falls, mode: s.mode, ex: s.ex, hang: s.ex === 'hang' }, CAMP.run);
     this.dayRefresh();
   }
 
@@ -1446,7 +1498,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private liveT = 0;
   private metDay: boolean | null = null;
   private liveStats(): LiveStats {
-    return { run: this.roundId, playing: GAME.phase === 'playing' && GAME.wave > 0 && !GAME.between && !this.resting && this.calibT < 0, session: false, exercise: settings.exercise, mode: settings.mode, toFail: num('toFail') > 0, reps: GAME.reps, hold: 0, time: this.clock - GAME.startTime, perfect: GAME.perfect, bestCombo: GAME.bestCombo, score: GAME.score, dist: this.distNow() };
+    return { run: this.roundId, playing: GAME.phase === 'playing' && GAME.wave > 0 && !GAME.between && !this.resting && this.calibT < 0, session: false, exercise: settings.exercise, mode: settings.mode, toFail: num('toFail') > 0, reps: GAME.reps, hold: settings.exercise === 'hang' ? GAME.reps : 0, time: this.clock - GAME.startTime, perfect: GAME.perfect, bestCombo: GAME.bestCombo, score: GAME.score, dist: this.distNow() };
   }
   // Cada segundo: las misiones y los récords, en cuanto se cumplen o se baten, y la meta diaria al alcanzarla en plena ronda
   // (si ya la tenías al empezar, no)
@@ -1467,7 +1519,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   // lo de la ronda que se guarda y sale en el resumen
   private runStats(win: boolean): RunStats {
-    return { ex: settings.exercise, mode: settings.mode, reps: GAME.reps, perfect: GAME.perfect, kills: GAME.kills, win, failWave: num('toFail') ? GAME.wave : null, time: this.clock - GAME.startTime, work: this.workT, score: GAME.score, bestCombo: GAME.bestCombo, kg: num('weight') || 70, dist: this.distNow() };
+    return { ex: settings.exercise, mode: settings.mode, reps: GAME.reps, perfect: GAME.perfect, kills: GAME.kills, win, failWave: num('toFail') ? GAME.wave : null, time: this.clock - GAME.startTime, work: this.workT, score: GAME.score, bestCombo: GAME.bestCombo, kg: num('weight') || 70, dist: this.distNow(), falls: settings.mode === 'bars' ? this.bars()?.falls : 0 };
   }
 
   // En el menú (y con la carátula del duelo en negro), una copia de un enemigo cada poco, para compilarla antes de la ronda
@@ -1704,6 +1756,17 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     for (const e of this.queries.foes.entities) if (e.object3D) e.object3D.visible = !LITE.on;
   }
 
+  // ¿da tiempo a derribar a los que hay y a este antes de que llegue? A tu ritmo: el de la oleada anterior o, si vas más despacio, el de
+  // esta. (Con «Segundos entre apariciones», mandas tú.)
+  private roomFor(next: WaveSpec): boolean {
+    if (!this.walkT || num('spawnGap')) return true;
+    const P = this.paceNow, per = Math.max(this.repT * P.k, this.pace.now) / P.s;
+    let n = shotsFor(next.hp, P.d, next.elite);
+    for (const e of this.queries.foes.entities) n += this.enemies.shotsLeft(e, P.d);
+    for (const p of this.pending) if (p.gate) n += shotsFor(p.hp, P.d, p.elite);
+    return fits(n, per, next.elite === 'fast' ? this.walkT / 1.5 : this.walkT, rankIdx());
+  }
+
   // los que salen por su compuerta, cuando ya está abierta
   private stepPending(dt: number): void {
     for (const p of this.pending) {
@@ -1738,7 +1801,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const trek = settings.mode === 'trek'; // (en la Travesía no hay bola ni disparo: cada repetición empuja)
     // (volando de pie, las posturas —esquiador, zancadas— son sentadillas a medias a propósito: sin «¡Baja más!» ni avisos de
     // cómo hacer la sentadilla; en el vídeo del usuario salían sin parar)
-    const standFly = trek && !!this.trek()?.runner.standMap;
+    const standFly = trek && !!this.trek()?.runner.standMap, dodging = trek && !standFly && !!this.trek()?.runner.dodging;
     for (const e of ev) {
       if (standFly && e.type !== 'rep' && e.type !== 'charge' && e.type !== 'power' && e.type !== 'top') continue;
       if (trek && (e.type === 'charge' || e.type === 'power')) continue;
@@ -1752,6 +1815,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         if (this.flCfg.ex === 'superman' && e.pow >= 4 && settings.mode === 'combat') this.supWave(this.obp);
       }
       else if (e.type === 'partial') {
+        // (agacharse bajo una viga o coger impulso para saltar no es una sentadilla mal hecha)
+        if (dodging) continue;
         diagEvent(`a medias: ${e.msg}`);
         this.onPartial(e.msg);
       }
@@ -1934,6 +1999,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     }
     GAME.reps++;
     this.waveDone++;
+    this.pace.rep(this.repT);
     this.repScore(perfect);
     if (perfect) {
       GAME.perfect++;
@@ -2073,6 +2139,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   // (arrive). La puntería automática tarda algo más cuanto más lejos (0,09 s + 3,2 cs por metro); apuntando tú, a 30 m/s
   private strike(from: Vector3, e: FoeTarget, dmg: number, perfect: boolean, pow: number, aimed = false): void {
     const tp = e.center(this.tmpA), col = boltColor(perfect, pow), L = boltLevel(perfect, pow), dist = from.distanceTo(tp);
+    this.pace.shot(dmg);
     this.launch(from, tp, e, dmg, perfect, pow, L, col, aimed ? Math.max(0.09, dist / 30) : 0.09 + dist * 0.032, false);
     this.fx.flashes.at(from, col, 0.25, 0.1); // (el fogonazo de la salida: RepArena, muzzle)
     this.fx.sparks.burst(from, 6, col, 1.5, 0.025);
@@ -2319,11 +2386,15 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         this.stepPending(dt);
         let coming = 0;
         for (const p of this.pending) if (p.gate) coming++;
+        const about = this.enemies.aliveCount() + coming;
+        this.pace.step(dt, about > 0);
+        // (sin nadie delante, el siguiente sale ya: nada de repeticiones al aire)
+        if (!about && !num('spawnGap')) this.spawnT = Math.min(this.spawnT, PACE.empty);
         // con ritmo, los enemigos salen en el pulso (sin ritmo, cuando toca)
-        const beat = !BEAT.period() || BEAT.hit;
-        if (this.queue.length && this.spawnT <= 0 && this.enemies.aliveCount() + coming < this.maxAlive && beat && this.spawnOne(this.queue[0])) {
+        const beat = !BEAT.period() || BEAT.hit, next = this.queue[0];
+        if (next && this.spawnT <= 0 && about < this.maxAlive && beat && (!about || this.roomFor(next)) && this.spawnOne(next)) {
           this.queue.shift();
-          this.spawnT = this.gap * (0.8 + Math.random() * 0.4);
+          this.spawnT = next.wait ?? this.repT;
         }
         this.enemies.last = GAME.wave > 0 && !this.queue.length && coming === 0 && this.enemies.aliveCount() === 1; // (el último en pie se enfurece)
         if (!this.queue.length && coming === 0 && this.enemies.aliveCount() === 0 && !this.enemies.rocks.flying()) this.waveCleared();

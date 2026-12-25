@@ -6,7 +6,7 @@
  *    ilumina la tecla y el pellizco (o el gatillo) la pulsa. Para el menú grande, a distancia, el rayo lleva imán (la tecla
  *    iluminada no se suelta hasta salir de ella 3 cm) y, al pellizcar, cuenta la tecla de un momento antes (al juntar los
  *    dedos, la mano se mueve y el rayo se desvía).
- *  - El botón MENÚ de la muñeca: en plena ronda, la tira rápida (sin parar); fuera, o en la pausa, trae el menú grande
+ *  - El botón MENÚ de la muñeca: en plena ronda, la tira rápida (y la ronda espera); fuera, o en la pausa, trae el menú grande
  *    delante. En plancha, la tira sale con la palma izquierda hacia la cara un momento, en el suelo delante de las manos.
  *  - La mano que se ve se apoya en las teclas y en el panel (HOLD: la usan los guantes, y se mueve igual la mano de IWSDK).
  *  - El menú se recoge con la palma izquierda hacia abajo o con el puño, y con «✕ Cerrar»; vuelve con el botón MENÚ.

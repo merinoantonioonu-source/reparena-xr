@@ -144,6 +144,14 @@ export function finalLight(L: Daylight, storm: number, eclipse: number, flash: n
 }
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
+/** El fogonazo de tus disparos («Los rayos iluminan»): cuánto aclara ahora lo que hay alrededor (como el `flash` de `finalLight`,
+ * bastante más flojo que un relámpago: sale uno por repetición). Lo encienden los rayos (src/combat/bolt.ts); lo apaga EnvSystem. */
+export const SHOT_FLASH = { k: 0 };
+/** Sale un rayo de intensidad `L` (0, normal; 1, perfecto; 2 a 4, con carga). */
+export const shotFlash = (L: number): void => void (SHOT_FLASH.k = Math.max(SHOT_FLASH.k, 0.26 + 0.07 * Math.max(0, Math.min(4, L))));
+/** Se apaga en dos décimas. */
+export const shotFade = (dt: number): void => void (SHOT_FLASH.k = SHOT_FLASH.k < 0.01 ? 0 : SHOT_FLASH.k * Math.exp(-dt * 9));
+
 /** Cuánto se alargan las sombras de los que están de pie (1, redondas): con el sol bajo, más; sin sol a la vista, casi nada. */
 const LONG: Record<Phase, number> = { dia: 1.3, tarde: 1.65, ocaso: 2.3, noche: 1.35, alba: 2.1 };
 export const shadeLen = (phase: Phase, weather: Weather): number => 1 + (LONG[phase] - 1) * (weather === 'claro' ? 1 : 0.2);

@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import { worldOf } from '../../src/modes/trek/plat/worlds.js';
 import { buildCourse, courseKinds, courseRules, minGap } from '../../src/modes/trek/plat/course.js';
-import { proneExtra } from '../../src/modes/trek/plat/runner.js';
-import { FLY_GAP, FLY_KINDS, FLY_LO, FLY_HI, ARCH_LO, ARCH_HI, ARC_MAX, ARC_MIN, bossTramo, WALKERS, GOLD_N, BURPEE_GAP_S, DROP_ROOM, FOE_WALK, FLOOR_UP_S, HALT_BRAKE, JUMP_GAP_S, LAND_PAST, MIN_GAP, piece, RUN_UP, SIDE_BACK_S, STOP_AT, type CourseEnv, type Piece, type PlatTune, platTune, TUNE_DEF } from '../../src/modes/trek/plat/types.js';
+import { platVmax, proneExtra } from '../../src/modes/trek/plat/runner.js';
+import { BOSS_RUN, FLY_GAP, FLY_KINDS, FLY_LO, FLY_HI, ARCH_LO, ARCH_HI, ARC_MAX, ARC_MIN, bossTramo, WALKERS, GOLD_N, BURPEE_GAP_S, DROP_ROOM, FOE_WALK, FLOOR_UP_S, HALT_BRAKE, JUMP_GAP_S, LAND_PAST, MIN_GAP, piece, RUN_UP, SIDE_BACK_S, STOP_AT, type CourseEnv, type Piece, type PlatEnv, type PlatTune, platTune, TUNE_DEF } from '../../src/modes/trek/plat/types.js';
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 /** La tabla de dificultad más fácil (la del recluta salvo la separación: lo mínimo de cada medida) y una difícil. */
@@ -117,7 +117,7 @@ describe('el recorrido de la Travesía de plataformas', () => {
       if (jefe) {
         expect(c.pieces[c.pieces.length - 2]!.k, tag).toBe('boss');
         expect(c.end, tag).toBeGreaterThanOrEqual(start + len - 1e-9);
-        if (len >= 80) expect(c.end, tag).toBeCloseTo(start + len, 9);
+        if (len >= BOSS_RUN + 36) expect(c.end, tag).toBeCloseTo(start + len, 9);
       } else expect(c.end, tag).toBeCloseTo(start + len, 9);
       expect(last.at, tag).toBeCloseTo(c.end, 9);
       expect(hay(c.pieces, 'boss'), tag).toBe(jefe);
@@ -150,6 +150,21 @@ describe('el recorrido de la Travesía de plataformas', () => {
       expect(c.pieces.filter((p) => p.special).length, tag).toBeLessThanOrEqual(1);
     }
   }, 30000); // (pesada: miles de casos; en la máquina de GitHub tarda más de los 5 s de serie)
+
+  it('antes del jefe siempre hay un trozo de camino con sus retos, también en el tramo más corto', () => {
+    // (12 repeticiones, el primer tramo de una partida corta: el jefe se comía el camino y salía tras un reto, o ninguno)
+    const T = [40, 57, 71], v = platVmax({ s: (k: string) => (k === 'trekSpeed' ? 130 : 0) } as PlatEnv);
+    let n = 0, sum = 0, min = 99;
+    for (let seed = 1; seed <= 300; seed++) for (const len of T) for (let w = 0; w < 4; w++) {
+      const ps = buildCourse({ ...env(seed, v, len), worldLen: 1 }, w, 2, 10, 0).pieces, b = ps.findIndex((p) => p.k === 'boss');
+      expect(ps[b]!.at - 10).toBeGreaterThanOrEqual(BOSS_RUN - 1e-9);
+      n++;
+      sum += b;
+      min = Math.min(min, b);
+    }
+    expect(min).toBeGreaterThanOrEqual(1);
+    expect(sum / n).toBeGreaterThan(3);
+  });
 
   it('tras la seta o el cangrejo, el sitio de siempre y FOE_WALK m más (los encuentras hasta ahí, andando hacia ti)', () => {
     const V = 3, log = piece(9, 'log', 0, 2);
