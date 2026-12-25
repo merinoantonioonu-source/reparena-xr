@@ -460,7 +460,7 @@ export class EnemySystem extends createSystem(
       rt.riseAct = a;
       rt.riseT = riseClip.duration / 1.25;
       HOOKS.sparks(this.tmp.set(x, 0.05, z), 26, 0x6b5a45);
-      SND.creak(this.tmp);
+      SND.dirt(this.tmp);
     } else this.anim(rt, 'walk', 0);
     if (d.heavy || hp >= 3 || Math.random() < 0.5) roar(root.position, d.voice, boss ? 0.65 : 1);
     return target; // (al salir: la mitad de las veces; los fuertes, siempre)
@@ -578,11 +578,10 @@ export class EnemySystem extends createSystem(
       const o = e.object3D!, at = this.tmp.set(o.position.x, o.position.y + rt.def.h * (rt.def.ctr - 0.5), o.position.z);
       rt.shield = power >= SHIELD_POW ? 0 : rt.shield - 1;
       HOOKS.sparks(at, rt.shield ? 10 : 34, 0x7ff6ff);
-      SND.metalHit(at, !rt.shield);
+      SND.shield(at, !rt.shield);
       if (rt.bubble) rt.bubble.scale.multiplyScalar(1.12); // (tiembla; vuelve a su tamaño sola)
       if (!rt.shield) {
         if (rt.bubble) rt.bubble.visible = false;
-        SND.pop(at, true);
         if (power < SHIELD_POW) return; // (roto a disparos: este disparo se lo ha llevado el escudo)
       } else {
         if (!this.shieldTold) HOOKS.toast('Escudo: ×3 o 3 disparos', '#3cf0ff', 2.5);
@@ -620,6 +619,7 @@ export class EnemySystem extends createSystem(
       vfx().flames(at, 6, 0.16 * k, 0.45, PAL.fire, 0.35, 0.7);
       vfx().puffs(at, 7, 0.2 * k, 1.7, PAL.smoke, 0.4, 0.8, 3, 0.55);
       vfx().bits(at, 14, 0.05 * k, 4.4, 1.2, PAL.debris);
+      SND.explosion(at);
       SND.metalHit(at, true);
     } else SND.squish(e.object3D!.position);
     HOOKS.foeDown(rt.kind, !!rt.def.boss, rt.target);
@@ -757,7 +757,7 @@ export class EnemySystem extends createSystem(
           C.landed = true;
           C.vel.y = 0;
           vfx().puffs(this.wound.copy(g.position).setY(0.06), 6, 0.16 * C.r * 2, 0.9, PAL.dust, 0.5, 0.12, 3, 0.4); // (el golpe del cuerpo contra el suelo)
-          if (C.scrap) SND.metalHit(g.position, true);
+          if (C.scrap) SND.scrap(g.position);
           else SND.thud(g.position, C.r / 0.4);
         }
       } else {
@@ -997,7 +997,7 @@ export class EnemySystem extends createSystem(
         if (!walking) rt.foot.stop();
         else if (rt.foot.step(step!.time / step!.getClip().duration) && (rt.current === 'run' || rt.def.heavy)) {
           this.dust(o.position, rt.def, rt.def.heavy ? 1 : 0.8);
-          if (rt.def.heavy) SND.step(o.position, true);
+          if (rt.def.heavy) rt.def.machine ? SND.step(o.position, true) : SND.heavyStep(o.position);
           if (rt.def.machine && rt.def.heavy) this.stacks(o.position, rt);
         }
         if (rt.def.machine) this.fumes(o.position, rt, life, dt);
@@ -1172,7 +1172,8 @@ export class EnemySystem extends createSystem(
         if (a) a.time = timer < WINDUP ? t0 * sm(timer / WINDUP) : timer < WINDUP + STRIKE ? t0 + (t1 - t0) * ((timer - WINDUP) / STRIKE) : t1 + 0.35 * Math.min(1, (timer - WINDUP - STRIKE) / RECOVER);
         // el cuerpo entero va detrás del golpe: se echa atrás y se te lanza encima (el lanzador, no)
         if (!d.thrower) rt.model.position.z = Math.min(this.room(rt, p, toX, toZ, dist), lungeAt(timer, WINDUP, STRIKE, RECOVER, (B ? LUNGE : LUNGE_ARMED) * Math.min(1.3, d.h / 1.2)));
-        if (timer >= WINDUP && was < WINDUP) SND.whoosh(p);
+        if (d.machine && was < 0.05 && timer >= 0.05) SND.servo(p); // (el motor del brazo que se levanta: avisa del golpe)
+        if (timer >= WINDUP && was < WINDUP) SND.swing(p, d.heavy ? 1.3 : 1);
         if (!rt.struck && timer >= WINDUP + STRIKE) {
           rt.struck = true;
           if (d.thrower) {
@@ -1195,7 +1196,10 @@ export class EnemySystem extends createSystem(
               HOOKS.playerHit(rt.str);
               B?.roar(0.55); // (te ha dado: se crece)
             }
-            SND.step(p, true);
+            // (el golpe que llega: el puño de chapa, el mazazo en el suelo o el puñetazo)
+            if (d.machine) SND.step(p, true);
+            else if (rt.blow === 'smash') SND.heavyStep(p, 1.2);
+            else SND.punch(p, 0.8);
             if (rt.blow === 'smash') vfx().shockRing(this.wound.set(p.x + (toX / (dist || 1)) * r, 0.05, p.z + (toZ / (dist || 1)) * r), d.heavy ? 0.5 : 0.32, PAL.dust, d.heavy ? 22 : 12);
           }
         }

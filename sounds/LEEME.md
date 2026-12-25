@@ -1,9 +1,11 @@
 # Sonidos propios
 
 Pon aquí archivos de audio con estos nombres y el juego los usará en lugar de los de serie. Vale `.mp3`, `.ogg` o
-`.wav` (por ejemplo `rayo.mp3`; con dos del mismo nombre, vale el `.mp3`). Si un archivo no está, suena el de serie: el
-que RepArena fabricaba al vuelo (sintetizado), grabado una vez como archivo en `de-serie/`. Esa carpeta no se toca: si
-quitas el tuyo, vuelve a sonar el de serie.
+`.wav` (por ejemplo `rayo.mp3`; con dos del mismo nombre, vale el `.mp3`). Si un archivo no está, suena el de serie
+(carpeta `de-serie/`): si quitas el tuyo, vuelve a sonar ese.
+
+Los que se repiten mucho tienen varias versiones que se turnan, para que no suene siempre el mismo golpe. Tú también puedes:
+`rayo.mp3`, `rayo-2.mp3`, `rayo-3.mp3`… (con el tuyo puesto, solo suenan los tuyos).
 
 ## Disparos y golpes
 
@@ -12,10 +14,21 @@ quitas el tuyo, vuelve a sonar el de serie.
 | `rayo` | Cada disparo (el rayo sale de la mano o la pistola). |
 | `rayo-cargado` | Disparos cargados (×2, ×3, ×4). Si no está, se usa `rayo` más grave. |
 | `impacto` | Cuando el rayo alcanza al enemigo. |
-| `chispazo` | Descarga eléctrica: segundo latigazo de un rayo fuerte, o te da un arco/valla en Arcos. |
+| `chispazo` | Descarga eléctrica: segundo latigazo de un rayo fuerte, o te da un arco o una valla en Arcos. |
 | `explosion` | Explota un robot o un dron. |
-| `impacto-metal` | Le das a un robot sin derribarlo, o un robot te golpea. |
+| `impacto-metal` | Le das a un robot sin derribarlo, o su chapa revienta. |
 | `golpe-recibido` | Te golpean (lo oyes tú, sin posición). |
+| `punetazo` | Un puñetazo que da (con los puños, o el golpe de un enemigo que te llega). |
+| `golpe-aire` | El brazo de un enemigo que corta el aire al pegar. |
+| `golpe-piedra` | Una piedra que te da, que paras o que se rompe (el lanzador, los derrumbes, el islote que se hunde). |
+| `zumba` | Algo pasa muy cerca sin darte: una piedra, las cuchillas y la maza de Arcos, lo que esquivas en la Travesía. |
+| `barril` | Rompes de un cabezazo el barril sorpresa (Travesía). |
+| `cristal-roto` | Rompes un cristal en Flow. |
+| `cristal-golpe` | Le das a un cristal de Flow y no se rompe, o se te pasa un aro en Toques. |
+| `fuego` | Una llamarada: el dragón que escupe, la onda de fuego del jefe de los abdominales. |
+| `escudo` | Un escudo de energía para un golpe (el tuyo o el del enemigo que lo lleva). |
+| `escudo-roto` | El escudo del enemigo se rompe. |
+| `tropiezo` | Chocas con algo del camino (Travesía, y las paredes y la maza de Arcos). |
 
 ## Enemigos
 
@@ -23,8 +36,15 @@ quitas el tuyo, vuelve a sonar el de serie.
 | --- | --- |
 | `rugido-robot` | Un robot ruge (al salir, al cargar o al prepararse para golpear). Solo los robots: cada monstruo tiene el suyo (abajo). |
 | `paso-robot` | Cada paso de un robot. |
-| `servo` | Un robot levanta el brazo para golpear. |
-| `compuerta` | Se abre una compuerta. |
+| `paso-pesado` | Cada pisada de un monstruo grande. |
+| `cuerpo-cae` | Un enemigo derribado cae al suelo. |
+| `chatarra` | Un robot derribado cae hecho chapas. |
+| `tierra` | Un esqueleto sale de la tierra. |
+| `servo` | Un robot levanta el brazo para golpear (avisa del golpe). |
+| `compuerta` | Se abre una compuerta de acero (la fortaleza). |
+| `compuerta-madera` | Se abre una compuerta de madera (el bosque, la aldea, la isla y las islas del cielo). |
+| `compuerta-hierro` | Se abre una compuerta de hierro sobre piedra (el risco y el cementerio). |
+| `reja` | Un bicho abre de un golpe la reja de su trampilla. |
 | `siseo-arana` | Una araña sisea (al acercarse, al amenazar y al picarte). |
 | `patas-arana` | Una araña corretea o salta. |
 | `ataque-arana` | Una araña salta a por ti. |
@@ -38,7 +58,6 @@ quitas el tuyo, vuelve a sonar el de serie.
 | `bandido-muere` | Travesía: un bandido cae derrotado (su lamento). |
 | `lanzamiento` | El lanzador te tira una piedra. |
 | `arco-pasa` | Un arco de energía te pasa por encima, o lo saltas (Arcos). |
-| `orbe` | Coges un orbe en Arcos. (Campanitas de cristal que suben.) |
 | `onda-expansiva` | En el inchworm, al acabar la vuelta: la onda que lanza a los bichos a su trampilla. (Un golpe grave, un soplido que barre el suelo y un retumbar.) |
 | `siseo-avispa` | Un avispón carga antes de picar; en Barras, las avispas y la reina amenazan o te pican. |
 | `ameba` | Revientas una ameba de agua (Toques). |
@@ -46,12 +65,12 @@ quitas el tuyo, vuelve a sonar el de serie.
 | `tentaculos` | Un tentáculo del charco se lanza hacia ti. |
 | `caida-foso` | Caes al charco (se suma al chapoteo). |
 | `chapoteo` | La zambullida al caer al charco. |
-| `remolino-engulle` | El remolino te engulle. |
+| `remolino-engulle` | El remolino te engulle (Barras). |
 | `remolino-cierra` | El remolino se cierra al acabar el tiempo. |
 
 ### La voz de cada monstruo
 
-Cada uno con su archivo: si falta, suena el de serie (su rugido sintetizado, con su tono), no el de los robots.
+Cada uno con su archivo (y sus versiones); si falta, suena el suyo de serie, no el de los robots. Los jefes, con la misma voz, más grave.
 
 | Archivo | Quién |
 | --- | --- |
@@ -79,7 +98,7 @@ Cada uno con su archivo: si falta, suena el de serie (su rugido sintetizado, con
 | `voz-cthulhu` | Cthulhu, al lanzarse a por ti. |
 | `voz-dragon` | El dragón (jefe de los voladores), al lanzarse a por ti. |
 
-Los drones y los avispones ya tienen cada uno su zumbido (`zumbido-dron`, `zumbido-avispa`, más abajo) y los tentáculos, `tentaculos`.
+Los que vuelan tienen además cada uno su vuelo (`vuelo-abeja`, `vuelo-murcielago`…, más abajo) y los tentáculos, `tentaculos`.
 
 ## Espadas
 
@@ -94,25 +113,58 @@ espada láser y la normal con la metálica. Si solo pones la normal, suena con l
 | `espada-bloqueo` | Paras un golpe con la espada. |
 | `espada-corte` | Partes un bloque en Toques. |
 
-## Avisos del juego (sin posición, suenan «en tu cabeza»)
-
-Son los sonidos que te cuentan cómo va tu ejercicio y la partida, no los de los enemigos. Entre paréntesis, cómo suena
-el de serie, para reconocerlo.
+## Lo que coges y cómo te mueves
 
 | Archivo | Cuándo suena |
 | --- | --- |
-| `carga` | La bajada ya es suficiente: la repetición cuenta y el disparo queda cargado (en la sentadilla, al llegar abajo; en el press, al empezar a subir). También al terminar la calibración, al recargar las pistolas y al colocar la barra. (Un «fiuu» corto que sube.) |
-| `carga-nivel` | Aguantando abajo (flexiones y sentadillas), cada 0,8 s sube la carga: ×2, ×3, ×4. Suena una vez por nivel; el de serie, cada vez más agudo. (Un zumbido eléctrico que sube.) |
-| `perfecta` | Repetición PERFECTA: completa y al ritmo pedido. (Un brillo de campanitas agudas.) |
-| `a-medias` | Repetición a medias: no bajaste o no subiste lo suficiente; también sale «¡Baja más!» o similar y se corta el combo. (Una nota grave que cae, «buuu».) |
-| `fallo` | Un rayo apuntado (con la mirada o las manos) no da a ningún enemigo; en Barras, se escapa una pompa. (Un «pu» corto y suave que baja.) |
-| `combo` | Cada 10 repeticiones seguidas sin fallar (×10, ×20…). (Cuatro notas que suben, «tirirí».) |
-| `pitido` | Cuenta atrás de segundos (plancha lateral, superman, colgarse de la barra, colocar el equipo) y aviso de que llega una valla en Arcos; el de serie sube de tono en cada segundo. (Un «bip» corto.) |
-| `oleada` | Empieza una oleada. (Una bocina de dos toques, grave.) |
-| `victoria` | Ganas la ronda o superas una oleada con descanso. (Una fanfarria que sube.) |
-| `derrota` | Pierdes la ronda (al quedarte sin vidas). (Cuatro notas que bajan.) |
+| `orbe` | Coges un orbe o tocas una diana en Arcos; cuentas una repetición en las paradas del mapa. |
+| `moneda` | Coges un orbe dorado de una oleada, una perla (abdominales) o un premio que sale flotando. |
+| `monedas` | Cae el enemigo dorado, coges la fruta dorada de la Travesía o rematas la oleada con el aro dorado (Toques) o la pompa dorada (Barras). |
+| `gema` | Coges una gema. |
+| `cofre` | Se abre un cofre (Combate, Travesía y la cuerda de Barras). |
+| `fruta` | Coges una fruta. |
+| `aro` | Cruzas un aro (Travesía, el mapa), un triángulo de Flow o entras en una térmica. |
+| `vida` | Ganas una vida. |
+| `portal` | Se abre el portal del viaje, o cruzas uno en la Travesía. |
+| `impulso` | Un impulso: la zancada o la flexión que te empuja, el acelerón. |
+| `rafaga` | Un golpe de viento, el picado, la frenada en vuelo. |
+| `aleteo` | Aleteas (Travesía volando). |
+| `despega` | Despegas del helipuerto, o el cohete (mapa de pie). |
+| `salto` | Saltas un hueco o a una plataforma. |
+| `supersalto` | El supersalto de la Travesía, o un robot que salta (Arcos). |
+| `trampolin` | El trampolín. |
+| `aterriza` | Caes de pie. |
+| `tablas` | Los arcos se levantan de las tablas del camino (Arcos por el paisaje). |
+
+## Avisos del juego (sin posición, suenan «en tu cabeza»)
+
+Son los sonidos que te cuentan cómo va tu ejercicio y la partida, no los de los enemigos. Los avisos y las notas suenan siempre
+a su tono; los de serie están todos en la misma escala (Re mayor), para que no choquen entre ellos.
+
+| Archivo | Cuándo suena |
+| --- | --- |
+| `carga` | La bajada ya es suficiente: la repetición cuenta y el disparo queda cargado (en la sentadilla, al llegar abajo). También al recargar las pistolas y al colocar la barra. |
+| `carga-nivel` | Aguantando en la postura, cada nivel de la carga: ×2, ×3, ×4 (el de serie, por las tres notas de un acorde). |
+| `perfecta` | Repetición PERFECTA: completa y al ritmo pedido. |
+| `a-medias` | Repetición a medias: no bajaste o no subiste lo suficiente («¡Baja más!» o similar); se corta el combo. |
+| `fallo` | Un rayo apuntado no da a ningún enemigo, se te escapa una diana de Flow o una pompa de Barras. |
+| `combo` | Cada 10 repeticiones seguidas sin fallar (×10, ×20…) y el racimo de pompas entero (Barras). |
+| `pitido` | La cuenta atrás de segundos (volver de la pausa, aguantar, colocar el equipo, el «3, 2, 1» del relámpago con música) y el aviso de que llega una valla en Arcos; el de serie, una nota más aguda en cada paso. |
+| `oleada` | Empieza una oleada. |
+| `victoria` | Ganas la ronda o superas una oleada con descanso. |
+| `derrota` | Pierdes la ronda (al quedarte sin vidas). |
 | `clic` | Pulsas un botón de un menú. |
-| `tic` | Mueves un deslizador, aparece el menú de la muñeca o tocas una marca en la inchworm. |
+| `tic` | Mueves un deslizador o algo pequeño del menú; tocas una marca en la inchworm. |
+| `menu-abre` | Sale un menú o una explicación. |
+| `menu-cierra` | Se recoge un menú. |
+| `logro` | Un logro: el trofeo dorado, un récord, un mundo nuevo, un jefe vencido. |
+| `listo` | Listo: calibrado, un paso del asistente hecho, el depósito lleno, un buen aterrizaje. |
+| `cambio` | «¡Cambia al brazo…!» (curl con una mancuerna). |
+| `tope` | Has llegado arriba del todo (curl y elevación frontal). |
+| `aviso` | Arcos: llega algo que pide colocarse ya (la plancha, el semipuente, la ráfaga de vallas). |
+| `jefe` | Sale el jefe (abdominales). |
+| `turbo` | Vas más deprisa: el turbo, la supervelocidad, el ritmo que sube y el relámpago de Combate. |
+| `mejora` | Eliges una carta de mejora. |
 
 ## Ambiente
 
@@ -123,7 +175,7 @@ el de serie, para reconocerlo.
 | `buho` | Un búho, de noche y en vez de los pájaros, donde hay árboles: el bosque, la aldea, el risco, las islas del cielo, el cementerio, el río y el bosque de noche (colgado de la barra y en el taichí). |
 | `gaviota` | Una gaviota que grita sobre el mar, de día (la isla pirata y la costa de la Travesía), cada pocos segundos y desde un sitio distinto. |
 | `pajaro` | Un pájaro que canta, de día y si no llueve, en todos los sitios al aire libre menos la fortaleza y la isla, cada pocos segundos y desde un sitio distinto. |
-| `crujido` | Un crujido: un esqueleto que sale de la tierra, el cable de la aventura en la cuerda (Barras) cuando se tensa y los arcos que se levantan del camino (Arcos por el paisaje). |
+| `crujido` | El cable de la cuerda (Barras) cuando se tensa. |
 
 ## Sonidos continuos (se repiten en bucle)
 
@@ -137,16 +189,19 @@ Que el final empalme con el principio sin corte. Pueden durar varios segundos.
 | `ambiente-naturaleza` | La brisa entre las hojas: el bosque, la aldea, el risco, las islas del cielo, la Travesía, el río, con un fondo realista y volando sobre el mapa. Más fuerte cuanto más viento hace. |
 | `rio` | El agua que corre, en los rápidos del río (los abdominales de Arcos). |
 | `lluvia` | La lluvia, en las oleadas en que llueve y en las de tormenta. |
-| `zumbido-dron` | Vuelo de drones, bombarderos y nodrizas (cada uno con su tono). |
-| `zumbido-avispa` | Vuelo de avispones, avispas y la reina (cada uno con su tono). |
-| `espada-laser-zumbido` | Zumbido de la espada láser (sube de tono y volumen al moverla). |
+| `vuelo-abeja` | La abeja, mientras vuela. |
+| `vuelo-murcielago` | Las alas del murciélago, a su ritmo. |
+| `vuelo-cthulhu` | Las alas de Cthulhu. |
+| `vuelo-dragon` | Las alas del dragón. |
+| `zumbido-avispa` | El enjambre que cruza en la cuerda (Barras). |
+| `espada-laser-zumbido` | Zumbido de la espada láser, mientras la llevas (sube de tono y volumen al moverla). |
 | `espada-cargada` | Zumbido eléctrico con chisporroteo de la espada cargada, mientras lleva la carga (en bucle). |
-| `remolino` | Succión del remolino (sube con lo abierto que está). |
+| `remolino` | El remolino que chupa bajo tus pies (Barras): más fuerte y más grave cuanto más abierto. |
 | `viento` | El viento en la cara volando en parapente (Barras, sobre el mapa): más fuerte cuanto más deprisa vas. |
-| `arco-zumbido` | Zumbido de los arcos de energía en Arcos. |
+| `arco-zumbido` | El láser vertical de Arcos: se oye por dónde va. |
 
 Consejos: los efectos, cortos (menos de 2 s, salvo `caida-foso`, `victoria` y `derrota`), sin silencio al
-principio y en mono. Cada vez que suenan se varía un poco el tono para que no se repitan iguales. Ajusta tú el
+principio y en mono. Cada vez que suena un golpe, una voz o un paso se varía un poco su tono, para que no se repita igual. Ajusta tú el
 volumen del archivo: el juego lo pone tal cual (con su posición en el espacio, si la tiene).
 
 Los fondos (los `ambiente-*` menos el de la fortaleza, `rio` y `lluvia`) y el pájaro, la gaviota y el búho, en cambio, los
@@ -166,5 +221,6 @@ satura.
 
 ## Los de serie
 
-Están ya grabados en `sounds/de-serie/`: cada uno, solo, con su eco de sala y antes del compresor; los efectos en `.mp3` y
-los que se repiten en bucle en `.ogg` (empalman sin corte).
+En `sounds/de-serie/`. Los `.ogg` están hechos para este juego (grabaciones de licencia libre y síntesis, con las recetas de
+`tools/sonidos/`) y puestos al volumen de tus MP3; los `.mp3` son los que RepArena fabricaba al vuelo, y casi todos están detrás de uno
+tuyo. De dónde sale cada cosa y con qué licencia: `CREDITOS.md`.

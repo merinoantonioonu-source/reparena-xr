@@ -691,7 +691,7 @@ export class BarsSystem extends createSystem({}) {
         const last = e.wave >= R.course.ends.length - 1;
         HOOKS.say(last ? '¡LA CIMA!' : '¡COFRE!', '#ffd166', 1.6, false);
         HOOKS.score(50, true);
-        SND.combo();
+        last ? SND.trophy() : SND.chest();
         // el cofre del tramo (colgado del cable; el último, en la estación de la cima) se abre y suelta sus premios (los puntos
         // y una gema), que suben flotando
         const at = this.ropeScene.openChest(e.wave, this.chestAt);
@@ -710,7 +710,7 @@ export class BarsSystem extends createSystem({}) {
         GAME.ptsK = e.on ? 2 : 1;
         if (e.on) {
           HOOKS.say('¡TURBO! ×2', '#c8ff3a', 1.6, false);
-          SND.combo();
+          SND.turbo();
           haptic('left', 0.5, 60);
           haptic('right', 0.5, 60);
         }
@@ -767,7 +767,9 @@ export class BarsSystem extends createSystem({}) {
     for (const e of T.ev) {
       const tr = e.tr, k = tr.kind;
       if (e.t === 'start') {
-        if (k === 'swarm' || k === 'rock' || k === 'gust') SND.whoosh(head.p);
+        if (k === 'swarm') SND.swarm(head.p);
+        else if (k === 'rock') SND.pass(head.p);
+        else if (k === 'gust') SND.gust(head.p, 1.2);
         else if (k === 'bats') SND.cry(head.p, 'bat');
         else if (k === 'bee') SND.cry(head.p, 'bee');
         else if (k === 'crab') SND.cry(head.p, 'crab');
@@ -793,12 +795,12 @@ export class BarsSystem extends createSystem({}) {
         // (la gema, cogida con una mano)
         HOOKS.score(25, true);
         HOOKS.say('¡Gema!', '#ffd34d', 1.0, false);
-        SND.orb(head.p, true);
+        SND.gem(head.p);
         HOOKS.sparks(this.v1.copy(head.p).setY(head.p.y + 0.3), 16, 0xffd34d);
         haptic(tr.side < 0 ? 'left' : 'right', 0.6, 80);
       } else if (e.t === 'fruit') {
         HOOKS.score(10, true);
-        SND.orb(head.p);
+        SND.fruit(head.p);
         HOOKS.sparks(this.v1.copy(head.p).setY(head.p.y + 0.15), 10, 0xff5a5a);
       }
     }
@@ -846,7 +848,7 @@ export class BarsSystem extends createSystem({}) {
         HOOKS.say(bossAppear(who), '#ff8a3d', 2.4, true);
         SND.cry(head.p, who, 0.7);
       } else if (e.t === 'wind') SND.cry(head.p, who, 0.9);
-      else if (e.t === 'throw') SND.whoosh(head.p);
+      else if (e.t === 'throw') SND.fire(head.p);
       else if (e.t === 'dodge') {
         this.bossLook.dodged();
         this.miniLook.dodged(B);
@@ -1034,7 +1036,7 @@ export class BarsSystem extends createSystem({}) {
           HOOKS.score(2 * repPoints(false, GAME.combo), false);
           HOOKS.say('¡DORADA! ×3', '#ffd166', 1.6, false);
           HOOKS.sparks(t.center(this.tmp, this.env), 50, 0xffcf4a);
-          SND.combo();
+          SND.coins(this.tmp);
         }
         break;
       }

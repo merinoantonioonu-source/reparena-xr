@@ -41,7 +41,8 @@ movimiento real del cuerpo, no solo de los dedos.
 | `src/style/` | El estilo Cómic: sombreado, contornos de tinta y efectos (se aplica solo a lo que aparece en la escena); la luz de la hora, el viento, las sombras y el dibujo de la roca, la madera y las hojas |
 | `src/ui/` | Paneles y letras |
 | `src/audio/` | El sonido: el de IWSDK (AudioSource) con los efectos de RepArena (`SND`), el catálogo por nombre y lo que se oye de fondo en cada sitio (`ambience.ts`) |
-| `sounds/` | Los sonidos: los del usuario (por nombre, ver su `LEEME.md`) y los de serie (`de-serie/`) |
+| `sounds/` | Los sonidos: los del usuario (por nombre, ver su `LEEME.md`) y los de serie (`de-serie/`; créditos en `CREDITOS.md`) |
+| `tools/sonidos/` | Las recetas de los sonidos de serie (Python; su `LEEME.md`) |
 | `public/` | Escena (`scenes/`), paneles (`ui/`), modelos, letras y manos (cada carpeta con su `LEEME.md` y licencia) |
 | `tests/unit/` | Pruebas de la lógica pura (Vitest: `npm test`) |
 | `tests/e2e/` | La partida simulada en un navegador sin gafas (`npm run test:e2e`) |
@@ -116,7 +117,7 @@ tabla de `README.md` dice qué hace cada archivo.
   del usuario): fijo en la habitación a «Distancia del menú grande» (`farAnchor`, `UI.far`; `farRecall` lo trae delante),
   escalado (`farScale`), para el principal, Opciones, las pantallas, la pausa y el resumen; de la muñeca (`NEAR_KINDS`) solo
   las cartas y la **tira rápida** (`quickMenu`, tipo `quick`: el botón MENÚ en plena ronda; en plancha, `low`, en el suelo); el
-  asistente del vuelo, en el suelo (`low`). Las fichas de los ejercicios, con su cortinilla pequeña (`ex-cards.ts`). Los
+  asistente del vuelo, en el suelo (`low`). Las fichas de los ejercicios, con sus dos momentos (`ex-cards.ts`, `public/cortinillas/fichas`). Los
   ajustes de cada modo y ejercicio se recuerdan solos (`comboSave`/`comboLoad`, en `reparena3-combos` los de RepArena y en
   `reparenaxr-combos` los de RepArena XR y la Travesía: `comboKeysXr`). Los menús concretos, en `menus.ts` (`lobbyMenu`,
   `optionsMenu`, `pauseMenu`, `endMenu`, `perkMenu`, `quickMenu`); lo que pasa
@@ -180,6 +181,12 @@ tabla de `README.md` dice qué hace cada archivo.
   del duelo (`HOOKS.duel`, `VIEW.duel`: mientras, la ronda espera). Lo que no es texto (la caricatura, la carátula) se
   pinta en un lienzo (`src/ui/canvas-kit.ts`, con las letras de `public/fonts`). Con un menú abierto, nada de lo de la partida se
   queda encima (en la pausa la partida no corre: lo que haya que esconder, en la rama `GAME.paused` de `GameSystem.update`).
+- **Cortinillas** (la pantalla de antes de cada ronda; `ViewSystem.duelDraw`): el dibujo (`public/cortinillas/`, sin letras) lo hace
+  `node tests/cortinillas-xr.mjs`; lo que dice, `src/ui/cortinilla-textos.ts` (puro: `cortOf` con un `CortIn`); lo de ahora,
+  `src/ui/cortinilla-ahora.ts` (`cortIn`, los ajustes; `cortRound`, los números, contados como en el marcador). Un ajuste nuevo que
+  cambie **cómo se hace** un ejercicio, también en `CortIn` y en su texto; un ejercicio o un modo nuevos, con su lámina, su ficha y su
+  texto (lo comprueba `tests/unit/cortinilla.test.ts`; los dibujados que no se juegan, en `EX_DRAWN`, `catalog.ts`). Los textos, cortos: a
+  30 px como mínimo (el generador avisa).
 - **Que algo te dé o se te escape** (`HitEdge`, `src/ui/hit-edge.ts`; `HOOKS.playerHit(fuerza, callado, suave)`): el golpe de un
   enemigo, rojo por los bordes y con su quejido; lo que se te escapa (Toques), ámbar en el filo, sin voz (`suave`). Las dos cuestan
   lo mismo: solo cambia lo que se ve y se oye.
@@ -262,6 +269,10 @@ tabla de `README.md` dice qué hace cada archivo.
 - **Los kits** (`kitParts`, `src/env/scenery.ts`): la roca lleva su grano (`stony`), la madera su veta (`woody`, con `aGrain`) y las hojas su tono
   (`leafTone`, con `aLeaf`). `Part.far` es la versión de lejos (`src/env/far-models.ts`): lo que se ve a más de unos 20 m, con ella.
   En un sitio, las piezas de pocas copias que comparten material se pintan juntas (`joinPieces`, `src/env/join.ts`).
+- **Un efecto de sonido**: `SND.loquesea(pos)` (`src/audio/sound.ts`); el que suene a lo que es, no uno parecido (hay para metal, piedra,
+  cristal, madera, carne, tierra…). Uno nuevo: su fila en `SOUNDS` (con `cue` si es un aviso o una nota: siempre a su tono), su archivo
+  en `sounds/de-serie/` (`nombre`, `nombre-2`…: se turnan), su línea en `sounds/LEEME.md` y, si es de la partida, en `warmList`
+  (se carga por adelantado). Continuo: `loopSound` (`set`, `mix`, y `stop` al quitar lo que suena).
 - **Lo que se oye de fondo** (`src/audio/ambience.ts`, puro): `EnvSystem` dice dónde estás, si es de noche, si llueve y cuánto sopla (`AROUND`);
   `bedMix`, a qué volumen va cada fondo, y `callOf`, quién canta.
 - **Sombras de contacto** (`src/style/foot-shadow.ts`): lo que anda pide la suya en cada fotograma con `footShadow(x, y, z, radio, k)`, y un

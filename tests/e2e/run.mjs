@@ -10,7 +10,8 @@
 // sentadilla si no le ha dado; comprueba que ha sonado lo de la partida (la oleada, la compuerta, la carga, el rayo y el
 // impacto), ya cargado, y el vapor de las compuertas; una sentadilla a medias saca «¡Baja más!» en grande en el suelo; y
 // sale un volador que vuela hacia ti zumbando. Luego, rondas cortas de Arcos, Toques y Barras, y la Travesía de plataformas
-// (sentadillas que empujan, el hueco que se cruza con un salto, las piezas fluidas y el cofre del tramo).
+// (sentadillas que empujan, el hueco que se cruza con un salto, las piezas fluidas y el cofre del tramo). Al final, la cortinilla
+// de antes de dos rondas seguidas.
 // Falla si algo no pasa a tiempo o si la página da errores.
 // Necesita el Chromium de Playwright (npx playwright install chromium; ver MIGRACION.md › Cómo probar).
 import { createServer } from 'node:http';
@@ -188,10 +189,15 @@ try {
   console.log('  ✓ el rayo le da a un zombi');
   // el sonido: se abre con el primer toque, IWSDK carga los archivos y suena lo de la partida
   const snd = await until('el sonido se abre y tiene sus archivos cargados (y suena el impacto, que llega con el rayo)', (s) => s.sound?.running && s.sound.loaded[0] === s.sound.loaded[1] && s.sound.loaded[1] > 0 && !!s.sound.played.impacto, 30);
-  const played = snd.sound.played, want = ['oleada', 'compuerta', 'carga', 'carga-nivel', 'impacto'].filter((n) => !played[n]);
+  const played = snd.sound.played, want = ['oleada', 'carga', 'carga-nivel', 'impacto'].filter((n) => !played[n]);
+  if (!Object.keys(played).some((n) => n.startsWith('compuerta'))) want.push('compuerta');
   if (!played.rayo && !played['rayo-cargado']) want.push('rayo');
   if (want.length) throw new Error('no han sonado: ' + want.join(', ') + '\nsonidos: ' + JSON.stringify(snd.sound));
   console.log(`  ✓ suenan la oleada, la compuerta, la carga, el rayo y el impacto (${Object.keys(played).length} distintos)`);
+  // los del modo se cargan por adelantado: en la partida, ninguno llega tarde
+  const tarde = snd.sound.cold.filter((n) => !['clic', 'tic', 'menu-abre', 'menu-cierra'].includes(n));
+  if (tarde.length) throw new Error('han llegado tarde (sin cargar por adelantado): ' + tarde.join(', '));
+  console.log(`  ✓ ninguno llega tarde (quedan ${snd.sound.warm} por cargar)`);
   // el vapor: cada compuerta que se abre echa doce bocanadas (seis a cada lado) y se llegan a ver
   const vap = await until('la compuerta echa vapor', (s) => s.steam && s.steam.added >= 12 && s.steam.seen > 0, 30);
   await shot('3-vapor');
@@ -209,7 +215,7 @@ try {
   await shot('4-aviso');
   // los voladores (con los de tierra, uno de cada): sale uno por el hueco de una compuerta, vuela hacia ti y zumba
   const fl = await until('sale un volador (abeja o murciélago) y vuela hacia ti', (s) => s.foes.some((f) => f.fly && f.state === 'walk' && f.y > 0.8 && f.z > -9), 120);
-  if (!fl.sound.played['zumbido-dron']) throw new Error('el volador no zumba\nsonidos: ' + JSON.stringify(fl.sound.played));
+  if (!Object.keys(fl.sound.played).some((n) => n.startsWith('vuelo-'))) throw new Error('el volador no zumba\nsonidos: ' + JSON.stringify(fl.sound.played));
   console.log('  ✓ el volador zumba');
   await shot('5-volador');
   // derribar a un volador: el rayo sale solo al más cercano; muerto, cae al suelo como un cuerpo suelto
@@ -730,6 +736,35 @@ try {
   const runT = hT[hT.length - 1];
   if (!runT || runT.mode !== 'trek' || !(runT.dist > 0)) throw new Error('la ronda de la Travesía no está en el historial: ' + JSON.stringify(runT));
   console.log(`  ✓ Travesía: la ronda, en el historial (${runT.dist} m); la Travesía ha durado ${((Date.now() - t2) / 1000).toFixed(0)} s`);
+  // la cortinilla de antes de cada ronda (solo sale en las gafas: se le dice al sistema de los avisos que está en ellas): con el dibujo del
+  // ejercicio puesto y, en la ronda siguiente, con el del nuevo (al acabar suelta su textura: tiene que volver a salir)
+  await page.evaluate(() => {
+    const V = (window.__cort = window.__rx.game.world.getSystems().find((s) => typeof s.duelStart === 'function')), draw = V.duelDraw;
+    V.inXR = () => true;
+    V.duelDraw = function (img) {
+      window.__cortSrc = img?.src ?? 'la carátula del duelo';
+      draw.call(this, img);
+    };
+  });
+  for (const exercise of ['curl2', 'squat']) {
+    await page.evaluate((exercise) => {
+      window.__rx.setSetting('mode', 'combat');
+      window.__rx.setSetting('exercise', exercise);
+      window.__rx.HOOKS.startRound();
+    }, exercise);
+    await page.waitForFunction(() => !window.__cort.duelWait && window.__cort.duelT > 0.05 && window.__cort.duel.mesh.visible, null, { timeout: 60000 });
+    const src = await page.evaluate(() => window.__cortSrc);
+    if (!src.endsWith(`/cortinillas/combat-${exercise}.webp`)) throw new Error(`la cortinilla de ${exercise} no es la suya: ${src}`);
+    await shot('12-cortinilla-' + exercise);
+    await page.evaluate(() => (window.__cort.duelSkip = true));
+    await page.waitForFunction(() => window.__cort.duelT < 0 && !window.__cort.duel.mesh.visible, null, { timeout: 60000 });
+    await page.evaluate(() => window.__rx.game.endRound(false, true));
+    await until(`la cortinilla de ${exercise} sale antes de la ronda, y se va`, (s) => s.phase === 'over', 20);
+  }
+  await page.evaluate(() => {
+    delete window.__cort.inXR;
+    delete window.__cort.duelDraw;
+  });
   // en el móvil (estrecho y fuera de las gafas), la página es una app: el inicio con sus listas y cada apartado, una pantalla
   await page.click('#btnExitPreview');
   await page.setViewportSize({ width: 390, height: 800 });

@@ -206,7 +206,7 @@ export class AbsPlusLook {
     if (S.picked >= 0) {
       const at = this.v.set(S.px[S.picked], S.py[S.picked], S.pz(S.picked));
       HOOKS.sparks(at, 12, 0xffd166);
-      SND.orb(at, false);
+      SND.coin(at);
     }
   }
 
@@ -231,7 +231,7 @@ export class AbsPlusLook {
         if (blocked) {
           P.fx.hit(to, false);
           HOOKS.sparks(to, 16, 0x7ff7e0);
-          SND.metalHit(to, false);
+          SND.shield(to);
         } else P.fx.hit(this.v.copy(to).sub(eye).setLength(1).add(eye), true);
         continue;
       }
@@ -305,7 +305,7 @@ export class AbsPlusLook {
         C.st = B.st;
         const at = C.g.getWorldPosition(this.v);
         if (B.st === 'wind') SND.cry(at, C.kind);
-        else if (B.st === 'bite') SND.whoosh(at, 'flyer');
+        else if (B.st === 'bite') SND.swing(at);
         else if (B.st === 'down') {
           // la onda lo revienta: sale despedido, lejos de ti, dando tumbos, y cae al río
           C.v.copy(P).sub(eye).normalize().multiplyScalar(5.5);

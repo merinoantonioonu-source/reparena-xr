@@ -1,7 +1,7 @@
 /**
  * Las fichas de los ejercicios del menú grande (modelo A del usuario: «los ejercicios pasan a fichas con su cortinilla»,
- * más fáciles de acertar con el rayo que una tecla de texto): la imagen pequeña de su cortinilla
- * (`public/cortinillas/fichas`) y su nombre debajo. Las imágenes se piden todas al arrancar (son pocas y pequeñas) y, cuando
+ * más fáciles de acertar con el rayo que una tecla de texto): los dos momentos del ejercicio, con la figura de su cortinilla en
+ * grande y sin nada más (`public/cortinillas/fichas`), y su nombre debajo. Las imágenes se piden todas al arrancar (son pocas y pequeñas) y, cuando
  * están las del modo que se ve, el menú se rehace una sola vez (rehacerlo con cada imagen que llega daba tirones).
  */
 import { MODE_EX } from '../../core/catalog.js';

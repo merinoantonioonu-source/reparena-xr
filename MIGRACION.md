@@ -187,6 +187,11 @@ npm run build          # la versión publicable, en dist/
   - [x] **PR H** (antes del G; pedido del usuario a mitad del encargo) · Los enemigos, más reales, más dramáticos y más agresivos:
     en su aspecto y en cómo se mueven
   - [x] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
+- [x] **Las cortinillas, rehechas** (PR 208; encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora
+  su estética, la claridad de la información que presentan y las caricaturas que contienen») — falta que el usuario lo vea en las gafas
+- [x] **Los sonidos de serie, rehechos** (PR 209; encargo del usuario del 25/12/2026: «puedes hacer un repaso de los efectos de sonido del
+  juego, que a veces son horrorosos (siempre que no sean los MP3 subidos por mí, porque esos están bien), y crear sonidos y efectos
+  sonoros más profesionales y adecuados para cada caso») — falta que el usuario los oiga en las gafas
 
 ## Los PR
 
@@ -452,8 +457,8 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   - **Ajustes que no hacían nada**: «Los rayos iluminan» (`SHOT_FLASH`) y «La música manda» (`rushIn`, `gateGlow`, `BEAT` para todos) ya
     funcionan; los de lo aplazado no se ofrecen (`SOON`, `rules.ts`; lo guardado no se toca). Las fichas de Rivales, solo las de quien sale.
   - **La página**: `index.html` y `pick.ts` puestos al día; `page-pick.test.ts` comprueba que cada ejercicio tiene su ficha.
-  - **Las cortinillas `trek-curl`, `trek-curl2`, `trek-frontsq` y `trek-jsquat`** se quedan (son del usuario) aunque esos cuatro ejercicios ya
-    no se ofrecen en la Travesía: nunca se pudieron jugar.
+  - **Las cortinillas `trek-curl`, `trek-curl2`, `trek-frontsq` y `trek-jsquat`** se quedan dibujadas y con su texto (`EX_DRAWN`,
+    `catalog.ts`) aunque esos cuatro ejercicios ya no se ofrecen en la Travesía: nunca se pudieron jugar.
   - **Jugar solo en el navegador**: `window.__rx.game` da acceso a la partida; el cuerpo simulado son la cabeza y las manos puestas en cada
     fotograma, justo antes del paso del mundo, con los movimientos de `tests/unit/exercises.test.ts` (`GOOD`). En Combate, la física va en otro
     hilo: hay que ceder el paso entre fotogramas (`await`), o los enemigos no andan. El rango y los ajustes de cada ejercicio se recuerdan
@@ -463,6 +468,42 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   - **Medido con el Chromium sin gafas** (dibujos y miles de triángulos por imagen): el bosque de Combate de noche, 111-122 y 293-295; las tres
     compuertas abriéndose a la vez, 124 y 74 en la fortaleza y 157 y 290 en el bosque; dominadas, 60-63 y 83-85; remo, 62-72 y 64-68; la
     Travesía con su jefe, 84-138 y 249-316. El tope sigue siendo 217 y 401 000. *Falta verlo en las gafas.*
+- **Los sonidos de serie, rehechos** (PR 209). Lo que hay que saber:
+  - **Lo que se encontró**: los 66 fabricados al vuelo eran pitidos y ruido filtrado, cada uno a un volumen; seis o siete hacían de comodín
+    (el golpe de chapa valía para la roca, el cristal, el barril y el escudo; la bocina, para cambiar de brazo); siempre el mismo archivo,
+    con el tono al azar también en los avisos (desafinaban entre ellos); los continuos cortaban en seco (un chasquido) y el primero de cada
+    clase llegaba tarde (IWSDK lo cargaba al pedirlo).
+  - **Los MP3 del usuario (`sounds/*.mp3`) no se tocan**, y mandan. Los nuevos, 210 archivos `.ogg` en `sounds/de-serie/`, salen de las
+    recetas de `tools/sonidos/` (con su `LEEME.md`; licencias en `sounds/CREDITOS.md`), al volumen de los suyos.
+  - **Versiones** (`soundUrls`: `nombre`, `nombre-2`…): cada fuente lleva la suya y se turnan. **`cue`** en `SOUNDS`: a su tono. **Carga por
+    adelantado**: `warmList(modo)`, tres a la vez desde el primer toque; la partida simulada falla si algo llega tarde (`SOUND.cold`).
+  - **Continuos** (`loopSound`): entran y salen en 0,12 s, `mix(volumen, tono)` mientras suenan y, en pausa, callan solos. Nuevos en el juego:
+    el láser de Arcos, el remolino, el haz de la espada láser, y cada volador con el suyo (`FLY_LOOP`).
+  - **No se han podido oír al hacerlos**: se han comprobado midiendo (volumen, picos, arranque, empalme) y con un clasificador de sonidos.
+    Lo que diga el usuario al oírlos en las gafas, manda.
+- **Las cortinillas, rehechas** (PR 208; encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora su
+  estética, la claridad de la información que presentan y las caricaturas que contienen»). Lo que hay que saber:
+  - **Lo que se encontró**: 7 de los 39 ejercicios enseñaban la cortinilla de otro (con su nombre y su figura: el press de pecho, la
+    zancada lateral, el patinador, los abdominales de Arcos, las flexiones de la Travesía y los dos de Flow); textos equivocados o a
+    medias («DISPARO AUTOMÁTICO CADA SEGUNDOS», «SI CAES, EL REMOLINO SE CIERRA»); datos que ya no eran verdad (el charco, la cuerda, el
+    parapente y el vuelo salían como si no existieran); letras pequeñas, torcidas y borrosas (la imagen llegaba a 15 px por grado; las
+    gafas dan unos 25); figuras que cambiaban de persona y de proporciones, y a menudo solo una postura; faltaban las repeticiones, el
+    aparato y cómo saltársela.
+  - **El dibujo, sin letras**: `node tests/cortinillas-xr.mjs` pinta los 45 (y las 39 fichas del menú) con una sola figura
+    (`tests/cortinillas/atleta.bin`: 195 KB, de MakeHuman, CC0; `pose.mjs` la dobla con las manos y los pies clavados donde toca), los
+    aparatos y los enemigos del juego. Los textos los escribe el juego: `cortinilla-textos.ts` (qué), `cortinilla-ahora.ts` (con qué
+    ajustes) y `cortinilla.ts` (cómo).
+  - **Los números, como en el marcador** (`cortRound`): si un modo cambia en qué cuenta (repeticiones, metros, segundos, remos), también ahí.
+  - **Pasos seguidos** (número y punta), **lo que puede venir** («o») y **además** («+»): `links`. En Toques, solo los movimientos
+    elegidos (`TOUCH_MOVES`; sus láminas llevan las viñetas debajo del fondo: `cortSlot`).
+  - **Se carga en el menú** y, si al empezar aún no ha llegado, se la espera en negro 1,5 s como mucho; luego, la carátula del duelo. Si
+    falla, se vuelve a pedir a los 15 s. Al acabar, su textura se suelta (8 MB que antes se quedaban toda la ronda).
+  - **La carátula del duelo** decía mal los segundos de colgarse (30 siempre) y sigue ahí, a la medida del panel nuevo (1600 × 900).
+  - El ajuste se llama ahora «Cortinilla antes de cada ronda» (la misma clave, `intro`).
+  - Los 64 `.jpg` de antes, fuera; pesan lo mismo que los de ahora (unos 3,5 MB).
+  - **Probado** en la VR simulada (cinco rondas seguidas de modos distintos, y saltándosela con el pulgar arriba y con un botón del mando) y
+    con el dibujo a tiempo, tarde y sin él; la partida simulada comprueba que sale la de cada ejercicio en dos rondas seguidas. *Falta
+    verlo en las gafas.*
 
 - **Los enemigos, más reales, más dramáticos y más agresivos** (PR H; pedido del usuario a mitad del encargo del 23/12/2026: «ahora parecen
   todos muñecos articulados muy simples»). Las mismas criaturas, sobre los mismos modelos. Lo que hay que saber:
@@ -1120,7 +1161,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   llama a `TrekSystem.calibrated`) y, en la suave (`trekAuto`), el avance (`Runner.auto`: `tk.want` y `tk.push` cada fotograma,
   sin tocar `path.ts`). Lo que obliga a bajar la cabeza se rehace a la altura de la flexión al montar el tramo (`addTramo`). En el
   ordenador, con flexiones siempre se está en plancha; la flecha abajo es la flexión, Espacio la explosiva y W el peso adelante.
-  La cortinilla `trek-pushup` es la de Combate (`CORT_SAME`, `src/ui/cortinilla.ts`) hasta que el usuario dé la suya.
+  La cortinilla `trek-pushup` era la de Combate (hoy tiene la suya: ver la nota de las cortinillas, arriba del todo).
 - **La Travesía en zancada** (`ex === 'lunge'`): de pie, como la de sentadillas, con tres cambios en la marcha: el lado pide
   menos (`LUNGE_SIDE_K`), el tronco adelante da el acelerón (`LUNGE_FWD`) y el recorrido sale sin túneles ni burpees
   (`CourseEnv.skip`). El cambio de pierna lo avisa la marcha (`legRep`/`legStep`/`legSwap`), no el detector de pie (que lo
@@ -1233,8 +1274,8 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   2**, pide al usuario las capturas (pausa › «Guardar diagnóstico» justo tras un disparo raro; barra ancha o kettlebell) y
   mira con ellas el ritmo de las posturas (marca 4), las congeladas, `emulatedPosition` (marca 8) y si la mano pasa a mando.
 
-- Tras el PR E (pedidos del usuario al probar en las gafas): **cortinillas** (`src/ui/cortinilla.ts`, imágenes en
-  `public/cortinillas/<modo>-<ejercicio>.jpg`, una por cada ejercicio de `MODE_EX`: lo comprueba `cortinilla.test.ts`): en la
+- Tras el PR E (pedidos del usuario al probar en las gafas): **cortinillas** (hoy, rehechas: ver su nota, la de arriba del todo; entonces, imágenes en
+  `public/cortinillas/<modo>-<ejercicio>.jpg`, una por cada ejercicio de `MODE_EX`): en la
   carátula del duelo (`ViewSystem.duelDrawPlates`: si la imagen está cargada, la pinta con su franja, `cortInfo`, en vez de la
   ilustración; también en la Travesía, que no tenía duelo); la caricatura (`stepDemo`, `demoPage`) sigue como estaba
   (corregido por el usuario: al principio se puso la cortinilla en su sitio, y no era eso). **Pompas** de Barras con la película
@@ -1548,7 +1589,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   profundidad pedida (`__rx.game.stCfg`). El estado (`__rx.snapshot()`) trae el ejercicio, el aviso y la carga del suelo.
 
 - PR 5 → PR 6: cada efecto, con su nombre de RepArena: `SND.bolt(pos, L)`, `SND.door(pos)`… (`src/audio/sound.ts`).
-  Uno nuevo: `playSound('nombre', pos, volumen, tono)`, con su fila en `SOUNDS` (`src/audio/catalog.ts`), su archivo de
+  (Al día en AGENTS.md: «Un efecto de sonido».) Uno nuevo: `playSound('nombre', pos, volumen, tono)`, con su fila en `SOUNDS` (`src/audio/catalog.ts`), su archivo de
   serie en `sounds/de-serie/` y su línea en `sounds/LEEME.md` (la prueba lo exige). Los de Combate se preparan al arrancar
   (`PRE_FLAT`/`PRE_POS`); un modo nuevo, que prepare los suyos. Los bucles que siguen a algo que se mueve (zumbidos de los
   voladores, espada láser, remolino, arcos) ya están grabados (`sounds/de-serie/*.ogg`); su función, `loopSound` (PR 8c). En desarrollo, la consola apunta cada sonido (`rxdbg sonido`).
@@ -1815,7 +1856,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   de chispas, sí); el icono de la mano sobre el diamante es un dibujo sencillo con la inicial (D o I).
 - PR 16: la realidad mixta (los objetivos a 4 m en vez de 6,5) llega con el PR 21 (`ar: false` en el sistema).
 - PR 15: **Arcos más sencillo de adorno que en RepArena**: sin la rejilla de la arena, los postes laterales, la tormenta roja del
-  cielo ni el zumbido continuo de los láseres; la pared sin franjas y sin la apertura de las compuertas. Los números (velocidades,
+  cielo ni el zumbido continuo de los láseres (lo tienen desde el PR 209); la pared sin franjas y sin la apertura de las compuertas. Los números (velocidades,
   huecos, láser, fiebre, orbes, fantasma, medalla) son los de RepArena, comparados con su código (`tests/compare/arcs-*`). Los
   arcos se miden en las gafas: ver si hace falta más adorno o si el rendimiento aguanta.
 - PR 15: Arcos solo se juega con sentadilla de momento (`PLAY_MODE_EX.arcs`); con cada ejercicio de pie nuevo se amplía.
@@ -2038,7 +2079,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   `flow`, `repTimeOf`, `EX_MET`, `GameSystem` (`flow()`, `startRound`, `startWave`, sin detector, `waveCleared`, marcador,
   `guideIdle`, `calibrated`, `endRound`), `duelBoss`/`duelScene`, `MODE_COL`, `lastLines` (sin vidas), el ritmo en Sonido,
   `CALIB_LINES`, `IDLE`, `DEMO` (como el Slam y la sentadilla), la página (`index.html`, `APP_MODE`, `form.ts`, `pick.ts`) y
-  `cortInfo` (sin vidas). Cortinillas provisionales: `CORT_SAME` con las de Toques. Las comparaciones con RepArena dejan fuera
+  `cortInfo` (sin vidas). Cortinillas provisionales, las de Toques (hoy, las suyas). Las comparaciones con RepArena dejan fuera
   el modo (`demo.compare`, `dev.compare`). (Las 15 comparaciones de `settings.compare`, `dev.compare` y `view.compare` que
   fallan con el RepArena de esta máquina ya fallaban antes.)
   **Tras probarlo en las gafas** (el usuario): la diana es una gota (`makeOrb`: la bola y el capirote, `capGeometry` con

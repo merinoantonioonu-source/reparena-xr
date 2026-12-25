@@ -88,7 +88,8 @@ export class PrizeSystem extends createSystem({}) {
         // recibido: chispas de su color y un tintineo
         S.burst = true;
         HOOKS.sparks(this.v.copy(o.position), 18, SPARK[S.icon]);
-        SND.tick();
+        if (S.icon === 'gem') SND.gem();
+        else SND.coin();
       }
     }
     if (!any && this.t > (this.n - 1) * PRIZE_GAP + PRIZE_LIFE) this.t = -1;

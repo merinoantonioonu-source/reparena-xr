@@ -170,7 +170,7 @@ export class ParaFlight {
     if (e.t === 'say') HOOKS.say(`Paso ${e.n} de ${e.of} · ${e.text}`, '#3cf0c6', 60, false);
     else if (e.t === 'count') {
       HOOKS.toast(e.text, '#3cf0c6', 1.2);
-      SND.combo();
+      SND.ready();
     } else if (e.t === 'ask') {
       HOOKS.openScreen(calRows(e.title, e.text, e.keys, press), { accent: '#3cf0c6', at: 'hang' });
       HOOKS.say('Contesta soltando una mano', '#3cf0c6', 60, false);
@@ -186,7 +186,7 @@ export class ParaFlight {
       saveCal('para', this.calSaved);
       this.applyCal(this.calSaved);
       HOOKS.say('✓ Mandos calibrados', '#3cf0c6', 4, false);
-      SND.combo();
+      SND.ready();
       diagEvent(`parapente: asistente · guardado ${JSON.stringify(this.calSaved)}`);
     }
   }
@@ -233,7 +233,7 @@ export class ParaFlight {
       const up = E.n > 0;
       haptic('left', 0.8, 180);
       haptic('right', 0.8, 180);
-      SND.whoosh(head.p);
+      SND.gust(head.p);
       if (this.toldJolt[up ? 1 : 0]++ < 2) HOOKS.say(up ? '¡Arriba!' : '¡Picado!', '#3cf0c6', 1.2, false);
       echo(up ? '¡Subida brusca!' : '¡Picado!', ECHO_COL.jolt);
       diagEvent(`parapente: combate · ${up ? 'subida brusca' : 'picado'} · a ${Math.round(this.fight.fight.y)} m`);
@@ -241,7 +241,7 @@ export class ParaFlight {
       // el corazón: una vida (si ya no te falta, unos puntos)
       haptic('left', 0.6, 200);
       haptic('right', 0.6, 200);
-      SND.combo();
+      SND.life();
       if (HOOKS.lifeUp()) HOOKS.say('¡+1 vida!', '#ff4f7b', 1.8, false);
       else HOOKS.score(50, false);
       diagEvent('parapente: combate · corazón cogido');
@@ -367,7 +367,8 @@ export class ParaFlight {
     if (T.entered) {
       HOOKS.say('¡TÉRMICA! Subes sin remar', '#3cf0c6', 2, false);
       HOOKS.score(THERMAL.pts, true);
-      SND.combo();
+      SND.gust(head.p);
+      SND.hoop();
       haptic('left', 0.4, 140);
       haptic('right', 0.4, 140);
     }
@@ -412,7 +413,7 @@ export class ParaFlight {
       const b = P.boosted;
       haptic('left', b ? 0.9 : 0.5, b ? 140 : 70);
       haptic('right', b ? 0.9 : 0.5, b ? 140 : 70);
-      SND.whoosh(head.p);
+      SND.boost(head.p, b ? 1.3 : 0.9);
       if (b) HOOKS.say(this.sky ? `¡Disparo fuerte! Marcha ${Math.round(P.stored)}` : `¡Acelerón! Marcha ${Math.round(P.stored)}`, '#3cf0c6', 1.4, false);
       diagEvent(`parapente: remo ${P.reps} de ${this.need}${b ? ' · EXPLOSIVO' : ''} · subida en ${this.dur.toFixed(2)} s · sube ${P.climb.toFixed(2)} · marcha ${P.gear.toFixed(1)} · de lado ${Math.round(I.side * 100)} cm`);
     }

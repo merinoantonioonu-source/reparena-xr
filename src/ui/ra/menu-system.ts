@@ -160,7 +160,7 @@ export class RaMenuSystem extends createSystem({}, {}) {
       // (con la cuenta atrás, la ronda sigue parada 3 s con «3, 2, 1» delante: da tiempo a volver a la postura)
       if (count && GAME.phase === 'playing' && GAME.paused) {
         GAME.resumeT = 3;
-        SND.tick();
+        SND.beep(1);
       } else {
         GAME.paused = false;
         GAME.resumeT = 0;
@@ -304,15 +304,17 @@ export class RaMenuSystem extends createSystem({}, {}) {
     const m = UI.menu;
     if (m?.wrist && m.perks) {
       wristOpen(); // (en el descanso, las cartas recogidas vuelven)
-      SND.tick();
+      SND.menuOpen();
       return;
     }
     // en plena ronda: la tira rápida, que para la partida (pedido del usuario: «debería parar para que el usuario pueda
     // reajustar los parámetros»); otra vez, se recoge y sigue tras la cuenta atrás
     if (GAME.phase === 'playing' && (!GAME.paused || this.quickPause) && GAME.resumeT <= 0) {
       if (m?.kind === 'quick' && !m.closed && (!m.wrist || WM.on)) HOOKS.resume(true);
-      else this.openQuick(false);
-      SND.tick();
+      else {
+        this.openQuick(false);
+        SND.menuOpen();
+      }
       return;
     }
     // fuera de la ronda (o en la pausa): el menú grande, delante de ti
@@ -324,7 +326,7 @@ export class RaMenuSystem extends createSystem({}, {}) {
       UI.anchor = null;
       m.rebuild?.();
     } else this.open(() => (GAME.phase === 'playing' ? pauseMenu() : lobbyMenu()));
-    SND.tick();
+    SND.menuOpen();
   }
   /** El botón de opciones (≡) del mando izquierdo (pedido del usuario: «que abra el menú, que es la función que tiene en
    * prácticamente todos los juegos»): en la ronda, la pausa (el menú grande); en la pausa, sigue la ronda; fuera, el menú
@@ -443,8 +445,8 @@ export class RaMenuSystem extends createSystem({}, {}) {
       if (GAME.resumeT <= 0) {
         GAME.resumeT = 0;
         GAME.paused = false;
-        SND.beep(1.4);
-      } else if (Math.ceil(GAME.resumeT) !== was) SND.tick();
+        SND.beep(1.5);
+      } else if (Math.ceil(GAME.resumeT) !== was) SND.beep(1);
     }
     // en plancha, la palma izquierda hacia la cara medio segundo (la mano de verdad, a menos de 60 cm): la tira, en el suelo
     // (en Barras no: colgado de las paralelas, la mano que agarra la barra mira hacia la cara y la tira salía una y otra vez

@@ -622,7 +622,7 @@ export class Runner {
     if (!m || m.done) return;
     m.done = true;
     this.cheer(`✓ ${m.label}`, COL_OK, 1.2);
-    this.snd('perfect', null);
+    this.snd('ready', null);
     this.testShow();
   }
 
@@ -652,7 +652,7 @@ export class Runner {
     if (e.t === 'say') this.say(`Paso ${e.n} de ${e.of} · ${e.text}`, COL_ASK, 60, false);
     else if (e.t === 'count') {
       this.cheer(e.text, COL_OK, 1);
-      this.snd('perfect', null);
+      this.snd('ready', null);
     } else if (e.t === 'ask') {
       this.ev.push({ t: 'coachAsk', title: e.title, text: e.text, keys: e.keys, at });
       this.say('Contesta con una mano', COL_ASK, 60, false);
@@ -674,7 +674,7 @@ export class Runner {
       this.ev.push({ t: 'note', text: `asistente de calibración: guardado ${JSON.stringify(kind === 'plank' ? this.plankCal : this.standCal)}` });
       this.coachHover = kind === 'plank';
       this.say(kind === 'plank' ? `✓ Mandos calibrados · ${this.flyHow(this.flyIn.model)}` : '✓ Mandos calibrados', COL_OK, 6, false);
-      this.snd('victory', null);
+      this.snd('ready', null);
     }
   }
 
@@ -936,7 +936,7 @@ export class Runner {
         const g = this.flyGear;
         this.cheer(`¡Impulso! Marcha ${g}`, COL_OK, 1);
         if (!this.mapMode) this.ev.push({ t: 'echo', text: `Acelerón · marcha ${g}`, col: ECHO_COL.gear });
-        this.snd('whoosh', null, 'arc');
+        this.snd('boost', null, 'arc');
         this.ev.push({ t: 'haptic', k: Math.min(1, 0.4 + 0.1 * g), ms: 90 });
       }
       if (!this.glider.diving && !this.glider.braking && this.flyGear > 0) {
@@ -1002,7 +1002,6 @@ export class Runner {
         this.world = w;
         const W = WORLDS[w % WORLDS.length];
         this.ev.push({ t: 'world', w });
-        this.snd('victory', null);
         this.ev.push({ t: 'trophy', title: `MUNDO ${w + 1}`, sub: W.name });
       }
       // el fantasma: dónde vas, cada GHOST_DT s
@@ -1065,7 +1064,7 @@ export class Runner {
       if (ok) {
         this.passed++;
         this.score(120);
-        this.snd('whoosh', null, 'arc');
+        this.snd('pass', null, 'arc');
         this.cheer('¡Escupitajo esquivado!', COL_OK, 0.9);
         continue;
       }
@@ -1116,7 +1115,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(150);
-      this.snd('whoosh', null, 'arc');
+      this.snd('pass', null, 'arc');
       this.cheer('¡Bola de fuego esquivada!', COL_OK, 0.9);
       return;
     }
@@ -1193,7 +1192,7 @@ export class Runner {
     if (!(this.prone || this.lunge) || this.fly || st !== 'play' || this.stop || this.hop || this.dashCd > 0 || this.moves.fwd < (this.prone ? PRONE_FWD : LUNGE_FWD)) return;
     this.dashT = DASH_T;
     this.dashCd = DASH_CD;
-    this.snd('whoosh', null, 'arc');
+    this.snd('boost', null, 'arc');
     this.ev.push({ t: 'haptic', k: 0.4, ms: 70 });
     this.cheer('¡Acelerón!', COL_OK, 0.9);
   }
@@ -1270,7 +1269,7 @@ export class Runner {
       if (z < 0.1 && !p.woke) {
         p.woke = true;
         this.ev.push({ t: 'sinking', p });
-        this.snd('metalHit', this.pos(p, 0, 0), false);
+        this.snd('stone', this.pos(p, 0, 0), false);
       }
       if (z < 0.1 && z > -p.len && !p.bad && !this.hop) {
         p.got = v < SINK_V ? p.got + this.dtNow : 0; // (lo que llevas casi parado en él, en `got`)
@@ -1543,7 +1542,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(p.k === 'cannon' ? 160 : p.k === 'log' || p.k === 'dive' || p.k === 'skull' ? 150 : p.k === 'quake' ? 180 : p.k === 'side' ? CRAB_PTS : 120);
-      this.snd('whoosh', at, 'arc');
+      this.snd('pass', at, 'arc');
       this.cheer(p.k === 'cannon' ? '¡Bala esquivada!' : isPirate(p) ? (p.k === 'dive' ? '¡Tajo esquivado!' : '¡Esqueleto esquivado!') : p.k === 'log' ? '¡Saltado!' : p.k === 'low' ? '¡Esquivada!' : p.k === 'dive' ? '¡Picado esquivado!' : p.k === 'skull' ? '¡Calavera saltada!' : p.k === 'quake' ? '¡Onda saltada!' : p.k === 'rockfall' ? '¡Desprendimiento esquivado!' : '¡Cangrejo esquivado!', COL_OK, 0.9);
       return;
     }
@@ -1652,7 +1651,7 @@ export class Runner {
       this.landed = true;
       this.score(100);
       this.cheer('¡Buen aterrizaje!', COL_OK, 1.2);
-      this.snd('perfect', null);
+      this.snd('ready', null);
     }
     if (I.zone && !this.landSaid) {
       this.landSaid = true;
@@ -1842,7 +1841,6 @@ export class Runner {
         if (E.big) {
           this.ffBossHold = NaN;
           this.ev.push({ t: 'trophy', title: '¡DRAGÓN DERROTADO!', sub: `+${E.n}` });
-          this.snd('victory', null);
         } else this.cheer('¡Derribado!', COL_OK, 1);
       }
       this.ev.push({ t: 'ff', k: E.k, id: E.id, kind: E.kind, u: E.u, a: E.a, z: E.z, n: E.n, big: E.big, hand: E.k === 'shot' ? hand : -1 });
@@ -1871,7 +1869,6 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'gate', p, ok: true });
       this.score(200);
-      this.snd('whoosh', at, 'arc');
       this.cheer(p.got ? '¡Por el portal!' : '¡Por el portal a la primera!', COL_OK, 1.2);
       // (el tramo, superado; su cofre, que ya no se ve ni para el vuelo, se da por pasado sin abrirse)
       this.flyCleared = Math.max(this.flyCleared, p.tramo);
@@ -1904,7 +1901,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(pts);
-      this.snd('whoosh', this.pos(p, 0, G.alt + this.env.calibRef), 'arc');
+      this.snd('pass', this.pos(p, 0, G.alt + this.env.calibRef), 'arc');
       this.cheer(text, COL_OK, 0.9);
     };
     const miss = (text: string): void => {
@@ -2037,7 +2034,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(pts);
-      this.snd('whoosh', this.pos(p, 0, 0.3), 'arc');
+      this.snd('pass', this.pos(p, 0, 0.3), 'arc');
       this.cheer(text, COL_OK, 1.0);
     };
     if (p.k === 'tilt') {
@@ -2089,7 +2086,7 @@ export class Runner {
         this.fruits += p.n;
         this.ev.push({ t: 'pass', p });
         this.score(250);
-        this.snd('perfect', this.pos(p, 0, 0.2));
+        this.snd('fruit', this.pos(p, 0, 0.2));
         this.ev.push({ t: 'haptic', k: 0.4, ms: 50 });
         if (!this.addEnergy(FRUIT_E * 2)) this.cheer('¡Frutas alcanzadas!', COL_OK, 0.9);
       } else if (z <= -0.6) {
@@ -2147,7 +2144,7 @@ export class Runner {
     this.ev.push({ t: 'hit', p });
     this.ev.push({ t: 'combo0' });
     tk.turboSet(false);
-    this.snd('metalHit', at, false);
+    this.snd('trip', at, false);
     this.ev.push({ t: 'fx', name: 'dust', at, n: 10, col: 0xd8c8a8 });
     this.ev.push({ t: 'haptic', k: 0.8, ms: 120 });
   }
@@ -2171,7 +2168,7 @@ export class Runner {
     }
     if (p.k === 'chest') {
       this.chest = p;
-      this.snd('victory', null);
+      this.snd('chest', null);
       this.openChest(p);
       return;
     }
@@ -2210,7 +2207,7 @@ export class Runner {
       this.ev.push({ t: 'pass', p });
       const burpee = p.burpee && this.prevOk(p, 'crawl');
       this.score(burpee ? 400 : 250);
-      this.snd('step', null, true);
+      this.snd('superJump', null, true);
       this.cheer(burpee ? '¡BURPEE!' : '¡Supersalto!', COL_OK, 1.1);
       if (p.gold) this.goldGot(p); // (la dorada de encima: la coges al subir de un supersalto)
       return;
@@ -2236,7 +2233,6 @@ export class Runner {
     this.fruits++;
     this.ev.push({ t: 'pass', p });
     this.score(p.special ? 300 : 100);
-    this.snd('perfect', this.pos(p, 0, this.env.calibRef));
     this.ev.push({ t: 'haptic', k: 0.4, ms: 50 });
     if (!this.addEnergy(p.special ? 1 : FRUIT_E)) this.cheer(p.special ? '¡Fruta especial!' : '¡Fruta!', COL_OK, 0.8);
   }
@@ -2248,7 +2244,7 @@ export class Runner {
     this.energy = 0;
     this.superT = SUPER_T;
     this.cheer('¡SUPERVELOCIDAD!', '#c8ff3a', 1.8);
-    this.snd('combo', null);
+    this.snd('turbo', null);
     this.ev.push({ t: 'haptic', k: 0.8, ms: 200 });
     return true;
   }
@@ -2262,7 +2258,7 @@ export class Runner {
     this.ev.push({ t: 'pass', p });
     const big = this.boxes % 4 === 0;
     this.score(big ? 300 : 150);
-    this.snd('metalHit', this.pos(p, 0, this.env.calibRef + HEAD_TOP + BOX_CLEAR), true);
+    this.snd('barrel', this.pos(p, 0, this.env.calibRef + HEAD_TOP + BOX_CLEAR), true);
     this.ev.push({ t: 'haptic', k: 0.6, ms: 70 });
     if (!this.addEnergy(big ? 1 : FRUIT_E)) this.cheer(big ? '¡Barril sorpresa: un racimo!' : '¡Barril sorpresa: fruta!', COL_OK, 1.0);
   }
@@ -2272,7 +2268,7 @@ export class Runner {
     const t = p.tramo, n = (this.golds[t] = (this.golds[t] ?? 0) + 1), of = this.goldsOf(t);
     if (p.k === 'step') p.got = 1; // (la de encima de la plataforma: ya no se pinta)
     this.score(500);
-    this.snd('combo', null);
+    this.snd('coins', null);
     this.ev.push({ t: 'haptic', k: 0.7, ms: 120 });
     this.ev.push({ t: 'gold', p, n, of });
     this.cheer(`¡Fruta dorada! ${n} de ${of}`, '#ffd166', 1.4);
@@ -2346,7 +2342,7 @@ export class Runner {
     this.airT = -1; // (el arco del salto lo lleva el cruce)
     this.levTo = { from: this.lev, to: p.h, t: 0, dur: Math.min(SUPER_LEV_T, dur * 0.85) };
     this.ev.push({ t: 'go', p, dur });
-    this.snd('whoosh', this.pos(p, 0, p.h), 'arc');
+    this.snd('jump', this.pos(p, 0, p.h), 'arc');
   }
 
   /** Empieza el cruce del hueco: con el salto (`won`), a tu velocidad (o algo más, si no llegas al otro lado en HOP_MAX) y
@@ -2369,7 +2365,7 @@ export class Runner {
     this.stop = null;
     this.ev.push({ t: 'go', p, dur });
     if (won) {
-      this.snd('whoosh', this.pos(p, 0, 0.3), 'arc');
+      this.snd('jump', this.pos(p, 0, 0.3), 'arc');
       this.ev.push({ t: 'haptic', k: 0.5, ms: 60 });
       return;
     }
@@ -2386,7 +2382,7 @@ export class Runner {
     this.hop = { p, s0, s1, t: 0, dur, won: true, v1: v0, lift: SPRING_LIFT, score: 250, cheer: '¡Trampolín!' };
     this.airT = -1;
     this.ev.push({ t: 'go', p, dur });
-    this.snd('step', null, true);
+    this.snd('spring', null, true);
     this.ev.push({ t: 'haptic', k: 0.8, ms: 120 });
   }
 
@@ -2399,7 +2395,7 @@ export class Runner {
     this.airT = -1;
     this.ev.push({ t: 'go', p, dur });
     if (won) {
-      this.snd('whoosh', this.pos(p, 0, 0.5), 'arc');
+      this.snd('jump', this.pos(p, 0, 0.5), 'arc');
       this.ev.push({ t: 'haptic', k: 0.5, ms: 90 });
       this.cheer('¡Planeando!', COL_OK, 1.0);
       return;
@@ -2431,7 +2427,6 @@ export class Runner {
         p0.got++;
         this.fruits++;
         this.score(50);
-        this.snd('perfect', null);
         this.addEnergy(FRUIT_E / 2);
       }
     }
@@ -2456,7 +2451,7 @@ export class Runner {
     this.ev.push({ t: 'pass', p });
     this.score(H.score);
     this.ev.push({ t: 'fx', name: 'dust', at: this.pos(p, H.s1 - p.at, 0), n: 8, col: 0xd8c8a8 });
-    this.snd('step', null, true);
+    this.snd('land', null, true);
     this.cheer(H.cheer, COL_OK, 1.2);
   }
 
@@ -2477,7 +2472,6 @@ export class Runner {
       this.ev.push({ t: 'pick', p, i });
       this.fruits++;
       this.score(80);
-      this.snd('perfect', null);
       this.addEnergy(FRUIT_E / 2);
     }
   }
@@ -2603,7 +2597,7 @@ export class Runner {
     if (ok) {
       this.passed++;
       this.score(150);
-      this.snd('whoosh', null, 'arc');
+      this.snd('pass', null, 'arc');
       this.cheer('¡Esquivada!', COL_OK, 0.8);
       return;
     }
@@ -2611,7 +2605,7 @@ export class Runner {
     this.hits++;
     this.ev.push({ t: 'combo0' });
     this.tk.turboSet(false);
-    this.snd('metalHit', null, false);
+    this.snd('trip', null, false);
     this.ev.push({ t: 'haptic', k: 0.8, ms: 140 });
     this.say(s === 'high' ? '¡Te ha dado! La alta: agáchate' : s === 'low' ? '¡Te ha dado! La baja: salta' : '¡Te ha dado! Al cuerpo: apártate a un lado', COL_WARN, 1.6, true);
   }
@@ -2626,7 +2620,7 @@ export class Runner {
     this.hop = { p: F.p, s0, s1: s0 + BOSS_STEP, t: 0, dur: BOSS_HOP_T, won: true, v1: 0, lift: BOSS_LIFT, score: 0, cheer: '', done: true, boss: true };
     this.airT = -1;
     this.ev.push({ t: 'go', p: F.p, dur: BOSS_HOP_T });
-    this.snd('whoosh', this.pos(F.p, BOSS_Z, 1), 'arc');
+    this.snd('jump', this.pos(F.p, BOSS_Z, 1), 'arc');
     this.ev.push({ t: 'haptic', k: 0.5, ms: 60 });
   }
 
@@ -2642,7 +2636,7 @@ export class Runner {
     const to = p.at + BOSS_Z, dead = p.got >= BOSS_HP;
     this.ev.push({ t: 'boss', p, act: dead ? 'die' : 'hurt', from, to });
     this.ev.push({ t: 'haptic', k: 1, ms: 160 });
-    this.snd('squish', null);
+    this.snd('punch', null);
     this.score(300);
     if (!dead) {
       this.cheer(`¡Toma! ${p.got} de ${BOSS_HP}`, COL_OK, 1.2);
@@ -2655,7 +2649,6 @@ export class Runner {
     this.fight = null;
     H.done = true;
     this.score(BOSS_PTS);
-    this.snd('victory', null);
     const B = BOSSES[p.n % BOSSES.length];
     this.ev.push({ t: 'trophy', title: '¡JEFE DERROTADO!', sub: `${B.name}: +${BOSS_PTS} puntos` });
   }

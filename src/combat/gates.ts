@@ -15,7 +15,10 @@ import { GATE_LIGHT, gateGlow } from '../scene-assets/gate.scene-asset.js';
 import { BEAT } from '../core/beat-hub.js';
 import { GAME } from '../core/state.js';
 import { on as setOn, settings } from '../core/values.js';
-import { gateLook, gateSpot, PLACE } from '../env/gate-look.js';
+import { gateLook, type GatePlace, gateSpot, PLACE } from '../env/gate-look.js';
+
+/** De qué son las compuertas de cada sitio (gate-look.ts): así suenan al abrirse. */
+const DOOR_OF: Record<GatePlace, 'acero' | 'madera' | 'hierro'> = { arena: 'acero', nature: 'madera', village: 'madera', sky: 'madera', island: 'madera', cliff: 'hierro', cemetery: 'hierro' };
 
 const WHITE = new Color(0xffffff);
 /** Lo que echa una compuerta al abrirse, de joven a vieja: vapor o el polvo de su sitio (`DUST` toma el color del barro de su base). */
@@ -332,7 +335,7 @@ export class GateSystem extends createSystem({ gates: { required: [Gate] }, foes
   // al abrirse: el ruido de la compuerta y seis bocanadas a cada lado: en la fortaleza, el vapor de sus cilindros, que sale hacia fuera;
   // en los demás sitios, el polvo que levantan las hojas al arrastrar por el umbral
   private opened(r: GateRt): void {
-    SND.door(r.root.localToWorld(this.sp.set(0, 0.3, 0.5)));
+    SND.door(r.root.localToWorld(this.sp.set(0, 0.3, 0.5)), DOOR_OF[PLACE.now]);
     r.root.getWorldQuaternion(this.gq);
     const steam = PLACE.now === 'arena', M = vfx().matter, R = Math.random, [a, b] = steam ? STEAM : DUST;
     if (!steam) DUST[1].copy(DUST[0].setHex(gateLook(PLACE.now).dirt).lerp(WHITE, 0.1)).lerp(WHITE, 0.25);

@@ -153,6 +153,12 @@ export class Swords {
   private readonly fq = new Quaternion();
   private touching = false;
   private hum: SoundLoop | null = null;
+  /** El zumbido del haz de cada espada láser, mientras la llevas: sube con lo deprisa que se mueve. */
+  private beamHum: Record<Side, SoundLoop | null> = { left: null, right: null };
+  private quiet(s: Side): void {
+    this.beamHum[s]?.stop();
+    this.beamHum[s] = null;
+  }
   /** La diana de la espada cargada (al que va el rayo) y cada cuánto se recuerda cómo apuntar. */
   private aim: FoeTarget | null = null;
   private aimHintT = 0;
@@ -270,6 +276,7 @@ export class Swords {
     }
     this.hum?.stop();
     this.hum = null;
+    for (const s of SIDES) this.quiet(s);
     for (const M of this.marks) {
       M.t = null;
       M.m.visible = false;
@@ -295,6 +302,7 @@ export class Swords {
       WEAPON_GRIP[side] = on; // (la mano que la lleva, con los dedos cerrados en la empuñadura: src/input/controller-hand.ts)
       B.metal.visible = !E.laser;
       B.laser.visible = E.laser;
+      if (!on || !E.laser || !E.playing) this.quiet(side);
       if (!on) {
         B.had = false;
         B.speed = 0;
@@ -315,6 +323,11 @@ export class Swords {
       B.hp.copy(h.wrist);
       B.arm = B.arm * 0.5 + hv * 0.5;
       B.had = true;
+      if (E.laser && E.playing) {
+        const q = (this.beamHum[side] ??= loopSound('espada-laser-zumbido', 0.5)), k = Math.min(1, B.speed / 7);
+        q?.set(tip);
+        q?.mix(0.45 + 0.5 * k, 1 + 0.22 * k);
+      }
       // el silbido al cortar el aire
       B.swishT -= dt;
       if (B.speed > E.minSpeed * 0.8 && B.swishT <= 0) {
@@ -345,7 +358,7 @@ export class Swords {
         const k = Math.min(1, 0.07 + 0.03 * this.charge.top);
         for (const s of SIDES) if (this.held(s)) haptic(s, k, 90);
       }
-      if (!this.hum) this.hum = loopSound('espada-cargada', 0.55, E.laser ? 1.15 : 1);
+      if (!this.hum) this.hum = loopSound('espada-cargada', 0.8, E.laser ? 1.15 : 1);
       const B = this.blades[this.held('right') ? 'right' : 'left'];
       this.hum?.set(B.cur[2]);
     } else if (this.hum) {

@@ -44,3 +44,7 @@ pids/
 .vscode/mcp.json
 .codex/config.toml
 e2e-capturas/
+
+# las grabaciones con las que se hacen los sonidos (tools/sonidos/LEEME.md)
+tools/sonidos/fuentes/
+__pycache__/

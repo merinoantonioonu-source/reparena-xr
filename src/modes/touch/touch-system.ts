@@ -191,7 +191,7 @@ export class TouchSystem extends createSystem({}) {
       case 'miss':
         // (se apaga y se rompe, con un golpe seco y el borde de la vista en ámbar: el velo rojo es de los golpes de los enemigos)
         this.look.miss(ev.t);
-        SND.metalHit(ev.t.at, false);
+        SND.glassHit(ev.t.at);
         if (ev.hurt) {
           HOOKS.playerHit(1, true, true);
           HOOKS.say(ev.text, '#ffa033', 1.6, true);
@@ -213,7 +213,7 @@ export class TouchSystem extends createSystem({}) {
       // el remate de la oleada: el triple de puntos (los de antes y dos veces más)
       HOOKS.score(2 * repPoints(perfect, GAME.combo), false);
       HOOKS.say('¡DORADO! ×3', '#ffd166', 1.6, false);
-      SND.combo();
+      SND.coins(at);
     } else HOOKS.say(text, color, 0.8, false);
     if (perfect) SND.perfect();
     if (t.part === 'head') {
@@ -231,7 +231,7 @@ export class TouchSystem extends createSystem({}) {
     const side = t.by || t.hand;
     haptic(side, 0.5, 50);
     if (t.move === 'floor') {
-      SND.step(at, true);
+      SND.punch(at, 0.7);
       SND.pop(at, false);
       HOOKS.sparks(at, 22, col);
       haptic(side, 0.8, 70);

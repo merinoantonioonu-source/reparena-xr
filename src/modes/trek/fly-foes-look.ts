@@ -160,7 +160,7 @@ export class FlyFoesLook {
       if (kind) SND.cry(near, VOICE[kind], kind === 'boss' ? 0.75 : 0.9);
     } else if (k === 'fire' || k === 'go') {
       if (k === 'fire') C?.serp?.spit();
-      SND.whoosh(near, k === 'fire' ? 'throw' : 'flyer');
+      k === 'fire' ? SND.fire(near) : SND.whoosh(near);
     } else if (k === 'shot') {
       // tu rayo: de la mano que levantas (sin ella, de delante de tu cara) hasta él (sin nadie, hacia delante)
       this.from.copy(hand ?? this.w.set(eye.x, eye.y - 0.3, eye.z - 0.4));

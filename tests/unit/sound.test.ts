@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { byName, DEFAULT, OWN, SOUNDS, soundUrl, VOICE } from '../../src/audio/catalog';
+import { baseName, byName, DEFAULT, FLY_LOOP, OWN, SOUNDS, soundUrl, soundUrls, VOICE, warmList } from '../../src/audio/catalog';
 import { SND, SOUND } from '../../src/audio/sound';
 import { initSettings } from '../../src/core/settings';
 
@@ -17,7 +17,34 @@ describe('los archivos de cada sonido', () => {
   });
 
   it('tus archivos de sounds/ se llaman como un sonido del juego', () => {
-    for (const n of Object.keys(OWN)) expect(SOUNDS[n], `sounds/${n}: no es ningún sonido del juego`).toBeTruthy();
+    for (const n of Object.keys(OWN)) expect(SOUNDS[baseName(n)], `sounds/${n}: no es ningún sonido del juego`).toBeTruthy();
+  });
+
+  it('en los de serie no sobra ninguno: cada uno es un sonido del juego o una versión suya', () => {
+    for (const n of Object.keys(DEFAULT)) expect(SOUNDS[baseName(n)], `de-serie/${n}`).toBeTruthy();
+  });
+
+  it('las versiones de un sonido (nombre-2, nombre-3…) van con él; con el tuyo puesto, solo los tuyos', () => {
+    const def = { a: 'a1', 'a-2': 'a2', 'a-3': 'a3', 'b-2': 'suelta' };
+    expect(soundUrls('a', {}, def)).toEqual(['a1', 'a2', 'a3']);
+    expect(soundUrls('a', { a: 'mio' }, def)).toEqual(['mio']);
+    expect(soundUrls('b', {}, def)).toEqual([]);
+    expect(soundUrls('impacto-metal').length).toBe(3);
+    expect(baseName('impacto-metal-2')).toBe('impacto-metal');
+  });
+
+  it('lo que se carga por adelantado en cada modo existe, sin repetir', () => {
+    for (const m of ['combat', 'arcs', 'touch', 'flow', 'trek', 'bars', 'otro']) {
+      const L = warmList(m);
+      expect(new Set(L).size, m).toBe(L.length);
+      for (const n of L) expect(SOUNDS[n], `${m}: ${n}`).toBeTruthy();
+    }
+    expect(warmList('combat')).toContain('punetazo');
+  });
+
+  it('los avisos suenan siempre a su tono, y cada volador tiene su vuelo', () => {
+    for (const n of ['perfecta', 'combo', 'victoria', 'carga', 'logro', 'fruta']) expect(SOUNDS[n].cue, n).toBe(true);
+    for (const n of Object.values(FLY_LOOP)) expect(SOUNDS[n]?.loop, n).toBe(true);
   });
 
   it('suena el tuyo si lo has puesto; si no, el de serie', () => {
@@ -32,7 +59,7 @@ describe('los archivos de cada sonido', () => {
 
   it('los bucles se repiten y los del ambiente van con su volumen', () => {
     expect(SOUNDS['ambiente-arena'].loop && SOUNDS['ambiente-arena'].amb).toBe(true);
-    expect(SOUNDS['zumbido-dron'].loop && !SOUNDS['zumbido-dron'].amb).toBe(true);
+    expect(SOUNDS['vuelo-abeja'].loop && !SOUNDS['vuelo-abeja'].amb).toBe(true);
     expect(SOUNDS.rayo.loop).toBeFalsy();
   });
 });
@@ -55,6 +82,13 @@ describe('los efectos de RepArena (SND)', () => {
     expect(SOUND.last).toBe('rugido-zombi-verde');
     SND.roar(at, 1, 'quien-no-esta'); // (sin voz propia: no suena, ni la de los robots)
     expect(SOUND.last).toBe('rugido-zombi-verde');
+  });
+
+  it('la compuerta suena a lo que es, y la carga sube por las notas del acorde', () => {
+    SND.door(at, 'madera');
+    expect(SOUND.last).toBe('compuerta-madera');
+    SND.door(at);
+    expect(SOUND.last).toBe('compuerta');
   });
 
   it('el rayo cargado, desde el nivel 2', () => {

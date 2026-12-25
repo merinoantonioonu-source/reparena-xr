@@ -414,7 +414,7 @@ export interface PlatPos {
 }
 
 /** Los sonidos que piden los sucesos (los del catálogo de `SND`). */
-export type PlatSnd = 'whoosh' | 'metalHit' | 'perfect' | 'combo' | 'step' | 'victory' | 'tick' | 'squish' | 'voice';
+export type PlatSnd = 'whoosh' | 'perfect' | 'combo' | 'squish' | 'ready' | 'trophy' | 'turbo' | 'chest' | 'coins' | 'fruit' | 'boost' | 'pass' | 'jump' | 'superJump' | 'spring' | 'land' | 'trip' | 'punch' | 'stone' | 'barrel';
 
 /**
  * Lo que pasa (la partida lo aplica en este orden y vacía `Runner.ev`):

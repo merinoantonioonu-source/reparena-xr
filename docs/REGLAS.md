@@ -182,7 +182,7 @@ No las cambies sin preguntarle.
   frutas, la cornisa, el viento); **una flexión explosiva**, saltar (huecos, troncos, calaveras, la seta, la bala baja); **dos
   explosivas seguidas**, el supersalto (plataformas altas, trampolín y el jefe mareado); y **el peso adelante**, un acelerón
   corto (cada 4 s como mucho). Lo que pasa por encima de la cabeza sale a la altura de la flexión. Se calibra en plancha, con
-  los brazos estirados. Su cortinilla, la de las flexiones de Combate hasta que el usuario dé la suya.
+  los brazos estirados.
 - Travesía de plataformas, **lo que se ve en plancha** (pedido del usuario: con la cabeza hacia el suelo no se veía salir la
   bola alta del jefe): en plancha, lo que lanza el jefe **sale de abajo, de sus pies**, y da más tiempo para esquivar (1,7 s
   desde el aviso; en zancada, 1,45 s; de pie, 1,1 s); mareado, sus estrellas giran también a sus pies; el picado llega
@@ -772,7 +772,6 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   luna, sus árboles y su niebla, a tu alrededor. **El choque con la mano, como un chorro de agua** (pedido del usuario: «más
   luminoso, como si fuera un chorro de agua que choca contra la mano»): un resplandor que late en la mano y gotas de luz que
   salen en corona y caen.
-- Las cortinillas, provisionales (las de Toques) hasta que el usuario dé las suyas.
 
 **Barras**
 - **Colgado de la barra, el bosque de noche** (encargo del usuario del 23/12/2026: los troncos eran cilindros, las copas bolas con
@@ -1027,7 +1026,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   bien), como la cabeza en la sentadilla: con los brazos estirados arriba (la postura de partida, donde se calibra), bajar las
   pesas al pecho («Bajada en el press de pecho», 28 cm de serie) carga; aguantando abajo, ×2, ×3 y ×4; al subirlas, el rayo
   sale hacia el cielo, al volador más cercano (los enemigos son los voladores, que llegan por arriba). Una mano que las gafas
-  pierden no se inventa. Su cortinilla, la de las flexiones hasta que el usuario dé la suya.
+  pierden no se inventa.
   **Los voladores bajan del cielo** (pedido del usuario: tumbado no se ven las compuertas): salen muy alto, casi encima de ti,
   y bajan despacio, frenando, hasta quedarse sobre tu cara (a 2-3 m); pasado un momento se lanzan a morderte y, tras morder
   o con un disparo, vuelven a subir; derribados, caen a un lado. **Nada tapa su camino**: lo que hay encima de ti queda
@@ -1037,8 +1036,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - **Glúteos** (elegidos por el usuario de las propuestas; solo RepArena XR, en Combate): la **zancada lateral** (paso largo a
   un lado y bajar sobre esa pierna: cuenta si la cabeza baja lo pedido y se aparta a un lado, con carga ×2-×4 aguantando
   abajo como la zancada; luego, al otro lado) y el **patinador** (saltos de lado de una pierna a la otra: al salir de un lado,
-  la carga; al caer en el otro flexionando la pierna, el disparo; andando o cayendo tieso no cuenta). Sus cortinillas, las de
-  la zancada y la sentadilla con salto hasta que el usuario dé las suyas.
+  la carga; al caer en el otro flexionando la pierna, el disparo; andando o cayendo tieso no cuenta).
 - **Las repeticiones perfectas se pueden hacer en todos los ejercicios** (encargo del usuario del 23/12/2026: en los curls, la
   elevación frontal, los antebrazos, el swing, la sentadilla con salto y el patinador no salía ninguna, y en Toques y Barras,
   casi ninguna). Se juzgan con la repetición acabada, no al pasar por lo pedido: en los de brazos, sin prisa (al menos la mitad de
@@ -1265,8 +1263,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   cabeza y con su postura**: tumbada bajo el puente, medio tumbada en la cascada, incorporada en la fruta y sobre la liana, e
   incorporada y ladeada en el hueco de las rocas. Al llegar a tu cabeza se desvanece (de cerca no llena la vista). *Hecha
   aquí* (no hay cabezas en los kits). Todo llega algo más despacio que los arcos de
-  pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. Su cortinilla, la de los
-  abdominales de Toques hasta que el usuario dé la suya. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
+  pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
   A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
   **Los rápidos del río** (el usuario, con su vídeo: «sigue siendo muy aburrido y sin sentido»; elegida la propuesta A): los
   abdominales se juegan **bajando un río del bosque en una balsa**. Las orillas, **irregulares como las de un río de verdad**
@@ -1515,9 +1512,22 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   logros dorados salen de uno en uno, arriba, y el panel entre oleadas (o tramos), justo debajo sin tocarse; con un menú
   abierto (el resumen, la pausa…), el logro sale encima del menú, de cara como él. El del centro y el breve se apartan de los
   logros, del panel entre oleadas, del menú y del marcador, y el breve, también del del centro.
-- **Cortinillas** (elegidas por el usuario: «Modelo 2», estilo HUD holográfico, una imagen por modo y ejercicio en
-  `public/cortinillas/`): son la pantalla grande de antes de cada ronda (en lugar de la ilustración de la carátula del duelo;
-  también en la Travesía), quietas, con la franja de abajo diciendo las oleadas (o tramos) y las vidas que tienes puestas.
+- **Cortinillas** (elegidas por el usuario: «Modelo 2», estilo HUD holográfico, una por modo y ejercicio): son la pantalla
+  grande de antes de cada ronda (en lugar de la ilustración de la carátula del duelo; también en la Travesía), quietas.
+  Rehechas a petición suya («haz una auditoría de las cortinillas del juego y mejora su estética, la claridad de la información
+  que presentan y las caricaturas que contienen»). Lo que no se pierde al tocarlas:
+  - **La figura es siempre la misma persona**, bien proporcionada, con su ropa de deporte, y hace **el ejercicio de verdad**, con
+    su aparato (la kettlebell, por el asa con las dos manos): se ven **los dos o tres momentos** que lo componen, con los
+    músculos que trabajan encendidos y los enemigos del juego. Ningún ejercicio enseña la cortinilla de otro.
+  - **De arriba abajo**: el modo (en su color), el ejercicio en grande y la dificultad; en cada viñeta, **qué hago** y **qué
+    consigo**; después, cómo se carga ×2, ×3 y ×4, lo que conviene saber y **el aparato que necesitas**; y, abajo, los números de
+    la ronda y cómo saltársela.
+  - **Dice lo que hoy es verdad**: todos los textos los escribe el juego con lo que tienes puesto (cómo sale el rayo, los segundos,
+    la cuerda o el parapente, el vuelo, los movimientos de Toques que has elegido), y cuenta cada cosa como el marcador (los tramos
+    de la Travesía y la cuerda, en metros; colgado, en segundos; el parapente, en remos). El dibujo no lleva letras.
+  - **Pasos seguidos y lo que puede venir no se confunden**: los pasos llevan número y flecha; lo que puede venir (Arcos, Toques,
+    el vuelo), una «o»; lo que se hace además, un «+».
+  - **Se lee en las gafas**: las letras del juego, derechas, y ninguna por debajo de 30 px (algo más de 1°).
   **La caricatura animada se queda** junto al menú principal, antes de calibrar y en la página (corregido por el usuario:
   las cortinillas no la sustituyen). **Volando, la chuleta** (pedido del usuario: «antes de empezar cada partida, una pantalla
   resumen de los movimientos, o en la caricatura, que ahora es demasiado genérica»): en la Travesía volando (sobre el
@@ -1601,9 +1611,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   marcador ni lo que llega. Los textos de la caricatura caben siempre (se cortaban en 14 ejercicios).
 - **El aro de tu sitio, pintado en el suelo** (encargo del usuario del 23/12/2026: era una banda turquesa lisa, flotando): una marca
   gastada, con sus rayas y su flecha hacia delante.
-- Al empezar cada ronda, la **carátula del duelo** (`src/64_intro.js`, modelo 3 de los propuestos; en RepArena XR, con la cortinilla del ejercicio): 7 s, grande, a 2,5 m,
-  con todo lo demás en negro; tú (rango y récord) contra el jefe de la ronda, sin la caricatura (sale después, hasta
-  calibrar). Se salta con cualquier botón del mando o con el pulgar arriba.
+- Al empezar cada ronda, la **cortinilla del ejercicio** (antes, la carátula del duelo, `src/64_intro.js`: tú, con tu rango y tu récord,
+  contra el jefe de la ronda; hoy, solo si el dibujo no llega): 7 s, grande, a 2,5 m, con todo lo demás en negro y sin la caricatura (sale
+  después, hasta calibrar). Se salta con cualquier botón del mando o con el pulgar arriba. Si el dibujo aún está llegando, se le espera en
+  negro un segundo y medio como mucho.
 - Al perder todas las vidas: fundido en negro, aviso claro de derrota y resumen automático con «Otra ronda» y «Menú
   principal».
 - **El negro del final, negro del todo** (pedido del usuario: al agacharse se veía el suelo y el aro turquesa y, al apartarse,
@@ -1620,7 +1631,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     cuenta la tecla de un momento antes (al juntar los dedos el rayo se desvía). Se cierra con «✕ Cerrar» (la palma hacia
     abajo no lo cierra: está lejos).
   - El principal: arriba, las pestañas (Jugar, Rivales y armas, Progreso, Sonido, Entorno y Ajustes) y las metas de hoy; a
-    la izquierda, el modo y **los ejercicios en fichas con su cortinilla**; a la derecha, **EMPEZAR**, siempre a la vista,
+    la izquierda, el modo y **los ejercicios en fichas con sus dos momentos** (la figura de su cortinilla, en grande y sin fondo); a la
+    derecha, **EMPEZAR**, siempre a la vista,
     con cómo será la ronda y la dificultad; abajo, Spotify; y, a la izquierda del menú, la columna HOY.
   - **La tira de la muñeca** (modelo 3): en plena ronda, el botón MENÚ de la muñeca izquierda (o X/Y del mando) abre una tira
     pequeña, quieta delante del pecho, **y la partida se para** (pedido del usuario: «debería parar para que el usuario pueda
@@ -1670,7 +1682,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     una franja (las tres misiones con su barra y la racha con sus escudos; al tocarla, Progreso → Misiones); a la izquierda
     del menú, la columna «HOY» (metas, cofre, racha y nivel); al entrar en las gafas, la carátula «METAS DE HOY» (8 s, o
     cualquier botón). Las tres cosas, elegidas por el usuario. Luego, en dos cajas: a la izquierda, el **modo** (Combate,
-    Arcos, Barras, Toques, Travesía, con su color, y **Sesiones**) y sus ejercicios **en fichas con su cortinilla**; a la
+    Arcos, Barras, Toques, Travesía, con su color, y **Sesiones**) y sus ejercicios **en fichas con sus dos momentos**; a la
     derecha, **EMPEZAR** (con Sesiones, EMPEZAR SESIÓN), «Como la última vez» (cómo será la ronda: el rango, las oleadas o
     tramos, las vidas y lo que cambia la forma de jugar, como volar sobre un mapa), la dificultad (galones, «Al fallo» y lo
     del ojo) y Salir; abajo, Spotify. En Ajustes, las pestañas de los modos se llaman «Modo Arcos», «Modo Barras» y «Modo
@@ -1686,6 +1698,17 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   que alguien tuviera puesto no cuenta (se conserva). En la Travesía, solo los tres ejercicios que se juegan.
 
 **Sonido**
+- **Los sonidos de serie, de estudio** (encargo del usuario del 25/12/2026: «a veces son horrorosos, siempre que no sean los MP3 subidos por
+  mí, porque esos están bien; crea sonidos más profesionales y adecuados para cada caso»). **Los MP3 del usuario (`sounds/*.mp3`) no se
+  tocan**: ni se cambian ni se recortan, y mandan sobre los de serie. Los de serie se rehicieron con grabaciones y síntesis:
+  - **cada cosa suena a lo que es**: el metal a metal, la piedra a piedra, un puñetazo a puñetazo, la compuerta de madera a madera y la de
+    hierro a hierro; cada monstruo, con su voz; cada volador, con sus alas o su zumbido. Un mismo sonido no vale para cosas distintas (antes, un
+    golpe de chapa servía para el cristal, la roca, el barril y el escudo, y la bocina de la oleada, para cambiar de brazo);
+  - **lo que se repite mucho, con dos o tres versiones** que se turnan;
+  - **los avisos y las notas, siempre a su tono** y en la misma escala (Re mayor); los golpes, las voces y los pasos, un poco distintos cada vez;
+  - **nada chasquea ni llega tarde**: los continuos entran y salen poco a poco, y los del modo elegido se cargan por adelantado;
+  - los continuos dicen algo: el láser de Arcos se oye por dónde va, el remolino de Barras ruge más cuanto más se abre y la espada
+    láser zumba más cuanto más deprisa se mueve.
 - Mientras suena Spotify, el sonido ambiente se pone a 0 %.
 - **«La música manda»** (encargo del usuario del 23/12/2026; no hacía nada), con ritmo marcado o de Spotify: el relámpago
   (×2) empieza con una frase de la canción, con su «3, 2, 1» al compás; cada canción nueva trae uno (nunca con el jefe); y las

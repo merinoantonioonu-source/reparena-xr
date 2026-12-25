@@ -66,7 +66,7 @@ export class TravelSystem extends createSystem({}) {
       this.portal.visible = false;
     } else if (TRAVEL.want !== TRAVEL.leg && this.t < 0 && !GAME.paused) {
       this.t = 0;
-      SND.engulf(this.at.set(head.p.x, head.p.y, head.p.z - FROM * 0.6));
+      SND.portal(this.at.set(head.p.x, head.p.y, head.p.z - FROM * 0.6));
     }
     if (this.t >= 0 && !GAME.paused) {
       this.t += dt;
@@ -84,7 +84,7 @@ export class TravelSystem extends createSystem({}) {
       if (d <= 0.2 && TRAVEL.want !== TRAVEL.leg) {
         TRAVEL.leg = TRAVEL.want;
         this.flashT = FLASH_T;
-        SND.vortexClose(head.p);
+        SND.gust(head.p);
         haptic('left', 0.8, 220);
         haptic('right', 0.8, 220);
       }

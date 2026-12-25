@@ -349,7 +349,9 @@ export interface DuelPlates {
 /** Al empezar la ronda: la carátula ya preparada (card, de duelDeco) y, encima, las placas: tú (rango y récord) y el jefe,
  * con sus barras. RepArena: introDraw. */
 export function duelPlates(c: Ctx, W: number, H: number, card: CanvasImageSource, p: DuelPlates): void {
-  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.shadowBlur = 0; c.clearRect(0, 0, W, H); c.drawImage(card, 0, 0);
+  // (a la medida de la ilustración, 1280 × 720, y todo agrandado a la del panel)
+  const k = W / 1280; W = 1280; H /= k;
+  c.setTransform(k, 0, 0, k, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.shadowBlur = 0; c.clearRect(0, 0, W, H); c.drawImage(card, 0, 0);
   c.textBaseline = 'middle';
   const plate = (x: number, right: boolean, role: string, who: string, whoCol: string, line: string, bars: [string, number, string][], cols: [string, string]) => {
     const al = right ? 'right' : 'left', X = right ? x - 470 : x; let y = H - 214;

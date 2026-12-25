@@ -6,6 +6,8 @@
 export const EX_NAMES: Record<string, string> = { flowbat: 'Bastones', flowtai: 'Taichí', squat: 'Sentadillas', lunge: 'Zancadas', slunge: 'Zancadas laterales', skater: 'Patinador', pushup: 'Flexiones', pike: 'Flexiones en pica', inchworm: 'Flexiones inchworm', dips: 'Fondos en silla', curl: 'Curl de bíceps', curl2: 'Curl con barra o kettlebell', twist: 'Antebrazos (barra flexible)', press: 'Press de hombro', press2: 'Press con barra', fraise: 'Elevaciones frontales (una pesa)', thruster: 'Sentadilla con press', frontsq: 'Sentadilla con elevación frontal', jsquat: 'Sentadilla con salto', swing: 'Swing con kettlebell', chop: 'Leñador', dlrow: 'Peso muerto', plank1: 'Plancha con un brazo', plankrow: 'Remo en plancha', splank: 'Plancha lateral', superman: 'Superman', fpress: 'Press de pecho en el suelo', row: 'Remo invertido', pullup: 'Dominadas', hang: 'Colgado', jump: 'Saltos', abs: 'Abdominales', combo: 'Combinado', slam: 'Slam' };
 export const EX_SHORT: Record<string, string> = { flowbat: 'Bastones', flowtai: 'Taichí', squat: 'Sentadillas', lunge: 'Zancadas', slunge: 'Zanc. lateral', skater: 'Patinador', pushup: 'Flexiones', pike: 'Pica', inchworm: 'Inchworm', dips: 'Fondos silla', curl: 'Curl', curl2: 'Curl barra', twist: 'Antebrazos', press: 'Press hombro', press2: 'Press barra', fraise: 'Elev. frontal', thruster: 'Sent. + press', frontsq: 'Sent. + elev.', jsquat: 'Sent. + salto', swing: 'Swing', chop: 'Leñador', dlrow: 'Peso muerto', plank1: 'Plancha 1 brazo', plankrow: 'Remo plancha', splank: 'Plancha lateral', superman: 'Superman', fpress: 'Press suelo', row: 'Remo invertido', pullup: 'Dominadas', hang: 'Colgado', jump: 'Saltos', abs: 'Abdominales', combo: 'Combinado', slam: 'Slam' };
 export const MODE_NAMES: Record<string, string> = { combat: 'Combate', arcs: 'Arcos', bars: 'Barras', touch: 'Toques', trek: 'Travesía', flow: 'Flow' };
+/** El color de cada modo (el de sus teclas en el menú y el de su cortinilla). */
+export const MODE_COL: Record<string, string> = { combat: '#ff8a3d', arcs: '#ff4fa3', bars: '#ffd166', touch: '#3cf0c6', trek: '#8fdc5a', flow: '#b48cff' };
 
 export const LEGACY_MODES: Record<string, { foes: string; aim: string }> = { walkers: { foes: 'robots', aim: 'auto' }, flyers: { foes: 'flyers', aim: 'hands' } }; // (foes: ver foeCatPatch)
 // Enemigos que se pueden elegir, en tres grupos: los que andan y salen de las compuertas, los que salen de las trampillas
@@ -41,6 +43,9 @@ export const MODE_EX: Record<string, string[]> = {
   trek: ['squat', 'lunge', 'pushup'], // (de pie se avanza por el recorrido; con flexiones, en plancha. Con salto, con elevación y con los curls no se juega: salían en gris)
   flow: ['flowbat', 'flowtai'] // (RepArena XR: golpear dianas con bastones o seguir cintas al ritmo de la música)
 };
+/** Los que tienen su cortinilla y su ficha hechas pero no se juegan en ese modo (no se ofrecen en ningún sitio): si un día se juegan,
+ * basta con pasarlos a `MODE_EX`. */
+export const EX_DRAWN: Record<string, string[]> = { trek: ['jsquat', 'frontsq', 'curl', 'curl2'] };
 
 // Zonas del cuerpo, para ordenar los ejercicios por lo que trabajan (opcional)
 export const BODY_ZONES: [string, string[]][] = [
@@ -53,6 +58,8 @@ export const BODY_ZONES: [string, string[]][] = [
   ['Cuerpo entero', ['thruster', 'frontsq', 'swing', 'dlrow', 'combo', 'flowbat', 'flowtai']]
 ];
 export const exOk = (mode: string, ex: string): boolean => !!MODE_EX[mode] && MODE_EX[mode].includes(ex);
+/** ¿Tiene cortinilla y ficha en ese modo? */
+export const exDrawn = (mode: string, ex: string): boolean => exOk(mode, ex) || (EX_DRAWN[mode] ?? []).includes(ex);
 export const BAR_EX = MODE_EX.bars; // ejercicios del modo Barras: el resto no se usa en él
 // Al cambiar de modo, el ejercicio que se queda: el mismo si vale; si estabas en el suelo, flexiones
 export function exFor(mode: string, ex: string): string { return exOk(mode, ex) ? ex : ['pushup', 'pike', 'inchworm', 'plank1', 'plankrow', 'superman', 'abs', 'splank'].includes(ex) && exOk(mode, 'pushup') ? 'pushup' : MODE_EX[mode][0]; }
