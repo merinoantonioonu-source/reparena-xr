@@ -1,6 +1,7 @@
 // Las cortinillas (src/ui/cortinilla*.ts): cada ejercicio de cada modo —y cada variante que cambia cómo se hace— tiene la suya y su ficha del
 // menú; dice lo que de verdad pide con los ajustes puestos (la puntería, los movimientos elegidos, el vuelo, la cuerda…) y los números de
 // la ronda, como los cuenta el marcador.
+import { SWORD_HANDS } from '../../src/combat/sword-logic.js';
 import { existsSync, readdirSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EX_DRAWN, EX_NAMES, exOk, MODE_EX } from '../../src/core/catalog.js';
@@ -208,6 +209,12 @@ describe('con los ajustes de verdad', () => {
     // (las pistolas están aplazadas, `SOON`: guardadas de antes no cuentan, y la cortinilla dice cómo sale el rayo de verdad)
     put({ aim: 'hands', pistol: 1 });
     expect(cortIn().fire).toBe(SOON.pistol ? 'hands' : 'pistol');
+    // (espadas elegidas, pero con las manos desnudas: se juega con el rayo, y la cortinilla lo dice)
+    put({ pistol: 0, sword: 'two', foesFly: '' });
+    expect(cortIn().fire).toBe('hands');
+    SWORD_HANDS.see('left', true, false);
+    SWORD_HANDS.see('right', true, false);
+    expect(cortIn().fire).toBe('sword');
   });
   it('colgado, los segundos; en la Travesía, los metros hasta el cofre; en la cuerda, los suyos', () => {
     put({ mode: 'bars', exercise: 'hang', toFail: 0, waves: 3, hangTime: 20, hangInc: 5 });
