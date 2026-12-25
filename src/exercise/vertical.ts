@@ -30,6 +30,12 @@ export interface VertConfig {
   powHoldInc: number;
   /** Recarga profunda: bajar esto de más da el ×4 al instante (0: desactivada; «deepDrop» en RepArena). */
   deepDrop: number;
+  /** Cuánto de lo pedido hay que volver a subir para que cuente (0,9). La zancada, menos: con un pie delante no se vuelve a estar de
+   * pie del todo entre una y otra y, pidiendo casi todo, la bola se quedaba cargada sin disparar. */
+  rise?: number;
+  /** Lo más que puede bajar la referencia desde tu altura de pie (m; sin él, lo que haga falta). La zancada: esperando con un pie
+   * delante, la referencia bajaba a esa postura y pedía los mismos centímetros desde ahí. */
+  sag?: number;
 }
 
 /** Lo que pasa en un fotograma. */
@@ -63,6 +69,8 @@ export class VertDetector {
   ref = 1.6;
   /** Lo más alto desde la última repetición (la plancha con un brazo lo pone al levantar un brazo). */
   peak = 1.6;
+  /** Tu altura de pie: la referencia más alta de la ronda (`VertConfig.sag`). */
+  private base = 1.6;
   private min = 1.6;
   private t0 = 0;
   /** ¿Ha llegado abajo (carga dada) en la bajada de ahora? */
@@ -75,7 +83,7 @@ export class VertDetector {
   /** Empieza de pie a la altura y (al calibrar o empezar la ronda). */
   reset(y: number): void {
     this.state = 'up';
-    this.ref = this.peak = this.min = y;
+    this.ref = this.peak = this.min = this.base = y;
     this.charged = false;
     this.stillT = this.holdT = 0;
     this.pow = 1;
@@ -86,10 +94,11 @@ export class VertDetector {
    * la cabeza (m/s, suavizada). Añade a `out` lo que haya pasado (sin crear listas nuevas).
    */
   update(y: number, t: number, dt: number, headSpeed: number, cfg: VertConfig, out: VertEvent[]): void {
-    const still = headSpeed < 0.06;
+    const still = headSpeed < 0.06, floor = cfg.sag === undefined ? -9 : this.base - cfg.sag; // (floor: lo más que baja la referencia)
     if (this.state === 'up') {
       // la referencia de arriba sube enseguida y baja despacio: se ajusta a tu postura real
-      this.ref += (y - this.ref) * Math.min(1, dt * (y > this.ref ? 1.5 : 0.25));
+      this.ref = Math.max(floor, this.ref + (y - this.ref) * Math.min(1, dt * (y > this.ref ? 1.5 : 0.25)));
+      this.base = Math.max(this.base, this.ref);
       // tras una repetición, la siguiente bajada se mide desde lo más alto que llegaste después (si la repetición se
       // confirmó con la cabeza aún subiendo, no se toma ese final de la subida por otra bajada)
       this.peak = Math.max(this.peak, y);
@@ -126,7 +135,7 @@ export class VertDetector {
     }
     this.stillT = still ? this.stillT + dt : 0;
     // vuelve arriba al recuperar la mayor parte del recorrido, aunque no llegues a la referencia
-    const upAt = Math.min(this.ref - cfg.back, this.min + Math.max(cfg.req * 0.9, drop * 0.6));
+    const upAt = Math.min(this.ref - cfg.back, this.min + Math.max(cfg.req * (cfg.rise ?? 0.9), drop * 0.6));
     // ya arriba y quieto, pero por debajo de la referencia: la referencia era alta y se corrige
     const stuck = this.charged && this.stillT > 0.8 && y - this.min >= cfg.req * 0.7;
     if (y > upAt || stuck) {
@@ -139,11 +148,12 @@ export class VertDetector {
           pow: cfg.power ? this.pow : 1,
         });
       } else if (drop > cfg.partial) out.push({ type: 'partial' });
-      if (stuck) this.ref = y;
+      if (stuck) this.ref = Math.max(floor, y);
       this.state = 'up';
       this.peak = y;
     } else if (!this.charged && this.stillT > 3) {
-      this.ref = y + cfg.back * 0.5;
+      this.ref = Math.max(floor, y + cfg.back * 0.5);
+      this.peak = y; // (la bajada siguiente, desde aquí)
       this.state = 'up';
       this.stillT = 0;
     }

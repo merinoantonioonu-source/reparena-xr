@@ -1124,6 +1124,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   juntarlas se quedan apoyadas una en la otra, cada una girando un poco sobre su mano aunque las manos sigan; al chocar
   deprisa, chispas, sonido y vibración, y apoyadas y empujando, un roce suave en los mandos. Solo si cruzas las manos mucho
   (haría falta torcerlas más de unos 35°) se dejan pasar. En Toques, aún no.
+- **Espadas elegidas y manos desnudas: se juega con la bola y el rayo** (el usuario: «en combate - zancadas, por más que baje, no
+  se carga nada, no aparece la bola y no sale ningún disparo»; la carga se iba a una espada que no estaba). La espada sale solo en
+  la mano que lleva el mando; sin mandos, el juego lo dice una vez por ronda («Sin los mandos no hay espada: lanza el rayo»).
+- **La zancada, también sin juntar los pies**: la «Bajada en la zancada» se mide siempre desde tu altura de pie, y dispara al subir
+  la mayor parte de lo bajado, aunque no te pongas de pie del todo entre una y otra (la bola se quedaba cargada sin disparar).
 - **Las espadas, cargadas** (pedido del usuario): **se ve, se oye y se nota que están cargadas**: la hoja se tiñe del color de
   su mano (azul la izquierda, naranja la derecha) y le brillan los filos, la recorren **filamentos eléctricos** que
   chisporrotean y saltan fuera de ella (más cuanto más fuerte la carga), con alguna chispa; suena un **zumbido eléctrico**

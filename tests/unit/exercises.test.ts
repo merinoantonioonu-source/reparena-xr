@@ -156,6 +156,17 @@ describe('cada ejercicio de pie', () => {
       expect(all.some((e) => e.type === 'partial'), ex).toBe(true);
     }
   });
+  it('zancada sin juntar los pies: cada bajada carga y dispara (la bola se quedaba cargada, o pedía más cada vez)', () => {
+    // con un pie delante la cabeza queda 10 cm más baja y solo sube y baja unos 23
+    const fijas = play('lunge', [{ s: 0.6 }, { y: Y0 - 0.1, s: 0.8 }, { s: 4 }, ...times(12, [{ y: Y0 - 0.33, s: 0.9 }, { y: Y0 - 0.1, s: 0.8 }, { s: 0.5 }])]);
+    expect(fijas.charges).toBe(12);
+    expect(fijas.reps.length).toBe(12);
+    expect(msgs(fijas.all, 'partial')).toEqual([]);
+    // esperando mucho rato en esa postura no pasa nada, y un balanceo abajo no cuenta como subir
+    expect(play('lunge', [{ y: Y0 - 0.12, s: 0.8 }, { s: 15 }], { wobble: 0.01 }).reps.length).toBe(0);
+    const abajo = play('lunge', [{ s: 0.6 }, { y: Y0 - 0.34, s: 1 }, ...times(4, [{ y: Y0 - 0.24, s: 0.5 }, { y: Y0 - 0.34, s: 0.5 }]), UP, PAUSE]);
+    expect(abajo.reps.length).toBe(1);
+  });
   it('zancada lateral: bajar sin apartarse a un lado, o apartarse sin bajar, no cuenta (y avisa)', () => {
     const recto = play('slunge', [{ s: 0.6 }, { y: Y0 - 0.24, s: 1.1 }, UP, PAUSE]);
     expect(recto.reps.length).toBe(0);

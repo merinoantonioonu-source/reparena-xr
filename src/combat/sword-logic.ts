@@ -12,6 +12,30 @@
  */
 import { Vector3 } from 'three';
 
+/** Con qué manos hay espada: las que llevan el mando. Las espadas elegidas y las manos desnudas (o sin verse aún) son una partida sin
+ * espadas: con su bola y su rayo. Antes la carga iba a una hoja que no estaba y no salía nada. Mientras un mando no se ve, vale lo último. */
+export class SwordHands {
+  /** ¿Sin mando? (hasta verlo, sí) */
+  readonly bare = { left: true, right: true };
+  see(side: 'left' | 'right', ok: boolean, isHand: boolean): void {
+    if (ok) this.bare[side] = isHand;
+  }
+  /** Las que la empuñan, en `out` (`kind`: «Espadas»; `hand`: «Mano de la espada»). */
+  sides(kind: string, hand: string, out: ('left' | 'right')[] = []): ('left' | 'right')[] {
+    out.length = 0;
+    if (kind === 'two') {
+      if (!this.bare.left) out.push('left');
+      if (!this.bare.right) out.push('right');
+    } else if (kind === 'one') {
+      const s = hand === 'left' ? 'left' : 'right';
+      if (!this.bare[s]) out.push(s);
+    }
+    return out;
+  }
+}
+/** Las de ahora (las mira la partida en cada fotograma; las lee también la cortinilla). */
+export const SWORD_HANDS = new SwordHands();
+
 /** La mano que empuña también tiene que moverse (m/s) y el bloqueo cuenta lo de los últimos segundos antes del golpe. */
 export const SWORD_ARM = 0.6, BLOCK_LATE = 0.35;
 /** Los puntos de la hoja que se miran (de la guarda a la punta) y lo larga que es (m: la metálica y la láser). */

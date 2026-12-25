@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import * as SW from '../../src/combat/sword-logic.js';
-import { BLADE_R, BladeContact, BLOCK_LATE, blockHolds, cutOf, pickZone, pushAngle, segSeg, SWORD_ARM, SwordCharge } from '../../src/combat/sword-logic.js';
+import { BLADE_R, BladeContact, BLOCK_LATE, blockHolds, cutOf, pickZone, pushAngle, segSeg, SWORD_ARM, SwordCharge, SwordHands } from '../../src/combat/sword-logic.js';
 
 describe('las espadas', () => {
   it('cada repetición carga cada espada, sin acumular; la perfecta quita el doble', () => {
@@ -18,6 +18,21 @@ describe('las espadas', () => {
     expect(two.perf.length).toBe(2);
   });
 
+  it('sin los mandos no hay espada (la carga se iba a una hoja que no estaba: ni bola ni rayo)', () => {
+    const H = new SwordHands();
+    expect(H.sides('two', 'right')).toEqual([]); // (nada visto aún)
+    H.see('left', true, true);
+    H.see('right', true, true);
+    expect(H.sides('two', 'right')).toEqual([]);
+    H.see('right', true, false);
+    expect(H.sides('two', 'right')).toEqual(['right']);
+    expect(H.sides('one', 'left')).toEqual([]);
+    H.see('left', true, false);
+    expect(H.sides('two', 'right')).toEqual(['left', 'right']);
+    H.see('left', false, true); // (el mando que deja de verse un momento sigue siendo espada)
+    expect(H.sides('two', 'right')).toEqual(['left', 'right']);
+    expect(H.sides('off', 'right')).toEqual([]);
+  });
   it('solo corta un tajo amplio y rápido con el brazo; sin carga rebota; aturdido, contraataque', () => {
     expect(cutOf(1, 1, 1.6, true, false)).toBe('graze'); // (lento)
     expect(cutOf(3, SWORD_ARM - 0.1, 1.6, true, false)).toBe('graze'); // (solo la muñeca)

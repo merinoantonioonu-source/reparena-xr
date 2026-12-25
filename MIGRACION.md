@@ -434,6 +434,19 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 ## Notas para el siguiente PR
 
+### Zancadas que no cargaban (tras el PR G)
+
+- **Lo que contó el usuario**: en Combate, con zancadas, ni bola ni disparo por más que bajara. **Reproducido** en el navegador con
+  «Espadas» puestas y las manos desnudas: `swSides` salía del ajuste, no de lo que hay en la mano, y la repetición cargaba una hoja que
+  no se ve (`Swords.held` pide el mando). Igual en la sentadilla, la zancada lateral y el patinador. Ahora las manos con espada las
+  dice `SwordHands` (`src/combat/sword-logic.ts`, puro): las que llevan mando; si un mando deja de verse un momento, vale lo último.
+  La cortinilla mira lo mismo (`fireNow`).
+- **Además**: con un pie delante todo el rato (23 cm de recorrido, 33 desde de pie) la bola se quedaba cargada sin disparar, porque
+  pedía volver a subir un 90 % de lo pedido, y la referencia bajaba a esa postura. `VertConfig.rise` y `sag`, solo en la zancada.
+- **Al probar armas, prueba también con lo que no se lleva en la mano**: el cuerpo de prueba llevaba siempre las manos desnudas y
+  el ajuste de serie, y esto no salió.
+- No probado en las gafas. No se sabe seguro si el usuario tenía las espadas puestas; si vuelve a pasar, su diagnóstico.
+
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
 
 - **Jugabilidad y funcionamiento** (PR G, el último del encargo del 23/12/2026). Se jugaron los ejercicios de los seis modos en el

@@ -11,11 +11,12 @@ import { ROPE } from '../modes/bars/rope.js';
 import { mapWanted, paraWanted } from '../modes/trek/map/map-key.js';
 import { tramoLen } from '../modes/trek/plat/runner.js';
 import { cortFacts, type CortRound, type CortText } from './cortinilla.js';
+import { SWORD_HANDS } from '../combat/sword-logic.js';
 import { cortOf, type CortIn, type Fire } from './cortinilla-textos.js';
 
 const list = (key: string): string[] => str(key).split(',').filter(Boolean);
 /** Cómo sale el rayo con lo que llevas (RepArena: swordSet, pistolOn, fistsOn, autoAim y la puntería). */
-const fireNow = (): Fire => (swordSet() ? 'sword' : pistolOn() ? 'pistol' : fistsOn() ? 'fists' : autoAim() ? 'auto' : settings.aim === 'hands' ? 'hands' : 'gaze');
+const fireNow = (): Fire => (swordSet() && (settings.mode !== 'combat' || SWORD_HANDS.sides(str('sword'), str('swordHand')).length) ? 'sword' : pistolOn() ? 'pistol' : fistsOn() ? 'fists' : autoAim() ? 'auto' : settings.aim === 'hands' ? 'hands' : 'gaze');
 
 /** Los ajustes que cambian cómo se hace el ejercicio. */
 export function cortIn(): CortIn {

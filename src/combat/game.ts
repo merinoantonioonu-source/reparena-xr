@@ -44,6 +44,7 @@ import { CALIB_LINES, IDLE, PLACE } from '../exercise/how.js';
 import { FLOOR_EX, FloorDetector, floorDefaults, iwReach, type FloorCfg, type FloorInput } from '../exercise/floor.js';
 import { aimForced, aimManual, deepOn, fistsOn, flyList, foes, groundList, handsFree, holdsWeights, isFloor, isSupine, isTiny, oneArm, pistolOn, skyFoes, swordSet, twoShots } from '../core/rules.js';
 import { Swords, type SwordEnv } from './swords.js';
+import { SWORD_HANDS } from './sword-logic.js';
 import { HatchSystem, hatchFoes } from './hatch-foes.js';
 import { devFoe, flyFoes, FOE_DEF, foeName, foeReady, gateFoes } from './foes.js';
 import { faunaOf, legOf, PLACE_NAME, placeAt, travelsAt, type Place } from './journey.js';
@@ -253,6 +254,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private readonly swSides: Side[] = [];
   /** Los puños cargados: ya se ha dicho cómo se usan. */
   private fistTold = false;
+  private bareTold = false; // (dicho ya que, sin los mandos, no hay espada)
   private cfx!: ComicFx;
   private gaze = new Vector3(0, 0, -1);
   // oleadas
@@ -1081,6 +1083,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     punchReset();
     this.swords.reset();
     this.fistTold = false;
+    this.bareTold = false;
     this.locks.clear();
     HOOKS.hideMenu();
     this.seen.clear();
@@ -2031,6 +2034,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       return;
     }
     const mode = aimNow(), inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    if (inXR && swordSet() && !this.bareTold) {
+      this.bareTold = true;
+      this.message('Sin los mandos no hay espada: lanza el rayo', 2.5, '#3cf0c6', true);
+    }
     if (import.meta.env.DEV) console.info(`rxdbg repetición ${perfect ? 'perfecta' : 'normal'} ×${pow} (puntería ${mode})`);
     // (sin la bola, de la mano del brazo que hizo el curl, o del pecho; en la plancha con un brazo, siempre de la mano que
     // levantas, nunca de la bola: RepArena, onRep)
@@ -2404,11 +2411,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // las manos: lanzar el rayo (la sacudida o el gatillo), la mirada y el puñetazo
     const mode = aimNow(), env = this.env, fists = fistsOn();
     // las espadas: las manos que las llevan (con el mando) y lo que pasa con ellas
-    this.swSides.length = 0;
-    if (swordSet() && settings.mode === 'combat') {
-      if (str('sword') === 'two') this.swSides.push('left', 'right');
-      else this.swSides.push(str('swordHand') === 'left' ? 'left' : 'right');
-    }
+    // (con las manos desnudas no hay espada: se juega con la bola y el rayo)
+    for (const s of SIDES) SWORD_HANDS.see(s, hands[s].ok, hands[s].isHand);
+    SWORD_HANDS.sides(swordSet() && settings.mode === 'combat' ? str('sword') : 'off', str('swordHand'), this.swSides);
     const S = this.swEnv;
     S.sides = this.swSides;
     S.laser = str('swordKind') === 'laser';

@@ -268,7 +268,7 @@ export class StandingDetector {
     if (ex === 'lunge') {
       // zancada: como la sentadilla, con su propia bajada (y su carga al aguantar abajo); después de cada una toca la otra pierna
       const n = out.length;
-      this.vert(this.lu, c.lungeDepth, 0.08, 0.05, 0.4, '¡Baja más la rodilla de atrás!', null);
+      this.vert(this.lu, c.lungeDepth, 0.08, 0.05, 0.4, '¡Baja más la rodilla de atrás!', null, 1, true);
       for (let i = n; i < out.length; i++) {
         if (out[i].type !== 'rep') continue;
         this.leg ^= 1;
@@ -328,7 +328,7 @@ export class StandingDetector {
 
   // bajar y subir (RepArena: vertDetector con start = min(startCap, req/2), back y partial = req·partialK); defer: la
   // repetición no dispara, se queda para el gesto de después (los de dos tiempos)
-  private vert(d: VertDetector, depthCm: number, startCap: number, back: number, partialK: number, msg: string, defer: ((o: RepOpts) => void) | null, slow = 1): void {
+  private vert(d: VertDetector, depthCm: number, startCap: number, back: number, partialK: number, msg: string, defer: ((o: RepOpts) => void) | null, slow = 1, split = false): void {
     const c = this.c, req = depthCm / 100, v = this.vCfg, ev = this.vEv;
     v.req = req;
     v.start = Math.min(startCap, req * 0.5);
@@ -339,6 +339,8 @@ export class StandingDetector {
     v.powHold = c.powHold;
     v.powHoldInc = c.powHoldInc;
     v.deepDrop = c.deepDrop / 100;
+    v.rise = split ? 0.6 : undefined; // (split: con un pie delante, sin volver a juntar los pies entre una y otra)
+    v.sag = split ? 0.03 : undefined;
     ev.length = 0;
     d.update(this.I.head.p.y, this.t, this.dt, this.I.head.speed, v, ev);
     for (const e of ev) {
