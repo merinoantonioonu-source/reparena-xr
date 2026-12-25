@@ -116,7 +116,7 @@ tabla de `README.md` dice qué hace cada archivo.
   del usuario): fijo en la habitación a «Distancia del menú grande» (`farAnchor`, `UI.far`; `farRecall` lo trae delante),
   escalado (`farScale`), para el principal, Opciones, las pantallas, la pausa y el resumen; de la muñeca (`NEAR_KINDS`) solo
   las cartas y la **tira rápida** (`quickMenu`, tipo `quick`: el botón MENÚ en plena ronda; en plancha, `low`, en el suelo); el
-  asistente del vuelo, en el suelo (`low`). Las fichas de los ejercicios, con su cortinilla pequeña (`ex-cards.ts`). Los
+  asistente del vuelo, en el suelo (`low`). Las fichas de los ejercicios, con sus dos momentos (`ex-cards.ts`, `public/cortinillas/fichas`). Los
   ajustes de cada modo y ejercicio se recuerdan solos (`comboSave`/`comboLoad`, en `reparena3-combos` los de RepArena y en
   `reparenaxr-combos` los de RepArena XR y la Travesía: `comboKeysXr`). Los menús concretos, en `menus.ts` (`lobbyMenu`,
   `optionsMenu`, `pauseMenu`, `endMenu`, `perkMenu`, `quickMenu`); lo que pasa
@@ -169,6 +169,11 @@ tabla de `README.md` dice qué hace cada archivo.
   del duelo (`HOOKS.duel`, `VIEW.duel`: mientras, la ronda espera). Lo que no es texto (la caricatura, la carátula) se
   pinta en un lienzo (`src/ui/canvas-kit.ts`, con las letras de `public/fonts`). Con un menú abierto, nada de lo de la partida se
   queda encima (en la pausa la partida no corre: lo que haya que esconder, en la rama `GAME.paused` de `GameSystem.update`).
+- **Cortinillas** (la pantalla de antes de cada ronda; `ViewSystem.duelDraw`): el dibujo (`public/cortinillas/`, sin letras) lo hace
+  `node tests/cortinillas-xr.mjs`; lo que dice, `src/ui/cortinilla-textos.ts` (puro: `cortOf` con un `CortIn`); lo de ahora,
+  `src/ui/cortinilla-ahora.ts` (`cortIn`, los ajustes; `cortRound`, los números, contados como en el marcador). Un ajuste nuevo que
+  cambie **cómo se hace** un ejercicio, también en `CortIn` y en su texto; un ejercicio o un modo nuevos, con su lámina, su ficha y su
+  texto (lo comprueba `tests/unit/cortinilla.test.ts`). Los textos, cortos: a 30 px como mínimo (el generador avisa).
 - **Que algo te dé o se te escape** (`HitEdge`, `src/ui/hit-edge.ts`; `HOOKS.playerHit(fuerza, callado, suave)`): el golpe de un
   enemigo, rojo por los bordes y con su quejido; lo que se te escapa (Toques), ámbar en el filo, sin voz (`suave`). Las dos cuestan
   lo mismo: solo cambia lo que se ve y se oye.

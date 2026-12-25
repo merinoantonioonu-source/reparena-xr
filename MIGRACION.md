@@ -187,6 +187,8 @@ npm run build          # la versión publicable, en dist/
   - [x] **PR H** (antes del G; pedido del usuario a mitad del encargo) · Los enemigos, más reales, más dramáticos y más agresivos:
     en su aspecto y en cómo se mueven
   - [ ] **PR G** · Jugabilidad y funcionamiento (y proponer subir o bajar de rango)
+- [x] **Las cortinillas, rehechas** (encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora su
+  estética, la claridad de la información que presentan y las caricaturas que contienen») — falta que el usuario lo vea en las gafas
 
 ## Los PR
 
@@ -430,6 +432,27 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 ## Notas para el siguiente PR
 
 *(Las deja quien acaba cada PR: lo que el siguiente tiene que saber. La más nueva, la primera.)*
+
+- **Las cortinillas, rehechas** (encargo del usuario del 24/12/2026: «haz una auditoría de las cortinillas del juego y mejora su estética,
+  la claridad de la información que presentan y las caricaturas que contienen»). Lo que hay que saber:
+  - **Lo que se encontró**: 7 de los 39 ejercicios enseñaban la cortinilla de otro (con su nombre y su figura: el press de pecho, la
+    zancada lateral, el patinador, los abdominales de Arcos, las flexiones de la Travesía y los dos de Flow); textos equivocados o a
+    medias («DISPARO AUTOMÁTICO CADA SEGUNDOS», «SI CAES, EL REMOLINO SE CIERRA»); datos que ya no eran verdad (el charco, la cuerda, el
+    parapente y el vuelo salían como si no existieran); letras pequeñas, torcidas y borrosas (la imagen llegaba a 15 px por grado; las
+    gafas dan unos 25); figuras que cambiaban de persona y de proporciones, y a menudo solo una postura; faltaban las repeticiones, el
+    aparato y cómo saltársela.
+  - **El dibujo, sin letras**: `node tests/cortinillas-xr.mjs` pinta los 45 (y las 39 fichas del menú) con una sola figura
+    (`tests/cortinillas/atleta.bin`: 195 KB, de MakeHuman, CC0; `pose.mjs` la dobla con las manos y los pies clavados donde toca), los
+    aparatos y los enemigos del juego. Los textos los escribe el juego: `cortinilla-textos.ts` (qué), `cortinilla-ahora.ts` (con qué
+    ajustes) y `cortinilla.ts` (cómo).
+  - **Los números, como en el marcador** (`cortRound`): si un modo cambia en qué cuenta (repeticiones, metros, segundos, remos), también ahí.
+  - **Pasos seguidos** (número y punta), **lo que puede venir** («o») y **además** («+»): `links`. En Toques, solo los movimientos
+    elegidos (`TOUCH_MOVES`; sus láminas llevan las viñetas debajo del fondo: `cortSlot`).
+  - **Se carga en el menú** y, si al empezar aún no ha llegado, se la espera en negro 1,5 s como mucho; luego, la carátula del duelo. Si
+    falla, se vuelve a pedir a los 15 s. Al acabar, su textura se suelta (8 MB que antes se quedaban toda la ronda).
+  - **La carátula del duelo** decía mal los segundos de colgarse (30 siempre) y sigue ahí, a la medida del panel nuevo (1600 × 900).
+  - El ajuste se llama ahora «Cortinilla antes de cada ronda» (la misma clave, `intro`).
+  - Los 64 `.jpg` de antes, fuera; pesan lo mismo que los de ahora (unos 3,5 MB). *Falta verlo en las gafas.*
 
 - **Los enemigos, más reales, más dramáticos y más agresivos** (PR H; pedido del usuario a mitad del encargo del 23/12/2026: «ahora parecen
   todos muñecos articulados muy simples»). Las mismas criaturas, sobre los mismos modelos. Lo que hay que saber:
@@ -1200,8 +1223,8 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   2**, pide al usuario las capturas (pausa › «Guardar diagnóstico» justo tras un disparo raro; barra ancha o kettlebell) y
   mira con ellas el ritmo de las posturas (marca 4), las congeladas, `emulatedPosition` (marca 8) y si la mano pasa a mando.
 
-- Tras el PR E (pedidos del usuario al probar en las gafas): **cortinillas** (`src/ui/cortinilla.ts`, imágenes en
-  `public/cortinillas/<modo>-<ejercicio>.jpg`, una por cada ejercicio de `MODE_EX`: lo comprueba `cortinilla.test.ts`): en la
+- Tras el PR E (pedidos del usuario al probar en las gafas): **cortinillas** (hoy, rehechas: ver su nota, la de arriba del todo; entonces, imágenes en
+  `public/cortinillas/<modo>-<ejercicio>.jpg`, una por cada ejercicio de `MODE_EX`): en la
   carátula del duelo (`ViewSystem.duelDrawPlates`: si la imagen está cargada, la pinta con su franja, `cortInfo`, en vez de la
   ilustración; también en la Travesía, que no tenía duelo); la caricatura (`stepDemo`, `demoPage`) sigue como estaba
   (corregido por el usuario: al principio se puso la cortinilla en su sitio, y no era eso). **Pompas** de Barras con la película
