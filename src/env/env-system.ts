@@ -23,7 +23,7 @@ import { SHADE } from '../style/foot-shadow.js';
 import { GUST, stepGust, windFor } from '../style/wind.js';
 import { AROUND } from '../audio/ambience.js';
 import { hazeFog } from '../modes/trek/haze.js';
-import { STORM, STORM_FOG, STORM_MIN, STORM_THICK, stormStep, stormTint } from './storm.js';
+import { boomDelay, STORM, STORM_FOG, STORM_MIN, STORM_THICK, stormStep, stormTint } from './storm.js';
 import { StormDome } from './storm-look.js';
 import { SAND } from '../scene-assets/arena.scene-asset.js';
 import { warmKeep } from '../style/warm.js';
@@ -203,6 +203,8 @@ export class EnvSystem extends createSystem({}) {
   private flash = 0;
   private boltT = 6;
   private thunderT = -1;
+  /** Lo cerca que ha caído (0 a 1): más fuerte y antes. */
+  private thunderK = 0;
   /** Las luces de la escena (el sol y la de relleno), con lo que traían, para teñirlas con la hora y devolverlas. */
   private lights: { sun: DirectionalLight | null; fill: HemisphereLight | null; sunC: Color; sunI: number; fillC: Color; fillI: number } | null = null;
   private lit = false;
@@ -366,12 +368,13 @@ export class EnvSystem extends createSystem({}) {
       if (this.boltT <= 0) {
         this.boltT = 5 + Math.random() * 7;
         this.flash = 1;
-        this.thunderT = 0.4 + Math.random() * 0.9;
+        this.thunderK = Math.random();
+        this.thunderT = boomDelay(this.thunderK);
       }
     }
     if (this.thunderT > 0) {
       this.thunderT -= dt;
-      if (this.thunderT <= 0) SND.thunder(1); // (del ambiente: con Spotify, se calla)
+      if (this.thunderT <= 0) SND.thunder(this.thunderK); // (también con Spotify: se ve caer el rayo y se oye, leve)
     }
     this.scenery.setLook(day ? L : null, this.flash);
     this.stepLight(k);
@@ -535,7 +538,10 @@ export class EnvSystem extends createSystem({}) {
       S.k = 0;
     }
     const boom = stormStep(S, GAME.paused ? 0 : dt, Math.random);
-    if (boom >= 0) this.thunderT = boom;
+    if (boom >= 0) {
+      this.thunderT = boom;
+      this.thunderK = S.near;
+    }
     const k = S.k, fog = this.fogNow(), see = this.fogSee, l = Math.min(1, S.f) * k;
     if (!k && !this.stormy) return this.stepTints(0, 0, see);
     this.stormy = k > 0;

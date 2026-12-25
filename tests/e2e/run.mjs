@@ -383,21 +383,21 @@ try {
       const closed = await page.evaluate(() => {
         const a = window.__rx.game.arcs(), S = window.__rx.STORM;
         // (si un arco te da mientras se cierra, la fiebre se acaba, como en el juego: se enciende otra vez)
-        return window.__run(20, () => { if (!a.arx.fever) { a.arx.fever = true; a.setFever(true); } return S.k > 0.97; });
+        return window.__run(20, () => { if (!a.arx.fever) { a.arx.fever = true; a.arx.feverT = a.arx.feverOf = 30; a.setFever(true); } return S.k > 0.97; });
       });
       const red = await look();
       if (!closed) throw new Error('la tormenta de la fiebre no se cierra: ' + JSON.stringify(red));
       if (!red.storm || red.fog === before.fog || red.sand === before.sand || red.thick <= before.thick) throw new Error('la tormenta de la fiebre no se ve: ' + JSON.stringify({ before, red }));
       const gone = await page.evaluate(() => {
         const a = window.__rx.game.arcs(), S = window.__rx.STORM;
-        a.arx.fever = false;
-        a.setFever(false);
-        return window.__run(30, () => S.k === 0) && window.__run(0.3, () => false) === false;
+        // (se acaba sola al agotarse su tiempo)
+        a.arx.feverT = Math.min(a.arx.feverT, 0.2);
+        return window.__run(30, () => !a.arx.fever && S.k === 0) && window.__run(0.3, () => false) === false;
       });
       if (!gone) throw new Error('la tormenta de la fiebre no se va');
       const after = await look();
       if (JSON.stringify({ ...after, k: 0 }) !== JSON.stringify({ ...before, k: 0 })) throw new Error('la tormenta de la fiebre ha dejado algo teñido: ' + JSON.stringify({ before, after }));
-      console.log(`  ✓ ${what}: la tormenta de la fiebre, y al acabar todo como estaba`);
+      console.log(`  ✓ ${what}: la fiebre se acaba sola; su tormenta, y luego todo como estaba`);
       // con un fondo realista, sin compuertas: el paisaje de la foto corre hacia ti; al quitarlo, todo vuelve a su sitio
       const land = () => page.evaluate(() => {
         const g = window.__rx.game, a = g.arcs(), see = (id) => !!g.world.getSceneEntity(id)?.object3D?.visible;

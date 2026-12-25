@@ -439,6 +439,8 @@ const note = (p: number): number => {
   return Math.pow(2, SCALE.reduce((a, b) => (Math.abs(b - st) < Math.abs(a - st) ? b : a)) / 12);
 };
 const CHORD = [1, 1, 1, 1.2599, 1.4983]; // (la carga ×2, ×3 y ×4: las tres notas del acorde)
+/** El volumen de un trueno: el de lejos y el de encima (pedido del usuario: que se oigan, «pero algo leve»). */
+const THUNDER = [0.28, 0.55] as const;
 type At = Vector3 | null;
 const ambMute = (): boolean => SOUND.music || num('ambient') <= 0;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -504,6 +506,8 @@ export const SND = {
   swing: (at: Vector3, k = 1): void => playSound('golpe-aire', at, k),
   /** Algo que pasa muy cerca de ti sin darte (una piedra, una cuchilla, la maza, lo que esquivas). */
   pass: (at: Vector3, k = 1): void => playSound('zumba', at, k),
+  /** Has pasado bien un obstáculo de Arcos: el toque de una copa, breve y flojo. */
+  cleared: (at: Vector3): void => playSound('arco-pasa', at),
   /** Piedra que da o se rompe (`k`, lo grande que es). */
   stone: (at: Vector3, k = 1): void => playSound('golpe-piedra', at, Math.min(1.3, 0.7 + 0.3 * k), syn('golpe-piedra', 1.12 / Math.pow(Math.max(0.3, k), 0.25))),
   barrel: (at: Vector3): void => playSound('barril', at),
@@ -565,15 +569,14 @@ export const SND = {
   zap: (at: Vector3): void => playSound('chispazo', at),
   waterPop: (at: Vector3, big = false): void => playSound('ameba', at, big ? syn('ameba', 1 / 0.85) : 1),
   splash: (at: Vector3): void => playSound('chapoteo', at),
-  /** El ataque al lanzarse (who: flyer, spider, arc, throw). */
+  /** El ataque al lanzarse (who: flyer, spider, throw). */
   whoosh: (at: Vector3, who = 'flyer'): void => {
     const n = VOICE.whoosh[who];
     if (n) playSound(n, at);
   },
-  /** Un trueno: es del ambiente (con Spotify, o sin ambiente, se calla), salvo el que marca algo (force). */
-  thunder: (_dist = 1, force = false): void => {
-    if (force || !ambMute()) playSound('trueno');
-  },
+  /** El trueno de un rayo que se ve caer (`near`, de 0, a lo lejos, a 1, encima): leve, y también con Spotify (es un efecto, no el fondo). El que abre
+   * la fiebre (`big`), a toda fuerza. */
+  thunder: (near = 0.5, big = false): void => playSound('trueno', null, big ? 1 : THUNDER[0] + (THUNDER[1] - THUNDER[0]) * clamp(near, 0, 1)),
   /** Las espadas (laser: la láser; v: lo deprisa que va la hoja, en m/s). */
   swordSwish: (at: Vector3, laser: boolean, v: number): void => {
     const n = blade('espada-aire', laser);

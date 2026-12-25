@@ -1015,7 +1015,7 @@ export class TrekSystem extends createSystem({}) {
         HOOKS.say(e.text, e.col, e.dur, false);
         break;
       case 'snd':
-        this.sound(e.name, e.at, e.arg);
+        this.sound(e.name, e.at);
         break;
       case 'fx':
         HOOKS.sparks(this.world3(e.at, this.at), e.n, e.col);
@@ -1330,10 +1330,9 @@ export class TrekSystem extends createSystem({}) {
     diagEvent(`Travesía: ${w} ${p.k} (${Math.round(p.at)} m) · ${how}${p.k === 'log' ? ` · subió ${p.maxUp.toFixed(2)}${p.fast ? ' deprisa' : ''}` : ''}`);
   }
 
-  private sound(name: PlatSnd, at: PlatPos | null, arg?: string | boolean): void {
+  private sound(name: PlatSnd, at: PlatPos | null): void {
     const p = at ? this.world3(at, this.at) : this.at.copy(head.p);
-    if (name === 'whoosh') SND.whoosh(p, typeof arg === 'string' ? arg : 'arc');
-    else if (name === 'perfect' || name === 'combo' || name === 'ready' || name === 'trophy' || name === 'turbo') SND[name]();
+    if (name === 'perfect' || name === 'combo' || name === 'ready' || name === 'trophy' || name === 'turbo') SND[name]();
     else SND[name](p);
   }
 

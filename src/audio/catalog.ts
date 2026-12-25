@@ -28,7 +28,7 @@ const FAR = (ref: number): SoundSpec => ({ ref, roll: 1, amb: true }); // (del a
 export const VOICE: Record<'roar' | 'hiss' | 'whoosh', Record<string, string>> = {
   roar: { robot: 'rugido-robot', imp: 'rugido-diablillo', puglin: 'rugido-puglin', zombie: 'rugido-zombi', raptor: 'rugido-velociraptor', zgreen: 'rugido-zombi-verde', zchubby: 'rugido-zombi-gordo', demon: 'voz-demonio', greendemon: 'voz-demonio-verde', cyclops: 'voz-ciclope', yeti: 'voz-yeti', skull: 'voz-calavera', alien: 'voz-alien', alientall: 'voz-alien-alto', skeleton: 'voz-esqueleto', captain: 'voz-capitan', sharky: 'voz-tiburon', mako: 'voz-tiburon-gris', bee: 'voz-abeja', bat: 'voz-murcielago', cthulhu: 'voz-cthulhu', dragon: 'voz-dragon' },
   hiss: { spider: 'siseo-arana', wasp: 'siseo-avispa', crab: 'voz-cangrejo', mushroom: 'voz-seta', skull: 'voz-calavera' },
-  whoosh: { flyer: 'ataque-volador', spider: 'ataque-arana', arc: 'arco-pasa', throw: 'lanzamiento' },
+  whoosh: { flyer: 'ataque-volador', spider: 'ataque-arana', throw: 'lanzamiento' },
 };
 /** El tono de cada voz (de RepArena: BEAST_PITCH; los que no están, 1,4; los robots, 1) y el de los siseos: a ese tono, el
  * archivo suena tal cual; por debajo, más grave y más grande (los jefes). */
@@ -49,8 +49,8 @@ export const SOUNDS: Record<string, SoundSpec> = {
   ameba: S(0.8), pompa: S(0.8), tentaculos: S(1.2), 'caida-foso': S(1.2), chapoteo: S(1.2), 'remolino-engulle': S(), 'remolino-cierra': S(), portal: S(2),
   // moverte: saltos, impulsos y vuelo
   impulso: S(), rafaga: S(), aleteo: S(), despega: S(), salto: S(), supersalto: S(), trampolin: S(), aterriza: S(), tablas: S(2), crujido: S(3),
-  // lo que coges
-  orbe: Q(1), moneda: Q(1), monedas: Q(1.5), gema: Q(1), cofre: Q(), fruta: Q(1), aro: Q(1), vida: Q(1),
+  // lo que coges, y lo que pasas bien en Arcos
+  'arco-pasa': Q(), orbe: Q(1), moneda: Q(1), monedas: Q(1.5), gema: Q(1), cofre: Q(), fruta: Q(1), aro: Q(1), vida: Q(1),
   // avisos del juego (suenan «en tu cabeza»)
   carga: Q(), 'carga-nivel': Q(), perfecta: Q(), 'a-medias': Q(), fallo: Q(), combo: Q(), pitido: Q(), oleada: Q(), victoria: Q(), derrota: Q(), clic: Q(), tic: Q(),
   'menu-abre': Q(), 'menu-cierra': Q(), logro: Q(), listo: Q(), cambio: Q(), tope: Q(), aviso: Q(), jefe: Q(), turbo: Q(), mejora: Q(),

@@ -1149,6 +1149,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - **[PR 3: la mano que agarra el mando es la de IWSDK (`AnimatedControllerHand`, arreglada en `src/input/controller-hand.ts`); las armas, en el PR 9]** Mandos como manos: con mandos se ven manos en todo el juego (en la partida, con pistolas o espada, el arma). En
   sentadillas y zancadas: gatillo + agarre = puño; el rayo se lanza
   apuntando con la mano y con el gatillo. Con mando, la puntería por defecto es «con las manos».
+- **Al coger los mandos, el juego los ve siempre** (pedido del usuario: «al entrar en flow y coger los mandos, la app ha dejado de
+  detectar que los he cogido, y eso no debería pasar»), también si las gafas siguen dando a la vez las manos desnudas: el mando que
+  cuenta es el que se mueve con tu mano o el que aprietas, no el que está en la mesa. Al dejarlo, vuelve la mano desnuda.
 
 **Dificultad**
 - Sube **poco a poco de una oleada a otra**, no dentro de cada oleada: que se note un poco, pero que sea real.
@@ -1187,9 +1190,18 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   delante del cielo que haya —también de la foto— y corren con el viento; los relámpagos encienden las nubes por dentro y se ve
   **el rayo quebrado**, con sus ramas, bajar al horizonte, a un lado de lo que llega; el resplandor aclara un instante la arena,
   los árboles, el agua y las compuertas. La hierba no se queda verde ni la foto clara: todo enrojece. De cada farola sube una
-  columna de luz (a tu lado se apaga: no tapa nada). Truena uno de cada dos relámpagos. Al acabar la fiebre, todo vuelve a ser
-  como era. El compás: el marcador pone «♪ 128» junto a los metros, y la cinta, las farolas y la luz de los arcos destellan en
-  cada pulso (en la fiebre, más).
+  columna de luz (a tu lado se apaga: no tapa nada). **Cada rayo trae su trueno** (pedido del usuario: «deberían oírse al caer el
+  rayo, pero algo leve»; antes, uno de cada dos, y ninguno con Spotify): flojo, y algo más fuerte y más pronto cuanto más cerca cae;
+  también con Spotify; el que abre la fiebre, a toda fuerza. Igual en la oleada de tormenta de todos los sitios. Al acabar la fiebre,
+  todo vuelve a ser como era. El compás: el marcador pone «♪ 128» junto a los metros, y la cinta, las farolas y la luz de los arcos
+  destellan en cada pulso (en la fiebre, más).
+- Arcos: **la fiebre es un rato de intensidad alta** (pedido del usuario: «¿el modo fiebre no termina nunca? ¿No se supone que es un
+  modo temporal de especial alta intensidad?»; antes, sin fallar, no se acababa): tras 10 seguidos sin que te den, dura **30 segundos**
+  («Fiebre: cuánto dura», de 15 a 90) y se acaba sola, o antes si te dan. Mientras, todo llega más deprisa, como siempre, y además
+  **más seguido** (de 14 a 22 por minuto con el rango de serie; lo que ya venía pegado no se junta más), y los puntos valen el doble.
+  El marcador dice los segundos que quedan y su borde es una **mecha roja** que se consume. Aguantada entera, «¡Fiebre superada!», con
+  sus puntos (300 la primera, 600 la segunda…), y la siguiente hay que ganársela con otros 10 seguidos. Su tiempo solo corre mientras
+  llegan cosas: ni en la pausa ni entre oleadas.
 - Arcos: **la pasarela y los marcos, de verdad** (pedido del usuario: «Mejora el realismo de los escenarios de Arcos»): los
   arcos y los obstáculos llegan sobre una **pasarela que corre hacia ti** (arranca y se para como una cinta), hecha con lo
   de cada sitio —chapa de acero y franjas de peligro en la fortaleza, planchas remachadas en el risco y tablones de madera en
@@ -1714,7 +1726,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **nada chasquea ni llega tarde**: los continuos entran y salen poco a poco, y los del modo elegido se cargan por adelantado;
   - los continuos dicen algo: el láser de Arcos se oye por dónde va, el remolino de Barras ruge más cuanto más se abre y la espada
     láser zumba más cuanto más deprisa se mueve.
-- Mientras suena Spotify, el sonido ambiente se pone a 0 %.
+- **Pasar bien un obstáculo de Arcos suena a una copa de cristal que se toca con suavidad** (pedido del usuario: el de antes era «como
+  el sonido de una moto que pasa rápido, y es horroroso»; «algo más breve y sutil»): medio segundo, flojo, con tres notas de la misma
+  escala que se turnan. Y lo que te pasa rozando (las cuchillas, la maza, una piedra), solo el aire que aparta: corto y sin zumbido de
+  motor.
+- Mientras suena Spotify, el sonido ambiente se pone a 0 %. (El trueno de un rayo que se ve caer sí se oye: es un efecto.)
 - **«La música manda»** (encargo del usuario del 23/12/2026; no hacía nada), con ritmo marcado o de Spotify: el relámpago
   (×2) empieza con una frase de la canción, con su «3, 2, 1» al compás; cada canción nueva trae uno (nunca con el jefe); y las
   luces de las compuertas laten en cada pulso.

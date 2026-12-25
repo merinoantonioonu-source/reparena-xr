@@ -1,6 +1,7 @@
 /**
  * Lo que llevan los Arcos a lo largo de la ronda, como en RepArena (src/71_arcs.js: ARX y sus funciones), sin nada que se
- * vea ni se oiga: la racha y la fiebre (10 seguidos sin fallo: más deprisa y puntos ×2 hasta que te dan), los metros
+ * vea ni se oiga: la racha y la fiebre (10 seguidos sin fallo: medio minuto a tope —todo más deprisa y más seguido— y puntos ×2; se
+ * acaba sola o en cuanto te dan, y la siguiente hay que ganársela con otros 10), los metros
  * recorridos, cuándo sale un orbe, la línea de tus puntos cada 2 s (el fantasma de tu mejor ronda) y la medalla al acabar.
  * Lo que RepArena hacía a la vez (cheer, SND, arxFeverLook, arxFeverStart, store) se devuelve como sucesos o datos: la
  * partida los pinta, los suena y los guarda. Lógica pura, sin IWSDK (con pruebas en tests/unit).
@@ -17,14 +18,22 @@ export interface ArxGhost {
   tl: number[];
 }
 
+/** Los bien pasados seguidos que encienden la fiebre y lo que se gana al aguantarla entera (por cada una que va en la ronda). */
+export const FEVER_AT = 10, FEVER_PRIZE = 300;
+/** Lo que se acorta en ella la espera entre una cosa y la siguiente, y de dónde no baja (s; `ABS`, con abdominales: hay que subir y bajar). */
+const FEVER_GAP = 0.6, FEVER_MIN = 1.5;
+export const FEVER_ABS = 2.2;
+
 /** Un aviso al marcador (RepArena: cheer(texto, color, segundos)). */
 export type ArxCheer = [string, string, number];
 
 /** Lo que pasa al sumar o romper la racha, para que la partida lo haga (RepArena lo hacía allí mismo). */
 export interface ArxEvent {
   cheer?: ArxCheer;
-  /** El sonido (RepArena: SND.combo al entrar en fiebre; SND.horn al subir la música). */
-  sound?: 'combo' | 'horn';
+  /** El sonido (RepArena: SND.combo al entrar en fiebre; SND.horn al subir la música; al aguantarla entera, el de los puntos). */
+  sound?: 'combo' | 'horn' | 'coins';
+  /** Los puntos que da (aguantar la fiebre entera). */
+  pts?: number;
   /** Encender o apagar el aspecto de la fiebre (RepArena: arxFeverLook). */
   feverLook?: boolean;
   /** El relámpago enorme y el trueno del principio de la fiebre (RepArena: arxFeverStart). */
@@ -37,6 +46,10 @@ export class ArxState {
   fever = false;
   /** Cuántas fiebres van en la ronda (cada una, más deprisa). */
   feverN = 0;
+  /** Los bien pasados desde la última fiebre o el último golpe (a los `FEVER_AT`, otra), lo que le queda a la de ahora y lo que dura (s). */
+  heat = 0;
+  feverT = 0;
+  feverOf = 0;
   /** Los metros recorridos. */
   dist = 0;
   /** Lo que falta para que salga el orbe (−1: ninguno pendiente; 1e-4: ya toca, esperando al pulso). */
@@ -61,7 +74,7 @@ export class ArxState {
 
 /** Al empezar la ronda (RepArena: arxReset): todo a cero y el fantasma, el que hay guardado. El aspecto de la fiebre, apagado. */
 export function arxReset(st: ArxState, best: ArxGhost | null): ArxEvent {
-  Object.assign(st, { streak: 0, fever: false, feverN: 0, dist: 0, orbT: -1, got: 0, gotBeat: 0, phrase: '', tl: [], tlT: 0, nextGap: 0, best });
+  Object.assign(st, { streak: 0, fever: false, feverN: 0, heat: 0, feverT: 0, feverOf: 0, dist: 0, orbT: -1, got: 0, gotBeat: 0, phrase: '', tl: [], tlT: 0, nextGap: 0, best });
   return { feverLook: false };
 }
 
@@ -71,15 +84,24 @@ export function arxMul(st: ArxState, env: ArcsEnv): number {
   return st.fever ? Math.min(2, 1.2 + (up >= 0 ? up : 10) / 100 * (st.feverN - 1)) : 1;
 }
 
+/** La espera (s) entre una cosa y la siguiente: en la fiebre —un rato de intensidad alta de verdad—, bastante menos, y menos en cada una. Lo
+ * que ya venía pegado (una ráfaga, un túnel) no se junta más. */
+export function arxWait(st: ArxState, env: ArcsEnv, sec: number, min = FEVER_MIN): number {
+  return st.fever ? Math.max(Math.min(sec, min), sec * FEVER_GAP * 1.2 / arxMul(st, env)) : sec;
+}
+
 /** Los puntos valen el doble en la fiebre. */
 export const arxPtsK = (st: ArxState): number => (st.fever ? 2 : 1);
 
-/** Bien pasado, sin que te dé (RepArena: arxClean): suma a la racha; con 10 seguidos, la fiebre (si está activada). */
+/** Bien pasado, sin que te dé (RepArena: arxClean): suma a la racha; con 10 seguidos, la fiebre (si está activada), que dura lo que diga
+ * «Fiebre: cuánto dura». */
 export function arxClean(st: ArxState, env: ArcsEnv): ArxEvent | null {
   st.streak++;
-  if (env.s('arcFever') && !st.fever && st.streak >= 10) {
+  if (env.s('arcFever') && !st.fever && ++st.heat >= FEVER_AT) {
     st.fever = true;
     st.feverN++;
+    st.heat = 0;
+    st.feverT = st.feverOf = Math.max(5, env.s('arcFeverSecs') || 30);
     const text = st.feverN > 1 ? `¡FIEBRE ${st.feverN}! Más deprisa · ×2` : '¡MODO FIEBRE! Puntos ×2';
     return { feverLook: true, feverStart: true, cheer: [text, '#ff4fa3', 1.8], sound: 'combo' };
   }
@@ -90,9 +112,19 @@ export function arxClean(st: ArxState, env: ArcsEnv): ArxEvent | null {
 export function arxHit(st: ArxState): ArxEvent {
   const ev: ArxEvent = { feverLook: false };
   if (st.fever) ev.cheer = ['Fin de la fiebre', '#a49fc8', 1.2];
-  st.streak = 0;
+  st.streak = st.heat = st.feverT = 0;
   st.fever = false;
   return ev;
+}
+
+/** El tiempo de la fiebre (solo corre mientras llegan cosas: ni en pausa ni entre oleadas). Al acabarse, aguantada entera: sus puntos,
+ * todo vuelve a su paso y la siguiente hay que ganársela otra vez (antes no se acababa nunca si no te daban). */
+export function arxFeverStep(st: ArxState, dt: number): ArxEvent | null {
+  if (!st.fever || (st.feverT -= dt) > 0) return null;
+  const pts = FEVER_PRIZE * st.feverN;
+  st.fever = false;
+  st.feverT = st.heat = 0;
+  return { feverLook: false, pts, sound: 'coins', cheer: [`¡Fiebre superada! +${pts}`, '#ffd166', 2.2] };
 }
 
 /* ---------- Al compás de la música (sin música, beatP = 0: nada de esto cambia el juego) ---------- */

@@ -282,6 +282,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/input/hand-system.ts` | Las manos y los mandos en cada fotograma (leídos como en RepArena, en `hands` y `head`), el cuerpo para las manos perdidas, la vibración y «Mandos como manos» |
 | `src/core/blackbox.ts`, `src/input/hand-probe.ts` | La caja negra de los ejercicios con pesas: los últimos 25 s del detector, fotograma a fotograma (lo que entra, lo que dicen las gafas de cada mano y lo que decide), guardada con el diagnóstico |
 | `src/core/flybox.ts` | La caja negra del vuelo de la Travesía: los últimos 40 s volando (la cabeza, las muñecas, lo leído, el planeador y el reto siguiente), guardada con el diagnóstico, y su reproducción con otros números (`flyReplay`) |
+| `src/input/source-pick.ts`, `src/input/sources.ts` | Qué lleva cada mano, desnuda o con mando, cuando el navegador da las dos cosas a la vez (la decisión, pura y con pruebas; y las listas del navegador y lo que ve IWSDK) |
 | `src/input/hand-filter.ts` | La lectura de las manos de RepArena: el suavizado para pintarlas, los saltos imposibles, la mano perdida (su gesto o el cuerpo) y el filtro `HF` de las dos manos en la pesa |
 | `src/input/sprite-ray.ts` | Fallo de IWSDK: su rayo de apuntar no lleva cámara y rompía con los sprites (la imagen se congelaba); sin cámara, el rayo no los toca |
 | `src/input/hand-collapse.ts` | La mano «aplastada» (el navegador de las Quest 157 la manda así al perderla): no se pinta ni pellizca; se toma por perdida |

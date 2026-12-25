@@ -50,7 +50,7 @@ import { MoveLog, paceK, type MoveNeed } from '../../core/adapt.js';
 import { pulse } from '../../services/hub.js';
 import { STORM, stormStart } from '../../env/storm.js';
 import { arxBeatP } from '../../core/beat.js';
-import { ARX_GHOST, ArxState, arxBeatEta, arxBeatGlow, arxBeatTick, arxClean, arxEnd, arxGhostDiff, arxHit, arxPtsK, arxReset, arxStep, type ArxEnd, type ArxEvent, type ArxFrame, type ArxGhost } from './state.js';
+import { ARX_GHOST, ArxState, arxBeatEta, arxBeatGlow, arxBeatTick, arxClean, arxEnd, arxFeverStep, arxGhostDiff, arxHit, arxPtsK, arxReset, arxStep, arxWait, FEVER_ABS, type ArxEnd, type ArxEvent, type ArxFrame, type ArxGhost } from './state.js';
 
 const rnd = Math.random;
 /** Para coger los orbes con los dedos: las puntas de los cinco dedos y el nudillo del corazón (src/input/hand-model.ts, HJ),
@@ -503,9 +503,10 @@ export class ArcsSystem extends createSystem({}) {
     return this.queue.length > 0 || this.absQueue.length > 0 || this.abs.some((e) => e.core.alive && !e.core.judged) || this.arcs.some((e) => e.arc.alive && !e.arc.judged) || this.obstacles.some((e) => e.obs.alive && !e.obs.judged) || this.blades.some((e) => e.blade.alive && !e.blade.judged) || this.stands.some((e) => e.core.alive && !e.core.judged);
   }
 
-  /** Lo que se enseña en el marcador: metros, racha y la fiebre; y cómo vas frente a tu mejor ronda. */
-  hud(): { dist: number; streak: number; fever: boolean; got: number; ghost: number | null; bpm: number } {
-    return { dist: this.arx.dist, streak: this.arx.streak, fever: this.arx.fever, got: this.arx.got, ghost: arxGhostDiff(this.arx, GAME.score), bpm: this.env.beatP ? Math.round(60 / this.env.beatP) : 0 };
+  /** Lo que se enseña en el marcador: metros, racha y la fiebre (y lo que le queda: segundos y parte); y cómo vas frente a tu mejor ronda. */
+  hud(): { dist: number; streak: number; fever: boolean; feverT: number; feverK: number; got: number; ghost: number | null; bpm: number } {
+    const A = this.arx;
+    return { dist: A.dist, streak: A.streak, fever: A.fever, feverT: A.feverT, feverK: A.feverOf > 0 ? A.feverT / A.feverOf : 0, got: A.got, ghost: arxGhostDiff(this.arx, GAME.score), bpm: this.env.beatP ? Math.round(60 / this.env.beatP) : 0 };
   }
 
   /** Al acabar (RepArena: arxEnd): la medalla, los metros, los orbes y, si fue tu mejor ronda, el fantasma nuevo guardado. */
@@ -653,6 +654,9 @@ export class ArcsSystem extends createSystem({}) {
     // (entre oleadas no se coge nada: los que quedaban se esfuman)
     if (!play && this.orbs.length) this.dropOrbs();
     this.stepOrbs(dt, play);
+    // (la fiebre es un rato: solo corre su tiempo mientras llegan cosas)
+    const end = play ? arxFeverStep(this.arx, dt) : null;
+    if (end) this.apply(end);
     this.stepFever();
     this.stepTrack(dt, play);
   }
@@ -669,7 +673,7 @@ export class ArcsSystem extends createSystem({}) {
     if (spec.kind === 'roof' || spec.kind === 'leap' || spec.kind === 'screen' || spec.kind === 'slide') {
       if (spec.kind === 'slide') this.addObs('walls', true);
       else this.addStand(spec.kind, spec);
-      const gap = Math.min(this.spawnInterval * (spec.gap ?? arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap'));
+      const gap = arxWait(arx, this.env, Math.min(this.spawnInterval * (spec.gap ?? arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap')));
       // (tras el techo, hasta que acabe de pasar y un respiro para levantarte)
       // (y entre dos biombos de una fila, tiempo para apartarte del primero antes de que el segundo se quede quieto)
       const last = this.stands[this.stands.length - 1], wait = spec.kind === 'roof' && last ? last.core.len / last.core.speed + 0.8 : spec.kind === 'screen' && this.queue[0]?.kind === 'screen' ? SCREEN.next : 0;
@@ -679,7 +683,7 @@ export class ArcsSystem extends createSystem({}) {
     if (spec.kind === 'blade') {
       if (bladesReady()) this.addBlade(spec.blade as BladeKind);
       else this.addObs('mace');
-      const gap = Math.min(this.spawnInterval * (spec.gap ?? arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap'));
+      const gap = arxWait(arx, this.env, Math.min(this.spawnInterval * (spec.gap ?? arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap')));
       this.spawnT = arxBeatGap(gap, this.env, '');
       return;
     }
@@ -693,9 +697,9 @@ export class ArcsSystem extends createSystem({}) {
     if (plan.horn) SND.warn();
     arx.minNext = plan.minNext;
     arx.nextGap = plan.nextGap;
-    if (plan.orbT !== null) arx.orbT = plan.orbT;
+    if (plan.orbT !== null) arx.orbT = arxWait(arx, this.env, plan.orbT * 2) / 2; // (a medio camino, también en la fiebre)
     // lo que tarda el siguiente (con el hueco que marcó la coreografía, o uno irregular)
-    const gap = Math.max(arx.minNext || 0, Math.min(this.spawnInterval * (arx.nextGap || arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap')));
+    const gap = Math.max(arx.minNext || 0, arxWait(arx, this.env, Math.min(this.spawnInterval * (arx.nextGap || arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap'))));
     this.spawnT = arxBeatGap(gap, this.env, '');
     if (wasJump && this.queue[0] && this.queue[0].kind === 'jump') this.spawnT = Math.max(this.spawnT, ARX_JUMP_GAP); // (dos vallas seguidas: caer y volver a saltar)
   }
@@ -1121,7 +1125,7 @@ export class ArcsSystem extends createSystem({}) {
 
   /** Lo que falta para el siguiente: su hueco (con la racha, menos). */
   private nextAbs(spec: AbsSpec): void {
-    this.spawnT = arxBeatGap(Math.min(this.spawnInterval * absGap(spec) * absTempo(this.tier).gap, num('arcMaxGap') * 1.3 || 99), this.env, '');
+    this.spawnT = arxBeatGap(arxWait(this.arx, this.env, Math.min(this.spawnInterval * absGap(spec) * absTempo(this.tier).gap, num('arcMaxGap') * 1.3 || 99), FEVER_ABS), this.env, '');
   }
 
   // ---------------------------------------------------------------- lo nuevo de los abdominales (abs-plus.ts)
@@ -1547,7 +1551,7 @@ export class ArcsSystem extends createSystem({}) {
       if (o.say) HOOKS.say(o.say[0], o.say[1], o.say[2], o.say[3]);
       return;
     }
-    SND.whoosh(at, 'arc');
+    SND.cleared(at);
     if (o.kind === 'second') {
       HOOKS.score(Math.floor(o.scoreBase * (1 + GAME.combo * 0.1)), false);
       if (o.cheer) HOOKS.say(o.cheer[0], o.cheer[1], o.cheer[2], false);
@@ -1565,7 +1569,7 @@ export class ArcsSystem extends createSystem({}) {
   private stepObs(e: ObsEntry, dt: number, judging: boolean): void {
     const o = e.obs, f = o.update(dt, this.env, judging);
     this.stepObsLook(e, dt, f.danger);
-    if (e.mace && f.whoosh) SND.pass(this.tmp.set(o.bx, o.by, o.z + o.bz), 1.2);
+    if (e.mace && f.whoosh) SND.pass(this.tmp.set(o.bx, o.by, o.z + o.bz));
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.obsOutcome(f.outcome);
   }
@@ -1617,7 +1621,7 @@ export class ArcsSystem extends createSystem({}) {
       HOOKS.say(o.say[0], o.say[1], o.say[2], o.say[3]);
       return;
     }
-    SND.whoosh(at, 'arc');
+    SND.cleared(at);
     HOOKS.arcRep(true);
     const ev = arxClean(this.arx, this.env);
     if (ev) this.apply(ev);
@@ -1724,13 +1728,19 @@ export class ArcsSystem extends createSystem({}) {
     if (ev.feverStart) {
       // (de golpe: un relámpago enorme, un trueno cercano —también con música— y las dos manos que vibran)
       stormStart(STORM, Math.random);
-      SND.thunder(0.2, true);
+      SND.thunder(1, true);
       haptic('left', 0.7, 260);
       haptic('right', 0.7, 260);
     }
     if (ev.cheer) HOOKS.say(ev.cheer[0], ev.cheer[1], ev.cheer[2], false);
+    if (ev.pts) HOOKS.score(ev.pts, false);
     if (ev.sound === 'combo') SND.combo();
     else if (ev.sound === 'horn') SND.horn();
+    else if (ev.sound === 'coins') {
+      SND.coins();
+      haptic('left', 0.5, 160);
+      haptic('right', 0.5, 160);
+    }
   }
   private setFever(on: boolean): void {
     this.feverOn = STORM.want = on; // (y con ella, la tormenta roja: src/env/storm.ts)

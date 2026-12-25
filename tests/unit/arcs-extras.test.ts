@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ArcsEnv } from '../../src/modes/arcs/env.js';
 import { ArcObsCore, ArcOrbCore, LASER_STILL, type ObsOutcome } from '../../src/modes/arcs/obstacles.js';
-import { arxClean, arxEnd, arxGhostDiff, arxHit, arxMul, arxReset, ArxState, arxStep, ARX_GHOST } from '../../src/modes/arcs/state.js';
+import { arxClean, arxEnd, arxFeverStep, arxGhostDiff, arxHit, arxMul, arxReset, ArxState, arxStep, arxWait, ARX_GHOST, FEVER_ABS } from '../../src/modes/arcs/state.js';
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
-const SET: Record<string, number> = { arcFever: 1, arcFeverUp: 10, arcLaser: 100, arcMaceDrop: 20, arcMaceRound: 0, arcWallTilt: 0, arcOrbHigh: 0, arcOrbLow: 0, arcOrbSwing: 0, arcSpeed: 10 };
+const SET: Record<string, number> = { arcFever: 1, arcFeverUp: 10, arcFeverSecs: 30, arcLaser: 100, arcMaceDrop: 20, arcMaceRound: 0, arcWallTilt: 0, arcOrbHigh: 0, arcOrbLow: 0, arcOrbSwing: 0, arcSpeed: 10 };
 const mkEnv = (seed = 1, over: Record<string, number> = {}): ArcsEnv => {
   const s = { ...SET, ...over };
   return { s: (k) => s[k], dv: (k) => s[k], rnd: rng(seed), head: { x: 0, y: 1.6, z: 0 }, calibRef: 1.6, arenaDepth: 10, jumpFastT: -1, beatP: 0, time: 0 };
@@ -46,6 +46,52 @@ describe('la racha y la fiebre', () => {
       if (n === 2) expect(arxClean(st, env)).toBeNull();
       arxHit(st);
     }
+  });
+  it('es un rato: a los 30 s se acaba sola, con su premio, y la siguiente hay que ganársela con otros 10', () => {
+    const env = mkEnv(), st = new ArxState(), dt = 1 / 72;
+    const fill = (): number => {
+      let n = 0;
+      while (!st.fever) arxClean(st, env), n++;
+      return n;
+    };
+    expect(fill()).toBe(10);
+    let t = 0, end = null as ReturnType<typeof arxFeverStep>;
+    for (; !end && t < 60; t += dt) {
+      if (Math.floor(t) % 3 === 0) arxClean(st, env); // (los que pasas durante la fiebre no cuentan para la siguiente)
+      end = arxFeverStep(st, dt);
+    }
+    expect(t).toBeGreaterThan(29.9);
+    expect(t).toBeLessThan(30.1);
+    expect(end).toEqual({ feverLook: false, pts: 300, sound: 'coins', cheer: ['¡Fiebre superada! +300', '#ffd166', 2.2] });
+    expect(st.fever).toBe(false);
+    expect(st.streak).toBeGreaterThan(20); // (la racha sigue: nadie te ha dado)
+    expect(arxMul(st, env)).toBe(1);
+    expect(arxFeverStep(st, dt)).toBeNull();
+    expect(fill()).toBe(10);
+    expect(st.feverN).toBe(2);
+    for (t = 0; !arxFeverStep(st, dt); t += dt);
+    expect(t).toBeGreaterThan(29);
+  });
+  it('un golpe la corta y vacía lo que llevabas para la siguiente; «Fiebre: cuánto dura» manda', () => {
+    const env = mkEnv(1, { arcFeverSecs: 15 }), st = new ArxState();
+    for (let i = 0; i < 9; i++) arxClean(st, env);
+    arxHit(st);
+    for (let i = 0; i < 9; i++) expect(arxClean(st, env)).toBeNull();
+    expect(arxClean(st, env)?.feverStart).toBe(true);
+    for (let t = 0; t < 14.9; t += 0.1) expect(arxFeverStep(st, 0.1)).toBeNull();
+    arxHit(st);
+    expect(arxFeverStep(st, 99)).toBeNull();
+  });
+  it('en ella todo llega más seguido, pero lo que ya venía pegado no se junta más', () => {
+    const env = mkEnv(), st = new ArxState();
+    expect(arxWait(st, env, 6)).toBe(6);
+    for (let i = 0; i < 10; i++) arxClean(st, env);
+    expect(arxWait(st, env, 6)).toBeCloseTo(3.6, 9); // (un cabo: de 10 a casi 17 por minuto)
+    expect(arxWait(st, env, 2)).toBe(1.5);
+    expect(arxWait(st, env, 0.9)).toBe(0.9);
+    expect(arxWait(st, env, 2.5, FEVER_ABS)).toBe(2.2); // (con abdominales, tiempo para subir y bajar)
+    st.feverN = 4;
+    expect(arxWait(st, env, 6)).toBeCloseTo(2.88, 9);
   });
   it('sin «Modo fiebre», no hay fiebre', () => {
     const env = mkEnv(1, { arcFever: 0 }), st = new ArxState();

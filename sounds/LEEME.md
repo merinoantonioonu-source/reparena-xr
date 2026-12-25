@@ -21,7 +21,7 @@ Los que se repiten mucho tienen varias versiones que se turnan, para que no suen
 | `punetazo` | Un puñetazo que da (con los puños, o el golpe de un enemigo que te llega). |
 | `golpe-aire` | El brazo de un enemigo que corta el aire al pegar. |
 | `golpe-piedra` | Una piedra que te da, que paras o que se rompe (el lanzador, los derrumbes, el islote que se hunde). |
-| `zumba` | Algo pasa muy cerca sin darte: una piedra, las cuchillas y la maza de Arcos, lo que esquivas en la Travesía. |
+| `zumba` | Algo pasa muy cerca sin darte: una piedra, las cuchillas y la maza de Arcos, lo que esquivas en la Travesía. (Solo el aire que aparta, corto.) |
 | `barril` | Rompes de un cabezazo el barril sorpresa (Travesía). |
 | `cristal-roto` | Rompes un cristal en Flow. |
 | `cristal-golpe` | Le das a un cristal de Flow y no se rompe, o se te pasa un aro en Toques. |
@@ -57,7 +57,7 @@ Los que se repiten mucho tienen varias versiones que se turnan, para que no suen
 | `bandido-dolor` | Travesía: le has esquivado una piedra a un bandido (un quejido: «¡uh!»). |
 | `bandido-muere` | Travesía: un bandido cae derrotado (su lamento). |
 | `lanzamiento` | El lanzador te tira una piedra. |
-| `arco-pasa` | Un arco de energía te pasa por encima, o lo saltas (Arcos). |
+| `arco-pasa` | Has pasado bien un obstáculo de Arcos: el toque de una copa de cristal, breve y flojo. |
 | `onda-expansiva` | En el inchworm, al acabar la vuelta: la onda que lanza a los bichos a su trampilla. (Un golpe grave, un soplido que barre el suelo y un retumbar.) |
 | `siseo-avispa` | Un avispón carga antes de picar; en Barras, las avispas y la reina amenazan o te pican. |
 | `ameba` | Revientas una ameba de agua (Toques). |
@@ -170,7 +170,7 @@ a su tono; los de serie están todos en la misma escala (Re mayor), para que no 
 
 | Archivo | Cuándo suena |
 | --- | --- |
-| `trueno` | Los truenos: tras cada relámpago de una oleada con tormenta (en todos los sitios) y en la tormenta roja de la fiebre de Arcos. |
+| `trueno` | Los truenos: tras cada rayo, algo flojo y más o menos según lo cerca que caiga (las oleadas con tormenta de todos los sitios y la tormenta roja de la fiebre de Arcos); el que abre la fiebre, a toda fuerza. También con Spotify. |
 | `metal-lejano` | Golpes metálicos lejanos: solo en la fortaleza, cada 5 a 13 segundos. |
 | `buho` | Un búho, de noche y en vez de los pájaros, donde hay árboles: el bosque, la aldea, el risco, las islas del cielo, el cementerio, el río y el bosque de noche (colgado de la barra y en el taichí). |
 | `gaviota` | Una gaviota que grita sobre el mar, de día (la isla pirata y la costa de la Travesía), cada pocos segundos y desde un sitio distinto. |

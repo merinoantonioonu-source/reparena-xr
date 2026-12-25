@@ -414,7 +414,7 @@ export interface PlatPos {
 }
 
 /** Los sonidos que piden los sucesos (los del catálogo de `SND`). */
-export type PlatSnd = 'whoosh' | 'perfect' | 'combo' | 'squish' | 'ready' | 'trophy' | 'turbo' | 'chest' | 'coins' | 'fruit' | 'boost' | 'pass' | 'jump' | 'superJump' | 'spring' | 'land' | 'trip' | 'punch' | 'stone' | 'barrel';
+export type PlatSnd = 'perfect' | 'combo' | 'squish' | 'ready' | 'trophy' | 'turbo' | 'chest' | 'coins' | 'fruit' | 'boost' | 'pass' | 'jump' | 'superJump' | 'spring' | 'land' | 'trip' | 'punch' | 'stone' | 'barrel';
 
 /**
  * Lo que pasa (la partida lo aplica en este orden y vacía `Runner.ev`):
@@ -438,7 +438,7 @@ export type PlatSnd = 'whoosh' | 'perfect' | 'combo' | 'squish' | 'ready' | 'tro
 export type PlatEv =
   | { t: 'say'; text: string; col: string; dur: number; warn: boolean }
   | { t: 'cheer'; text: string; col: string; dur: number }
-  | { t: 'snd'; name: PlatSnd; at: PlatPos | null; arg?: string | boolean }
+  | { t: 'snd'; name: PlatSnd; at: PlatPos | null }
   | { t: 'fx'; name: 'sparks' | 'dust'; at: PlatPos; n: number; col: number }
   | { t: 'haptic'; k: number; ms: number }
   | { t: 'score'; n: number }

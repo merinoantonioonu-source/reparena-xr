@@ -810,7 +810,7 @@ export class Runner {
     c.judged = true;
     c.ok = true;
     this.ev.push({ t: 'vanish', p: c });
-    this.snd('whoosh', this.pos(c, 0, 0.4), 'arc');
+    this.snd('pass', this.pos(c, 0, 0.4));
   }
 
   /** ¿Has llegado al cofre del tramo i? (El tramo se acaba entonces, no a mitad de un paso.) */
@@ -936,7 +936,7 @@ export class Runner {
         const g = this.flyGear;
         this.cheer(`¡Impulso! Marcha ${g}`, COL_OK, 1);
         if (!this.mapMode) this.ev.push({ t: 'echo', text: `Acelerón · marcha ${g}`, col: ECHO_COL.gear });
-        this.snd('boost', null, 'arc');
+        this.snd('boost', null);
         this.ev.push({ t: 'haptic', k: Math.min(1, 0.4 + 0.1 * g), ms: 90 });
       }
       if (!this.glider.diving && !this.glider.braking && this.flyGear > 0) {
@@ -1064,7 +1064,7 @@ export class Runner {
       if (ok) {
         this.passed++;
         this.score(120);
-        this.snd('pass', null, 'arc');
+        this.snd('pass', null);
         this.cheer('¡Escupitajo esquivado!', COL_OK, 0.9);
         continue;
       }
@@ -1115,7 +1115,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(150);
-      this.snd('pass', null, 'arc');
+      this.snd('pass', null);
       this.cheer('¡Bola de fuego esquivada!', COL_OK, 0.9);
       return;
     }
@@ -1192,7 +1192,7 @@ export class Runner {
     if (!(this.prone || this.lunge) || this.fly || st !== 'play' || this.stop || this.hop || this.dashCd > 0 || this.moves.fwd < (this.prone ? PRONE_FWD : LUNGE_FWD)) return;
     this.dashT = DASH_T;
     this.dashCd = DASH_CD;
-    this.snd('boost', null, 'arc');
+    this.snd('boost', null);
     this.ev.push({ t: 'haptic', k: 0.4, ms: 70 });
     this.cheer('¡Acelerón!', COL_OK, 0.9);
   }
@@ -1269,7 +1269,7 @@ export class Runner {
       if (z < 0.1 && !p.woke) {
         p.woke = true;
         this.ev.push({ t: 'sinking', p });
-        this.snd('stone', this.pos(p, 0, 0), false);
+        this.snd('stone', this.pos(p, 0, 0));
       }
       if (z < 0.1 && z > -p.len && !p.bad && !this.hop) {
         p.got = v < SINK_V ? p.got + this.dtNow : 0; // (lo que llevas casi parado en él, en `got`)
@@ -1542,7 +1542,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(p.k === 'cannon' ? 160 : p.k === 'log' || p.k === 'dive' || p.k === 'skull' ? 150 : p.k === 'quake' ? 180 : p.k === 'side' ? CRAB_PTS : 120);
-      this.snd('pass', at, 'arc');
+      this.snd('pass', at);
       this.cheer(p.k === 'cannon' ? '¡Bala esquivada!' : isPirate(p) ? (p.k === 'dive' ? '¡Tajo esquivado!' : '¡Esqueleto esquivado!') : p.k === 'log' ? '¡Saltado!' : p.k === 'low' ? '¡Esquivada!' : p.k === 'dive' ? '¡Picado esquivado!' : p.k === 'skull' ? '¡Calavera saltada!' : p.k === 'quake' ? '¡Onda saltada!' : p.k === 'rockfall' ? '¡Desprendimiento esquivado!' : '¡Cangrejo esquivado!', COL_OK, 0.9);
       return;
     }
@@ -1901,7 +1901,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(pts);
-      this.snd('pass', this.pos(p, 0, G.alt + this.env.calibRef), 'arc');
+      this.snd('pass', this.pos(p, 0, G.alt + this.env.calibRef));
       this.cheer(text, COL_OK, 0.9);
     };
     const miss = (text: string): void => {
@@ -2034,7 +2034,7 @@ export class Runner {
       this.passed++;
       this.ev.push({ t: 'pass', p });
       this.score(pts);
-      this.snd('pass', this.pos(p, 0, 0.3), 'arc');
+      this.snd('pass', this.pos(p, 0, 0.3));
       this.cheer(text, COL_OK, 1.0);
     };
     if (p.k === 'tilt') {
@@ -2144,7 +2144,7 @@ export class Runner {
     this.ev.push({ t: 'hit', p });
     this.ev.push({ t: 'combo0' });
     tk.turboSet(false);
-    this.snd('trip', at, false);
+    this.snd('trip', at);
     this.ev.push({ t: 'fx', name: 'dust', at, n: 10, col: 0xd8c8a8 });
     this.ev.push({ t: 'haptic', k: 0.8, ms: 120 });
   }
@@ -2207,7 +2207,7 @@ export class Runner {
       this.ev.push({ t: 'pass', p });
       const burpee = p.burpee && this.prevOk(p, 'crawl');
       this.score(burpee ? 400 : 250);
-      this.snd('superJump', null, true);
+      this.snd('superJump', null);
       this.cheer(burpee ? '¡BURPEE!' : '¡Supersalto!', COL_OK, 1.1);
       if (p.gold) this.goldGot(p); // (la dorada de encima: la coges al subir de un supersalto)
       return;
@@ -2258,7 +2258,7 @@ export class Runner {
     this.ev.push({ t: 'pass', p });
     const big = this.boxes % 4 === 0;
     this.score(big ? 300 : 150);
-    this.snd('barrel', this.pos(p, 0, this.env.calibRef + HEAD_TOP + BOX_CLEAR), true);
+    this.snd('barrel', this.pos(p, 0, this.env.calibRef + HEAD_TOP + BOX_CLEAR));
     this.ev.push({ t: 'haptic', k: 0.6, ms: 70 });
     if (!this.addEnergy(big ? 1 : FRUIT_E)) this.cheer(big ? '¡Barril sorpresa: un racimo!' : '¡Barril sorpresa: fruta!', COL_OK, 1.0);
   }
@@ -2342,7 +2342,7 @@ export class Runner {
     this.airT = -1; // (el arco del salto lo lleva el cruce)
     this.levTo = { from: this.lev, to: p.h, t: 0, dur: Math.min(SUPER_LEV_T, dur * 0.85) };
     this.ev.push({ t: 'go', p, dur });
-    this.snd('jump', this.pos(p, 0, p.h), 'arc');
+    this.snd('jump', this.pos(p, 0, p.h));
   }
 
   /** Empieza el cruce del hueco: con el salto (`won`), a tu velocidad (o algo más, si no llegas al otro lado en HOP_MAX) y
@@ -2365,7 +2365,7 @@ export class Runner {
     this.stop = null;
     this.ev.push({ t: 'go', p, dur });
     if (won) {
-      this.snd('jump', this.pos(p, 0, 0.3), 'arc');
+      this.snd('jump', this.pos(p, 0, 0.3));
       this.ev.push({ t: 'haptic', k: 0.5, ms: 60 });
       return;
     }
@@ -2382,7 +2382,7 @@ export class Runner {
     this.hop = { p, s0, s1, t: 0, dur, won: true, v1: v0, lift: SPRING_LIFT, score: 250, cheer: '¡Trampolín!' };
     this.airT = -1;
     this.ev.push({ t: 'go', p, dur });
-    this.snd('spring', null, true);
+    this.snd('spring', null);
     this.ev.push({ t: 'haptic', k: 0.8, ms: 120 });
   }
 
@@ -2395,7 +2395,7 @@ export class Runner {
     this.airT = -1;
     this.ev.push({ t: 'go', p, dur });
     if (won) {
-      this.snd('jump', this.pos(p, 0, 0.5), 'arc');
+      this.snd('jump', this.pos(p, 0, 0.5));
       this.ev.push({ t: 'haptic', k: 0.5, ms: 90 });
       this.cheer('¡Planeando!', COL_OK, 1.0);
       return;
@@ -2451,7 +2451,7 @@ export class Runner {
     this.ev.push({ t: 'pass', p });
     this.score(H.score);
     this.ev.push({ t: 'fx', name: 'dust', at: this.pos(p, H.s1 - p.at, 0), n: 8, col: 0xd8c8a8 });
-    this.snd('land', null, true);
+    this.snd('land', null);
     this.cheer(H.cheer, COL_OK, 1.2);
   }
 
@@ -2597,7 +2597,7 @@ export class Runner {
     if (ok) {
       this.passed++;
       this.score(150);
-      this.snd('pass', null, 'arc');
+      this.snd('pass', null);
       this.cheer('¡Esquivada!', COL_OK, 0.8);
       return;
     }
@@ -2605,7 +2605,7 @@ export class Runner {
     this.hits++;
     this.ev.push({ t: 'combo0' });
     this.tk.turboSet(false);
-    this.snd('trip', null, false);
+    this.snd('trip', null);
     this.ev.push({ t: 'haptic', k: 0.8, ms: 140 });
     this.say(s === 'high' ? '¡Te ha dado! La alta: agáchate' : s === 'low' ? '¡Te ha dado! La baja: salta' : '¡Te ha dado! Al cuerpo: apártate a un lado', COL_WARN, 1.6, true);
   }
@@ -2620,7 +2620,7 @@ export class Runner {
     this.hop = { p: F.p, s0, s1: s0 + BOSS_STEP, t: 0, dur: BOSS_HOP_T, won: true, v1: 0, lift: BOSS_LIFT, score: 0, cheer: '', done: true, boss: true };
     this.airT = -1;
     this.ev.push({ t: 'go', p: F.p, dur: BOSS_HOP_T });
-    this.snd('jump', this.pos(F.p, BOSS_Z, 1), 'arc');
+    this.snd('jump', this.pos(F.p, BOSS_Z, 1));
     this.ev.push({ t: 'haptic', k: 0.5, ms: 60 });
   }
 
@@ -2709,8 +2709,8 @@ export class Runner {
   private cheer(text: string, col: string, dur: number): void {
     this.ev.push({ t: 'cheer', text, col, dur });
   }
-  private snd(name: PlatSnd, at: PlatPos | null, arg?: string | boolean): void {
-    this.ev.push(arg === undefined ? { t: 'snd', name, at } : { t: 'snd', name, at, arg });
+  private snd(name: PlatSnd, at: PlatPos | null): void {
+    this.ev.push({ t: 'snd', name, at });
   }
   private score(n: number): void {
     this.ev.push({ t: 'score', n });

@@ -192,6 +192,11 @@ npm run build          # la versión publicable, en dist/
 - [x] **Los sonidos de serie, rehechos** (PR 209; encargo del usuario del 25/12/2026: «puedes hacer un repaso de los efectos de sonido del
   juego, que a veces son horrorosos (siempre que no sean los MP3 subidos por mí, porque esos están bien), y crear sonidos y efectos
   sonoros más profesionales y adecuados para cada caso») — falta que el usuario los oiga en las gafas
+- [ ] **Arcos, Flow y las frutas** (encargo del usuario del 25/12/2026, de seis puntos)
+  - [x] La fiebre, un rato de intensidad alta que se acaba sola; el trueno de cada rayo; pasar un obstáculo suena a copa de cristal; y los
+    mandos, vistos siempre al cogerlos — falta que el usuario lo vea en las gafas
+  - [ ] Las armas que lanzan los robots de Arcos, de verdad: el agarre, el lanzamiento, el vuelo con el filo por delante y la llegada
+  - [ ] La cabeza fantasma de los abdominales, de persona de verdad, y las frutas de todo el juego, realistas
 
 ## Los PR
 
@@ -433,6 +438,23 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Arcos y Flow: la fiebre que se acaba, los truenos, la copa y los mandos (primera de tres entregas)
+
+- Encargo del usuario del 25/12/2026, de seis puntos; aquí, cuatro: la fiebre que no se acababa nunca, los truenos, el sonido de pasar un
+  obstáculo y los mandos que no se detectaban al cogerlos en Flow. Faltan las armas de los robots de Arcos, y la cabeza fantasma y las
+  frutas.
+- **La fiebre** (`src/modes/arcs/state.ts`): solo la apagaba un golpe. Ahora `arxFeverStep` lleva su tiempo (`arcFeverSecs`) y `heat`
+  cuenta los limpios hacia la siguiente (la racha, `streak`, sigue aparte: la usan los abdominales). `arxWait` acorta la espera entre lo
+  que sale. Medido con el cuerpo de prueba (`cabo`): de 14 a 22 por minuto; de pie y con abdominales, sin golpes de más. En los
+  abdominales, si la fiebre pilla el final de la oleada, su tiempo corre durante el jefe.
+- **Los truenos** (`src/env/storm.ts`, `boomDelay`; `SND.thunder(near, big)`): el del rayo ya no se calla con Spotify. La lluvia sí se
+  calla: es ambiente, y así lo fijó el usuario.
+- **Los sonidos** (`tools/sonidos/g_golpes.py`): el «de moto» era un diente de sierra que bajaba de tono al cruzarte (`arco-pasa`, y también
+  `zumba`). `SND.cleared` es ahora un aviso (`cue`), a su tono.
+- **Los mandos**: ver Fallos de IWSDK. Probado con las gafas emuladas en las tres formas en que el navegador puede dar las cosas (la
+  versión publicada fallaba en las tres). Si vuelve a pasar, el diagnóstico apunta ahora qué da el navegador (`entrada: …`) y cuándo se
+  coge o se deja cada mando.
 
 ### Sonidos: escuchar y cambiar (la página)
 
@@ -2326,6 +2348,14 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   `sounds/de-serie/viento.ogg`, sintetizado: ruido filtrado con ráfagas; su volumen, por lo cerca que se pone de la cabeza).
 
 ## Fallos de IWSDK
+
+- **Con manos y mandos a la vez, se queda con lo que no es** (contado por el usuario: «al entrar en flow y coger los mandos, la app ha
+  dejado de detectar que los he cogido»). Con los mandos cerca, el navegador de las Quest puede dar a la vez la mano y el mando de cada
+  lado. `XRInputManager.updateActiveInputSources` recorre `session.inputSources` y se queda con **el último** de cada lado; no mira
+  `session.trackedSources` (donde el navegador pone lo que no es lo principal) y toma por mano desnuda todo lo que traiga `hand`,
+  aunque sea un mando con sus dedos. Arreglo mínimo: `pickSources` (`src/input/sources.ts`) sustituye ese método y elige con `SidePick`
+  (`source-pick.ts`): el mando que se mueve con la mano o que se aprieta; el de la mesa, no. `HandSystem` pide además
+  `tracked-sources` al entrar. **Por confirmar en las gafas.**
 
 - **El ancla del mundo, puesta en la configuración, cierra la sesión de VR** (confirmado por el usuario: al quitarla, «ahora
   sí entra»). Con `features.anchors` y `sceneUnderstanding` en `iwsdk.config.json` (el ancla persistente de los aparatos de
