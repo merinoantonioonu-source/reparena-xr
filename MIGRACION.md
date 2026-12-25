@@ -434,6 +434,17 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 ## Notas para el siguiente PR
 
+### Sonidos: escuchar y cambiar (la página)
+
+- El usuario echaba de menos la sección del juego antiguo y pidió mirarla allí (excepción a no consultarlo, solo para esto). Allí se
+  escuchaba y se apagaba cada sonido; aquí, además, **se elige cuál suena**. `src/page/sounds-page.ts` pinta la lista, que sale de las
+  tablas de `sounds/LEEME.md` (un sonido nuevo, con su línea allí, aparece solo).
+- `src/audio/picks.ts` (puro): lo apagado (`reparena3-sndoff`, como siempre) y lo elegido (`reparenaxr-sndpick`, solo lo que se ha
+  cambiado; en `SYNC_KEYS`). `resolve(n)` dice qué archivos suenan; el motor (`SoundSystem.repick`) suelta los de antes y prepara los
+  nuevos sin recargar. Los de serie que tapa un MP3 del usuario también están en el catálogo (`~serie`), en `lazy`: no se bajan si no
+  se eligen. `asIs` sustituye a `isOwn`: lo elegido suena tal cual, sin los cambios de tono del de serie.
+- En la página suenan con un `<audio>` suelto: el del juego está dormido con la página a la vista.
+
 ### Zancadas que no cargaban (tras el PR G)
 
 - **Lo que contó el usuario**: en Combate, con zancadas, ni bola ni disparo por más que bajara. **Reproducido** en el navegador con

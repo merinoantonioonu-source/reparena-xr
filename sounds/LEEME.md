@@ -12,7 +12,7 @@ Los que se repiten mucho tienen varias versiones que se turnan, para que no suen
 | Archivo | Cuándo suena |
 | --- | --- |
 | `rayo` | Cada disparo (el rayo sale de la mano o la pistola). |
-| `rayo-cargado` | Disparos cargados (×2, ×3, ×4). Si no está, se usa `rayo` más grave. |
+| `rayo-cargado` | Disparos cargados (×2, ×3, ×4). |
 | `impacto` | Cuando el rayo alcanza al enemigo. |
 | `chispazo` | Descarga eléctrica: segundo latigazo de un rayo fuerte, o te da un arco o una valla en Arcos. |
 | `explosion` | Explota un robot o un dron. |
@@ -211,6 +211,10 @@ funde con el otro en un par de segundos; con Spotify, callan todos.
 El juego no les añade eco (RepArena se lo ponía): si lo quieres, que lo lleve el archivo (los de serie lo llevan
 grabado). Y todos pasan por el compresor de la mezcla, como en RepArena: lo flojo se oye algo más fuerte y lo fuerte no
 satura.
+
+## Escucharlos, elegir cuál suena y apagarlos
+
+En la página del juego, apartado «Sonidos: escuchar y cambiar». La lista de allí sale de las tablas de este archivo.
 
 ## Cómo subirlos desde el navegador
 

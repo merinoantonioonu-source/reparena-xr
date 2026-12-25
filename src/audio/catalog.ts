@@ -107,9 +107,6 @@ export function soundUrls(n: string, own: Files = OWN, def: Files = DEFAULT): st
 }
 /** El sonido al que pertenece un archivo (el nombre sin su número de versión). */
 export const baseName = (file: string): string => (file in SOUNDS ? file : file.replace(/-\d$/, ''));
-/** ¿Suena con tu archivo? (Lo que cambiaba el sintetizado de RepArena, como el tono de cada nivel, vale para el de serie;
- * con tu archivo, suena como sonaba en RepArena.) */
-export const isOwn = (n: string): boolean => n in OWN;
 /** El nombre de cada sonido en el catálogo de recursos de IWSDK (`k`: cuál de sus versiones, desde 0). */
 export const soundId = (n: string, k = 0): string => 'snd-' + n + (k ? `-${k + 1}` : '');
 

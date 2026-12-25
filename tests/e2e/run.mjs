@@ -765,8 +765,32 @@ try {
     delete window.__cort.inXR;
     delete window.__cort.duelDraw;
   });
+  // la página: escuchar un sonido, elegir otro, apagarlo y volver a los de siempre
+  await page.evaluate(() => document.querySelector('#btnExitPreview')?.click());
+  const snd2 = await page.evaluate(async () => {
+    const q = (s) => document.querySelector(s), out = [], say = () => q('.sndrow[data-row="rayo"] .sndsrc').textContent, heard = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      heard.push(this.src);
+      return play.call(this);
+    };
+    out.push(say());
+    q('.snd[data-snd="rayo"]').click();
+    q('.sndchg[data-chg="rayo"]').click();
+    q('.sndpick input[value="=trueno"]').click();
+    out.push(say());
+    q('.snd[data-snd="rayo"]').click();
+    q('input[data-sndon="rayo"]').click();
+    out.push(localStorage['reparena3-sndoff'], localStorage['reparenaxr-sndpick']);
+    q('#btnSndReset').click();
+    q('#btnSndAllOn').click();
+    out.push(say(), localStorage['reparena3-sndoff'], localStorage['reparenaxr-sndpick']);
+    HTMLMediaElement.prototype.play = play;
+    return { out, heard: heard.map((u) => u.split('/').pop().split('-')[0]) };
+  });
+  if (JSON.stringify(snd2) !== JSON.stringify({ out: ['El tuyo', 'Has elegido «trueno»', '["rayo"]', '{"rayo":"=trueno"}', 'El tuyo', '[]', '{}'], heard: ['rayo', 'trueno'] })) throw new Error('escuchar y cambiar sonidos: ' + JSON.stringify(snd2));
+  console.log('  ✓ en la página se escucha cada sonido, se elige cuál suena y se apaga');
   // en el móvil (estrecho y fuera de las gafas), la página es una app: el inicio con sus listas y cada apartado, una pantalla
-  await page.click('#btnExitPreview');
   await page.setViewportSize({ width: 390, height: 800 });
   await page.waitForFunction(() => document.documentElement.classList.contains('app') && !!document.querySelector('#appHome'), null, { timeout: 40000 });
   const rows = await page.evaluate(() => document.querySelectorAll('#appHome [data-app]').length);

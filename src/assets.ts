@@ -11,7 +11,8 @@ import { createTouchGem, createTouchPad, createTouchRing } from './scene-assets/
 import { createLaser, createMace, createOrb, createWalls } from './scene-assets/arc-extras.scene-asset.js';
 import { createComicClouds } from './scene-assets/comic-sky.scene-asset.js';
 import { createComicValley } from './scene-assets/comic-valley.scene-asset.js';
-import { SOUNDS, soundId, soundUrls } from './audio/catalog.js';
+import { SOUNDS } from './audio/catalog.js';
+import { defFiles, ownFiles } from './audio/picks.js';
 
 const publicAssetUrl = (filePath: string): string => `${import.meta.env.BASE_URL}${filePath.replace(/^\/+/u, '')}`;
 const uikitml = (fileName: string, name: string) => ({ url: publicAssetUrl(`ui/${fileName}`), type: AssetType.UIKitML, name });
@@ -21,7 +22,8 @@ const foe = (fileName: string, name: string) => ({ url: publicAssetUrl(`models/$
 // los sonidos (tuyos o de serie, ver src/audio/catalog.ts): los carga IWSDK (SoundSystem los va pidiendo antes de que hagan falta: warmList)
 const sounds: Record<string, { url: string; type: AssetType; name: string; priority: 'lazy' }> = {};
 for (const n of Object.keys(SOUNDS)) {
-  soundUrls(n).forEach((url, k) => (sounds[soundId(n, k)] = { url, type: AssetType.Audio, name: `Sonido «${n}»${k ? ` (${k + 1})` : ''}`, priority: 'lazy' }));
+  // (también el de serie que tapa uno tuyo: se puede elegir en la página)
+  for (const set of [ownFiles(n), defFiles(n)]) set.forEach(({ id, url }, k) => (sounds[id] = { url, type: AssetType.Audio, name: `Sonido «${n}»${k ? ` (${k + 1})` : ''}`, priority: 'lazy' }));
 }
 
 export default defineAssets({

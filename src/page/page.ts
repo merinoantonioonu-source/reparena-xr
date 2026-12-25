@@ -16,6 +16,7 @@ import { $ } from './dom.js';
 import { devInitPage } from './dev-page.js';
 import { musicPage } from './music-page.js';
 import { pulsePage } from './pulse-page.js';
+import { soundsPage } from './sounds-page.js';
 import { mapPage } from './map-page.js';
 import { xferPage } from './xfer-page.js';
 import { appEnter, appMount, appSoon } from './app.js';
@@ -57,6 +58,7 @@ export function startPage(): void {
   demoPage();
   xferPage(); // (pasar datos por código y la sincronización)
   musicPage(); // (Spotify)
+  soundsPage(); // (escuchar cada sonido y elegir cuál suena)
   pulsePage(); // (pulsómetro)
   mapPage(); // (la clave de Cesium ion, para volar sobre el mapa)
   devInitPage(); // (modo desarrollador y canciones de cada ejercicio)
