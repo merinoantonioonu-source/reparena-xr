@@ -148,6 +148,7 @@ export function soundsPage(): void {
       paintRow(i.dataset.sndon);
     } else if (p) {
       const n = p.dataset.for!, auto = resolve(n, '').from === 'own' ? 'mio' : 'serie';
+      if (PLAY.btn?.dataset.snd === n) stop(); // (el de antes se calla: el ▶ siguiente toca ya el nuevo)
       setPick(n, i.value === auto ? '' : i.value); // (lo de siempre no se guarda: si subes uno tuyo, suena el tuyo)
       p.querySelectorAll('.sndopt').forEach((o) => o.classList.toggle('on', !!o.querySelector<HTMLInputElement>('input')?.checked));
       paintRow(n);
