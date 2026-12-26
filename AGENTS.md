@@ -147,6 +147,12 @@ tabla de `README.md` dice qué hace cada archivo.
   `src/style/hide.ts`) y el cuerpo vivo (`embody`, `src/style/flesh.ts`), que mueve `FleshSystem` detrás de todos los modos. A quien los saca
   le toca decirle qué hace (`Flesh.act`, `rage`, `wounds`, `roar()`, `hit()`) y preguntarle dónde tiene la boca o las manos (`muzzle()`, `hands()`),
   no moverle los huesos. Al quitar uno para siempre, `freeBones`: su tabla de huesos ocupa sitio en la tarjeta gráfica.
+- **Las frutas y la cabeza fantasma tienen también su taller**: `node tests/frutas-glb.mjs` (la forma, en `tests/frutas/frutas.mjs`; escribe
+  `frutas.glb` y su textura) y `node tests/cabeza-glb.mjs <assets de ara3d-data>` (MakeHuman). Cada fruta es un nodo con su nombre, de una
+  sola malla, con `lejos` colgando; `kitParts('food')` da las dos con el mismo material, `fruitSkin()` (`src/style/fruit-skin.ts`: la piel de
+  cada una, por `FRUIT_TYPE`), compilado en el menú para todos los modos (`FleshSystem`). **El contorno de tinta** se puede afinar por
+  vértice: su grosor es el largo de `aOutN` (en las frutas, de 0,3 a 0,6; en lo demás, 1). La cabeza (`ghost-head.ts`; su parpadeo,
+  `ghost-pulse.ts`, puro) son dos dibujos de la misma malla, el primero solo la profundidad.
 - **Ningún enemigo se atraviesa a sí mismo** (pedido del usuario): si tocas un gesto o un cuerpo, `node tests/enemigos/roce.mjs modelo.glb` (cuánto de
   cada brazo, pata o arma queda dentro del cuerpo) y `tests/unit/foe-selfhit.test.ts`.
 - **Ni se te mete en la cara**: cuánto puede acercarse el cuerpo al pegar lo dice `EnemySystem.room()` (la cara y el hocico, `FACE`; las manos y los

@@ -67,7 +67,9 @@ const SETTLE_T = 0.35, SINK_BACK = 1.5;
 /** Las sombras de contacto que caben (una por árbol, arbusto o roca a la vista). */
 const BLOB_CAP = 420;
 /** A partir de aquí (m), los modelos van en su versión de lejos (`Part.far`): lo que cambia es de un par de píxeles. */
-const FAR_AT = 20;
+const FAR_AT = 18;
+/** Y las frutas, esculpidas y pequeñas, a partir de tantos metros por cada vez que van agrandadas (las corrientes, a unos 5 m). */
+const FAR_FRUIT = 4;
 const CAP_DOCK = 120, CAP_PIECE = 160, CAP_CLIFF = 240, CAP_DECO = 96, CAP_FOOD = 24;
 /** El césped de debajo: lo que mide y cada cuánto se repite su dibujo (m). */
 const GROUND_SIZE = 260, GROUND_CELL = 4;
@@ -1600,7 +1602,8 @@ export class TrekSystem extends createSystem({}) {
     // (el giro propio del modelo, en el orden de pieces.ts, y encima el del sendero en ese punto)
     // (en una bifurcación, todo se desplaza a un lado para que tu rama quede bajo tus pies)
     const ry = this.runner.tk.bend(s, u.u + du - this.runner.uShift, this.bp);
-    if (b.far && (u.plain || this.bp.x * this.bp.x + this.bp.z * this.bp.z > FAR_AT * FAR_AT)) b = b.far;
+    const at = u.kit === 'food' ? FAR_FRUIT * u.sx : FAR_AT;
+    if (b.far && (u.plain || this.bp.x * this.bp.x + this.bp.z * this.bp.z > at * at)) b = b.far;
     if (b.n >= b.cap) return;
     this.e.set(u.rx, u.ry + spin, u.rz + roll * (p && p.side ? -p.side : 1) * 1.4);
     this.q.setFromEuler(this.e);

@@ -192,12 +192,13 @@ npm run build          # la versión publicable, en dist/
 - [x] **Los sonidos de serie, rehechos** (PR 209; encargo del usuario del 25/12/2026: «puedes hacer un repaso de los efectos de sonido del
   juego, que a veces son horrorosos (siempre que no sean los MP3 subidos por mí, porque esos están bien), y crear sonidos y efectos
   sonoros más profesionales y adecuados para cada caso») — falta que el usuario los oiga en las gafas
-- [ ] **Arcos, Flow y las frutas** (encargo del usuario del 25/12/2026, de seis puntos)
+- [x] **Arcos, Flow y las frutas** (encargo del usuario del 25/12/2026, de seis puntos)
   - [x] La fiebre, un rato de intensidad alta que se acaba sola; el trueno de cada rayo; pasar un obstáculo suena a copa de cristal; y los
     mandos, vistos siempre al cogerlos — falta que el usuario lo vea en las gafas
   - [x] Las armas que lanzan los robots de Arcos, de verdad: el agarre, el lanzamiento, el vuelo con el filo por delante y la llegada —
     falta que el usuario lo vea en las gafas
-  - [ ] La cabeza fantasma de los abdominales, de persona de verdad, y las frutas de todo el juego, realistas
+  - [x] La cabeza fantasma de los abdominales, de persona de verdad, y las frutas de todo el juego, realistas — falta que el usuario lo vea
+    en las gafas
 
 ## Los PR
 
@@ -440,6 +441,31 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 
 ## Notas para el siguiente PR
 
+### La cabeza fantasma y las frutas (tercera de tres entregas)
+
+- El usuario: «el dibujo es muy poco realista y tosco, así como las frutas en todo el juego, que son horrorosas y poligonales». La cabeza
+  eran un huevo y un cilindro deformados; las frutas, las del Food Kit de Kenney (de 104 a 196 triángulos casi todas, de colores lisos).
+- **La cabeza** (`tests/cabeza-glb.mjs` → `public/models/cabeza.glb`; la pinta `src/modes/arcs/ghost-head.ts`): el cuerpo de MakeHuman (CC0,
+  los datos vienen en el paquete `ara3d-data` de npm: no hace falta en el proyecto, solo para rehacerla), la media de hombre y mujer y de
+  sus tres orígenes, con el pelo, los ojos y lo que lee el sombreador en cada vértice. Son **dos dibujos de la misma malla**: el primero
+  escribe solo la profundidad (si no, la otra oreja y la nuca se traslucen por la cara). El párpado baja de verdad: `_LID` es la diferencia
+  entre la cara con los ojos abiertos y cerrados. Tumbada bajo el puente se la ve desde abajo: ahí el cuello no se esfuma, se corta.
+- **Las frutas** (`tests/frutas-glb.mjs` y `tests/frutas/` → `frutas.glb` y `tex/fruta.webp`; las pinta `src/style/fruit-skin.ts`): esculpidas
+  aquí, de una sola pieza cada una (antes, hasta tres dibujos y sus contornos), con su versión de lejos (`lejos`) colgando. El color va
+  en los vértices en raíz cuadrada (con 8 bits, los oscuros salían a escalones) y lo fino, en el sombreador. Las pepitas de la fresa y los
+  ojos de la piña van en una red de puntos en espiral que calculan igual el taller (que les hace el hoyo) y la piel (que los pinta): si se
+  toca una, la otra (`RED` y `FRUIT_NET`; lo vigila `fruits.test.ts`).
+- **La tinta** tiene un grosor fijo en el mundo pasados 2,5 m (1,7 cm con el ángulo de las gafas): los rabillos, el penacho y las uvas eran
+  un borrón negro. Cada vértice trae ya hacia dónde se empuja y cuánto (`_OUTN` → `aOutN`: su largo es el grosor, 1 en lo demás). De paso,
+  no hay que calcularlo al cargar.
+- **Fallos que había y ya no**: la cabeza fantasma tapaba la manzana que hay que coger (ahora va justo detrás, con la manzana a la altura de
+  la boca); las frutas del mapa llevaban una bola clara de borde duro que las dejaba lavadas (ahora, un resplandor por detrás); la primera
+  fruta de la cuerda daba un tirón (su sombreador se compilaba al colgarte: ahora, en el menú, `FleshSystem`).
+- **Medido con el Chromium sin gafas**, dibujos y miles de triángulos por imagen, la Travesía entera con el mismo recorrido, de media (y lo
+  máximo), antes → ahora: bosque, 168 y 265 (208 y 297) → 104 y 271 (114 y 319); risco, 46 y 367 (68 y 400) → 46 y 352 (54 y 394); islas,
+  78 y 364 (84 y 388) → 51 y 364 (64 y 397); costa, 137 y 254 (147 y 272) → 56 y 250 (62 y 270). El tope sigue siendo 217 y 401.
+  Nada se compila en plena ronda (Travesía a pie y volando, la cuerda y los abdominales). *Falta verlo en las gafas.*
+
 ### Arcos: las armas de los robots, de verdad (segunda de tres entregas)
 
 - El usuario: «hay una espada que viaja volando sin que su hoja pudiera cortar, sino que es como si fuera a golpear con la parte plana».
@@ -463,8 +489,8 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 ### Arcos y Flow: la fiebre que se acaba, los truenos, la copa y los mandos (primera de tres entregas)
 
 - Encargo del usuario del 25/12/2026, de seis puntos; aquí, cuatro: la fiebre que no se acababa nunca, los truenos, el sonido de pasar un
-  obstáculo y los mandos que no se detectaban al cogerlos en Flow. Faltan las armas de los robots de Arcos, y la cabeza fantasma y las
-  frutas.
+  obstáculo y los mandos que no se detectaban al cogerlos en Flow. Las armas de los robots de Arcos, y la cabeza fantasma y las
+  frutas, en las dos siguientes.
 - **La fiebre** (`src/modes/arcs/state.ts`): solo la apagaba un golpe. Ahora `arxFeverStep` lleva su tiempo (`arcFeverSecs`) y `heat`
   cuenta los limpios hacia la siguiente (la racha, `streak`, sigue aparte: la usan los abdominales). `arxWait` acorta la espera entre lo
   que sale. Medido con el cuerpo de prueba (`cabo`): de 14 a 22 por minuto; de pie y con abdominales, sin golpes de más. En los

@@ -31,7 +31,7 @@ export async function model(file, o = {}) {
   m.traverse((q) => {
     if (!q.isMesh || q.userData.isOutline) return;
     if (o.only) { let hit = false; for (let p = q; p; p = p.parent) if (o.only.test(p.name)) hit = true; if (!hit) return; }
-    for (let p = q; p; p = p.parent) if ((o.not ?? /^(lejos|halo)$/).test(p.name)) return; // (cada enemigo trae su versión de lejos y el halo de los ojos: fuera)
+    for (let p = q; p; p = p.parent) if ((o.not ?? /^lejos|^halo$/).test(p.name)) return; // (cada modelo trae su versión de lejos —en las frutas, una por fruta: lejos, lejos_1…— y los enemigos, el halo de los ojos: fuera)
     q.skeleton?.update();
     const P = q.geometry.attributes.position, uv = q.geometry.attributes.uv, C = q.geometry.attributes.color, n = P.count, pos = new Float32Array(n * 3), lum = new Float32Array(n), mats = [].concat(q.material), mat = mats[0], read = reader(mat.map ?? mat.emissiveMap), burn = reader(mat.emissiveMap), hot = new Float32Array(n);
     for (let i = 0; i < n; i++) {

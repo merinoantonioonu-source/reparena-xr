@@ -205,7 +205,7 @@ export function bake(m, N, size, floor = null, moves = null) {
     ray.origin.set(p[0] - n[0] * 0.004 * size, p[1] - n[1] * 0.004 * size, p[2] - n[2] * 0.004 * size);
     ray.direction.set(-n[0], -n[1], -n[2]);
     const b = T.raycastFirst(ray, 2);
-    out.push({ ao: (0.35 * sky + 0.65 * sky0) / RAYS.length, hid: esc === 0, thick: b ? Math.min(1, b.distance / (0.25 * size)) : 1 });
+    out.push({ ao: (0.35 * sky + 0.65 * sky0) / RAYS.length, hid: esc === 0, esc: esc / RAYS.length, thick: b ? Math.min(1, b.distance / (0.25 * size)) : 1 });
   }
   return out;
 }

@@ -22,6 +22,7 @@ import { JOIN_MAX, joinPieces, type Piece } from './join.js';
 import { outN } from '../style/comic.js';
 import { asLand, matte } from '../style/daylight.js';
 import { SHADE } from '../style/foot-shadow.js';
+import { fruitSkin } from '../style/fruit-skin.js';
 import { sway, type Sway } from '../style/wind.js';
 import { stony } from '../style/rock-grain.js';
 import { grainOf, woody } from '../style/wood-grain.js';
@@ -209,6 +210,13 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
   gltf.scene.updateMatrixWorld(true);
   const out: Record<string, Part[]> = {};
   for (const node of gltf.scene.children) {
+    if (kind === 'food') {
+      // (las frutas: cada una, de una pieza y con su piel; de ella cuelga la de lejos. Traen ya hecho hacia dónde se empuja su tinta)
+      const [near, far] = [node, node.children.find((o) => o.name.startsWith('lejos'))].map((o) => (o as Mesh | undefined)?.geometry);
+      for (const g of [near, far]) if (g?.attributes._outn) g.setAttribute('aOutN', g.attributes._outn).deleteAttribute('_outn');
+      out[node.name] = [{ geo: near!, mat: fruitSkin(), ...(far ? { far } : {}) }];
+      continue;
+    }
     const parts: Part[] = [];
     node.traverse((o: Object3D) => {
       const m = o as Mesh;
@@ -221,7 +229,7 @@ export function kitParts(kind: 'nature' | 'island' | 'food' | 'cemetery'): Recor
       if (!mats[key]) {
         // mate, como pintado (sin brillos de metal)
         mats[key] = kind !== 'nature' ? new MeshStandardMaterial({ map: src.map || null, color: src.color, roughness: 0.95, metalness: 0, vertexColors: !!m.geometry.attributes.color }) : src;
-        if (kind !== 'food') asLand(mats[key]); // (las frutas y la comida se cogen: se leen siempre bien)
+        asLand(mats[key]);
         if (key === 'Window') asWindow(mats[key] as MeshStandardMaterial); // (se encienden al anochecer)
       }
       const w = NODE_SWAY(kind, node.name), wood = kind === 'island' && WOODEN.test(node.name);

@@ -1,67 +1,42 @@
-// Script de una sola vez: junta los .glb sueltos del Food Kit de Kenney (CC0) en `public/models/frutas.glb`, con cada fruta
-// como nodo de primer nivel con su nombre (así las lee `kitParts`). Uso: node tests/frutas-glb.mjs <carpeta con los .glb>
-// No crea nada de cero: copia sus mallas y colores tal cual (quita las extensiones VRM/unlit, que no hacen falta, y deja
-// los materiales como PBR lisos, de colores sin texturas).
-import fs from 'node:fs';
+// Las frutas del juego (public/models/frutas.glb y su textura de detalle, public/models/tex/fruta.webp), esculpidas aquí: las diez de siempre,
+// de verdad y sin polígonos (pedido del usuario). Cada una es un nodo con su nombre —de una sola pieza: un dibujo— y, colgando de él,
+// `lejos`, la misma con muchos menos triángulos. Sin texturas propias: su color va en los vértices y lo fino lo pinta src/style/fruit-skin.ts.
+// Uso: node tests/frutas-glb.mjs [carpeta de salida] [fruta…]   (sin frutas, todas y a public/models)
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { Out } from './enemigos/glb.mjs';
+import { Fruta } from './frutas/forma.mjs';
+import { FRUTAS } from './frutas/frutas.mjs';
+import { texture } from './frutas/textura.mjs';
 
-const dir = process.argv[2] ?? 'tmp-food';
-const FRUTAS = { Apple: 'apple', Banana: 'banana', Cherries: 'cherries', Orange: 'orange', Pear: 'pear', Strawberry: 'strawberry', Pineapple: 'pineapple', Watermelon: 'watermelon', Lemon: 'lemon', Grapes: 'grapes' };
-
-const out = { asset: { version: '2.0', generator: 'frutas-glb.mjs (Food Kit de Kenney, CC0)' }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [], accessors: [], bufferViews: [], buffers: [{ byteLength: 0 }] };
-const bins = [];
-let binLen = 0;
-const matIdx = new Map();
-
-for (const [nombre, f] of Object.entries(FRUTAS)) {
-  const b = fs.readFileSync(path.join(dir, `${f}.glb`)), jl = b.readUInt32LE(12);
-  const j = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'));
-  const bin = b.subarray(20 + jl + 8, 20 + jl + 8 + b.readUInt32LE(20 + jl));
-  // el binario, alineado a 4 bytes
-  const pad = (4 - (binLen % 4)) % 4;
-  if (pad) { bins.push(Buffer.alloc(pad)); binLen += pad; }
-  const base = binLen;
-  bins.push(bin);
-  binLen += bin.length;
-  const bv0 = out.bufferViews.length, ac0 = out.accessors.length, me0 = out.meshes.length, no0 = out.nodes.length;
-  for (const v of j.bufferViews) out.bufferViews.push({ buffer: 0, byteOffset: base + (v.byteOffset ?? 0), byteLength: v.byteLength, ...(v.target ? { target: v.target } : {}) });
-  for (const a of j.accessors) {
-    const { bufferView, byteOffset, componentType, count, type, min, max } = a;
-    out.accessors.push({ bufferView: bv0 + bufferView, ...(byteOffset ? { byteOffset } : {}), componentType, count, type, ...(min ? { min, max } : {}) });
+if (!isMainThread) {
+  // (cada fruta, en su hilo: hornear los huecos es lo que tarda; la de lejos se esculpe aparte, con menos en las hojas)
+  const one = async (far) => {
+    const F = new Fruta(far), k = FRUTAS[workerData.name](F);
+    return F.rest().pack(far ? k.far : k.near, far ? 0.03 : (k.err ?? 0.0012), k.w, k.deep);
+  }, a = await one(false), b = await one(true);
+  parentPort.postMessage({ a, b });
+} else {
+  const [dir = 'public/models', ...want] = process.argv.slice(2), names = want.length ? want : Object.keys(FRUTAS);
+  const got = await Promise.all(names.map((name) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { name } }); w.on('message', (m) => ok({ name, ...m })); w.on('error', no); })));
+  const O = new Out({ j: { asset: { version: '2.0', generator: 'reparena-xr tests/frutas-glb.mjs' }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [{ name: 'fruta', pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.55 } }] }, bin: Buffer.alloc(0) });
+  for (const { name, a, b } of got) {
+    const mesh = (q, n) => {
+      const attributes = { POSITION: O.put(q.P, 'VEC3', 5126), NORMAL: O.put(q.N, 'VEC3', 5120, true), COLOR_0: O.put(q.C, 'VEC4', 5121, true), _HIDE: O.put(q.H, 'VEC4', 5121, true), _BODY: O.put(q.X, 'VEC4', 5122, true), _OUTN: O.put(q.O, 'VEC3', 5120, true) };
+      O.j.meshes.push({ name: n, primitives: [{ attributes, indices: O.index(q.I, q.n), material: 0 }] });
+      return O.j.meshes.length - 1;
+    };
+    const far = O.j.nodes.push({ name: 'lejos', mesh: mesh(b, `${name}-lejos`) }) - 1;
+    O.j.scenes[0].nodes.push(O.j.nodes.push({ name, mesh: mesh(a, name), children: [far] }) - 1);
+    const box = [0, 1, 2].map((c) => { let lo = 9, hi = -9; for (let i = c; i < a.P.length; i += 3) lo = Math.min(lo, a.P[i]), hi = Math.max(hi, a.P[i]); return [lo, hi]; });
+    console.log(`${name}: ${a.I.length / 3} triángulos (cuerpos: de ${a.dense} a ${a.body}, error ${a.err.toFixed(4)}), ${a.n} vértices · lejos ${b.I.length / 3} (${b.err.toFixed(4)}) · caja [${[...box.map((v) => v[0]), ...box.map((v) => v[1])].map((v) => +v.toFixed(4)).join(', ')}]`);
   }
-  // los materiales, por nombre (los de Kenney se repiten con los mismos colores entre frutas): lisos, sin metal
-  const mm = j.materials.map((m) => {
-    if (!matIdx.has(m.name)) {
-      matIdx.set(m.name, out.materials.length);
-      out.materials.push({ name: m.name, pbrMetallicRoughness: { baseColorFactor: m.pbrMetallicRoughness.baseColorFactor, metallicFactor: 0, roughnessFactor: 1 } });
-    }
-    return matIdx.get(m.name);
-  });
-  for (const m of j.meshes) out.meshes.push({ name: m.name, primitives: m.primitives.map((p) => ({ attributes: Object.fromEntries(Object.entries(p.attributes).filter(([k]) => k !== 'TEXCOORD_0').map(([k, v]) => [k, ac0 + v])), indices: ac0 + p.indices, material: mm[p.material], mode: 4 })) });
-  // los nodos: la raíz de la fruta (con su nombre) y, si la tiene, su árbol
-  for (const n of j.nodes) {
-    const o = { ...n };
-    if (n.mesh !== undefined) o.mesh = me0 + n.mesh;
-    if (n.children) o.children = n.children.map((c) => no0 + c);
-    out.nodes.push(o);
-  }
-  const root = no0 + j.scenes[0].nodes[0];
-  out.nodes[root].name = nombre;
-  out.scenes[0].nodes.push(root);
+  const bytes = O.bytes();
+  writeFileSync(path.join(dir, 'frutas.glb'), bytes);
+  const tex = await sharp(texture(512), { raw: { width: 512, height: 512, channels: 3 } }).webp({ quality: 88 }).toBuffer();
+  writeFileSync(path.join(dir, 'tex/fruta.webp'), tex);
+  console.log(`${path.join(dir, 'frutas.glb')}: ${(bytes.length / 1024).toFixed(0)} KB · fruta.webp: ${(tex.length / 1024).toFixed(0)} KB`);
 }
-out.buffers[0].byteLength = binLen;
-// (TEXCOORD_0 se quita: no hay texturas; sus accessors quedan sin usar, pero ocupan poco)
-
-const js = Buffer.from(JSON.stringify(out), 'utf8');
-const jpad = Buffer.alloc((4 - (js.length % 4)) % 4, 0x20);
-const jchunk = Buffer.concat([js, jpad]);
-const bpad = (4 - (binLen % 4)) % 4;
-const bchunk = Buffer.concat([...bins, Buffer.alloc(bpad)]);
-const total = 12 + 8 + jchunk.length + 8 + bchunk.length;
-const head = Buffer.alloc(20);
-head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(total, 8); head.writeUInt32LE(jchunk.length, 12); head.write('JSON', 16);
-const bh = Buffer.alloc(8);
-bh.writeUInt32LE(bchunk.length, 0); bh.write('BIN\0', 4, 'latin1');
-const dest = process.argv[3] ?? 'public/models/frutas.glb';
-fs.writeFileSync(dest, Buffer.concat([head, jchunk, bh, bchunk]));
-console.log(dest, total, 'bytes');

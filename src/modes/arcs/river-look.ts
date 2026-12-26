@@ -436,17 +436,15 @@ export class RiverScene {
     return Math.min(...FEET.map(([x, s]) => putTop(rock, s, x) ?? top)) - 0.05; // (los pies, algo hundidos: nunca en el aire)
   }
 
-  /** Una fruta que salta del agua (los toques): la de cada reto, de lado `size` (m). */
+  /** Una fruta que salta del agua (los toques): la de cada reto, de lado `size` (m), con su centro en el sitio. */
   fruit(name: string, size: number, g: Group): void {
-    const parts = kitParts('food')?.[name];
-    if (!parts) return;
-    parts[0].geo.computeBoundingBox();
-    const bb = parts[0].geo.boundingBox!, k = size / Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
-    const holder = new Group();
-    for (const p of parts) holder.add(new Mesh(p.geo, p.mat));
-    holder.scale.setScalar(k);
-    holder.position.y = -((bb.max.y + bb.min.y) / 2) * k;
-    g.add(holder);
+    const P = kitParts('food')?.[name]?.[0];
+    if (!P) return;
+    if (!P.geo.boundingBox) P.geo.computeBoundingBox();
+    const bb = P.geo.boundingBox!, k = size / Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z), m = new Mesh(P.geo, P.mat);
+    m.scale.setScalar(k);
+    m.position.y = -((bb.max.y + bb.min.y) / 2) * k;
+    g.add(m);
   }
 
   /** Un poste de pie (para lo que haga falta apoyar). */

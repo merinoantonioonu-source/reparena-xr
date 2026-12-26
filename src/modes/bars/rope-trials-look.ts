@@ -97,7 +97,8 @@ export class RopeTrialsLook {
     for (const n of FRUIT_KINDS) {
       const list: Group[] = [];
       for (let i = 0; i < FRUIT_POOL; i++) {
-        const g = this.kitGroup(food[n], 1.6);
+        const g = this.kitGroup(food[n], 1.6), m = g.children[0] as Mesh, bb = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox!);
+        m.position.y = -(bb.max.y + bb.min.y) / 2; // (con su centro donde queda tu cara)
         g.visible = false;
         this.track.add(g);
         list.push(g);

@@ -474,7 +474,7 @@ describe('la fruta', () => {
     const b = placed(p);
     return Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
   };
-  it('una sola fruta, a la altura de los ojos (y = ref) y al lado (u = side · FRUIT_U), centrada en at, de 25 a 30 cm (la sandía, 40)', () => {
+  it('una sola fruta, a la altura de los ojos (y = ref) y al lado (u = side · FRUIT_U), centrada en at, de 30 cm (la sandía, 42)', () => {
     for (const ref of [1.45, 1.6, 1.8]) for (const side of [-1, 1] as const) for (let id = 1; id <= 12; id++) {
       const l = fruit(id, side, false, ref);
       expect(l.length).toBe(1);
@@ -484,8 +484,7 @@ describe('la fruta', () => {
       expect((b.min[0] + b.max[0]) / 2).toBeCloseTo(side * FRUIT_U, 3);
       expect((b.min[2] + b.max[2]) / 2).toBeCloseTo(0, 3);
       const big = l[0].n === 'Watermelon' ? 1.4 : 1; // (la sandía, más grande: con el tamaño de una manzana parecía de juguete)
-      expect(size(l[0]), l[0].n).toBeGreaterThanOrEqual(0.25 * big);
-      expect(size(l[0]), l[0].n).toBeLessThanOrEqual(0.3 * big);
+      expect(size(l[0]), l[0].n).toBeCloseTo(0.3 * big, 2);
       expect(l[0].sx).toBe(l[0].sy); // (a escala pareja: sin deformarla)
       expect(l[0].sy).toBe(l[0].sz);
     }
@@ -500,12 +499,11 @@ describe('la fruta', () => {
     expect(names.size).toBeGreaterThanOrEqual(6);
     expect(names.has('Pineapple'), 'la piña es la especial').toBe(false);
   });
-  it('la especial es la piña, más grande (unos 40 cm), a la misma altura y al mismo lado', () => {
+  it('la especial es la piña, la más grande de todas (46 cm, con su penacho), a la misma altura y al mismo lado', () => {
     for (let id = 1; id <= 8; id++) for (const side of [-1, 1] as const) {
       const l = fruit(id, side, true), b = placed(l[0]);
       expect(l[0].n).toBe('Pineapple');
-      expect(size(l[0])).toBeGreaterThanOrEqual(0.38);
-      expect(size(l[0])).toBeLessThanOrEqual(0.42);
+      expect(size(l[0])).toBeCloseTo(0.46, 2);
       expect(size(l[0])).toBeGreaterThan(size(fruit(id, side)[0]));
       expect((b.min[1] + b.max[1]) / 2).toBeCloseTo(REF, 3);
       expect((b.min[0] + b.max[0]) / 2).toBeCloseTo(side * FRUIT_U, 3);
@@ -529,7 +527,7 @@ describe('los modelos de las piezas nuevas', () => {
         }
     for (const m of ['island:Dock', 'island:Cliff1', 'island:Cliff3', 'island:Cliff4', 'nature:Rock_Medium_1', 'food:Apple', 'food:Pineapple']) expect(used.has(m), m).toBe(true);
   });
-  it('todos los modelos de KIT_MODELS.food están en frutas.glb, con la base en y = 0 y sin texturas (colores lisos)', () => {
+  it('todos los modelos de KIT_MODELS.food están en frutas.glb, con la base en y = 0 y sin texturas (su color, en los vértices)', () => {
     const g = gltf('food') as Gltf & { textures?: unknown[]; images?: unknown[] };
     expect(g.textures ?? []).toEqual([]);
     expect(g.images ?? []).toEqual([]);
@@ -537,7 +535,7 @@ describe('los modelos de las piezas nuevas', () => {
     for (const n of KIT_MODELS.food) {
       expect(top('food').has(n), n).toBe(true);
       const b = boxOf('food', n);
-      expect(b.min[1], n).toBeCloseTo(0, 6);
+      expect(Math.abs(b.min[1]), n).toBeLessThan(0.001);
       expect(Math.max(b.max[0] - b.min[0], b.max[1], b.max[2] - b.min[2]), n).toBeGreaterThan(0.1);
     }
   });

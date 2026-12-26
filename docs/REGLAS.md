@@ -56,6 +56,13 @@ No las cambies sin preguntarle.
   (`tests/unit/no-float.test.ts`).
 - **Todo se diseña para el estilo Cómic** (`src/38_comic.js`), que es el de serie: en Realista, con la resolución alta, las
   gafas no llegan y va a saltos. Lo nuevo se prueba y se mira en Cómic; Realista queda como opción.
+- **Las frutas, de verdad, en todo el juego** (pedido del usuario: «las frutas en todo el juego, que son horrorosas y poligonales»): las
+  mismas diez de siempre, redondas (sin caras a la vista, ni de cerca ni de lejos) y cada una con su piel: las estrías, los puntitos y el
+  brillo de cera de la manzana; los hoyuelos de la naranja y del limón; la pera, satinada y con su óxido junto al rabillo; el plátano,
+  una mano con sus aristas y sus pecas; la fresa, con las pepitas en su hoyo; la piña, con sus ojos y su penacho; la sandía, rayada y
+  con un trozo cortado que enseña la pulpa y las pepitas; las cerezas, brillantes; y las uvas, un racimo de granos con su velo. Con su
+  hoja o su rabillo, y la luz que las atraviesa un poco. Su contorno de tinta, fino (con el de lo demás, los rabillos, las hojas y las
+  uvas eran un borrón negro).
 
 **Travesía** (`src/75_trek.js`)
 - **Retos que se adaptan a ti** (Arcos y Travesía, de serie; `src/core/adapt.ts`; propuesta aceptada por el usuario): el juego
@@ -86,7 +93,7 @@ No las cambies sin preguntarle.
   - **Nada de muros de cofres**: lo que sea pared, de roca.
   - **Frutas en vez de obstáculos a un lado** (los obstáculos laterales volverán con los enemigos): flotan a la altura de
     la cabeza, a un lado; se cogen llevando la cabeza hacia ellas. Llenan una **barra de energía**; llena, supervelocidad.
-    De vez en cuando, una especial que la llena de golpe. Modelos: el «Food Kit» de Kenney (CC0).
+    De vez en cuando, una especial (la piña, la más grande de todas) que la llena de golpe.
 - Travesía de plataformas, PR D (elegido por el usuario): **los enemigos llegan andando por la pasarela** (los monstruitos
   de Quaternius que ya hay): **la seta**, por el centro, **se pisa** saltando cuando llega a tus pies (se chafa y rebotas);
   **el cangrejo**, pegado a un lado, **se esquiva** con un paso al otro. Si no, te muerden: frenas a la mitad y se rompe la
@@ -437,7 +444,7 @@ No las cambies sin preguntarle.
         (más lejos cuanto más alto vas: a 260 m, unos 400 m), algo torcidos, numerados («¡Aro 3!»), con la flecha y el haz de
         luz; si te alejas mucho, salen otros delante de ti. En las ciudades, la ruta de monumentos de siempre. **El aro
         espera**, pero llegar pronto da más puntos (de 400 recién salido a 200 pasados 40 s).
-      - **Frutas a ras de tejados** (B): cada 18-30 s, una hilera de seis frutas grandes (del kit de comida, con su halo) por
+      - **Frutas a ras de tejados** (B): cada 18-30 s, una hilera de seis frutas grandes (con un resplandor suave detrás) por
         delante, en curva, flotando 14 m por encima de lo que tengan debajo; se cogen pasando a través (sonido, chispas,
         vibración, puntos). Cada una llena la **energía** (el marcador la dice); llena, **turbo**: 8 s un 60 % más deprisa
         («¡TURBO!»). Invitan a bajar a ras de ciudad.
@@ -1282,11 +1289,14 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   **Por dónde pasar la cabeza** (pedido del usuario: «no tengo ni idea de por dónde tengo que pasar la cabeza cuando viene»):
   cada reto de esquivar (el puente, la fruta, la liana, el paso entre rocas y la cascada) llega con **una cabeza fantasma**
   (pedido del usuario: «en lugar de un recuadro verde… una cabeza de ser humano fantasmal que parpadeara ligeramente»;
-  sustituye al marco verde de las ventanas del vuelo): una cabeza humana de cristal azul pálido, translúcida, con los ojos y
-  la boca en sombra, que te mira y parpadea suave (con algún temblor, como un holograma), puesta **donde tiene que pasar tu
+  sustituye al marco verde de las ventanas del vuelo), puesta **donde tiene que pasar tu
   cabeza y con su postura**: tumbada bajo el puente, medio tumbada en la cascada, incorporada en la fruta y sobre la liana, e
-  incorporada y ladeada en el hueco de las rocas. Al llegar a tu cabeza se desvanece (de cerca no llena la vista). *Hecha
-  aquí* (no hay cabezas en los kits). Todo llega algo más despacio que los arcos de
+  incorporada y ladeada en el hueco de las rocas. Al llegar a tu cabeza se desvanece (de cerca no llena la vista). **Una persona
+  de verdad** (pedido del usuario: «el dibujo es muy poco realista y tosco»; antes, una cabeza lisa con los ojos y la boca en
+  sombra): de cristal de luz azul pálido, con sus rasgos, sus cejas, sus orejas y el pelo corto a mechones, la cara iluminada
+  como en un retrato y la silueta encendida; **te sigue con los ojos y parpadea** cada tres segundos y pico, nunca a compás, con
+  los párpados; el cuello se esfuma y, de vez en cuando, una franja tiembla, como en un holograma. Ni hombre ni mujer ni de un
+  sitio concreto (es la media de todos). Sale de MakeHuman (CC0). Todo llega algo más despacio que los arcos de
   pie y más espaciado; sin los orbes de los arcos ni las cuchillas que lanzan los robots. En el ordenador: tumbado; C, medio tumbado; Espacio, sentado;
   A/D, inclinarte. *En pruebas* hasta que el usuario lo dé por bueno en las gafas.
   **Los rápidos del río** (el usuario, con su vídeo: «sigue siendo muy aburrido y sin sentido»; elegida la propuesta A): los
@@ -1304,7 +1314,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **el puente de piedra** (la viga; pedido del usuario: «los troncos no tienen mucho sentido»): una losa larga de orilla a
     orilla (unos 1,9 m), apoyada en sus estribos: **túmbate y aguanta debajo** todo su largo;
   - **la fruta a la cabeza** (la ola, en lugar del tronco que rueda): una manzana flotando a la altura de la cara
-    incorporada: **incorpórate y llévale la cabeza**. Es un premio: fallarla rompe la racha, sin quitar vida; **cogida, desaparece enseguida** (en una décima de segundo, pedido del usuario; también los orbes y las perlas);
+    incorporada (a la de la boca de la cabeza fantasma, que va justo detrás: así se ven las dos): **incorpórate y llévale la cabeza**. Es un premio: fallarla rompe la racha, sin quitar vida; **cogida, desaparece enseguida** (en una décima de segundo, pedido del usuario; también los orbes y las perlas);
   - **la liana con hormigas** (una subida mayor, pedida por el usuario): una liana de orilla a orilla, más alta, por la que
     corren afanosas **hormigas caníbales rojo oscuro** (que corren despacio, pedido del usuario: «van muy rápido»): **apoya las manos atrás, a los lados de la cadera, estira los brazos y
     sube la cabeza por encima**; si no, muerden (una vida y la racha). *Hechas aquí* (excepción a «no crear de cero»,
