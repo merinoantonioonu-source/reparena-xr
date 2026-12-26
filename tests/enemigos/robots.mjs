@@ -18,6 +18,7 @@ export function destroyer(boss, far = false) {
     ['hips', null, 0, 1.06, 0], ['spine', 'hips', 0, 0.08, 0], ['chest', 'spine', 0, 0.2, 0], ['head', 'chest', 0, 0.4, 0.2], ['jaw', 'head', 0, -0.06, 0.08],
     ['shL', 'chest', 0.4, 0.32, 0], ['elL', 'shL', 0, -0.36, 0], ['clawL', 'elL', 0, -0.38, 0], ['shR', 'chest', -0.4, 0.32, 0], ['elR', 'shR', 0, -0.36, 0], ['gunR', 'elR', 0, -0.2, 0],
     ...SIDES.flatMap(([d, x]) => [['th' + d, 'hips', x * 0.17, -0.04, 0], ['kn' + d, 'th' + d, 0, -0.47, 0], ['an' + d, 'kn' + d, 0, -0.45, 0]]),
+    ['hoL', 'chest', 0.4, 0.32, 0], ['hoR', 'chest', -0.4, 0.32, 0], // (las hombreras: siguen al brazo a medias, `pads`)
     ['dL1', 'clawL', 0.062, -0.08, 0.035], ['dL2', 'clawL', 0, -0.085, 0.045], ['dL3', 'clawL', -0.062, -0.08, 0.035], ['dL4', 'clawL', 0, -0.07, -0.06],
   ], far);
   const paint = metal(K.paint, boss ? [0.32, 0.022, 0.028] : [0.45, 0.1, 0.024]), warn = metal(K.hazard, [0.72, 0.42, 0.03]), trim = boss ? metal(K.steel, [0.62, 0.4, 0.13]) : steel;
@@ -89,16 +90,16 @@ export function destroyer(boss, far = false) {
   for (let i = 0; i < 5; i++) S.spike('jaw', steel, [(i - 2) * 0.037, -0.014, 0.078], [(i - 2) * 0.04, 1, 0.16], i % 4 ? 0.036 : 0.055, 0.0125, { seg: 4 });
 
   for (const [d, x] of SIDES) {
-    const sh = 'sh' + d, el = 'el' + d, th = 'th' + d, kn = 'kn' + d, an = 'an' + d, dome = (p) => {
+    const sh = 'sh' + d, ho = 'ho' + d, el = 'el' + d, th = 'th' + d, kn = 'kn' + d, an = 'an' + d, dome = (p) => {
       p[1] -= 1.15 * (p[0] * x > 0 ? p[0] * p[0] : 0.35 * p[0] * p[0]) + 0.75 * p[2] * p[2];
       return p;
     };
     // los hombros: la hombrera combada, su faldón de aviso y sus púas
     S.orb(sh, black, [0.1, 0.1, 0.1], { seg: 9, rings: 6 }).cyl(sh, steel, 0.06, 0.06, 0.25, { at: [x * 0.01, 0, 0], rot: [hx, 0, 0], seg: 10 });
-    S.box(sh, paint, [0.34, 0.075, 0.38], { at: [x * 0.075, 0.135, 0], rot: [0, 0, -x * 0.3], b: 0.018, cell: 0.05, warp: dome });
-    S.box(sh, trim, [0.36, 0.03, 0.4], { at: [x * 0.082, 0.098, 0], rot: [0, 0, -x * 0.3], b: 0.01, cell: 0.05, warp: dome });
-    S.plate(sh, warn, [[-0.15, 0.06], [-0.13, -0.07], [0.13, -0.07], [0.15, 0.06]], 0.024, { at: [x * 0.215, 0.0, 0], rot: [0.0, x * hx, 0], b: 0.005 });
-    for (let k = 0; k < 3; k++) S.spike(sh, k === 1 && boss ? horn : steel, [x * (0.07 + (k === 1 ? 0.03 : 0)), 0.15, (k - 1) * 0.105], [x * 0.75, 1, (k - 1) * 0.35], (k === 1 ? 0.24 : 0.17) * (boss ? 1.25 : 1), 0.034, { bend: [x * 0.6, 1, 0], curl: 0.2, seg: 7, n: 3 });
+    S.box(ho, paint, [0.34, 0.075, 0.38], { at: [x * 0.075, 0.135, 0], rot: [0, 0, -x * 0.3], b: 0.018, cell: 0.05, warp: dome });
+    S.box(ho, trim, [0.36, 0.03, 0.4], { at: [x * 0.082, 0.098, 0], rot: [0, 0, -x * 0.3], b: 0.01, cell: 0.05, warp: dome });
+    S.plate(ho, warn, [[-0.15, 0.06], [-0.13, -0.07], [0.13, -0.07], [0.15, 0.06]], 0.024, { at: [x * 0.215, 0.0, 0], rot: [0.0, x * hx, 0], b: 0.005 });
+    for (let k = 0; k < 3; k++) S.spike(ho, k === 1 && boss ? horn : steel, [x * (0.07 + (k === 1 ? 0.03 : 0)), 0.15, (k - 1) * 0.105], [x * 0.75, 1, (k - 1) * 0.35], (k === 1 ? 0.24 : 0.17) * (boss ? 1.25 : 1), 0.034, { bend: [x * 0.6, 1, 0], curl: 0.2, seg: 7, n: 3 });
     S.box(sh, iron, [0.11, 0.3, 0.12], { at: [0, -0.19, 0], b: 0.014 }).plate(sh, paint, [[-0.075, 0.1], [-0.07, -0.09], [0, -0.13], [0.07, -0.09], [0.075, 0.1]], 0.03, { at: [x * 0.068, -0.2, 0], rot: [0, x * hx, 0] });
     S.cyl(el, iron, 0.075, 0.075, 0.16, { rot: [0, 0, hx], seg: 10 }).cyl(el, steel, 0.05, 0.05, 0.19, { rot: [0, 0, hx], seg: 8 });
     // las piernas: el muslo, la rodilla con su eje y su guarda, la greba, los gemelos y la bota

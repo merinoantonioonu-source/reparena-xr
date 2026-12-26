@@ -1,7 +1,7 @@
 // Los Arcos, de cada sitio: la pasarela, las farolas y salir por la compuerta (src/modes/arcs/track-look.ts).
 import { describe, expect, it } from 'vitest';
 import { GATE_LOOKS, GATE_PAT } from '../../src/env/gate-look.js';
-import { ARC_PARTS, ARCS_LOOKS, arcsLook, bladeHold, EMERGE, emergeLight, emergeScale, gateClear, lampAt, onTrack, TRACK, TRACK_LOOP, trackSize } from '../../src/modes/arcs/track-look.js';
+import { ARC_PARTS, ARCS_LOOKS, arcsLook, EMERGE, emergeLight, emergeScale, gateClear, lampAt, onTrack, TRACK, TRACK_LOOP, trackSize } from '../../src/modes/arcs/track-look.js';
 
 describe('lo de cada sitio', () => {
   it('todos los sitios con compuerta tienen sus Arcos, con todas sus partes', () => {
@@ -65,8 +65,6 @@ describe('salir por la compuerta', () => {
   it('la compuerta aguanta abierta hasta que lo que sale la deja libre', () => {
     expect(gateClear(2.5)).toBeGreaterThan(0.75 / 2.5);
     expect(gateClear(2.5, 6)).toBeCloseTo(gateClear(2.5) + 6 / 2.5);
-    // (la cuchilla, desde la mano: llega cuando llegaría lo que sale del túnel)
-    expect(bladeHold(2.5) + (11 - 0.9) / 2.5).toBeCloseTo((11 + EMERGE.in - 0.9) / 2.5);
   });
   it('ninguna planta en medio de la pasarela', () => {
     const S = trackSize(11, 200);

@@ -84,7 +84,12 @@ window.shot = async (o) => {
   const out = r.domElement.toDataURL('image/png'); scene.remove(m); return out;
 };
 window.ready = true;`;
-const js = (await esbuild.build({ stdin: { contents: PAGE, resolveDir: REPO, loader: 'ts' }, bundle: true, write: false, format: 'esm', alias: { '@iwsdk/core': 'three' }, define: { 'import.meta.env.BASE_URL': '"/"' }, logLevel: 'silent' })).outputFiles[0].text;
+// (lo de @iwsdk/core que usa el cómic es lo de three; de sus paneles, UIKit, solo mira si algo es uno)
+const CORE = { name: 'core', setup(b) {
+  b.onResolve({ filter: /^@iwsdk\/core$/ }, () => ({ path: 'core', namespace: 'core' }));
+  b.onLoad({ filter: /.*/, namespace: 'core' }, () => ({ contents: "export * from 'three'; export const UIKit = { Component: class {} };", resolveDir: REPO }));
+} };
+const js = (await esbuild.build({ stdin: { contents: PAGE, resolveDir: REPO, loader: 'ts' }, bundle: true, write: false, format: 'esm', plugins: [CORE], define: { 'import.meta.env.BASE_URL': '"/"' }, logLevel: 'silent' })).outputFiles[0].text;
 const MIME = { '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const srv = createServer(async (q, s) => {
   const u = decodeURIComponent(q.url.split('?')[0]);

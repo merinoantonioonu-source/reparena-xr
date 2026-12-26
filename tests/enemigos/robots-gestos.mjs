@@ -37,6 +37,35 @@ const arc = (k, hit) => (r, a, b, m) => {
 /** El golpe de un peso contra el suelo, y lo que tarda en apagarse (t, lo que hace que ha caído). */
 const clank = (t, w = 34, z = 9) => (t < 0 ? 0 : exp(-z * t) * cos(w * t));
 
+/** Un valor (o una lista) que pasa por unas claves [momento, valor, velocidad?] sin tirones: en cada una lleva la velocidad de sus vecinas
+ * (`free`, como un camino; si no, sin pasarse nunca de una clave) o la que se le pida. */
+const keys = (t, K, free = false) => {
+  if (t <= K[0][0]) return K[0][1];
+  if (t >= K[K.length - 1][0]) return K[K.length - 1][1];
+  let i = 0;
+  while (t > K[i + 1][0]) i++;
+  const num = (v, q) => (Array.isArray(v) ? v[q] : v), vel = (j, q) => {
+    if (K[j][2] !== undefined) return num(K[j][2], q);
+    if (j === 0 || j === K.length - 1) return 0;
+    const h0 = K[j][0] - K[j - 1][0], h1 = K[j + 1][0] - K[j][0], s0 = (num(K[j][1], q) - num(K[j - 1][1], q)) / h0, s1 = (num(K[j + 1][1], q) - num(K[j][1], q)) / h1;
+    return free ? (s0 * h1 + s1 * h0) / (h0 + h1) : s0 * s1 <= 0 ? 0 : (2 * s0 * s1) / (s0 + s1);
+  };
+  const [t0, a] = K[i], [t1, b] = K[i + 1], h = t1 - t0, u = (t - t0) / h, u2 = u * u, u3 = u2 * u, one = (q) => (2 * u3 - 3 * u2 + 1) * num(a, q) + (u3 - 2 * u2 + u) * h * vel(i, q) + (3 * u2 - 2 * u3) * num(b, q) + (u3 - u2) * h * vel(i + 1, q);
+  return Array.isArray(a) ? a.map((_, q) => one(q)) : one(0);
+};
+/** Cómo va un arma (tests/enemigos/armas.mjs: la hoja en +x, el filo en +z): en un plano que mira al frente (`lay`: 0, de pie, como un
+ * hachazo; π/2, tumbado, como un revés), girada en él (`a`: 0, la hoja arriba o afuera; al crecer, va hacia delante con el filo por
+ * delante) y sobre su propio eje (`r`). */
+const weapon = (a, lay, r = 0) => {
+  const e = new Vector3(sin(lay), cos(lay), 0), X = e.clone().multiplyScalar(cos(a)).add(new Vector3(0, 0, sin(a))), Z = e.multiplyScalar(-sin(a)).add(new Vector3(0, 0, cos(a)));
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(X, Z.clone().cross(X), Z)).multiply(E(r));
+};
+/** Cómo coge la garra un arma: el puño, a lo ancho de los dedos (el eje de sus bisagras), a esta distancia de la muñeca (m). Una espada,
+ * con el filo hacia donde apunta la garra; el ancla, con su plano de través (la garra la coge desde arriba). Lo mismo, del revés, en
+ * src/modes/arcs/thrower-drop.ts (`HELD`): el juego se la pone en la garra. */
+export const PALM = 0.145;
+const HOLD = { espada: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(V([-1, 0, 0]), V([0, 0, -1]), V([0, -1, 0]))).invert(), ancla: E(0, Math.PI, 0) };
+
 /** El cuerpo: huesos sin girar en reposo; cada gesto los coloca. */
 export class Body {
   constructor(S) {
@@ -116,6 +145,14 @@ export class Body {
     }
     return this;
   }
+  /** El brazo izquierdo con un arma: dónde va el puño (G, en el suelo del robot), cómo va el arma (Q) y hacia dónde saca el codo. */
+  wield(G, Q, how, elbow) {
+    const q = Q.clone().multiply(HOLD[how]), sh = this.world('shL').p, W = G.clone().sub(V([0, -PALM, 0]).applyQuaternion(q)), { J, T, X } = this.two(sh, W, this.len.elL, this.len.clawL, V(elbow), -1);
+    this.aim('shL', J.clone().sub(sh), X);
+    this.aim('elL', T.clone().sub(J), X);
+    this.set('clawL', q);
+    return this;
+  }
   /** El cañón (o un brazo entero): apunta a una dirección, con el codo a media altura. */
   point(d, dir, bend = 0.35, lift = [0, -1, 0]) {
     const D = V(dir).normalize(), up = V(lift);
@@ -146,13 +183,27 @@ export class Body {
     for (let i = 1; i <= 4; i++) {
       const n = 'd' + d + i, a = Array.isArray(k) ? k[i - 1] : k, th = i === 4;
       if (!this.b.has(n)) continue;
-      const side = this.bird ? 0 : 0, fan = (2 - i) * 0.2 * clamp(-a, -0.3, 1) * (d === 'L' ? 1 : -1);
-      this.rot(n, (th ? 1 : -1) * (a > 0 ? 0.95 * a : 0.55 * a) + side, 0, th ? 0 : fan);
+      // (la garra del Destructor: tres dedos por delante y uno por detrás, que se cruzan si se cierran más; los del Segador doblan al revés)
+      const fan = (2 - i) * 0.2 * clamp(-a, -0.3, 1) * (d === 'L' ? 1 : -1), bend = this.bird ? (a > 0 ? 0.95 * a : 0.55 * a) : a > 0 ? -0.42 * a : -0.85 * a;
+      this.rot(n, (th ? 1 : -1) * bend, 0, th ? 0 : fan);
     }
     return this;
   }
+  /** Las hombreras del Destructor: cuelgan del pecho y siguen al brazo a medias, como las de una armadura (pegadas al brazo, al levantarlo
+   * se daban la vuelta y se veía su revés, una plancha negra bajo la axila). Con el brazo en alto se echan atrás, que por ahí sube. */
+  pads() {
+    for (const d of ['L', 'R']) {
+      const h = this.b.get('ho' + d);
+      if (!h) continue;
+      const D = new Vector3(0, -1, 0).applyQuaternion(this.b.get('sh' + d).q), a = Math.acos(clamp(-D.y, -1, 1)), r = new Vector3(-D.z, 0, D.x).normalize().multiplyScalar(0.42 * a);
+      r.z = clamp(r.z, -0.7, 0.7);
+      r.x = clamp(r.x - 1.15 * Math.max(0, D.y), -1.7, 0.7);
+      h.q.setFromAxisAngle(r.clone().normalize(), r.length());
+    }
+  }
   /** Los cilindros hidráulicos: la camisa y el vástago, siempre mirándose. */
   pistons() {
+    this.pads();
     for (const { a, b, dir } of this.S.links) {
       const A = this.world(a).p, B = this.world(b).p, r = V(dir);
       for (const [n, D] of [[a, B.clone().sub(A)], [b, B.clone().sub(A)]]) {
@@ -189,6 +240,8 @@ const BIG = {
     B.point('R', [0.03 + side + 0.02 * shake, -0.62 + 0.42 * k + 0.03 * shake, 0.8], 0.75);
   },
 };
+/** A los cuántos segundos de caer sueltan el arma los lanzadores (`DROP.toss`, src/modes/arcs/thrower-drop.ts). */
+export const THROW = 0.98;
 const big = {
   Idle_Loop: [2.4, (t, B) => {
     // (el motor al ralentí: un temblor corto; de vez en cuando, la garra se abre y se cierra y la cabeza gira a golpes)
@@ -292,24 +345,73 @@ const big = {
     B.arm('L', lerp([0.24, -0.5, 0.26], [0.1, -0.25, 0.46], k), [0.9, 0.2, -0.3], [-0.3, 0.1, 0.9], [0.9, 0.4, 0]).grip('L', 0.4 * k);
     BIG.aimGun(B, 0.25 - 0.6 * k, hit * k, -0.35 * k);
   }],
-  // Arcos: la cuchilla, por encima del hombro con la garra; la suelta a los 0,33 s (TOSS_AT, src/modes/arcs/thrower-drop.ts)
-  OverhandThrow_Izq: [1.33, (t, B) => {
-    const k = servo(t, 0, 0, 0.17, -1, 0.21, -1.05, 0.38, 1, 0.62, 1, 1.25, 0), a = clamp(-k), b = clamp(k), w = arc(k, t > 0.21 && t < 0.38);
-    big.blow(t, B, {
-      hip: [0, 0.975 - 0.03 * a - 0.12 * b, -0.1 * a + 0.14 * b, 0.12 - 0.14 * a + 0.34 * b, 0.36 * a - 0.3 * b, 0], chest: [-0.24 * a + 0.36 * b, 0.4 * a - 0.45 * b, 0.05 * a], head: [0, 0, 0],
-      claw: [w([0.24, -0.5, 0.26], [0.2, 0.52, -0.2], [-0.08, -0.12, 0.66], [0.2, 0.85, 0.65]), w([0.9, 0.1, -0.4], [0.95, 0.1, 0.1], [0.95, 0.1, 0.1], [0.95, 0.2, 0]), w([0.05, -0.85, 0.5], [0.05, 0.55, -0.8], [-0.1, -0.35, 0.95], [0, 1.2, 0.5]), w([1, 0.1, -0.2], [0.2, 0.7, 0.6], [0.1, 0.95, 0.3], [0.2, 0.5, -0.9])], grip: mix(0.35, 0.6, a) - 1.3 * b,
-      gun: [0.04 - 0.4 * b, -0.4 - 0.45 * b, 0.8 - 1.0 * b], jaw: 0.15 + 0.3 * a + 0.35 * b, foot: { L: [0.24, 0, 0.1 - 0.12 * a], R: [-0.24, 0, -0.08 + 0.3 * b], tL: 0.45 * b },
-    });
-  }],
-  // Arcos: cayendo del cielo, clavado, agachado para saltar y saltando (posturas quietas: las mezcla src/modes/arcs/throwers.ts)
-  caer: [0, (t, B) => {
-    B.hips(0, 1.06, 0, 0.12, 0, 0).rot('spine', 0.1).rot('chest', 0.08).rot('head', 0.25).rot('jaw', 0.4).leg('L', [0.2, 0.4, 0.3], { tip: 0.5 }).leg('R', [-0.22, 0.12, -0.12], { tip: 0.7 });
-    B.arm('L', [0.46, 0.42, 0.06], [0.7, 0.2, -0.6], [0.4, 0.75, 0.4], [0.5, 0.2, -0.8]).grip('L', 0.45).point('R', [-0.95, 0.2, 0.12], 0.35);
-  }],
-  amortiguar: [0, (t, B) => {
-    B.hips(0, 0.58, -0.03, 0.42, 0.1, 0).rot('spine', 0.3).rot('chest', 0.22, 0.2, 0).rot('head', -0.75, -0.2, 0).rot('jaw', 0.35).leg('L', [0.29, 0, 0.34]).leg('R', [-0.27, 0, -0.34], { tip: 0.75 });
-    B.arm('L', [0.5, -0.05, -0.36], [0.6, 0.5, -0.5], [0.5, -0.1, -0.85], [0.3, 0.9, 0]).grip('L', 0.5).arm('R', [-0.3, -0.5, 0.42], [-0.9, 0.2, -0.2]);
-  }],
+  // ---- los lanzadores de Arcos (src/modes/arcs/throwers.ts): caen del cielo con la garra ya en el puño del arma, que llevan a la espalda;
+  // se clavan, la desenvainan por encima del hombro, la alzan un momento de plano hacia ti (visto de frente, el robot la tapaba hasta que
+  // la soltaba: así se ve cuál es), cogen impulso con todo el cuerpo y la lanzan a los `THROW` s de caer. Cada arma, de una forma: el
+  // machete, por encima del hombro, como un hacha; el sable, de revés, a la altura del pecho; el ancla, agachado y a ras de suelo. En los
+  // tres el filo va por delante, y el arma sale de la garra girando ya en su plano.
+  /** El arma a la espalda (en lo del pecho): el puño asoma por el hombro y la hoja baja en diagonal hacia la otra cadera. */
+  stow: { espada: { g: [0.33, 0.66, -0.45], q: weapon(-2.9, 0.24) }, ancla: { g: [0.3, 0.6, -0.4], q: weapon(-3.05, 0.3, -1.5) } },
+  carry(B, how, elbow = [0.35, 0.75, 0.6]) {
+    const C = B.world('chest'), S = big.stow[how];
+    return B.wield(V(S.g).applyQuaternion(C.q).add(C.p), C.q.clone().multiply(S.q), how, elbow).grip('L', 0.45);
+  },
+  /** Un lanzamiento: el cuerpo por sus claves (`P`) y el arma por las suyas: el puño, desde el hombro (`g`), el giro (`a`), el plano (`lay`). */
+  hurl(t, B, how, P) {
+    const v = (k, d = 0) => (P[k] ? keys(t, P[k]) : d), q = clank(t, 30, 9), S = big.stow[how], out = t > THROW ? t - THROW : 0, [x, y, z] = keys(t, P.hip), k = clank(out, 40, 12) * (out > 0 ? 1 : 0);
+    B.hips(x, y - 0.035 * q, z, v('rx') + 0.03 * q, v('ry'), v('rz')).rot('spine', 0.4 * v('cx'), 0.4 * v('cy'), 0.4 * v('cz')).rot('chest', 0.6 * v('cx') + 0.03 * q + 0.02 * k, 0.6 * v('cy'), 0.6 * v('cz')).rot('jaw', 0.15 + v('jaw')).look(0, v('nod'), v('tip'), 1.5);
+    B.leg('L', keys(t, P.L), { tip: v('tL'), out: 0.25, knee: 0.2 }).leg('R', keys(t, P.R), { tip: v('tR') });
+    // (el arma, de la espalda —va con el pecho— a su camino, que se cuenta desde el hombro)
+    const C = B.world('chest'), sh = B.world('shL').p, G = V(keys(t, P.g, true)).add(sh).max(new Vector3(-9, how === 'ancla' ? 0.3 : 0, -9)), Q = weapon(keys(t, P.a), v('lay'), v('roll')), w = soft((t - 0.04) / 0.16), G0 = V(S.g).applyQuaternion(C.q).add(C.p), Q0 = C.q.clone().multiply(S.q);
+    B.wield(G0.lerp(G, w), Q0.slerp(Q, w), how, keys(t, P.elbow)).grip('L', t < THROW - 0.015 ? 0.45 : mix(0.45, -0.9, soft((t - THROW + 0.015) / 0.07)));
+    B.point('R', keys(t, P.gun), v('bend', 0.4)).rot('gunR', 0, 14 * soft(t / 0.9), 0);
+  },
+  // el machete: la alza por encima de la cabeza, la deja caer atrás y la lanza por encima del hombro, como un hacha
+  lanzar_rueda: [1.34, (t, B) => big.hurl(t, B, 'espada', {
+    hip: [[0, [0, 0.66, -0.02]], [0.08, [0, 0.55, -0.03]], [0.34, [0.02, 0.97, -0.02]], [0.46, [0.03, 0.97, -0.05]], [0.69, [0.05, 0.9, -0.2]], [0.87, [0, 0.9, 0.04]], [THROW, [-0.03, 0.87, 0.16]], [1.14, [-0.05, 0.8, 0.24]], [1.34, [-0.04, 0.78, 0.22]]],
+    rx: [[0, 0.36], [0.08, 0.46], [0.34, -0.02], [0.46, -0.05], [0.68, -0.14], [0.84, 0], [THROW, 0.18], [1.14, 0.44], [1.34, 0.42]], ry: [[0, 0], [0.2, 0.02], [0.4, 0.04], [0.68, 0.46], [0.84, 0.2], [THROW, -0.1], [1.16, -0.42], [1.34, -0.4]], rz: [[0, 0], [0.44, 0.03], [0.7, -0.06], [THROW, 0.06], [1.34, 0]],
+    cx: [[0, 0.45], [0.08, 0.56], [0.32, -0.12], [0.46, -0.18], [0.67, -0.42], [0.84, -0.22], [THROW, 0.18], [1.14, 0.7], [1.34, 0.62]], cy: [[0, 0], [0.4, 0.04], [0.68, 0.5], [0.84, 0.3], [THROW, -0.15], [1.16, -0.6], [1.34, -0.55]], cz: [[0, 0], [0.42, 0.05], [0.7, -0.12], [THROW, 0.2], [1.34, 0.05]],
+    jaw: [[0, 0.3], [0.2, 0.05], [0.4, 0.5], [0.52, 0.45], [0.7, 0.15], [THROW, 0.55], [1.34, 0.25]],
+    L: [[0, [0.28, 0, -0.28]], [1.34, [0.28, 0, -0.26]]], tL: [[0, 0.75], [0.08, 0.85], [0.34, 0.2], [0.7, 0], [0.88, 0.35], [THROW, 0.7], [1.34, 0.95]],
+    R: [[0, [-0.27, 0, 0.26]], [0.48, [-0.27, 0, 0.26]], [0.66, [-0.22, 0.2, 0.24]], [0.84, [-0.27, 0, 0.56]], [1.34, [-0.27, 0, 0.56]]], tR: [[0.48, 0], [0.62, 0.35], [0.76, -0.3], [0.86, 0]],
+    g: [[0.04, [0, 0.34, -0.36]], [0.2, [0.04, 0.72, -0.16]], [0.34, [0.12, 0.74, 0.12]], [0.47, [0.13, 0.76, 0.1]], [0.67, [0.12, 0.44, -0.38]], [0.8, [0.14, 0.62, -0.12]], [0.89, [0.1, 0.76, 0.24]], [THROW, [0.04, 0.64, 0.58], [-0.6, -2, 3.2]], [1.1, [-0.18, 0, 0.72]], [1.34, [-0.42, -0.6, 0.3]]],
+    a: [[0.04, -2.9], [0.2, -2.7], [0.34, -0.2], [0.47, -0.05], [0.68, -1.95], [0.82, -1.75, 4], [THROW, -0.65, 12], [1.12, 0.7], [1.34, 1.2]], lay: [[0.04, 0.15], [0.2, 0.25], [0.36, 0.2], [0.48, 0.22], [0.67, 0.5], [0.84, 0.28], [THROW, 0], [1.34, -0.4]], roll: [[0.04, 0], [0.2, 0], [0.36, -1.1], [0.48, -1.1], [0.64, 0], [1.34, 0]],
+    elbow: [[0, [0.35, 0.75, 0.6]], [0.34, [0.8, 0.1, 0.3]], [0.48, [0.8, 0.1, 0.3]], [0.67, [0.75, 0.3, 0.45]], [THROW, [0.9, 0.1, -0.2]], [1.34, [0.8, 0.5, 0.2]]],
+    gun: [[0, [-0.85, -0.35, -0.3]], [0.08, [-0.8, -0.5, -0.3]], [0.34, [-0.75, -0.4, 0.5]], [0.48, [-0.65, -0.3, 0.7]], [0.7, [-0.15, 0.12, 1]], [0.86, [-0.4, -0.2, 0.9]], [THROW, [-0.65, -0.6, 0.1]], [1.16, [-0.6, -0.5, -0.65]], [1.34, [-0.6, -0.55, -0.6]]],
+  })],
+  // el sable: en alto y hacia fuera, lo tumba, lo recoge atrás y lo lanza de revés, a la altura del pecho, con todo el tronco
+  lanzar_helice: [1.34, (t, B) => big.hurl(t, B, 'espada', {
+    hip: [[0, [0, 0.66, -0.02]], [0.08, [0, 0.55, -0.03]], [0.34, [0.02, 0.96, -0.02]], [0.46, [0.03, 0.95, -0.05]], [0.72, [0.09, 0.8, -0.18]], [0.88, [0.02, 0.8, 0.02]], [THROW, [-0.05, 0.8, 0.14]], [1.14, [-0.09, 0.79, 0.2]], [1.34, [-0.08, 0.8, 0.18]]],
+    rx: [[0, 0.36], [0.08, 0.46], [0.34, -0.02], [0.46, -0.03], [0.72, 0.06], [THROW, 0.16], [1.34, 0.2]], ry: [[0, 0], [0.2, 0.02], [0.42, 0.05], [0.67, 0.58], [0.84, 0.26], [THROW, -0.12], [1.18, -0.62], [1.34, -0.62]], rz: [[0, 0], [0.44, 0.03], [0.72, -0.1], [THROW, -0.04], [1.34, 0]],
+    cx: [[0, 0.45], [0.08, 0.56], [0.32, -0.1], [0.46, -0.14], [0.72, 0.05], [THROW, 0.14], [1.34, 0.24]], cy: [[0, 0], [0.42, 0.06], [0.67, 0.62], [0.84, 0.4], [THROW, -0.14], [1.18, -0.85], [1.34, -0.85]], cz: [[0, 0], [0.42, 0.04], [0.72, -0.16], [THROW, -0.1], [1.34, 0.05]],
+    jaw: [[0, 0.3], [0.2, 0.05], [0.4, 0.5], [0.52, 0.45], [0.7, 0.15], [THROW, 0.55], [1.34, 0.25]],
+    L: [[0, [0.3, 0, -0.28]], [1.34, [0.3, 0, -0.26]]], tL: [[0, 0.75], [0.08, 0.85], [0.34, 0.2], [0.7, 0], [0.88, 0.3], [THROW, 0.6], [1.34, 0.9]],
+    R: [[0, [-0.27, 0, 0.26]], [0.48, [-0.27, 0, 0.26]], [0.66, [-0.24, 0.13, 0.3]], [0.84, [-0.3, 0, 0.54]], [1.34, [-0.3, 0, 0.54]]], tR: [[0.48, 0], [0.62, 0.3], [0.76, -0.25], [0.86, 0]],
+    g: [[0.04, [0, 0.34, -0.36]], [0.2, [0.06, 0.72, -0.16]], [0.34, [0.24, 0.68, 0.12]], [0.46, [0.32, 0.62, 0.1]], [0.57, [0.56, 0.34, -0.16]], [0.68, [0.5, 0.08, -0.42]], [0.8, [0.8, 0.02, 0.02]], [0.9, [0.7, 0.01, 0.46]], [THROW, [0.42, 0, 0.75], [-3.8, 0, 2.6]], [1.1, [-0.16, 0, 0.76]], [1.34, [-0.55, 0.02, 0.3]]],
+    a: [[0.04, -2.9], [0.13, -2.72], [0.2, -2.25], [0.34, -0.25], [0.46, -0.12], [0.57, -0.75], [0.69, -2], [0.82, -1.8, 4], [THROW, -0.65, 12], [1.12, 0.7], [1.34, 1.3]], lay: [[0.04, 0.15], [0.2, 0.25], [0.36, 0.45], [0.46, 0.6], [0.57, 1.2], [0.68, 1.5], [THROW, 1.5708], [1.34, 1.5]], roll: [[0.04, 0], [0.2, 0], [0.36, -1.1], [0.46, -1.1], [0.6, 0], [1.34, 0]],
+    elbow: [[0, [0.35, 0.75, 0.6]], [0.34, [0.8, -0.1, 0.4]], [0.46, [0.7, -0.3, 0.5]], [0.67, [0.45, -0.45, 0.75]], [0.88, [0.4, -0.5, 0.75]], [THROW, [0.3, -0.9, 0.1]], [1.34, [0.5, -0.8, 0.3]]],
+    gun: [[0, [-0.85, -0.35, -0.3]], [0.08, [-0.8, -0.5, -0.3]], [0.34, [-0.75, -0.4, 0.5]], [0.48, [-0.55, -0.35, 0.75]], [0.72, [0.12, -0.05, 1]], [0.88, [-0.45, -0.15, 0.85]], [THROW, [-0.95, -0.25, 0.1]], [1.16, [-0.65, -0.3, -0.7]], [1.34, [-0.65, -0.35, -0.65]]],
+  })],
+  // el ancla: la levanta en vilo, la deja caer a un lado y atrás, agachándose, y la lanza a ras de suelo, como una piedra al agua
+  lanzar_rasante: [1.34, (t, B) => big.hurl(t, B, 'ancla', {
+    hip: [[0, [0, 0.66, -0.02]], [0.08, [0, 0.55, -0.03]], [0.35, [0.02, 0.93, -0.02]], [0.46, [0.03, 0.9, -0.05]], [0.72, [0.1, 0.62, -0.16]], [0.88, [0.06, 0.56, 0]], [THROW, [0, 0.55, 0.1]], [1.14, [-0.05, 0.56, 0.17]], [1.34, [-0.04, 0.6, 0.16]]],
+    rx: [[0, 0.36], [0.08, 0.46], [0.35, 0], [0.46, 0.02], [0.72, 0.36], [THROW, 0.44], [1.34, 0.4]], ry: [[0, 0], [0.2, 0.02], [0.42, 0.05], [0.67, 0.52], [0.84, 0.26], [THROW, -0.08], [1.18, -0.5], [1.34, -0.5]], rz: [[0, 0], [0.44, 0.02], [0.72, -0.22], [THROW, -0.24], [1.34, -0.08]],
+    cx: [[0, 0.45], [0.08, 0.56], [0.34, -0.1], [0.46, -0.08], [0.72, 0.3], [THROW, 0.42], [1.34, 0.42]], cy: [[0, 0], [0.42, 0.06], [0.67, 0.52], [0.84, 0.36], [THROW, -0.1], [1.18, -0.65], [1.34, -0.65]], cz: [[0, 0], [0.42, 0.04], [0.72, -0.3], [THROW, -0.34], [1.34, -0.1]],
+    jaw: [[0, 0.3], [0.2, 0.05], [0.4, 0.5], [0.52, 0.45], [0.7, 0.15], [THROW, 0.55], [1.34, 0.25]],
+    L: [[0, [0.3, 0, -0.28]], [1.34, [0.3, 0, -0.26]]], tL: [[0, 0.75], [0.08, 0.85], [0.35, 0.2], [0.7, 0.1], [0.88, 0.5], [THROW, 0.8], [1.34, 0.95]],
+    R: [[0, [-0.27, 0, 0.26]], [0.46, [-0.27, 0, 0.26]], [0.64, [-0.28, 0.1, 0.36]], [0.8, [-0.32, 0, 0.56]], [1.34, [-0.32, 0, 0.56]]], tR: [[0.46, 0], [0.6, 0.3], [0.74, -0.2], [0.82, 0]],
+    g: [[0.04, [0, 0.28, -0.36]], [0.2, [0.12, 0.66, -0.14]], [0.35, [0.26, 0.66, 0.12]], [0.45, [0.34, 0.62, 0.08]], [0.56, [0.66, 0.22, -0.14]], [0.68, [0.48, -0.38, -0.44]], [0.8, [0.68, -0.5, -0.02]], [0.9, [0.62, -0.46, 0.4]], [THROW, [0.42, -0.42, 0.66], [-3, 0, 2.6]], [1.1, [-0.12, -0.3, 0.74]], [1.34, [-0.5, -0.1, 0.4]]],
+    a: [[0.04, -2.95], [0.2, -2.5], [0.35, -0.3], [0.45, -0.2], [0.56, -0.9], [0.69, -2.1], [0.82, -1.8, 4], [THROW, -0.65, 11], [1.12, 0.6], [1.34, 1.2]], lay: [[0.04, 0.2], [0.2, 0.4], [0.36, 0.5], [0.45, 0.65], [0.56, 1.2], [0.68, 1.5], [0.84, 1.5708], [THROW, 1.5708], [1.34, 1.5]], roll: [[0.04, -1.5], [0.45, -1.5], [0.62, 0], [1.34, 0]],
+    elbow: [[0, [0.35, 0.75, 0.6]], [0.35, [0.8, 0, 0.4]], [0.46, [0.8, 0, 0.3]], [0.72, [0.7, 0.4, -0.5]], [THROW, [0.8, 0.5, -0.4]], [1.34, [0.6, 0.6, 0.3]]],
+    gun: [[0, [-0.85, -0.35, -0.3]], [0.08, [-0.8, -0.5, -0.3]], [0.35, [-0.75, -0.4, 0.5]], [0.48, [-0.55, -0.3, 0.75]], [0.72, [0.05, 0.0, 1]], [0.88, [-0.5, 0.05, 0.8]], [THROW, [-0.95, 0.25, 0.1]], [1.16, [-0.7, 0.3, -0.6]], [1.34, [-0.7, 0.2, -0.6]]],
+  })],
+  // cayendo del cielo, agachado para saltar y saltando (posturas quietas: las mezcla src/modes/arcs/throwers.ts)
+  caer: [0, (t, B) => big.drop(B, 'espada')],
+  caer_ancla: [0, (t, B) => big.drop(B, 'ancla')],
+  drop(B, how) {
+    B.hips(0, 1.06, 0, 0.12, 0, 0).rot('spine', 0.1).rot('chest', 0.08).rot('head', 0.25).rot('jaw', 0.4).leg('L', [0.24, 0.12, -0.2], { tip: 0.7 }).leg('R', [-0.24, 0.36, 0.26], { tip: 0.5 });
+    big.carry(B, how).point('R', [-0.95, 0.2, 0.12], 0.35);
+  },
   agacharse: [0, (t, B) => {
     B.hips(0, 0.64, -0.02, 0.45, 0, 0).rot('spine', 0.25).rot('chest', 0.15).rot('head', -0.8).rot('jaw', 0.2).leg('L', [0.23, 0, 0.06]).leg('R', [-0.23, 0, 0.0]);
     B.arm('L', [0.26, -0.3, -0.52], [0.7, 0.5, -0.4], [0.1, -0.5, -0.85], [0.5, 0.8, 0]).grip('L', -0.4).arm('R', [-0.26, -0.3, -0.56], [-0.7, 0.5, -0.4]);
@@ -434,7 +536,7 @@ const thin = {
 export function machines(name, S) {
   const B = new Body(S), node = new Map(S.bones.map((b, i) => [b.name, i + 1])), out = {}, set = name === 'segador' ? thin : big;
   for (const [clip, g] of Object.entries(set)) {
-    if (!Array.isArray(g)) continue;
+    if (!Array.isArray(g) || (name === 'coloso' && /^(lanzar_|caer|agacharse|saltar)/.test(clip))) continue; // (en Arcos solo lanza el Destructor)
     const [T, f] = g, n = T ? Math.max(2, Math.round(T * FPS) + 1) : 1, ts = [], tr = new Map([...node].map(([k, i]) => [k, { node: i, path: 'rotation', v: [] }])), hp = { node: node.get('hips'), path: 'translation', v: [] };
     for (let i = 0; i < n; i++) {
       const t = T ? (T * i) / (n - 1) : 0;

@@ -13,7 +13,7 @@ Licencia: el Ultimate Platformer Pack trae su `License.txt`: CC0 1.0 (dominio p�
 
 | `imp.glb`, `puglin.glb`, `tex/imp_color*.jpg`, `tex/puglin_color*.jpg` | **Diablillo** y **Puglin** (Bestiary · Dungeon Monsters Kit, de Quaternius): cuerpo y esqueleto, y sus tres colores (texturas reducidas a 1024 px). El lanzador es el mismo diablillo. Llevan dentro los gestos de la **Universal Animation Library** (Quaternius, CC0) puestos a su medida: andar, correr, puñetazos, tajos, gancho, lanzar, voltereta, recibir golpe, morir, bailar… |
 | `island.glb` | La **isla pirata** (Pirate Kit, de Quaternius, CC0): el muelle, las palmeras, los barcos, las casas y las peñas; con ellos se hacen la isla, el risco, las islas del cielo, la costa de la Travesía y la balsa y las rocas del río, y el cofre del descanso (`Chest_Closed` y `Chest_Gold`). |
-| `piratas/armas.glb` | Las armas de los piratas sueltas (el sable del capitán y la espada del tiburón, del Pirate Kit, de Quaternius, CC0): las cuchillas que vuelan en Arcos. |
+| `piratas/armas.glb` | Las armas que lanzan los robots de Arcos: el sable del capitán, la espada del tiburón y el ancla de la isla, forjadas de nuevo en `tests/enemigos/armas.mjs` a partir de la figura de las del Pirate Kit (de Quaternius, CC0). |
 | `monstruitos/oriental.glb` | El **dragón oriental** (el parapente y el vuelo de la Travesía). Hecho en este proyecto (`tests/enemigos/oriental.mjs`): no hay un modelo libre. |
 | `robots/*.glb` | Los **robots**: el Segador, el Destructor y el Coloso. Hechos en este proyecto (`tests/enemigos/robots.mjs` y `chapa.mjs`; sus gestos, `robots-gestos.mjs`). |
 | `tex/piel.webp` | El relieve de la piel de todos los enemigos (poros, placas y fibras), hecho en este proyecto (`tests/enemigos/piel.mjs`). |

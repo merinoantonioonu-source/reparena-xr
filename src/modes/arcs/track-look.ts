@@ -125,10 +125,6 @@ export const GATE_KEEP = 2.2;
 /** Lo que tarda en dejar libre la puerta algo de `len` m que sale ahora a `speed` m/s (s). */
 export const gateClear = (speed: number, len = 0): number => (EMERGE.in - 0.9 + 0.6 + len) / Math.max(0.5, speed) + 0.3;
 
-/** Una cuchilla sale de la mano del robot: lo que tarda en lanzarla (s), para que llegue cuando llegaría lo que sale ahora de la
- * compuerta (y siga al compás). */
-export const bladeHold = (speed: number): number => EMERGE.in / Math.max(0.5, speed);
-
 /** ¿Una planta suelta en (x, z) queda en medio de la pasarela `S`? (en Arcos no se ponen: la cinta las atravesaba) */
 export function onTrack(x: number, z: number, S: TrackSize, r = 0.5): boolean {
   return Math.abs(x) < S.half + TRACK.kerbW + r && z > S.z0 - 1 - r && z < S.z1 + r;

@@ -23,11 +23,11 @@ import { createSill, setWalls, type LaserParts, type MaceParts, type OrbParts, t
 import { GateSystem } from '../../combat/gates.js';
 import { PLACE } from '../../env/gate-look.js';
 import { ArcPool, type SideParts } from './arc-pool.js';
-import { arcsLook, bladeHold, EMERGE, emergeLight, emergeScale, GATE_KEEP, GATE_LEAD, gateClear, TRACK_LOOP } from './track-look.js';
+import { arcsLook, EMERGE, emergeLight, emergeScale, GATE_KEEP, GATE_LEAD, gateClear, lampAt, TRACK_LOOP } from './track-look.js';
 import { ArcCore, arxHard, arxSpeed, type ArcOutcome } from './arc.js';
 import type { ArcsEnv } from './env.js';
 import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './obstacles.js';
-import { BladeCore, bladeMix, type BladeKind } from './blades.js';
+import { BladeCore, bladeMix, bladePlan, type BladeKind, type BladePlan, type BladePost } from './blades.js';
 import { SCREEN, standMix, StandXCore, type StandOutcome, type StandXKind } from './stand-plus.js';
 import { ScreenLooks, type RoofParts } from './stand-plus-look.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
@@ -37,8 +37,8 @@ import { RiverScene, type AntRun } from './river-look.js';
 import { AbsHintsLook } from './abs-hints-look.js';
 import { absHand, type HintKey } from './abs-hints.js';
 import { GhostKit, type GhostHead } from './ghost-head.js';
-import { bladesReady, createBladeLook, giveBladeLook, takeBladeLook, type BladeLook } from './blade-look.js';
-import { DROP_LEAD, dropSide } from './thrower-drop.js';
+import { bladePlane, bladesReady, createBladeLook, giveBladeLook, takeBladeLook, type BladeLook } from './blade-look.js';
+import { DROP, DROP_LEAD, dropSide } from './thrower-drop.js';
 import { Throwers, type Thrower } from './throwers.js';
 import { fieldMaterial, fieldTick } from './wall-looks.js';
 import { LAND, landFog, landLook, RISE, riseK, riseTilt } from './land.js';
@@ -74,15 +74,13 @@ interface ObsEntry {
   walls?: WallsParts;
   mace?: MaceParts;
 }
+/** Un arma que lanza un robot (blades.ts). */
 interface BladeEntry {
   blade: BladeCore;
-  look: BladeLook;
-  /** El robot que la lanza (null: aún sin robots), lo que le falta para soltarla (s), lo que lleva suelta (s), desde dónde y cómo iba
-   * en su garra. */
+  /** El robot que la lanza (null: aún nadie, o sale sola) y, ya suelta, lo que se ve de ella (en la garra, la lleva él) y lo que le queda de
+   * cómo iba en la mano: enseguida se endereza en su vuelo. */
   by: Thrower | null;
-  hold: number;
-  out: number;
-  from: Vector3;
+  look: BladeLook | null;
   turn: Quaternion;
 }
 interface OrbEntry {
@@ -131,8 +129,9 @@ const RIVER_HIDE = ['player-pad', ...GATES];
 /** Lo que subes al sentarte (m), medido en la última partida de abdominales (para empezar ya con lo tuyo). */
 const ABS_RISE = 'reparenaxr-absrise';
 
-/** Lo que tarda una cuchilla, ya suelta de la garra del robot, en coger su vuelo (s). */
-const TOSS_EASE = 0.55;
+/** Lo que tarda un arma, ya suelta de la garra del robot, en enderezarse en su vuelo (s), lo que adelanta la mano al soltarla (m) y dónde
+ * puede caer el robot (m, más acá o más allá de su sitio), para que su arma pase entre las farolas. */
+const TOSS_EASE = 0.3, TOSS_REACH = 1.4, SPOTS = [0, 0.5, -0.45, 1, 1.5];
 /** Lo que se esconde bajo las tablas lo que aún no se ha levantado (m). */
 const RISE_SINK = 0.26;
 
@@ -154,14 +153,18 @@ export class ArcsSystem extends createSystem({}) {
   private root = new Group();
   private arcs: ArcEntry[] = [];
   private obstacles: ObsEntry[] = [];
-  /** Las cuchillas (RepArena XR: blades.ts). */
+  /** Las armas que lanzan los robots (RepArena XR: blades.ts), desde que les toca, y la siguiente de la cola si su robot ya viene. */
   private blades: BladeEntry[] = [];
-  /** Los robots que lanzan las cuchillas (caen del cielo a tiempo y se van de un salto), el que ya viene con la siguiente de la
-   * cola y el lado y la hora del último. */
+  private ahead: BladeEntry | null = null;
+  /** Los robots (caen del cielo a tiempo y se van de un salto), y el lado y la hora a la que suelta la suya el último. */
   private readonly throwers = new Throwers(this.root);
-  private nextBy: Thrower | null = null;
   private lastSide: -1 | 0 | 1 = 0;
   private lastDrop = -9;
+  private readonly plan: BladePlan = { fly: 0, hold: 0, gap: 0, pace: 2 };
+  /** Lo que hay de pie en la pista (para que un arma pase entre ello) y dónde va cada arma (para los orbes), reutilizados. */
+  private readonly postPool: BladePost[] = Array.from({ length: 32 }, () => ({ x: 0, z: 0, v: 0, top: 0 }));
+  private readonly posts: BladePost[] = [];
+  private readonly bladeHz = Array.from({ length: 5 }, () => ({ z: 0, speed: 1 }));
   private orbs: OrbEntry[] = [];
   /** Los retos nuevos de Arcos de pie (RepArena XR: stand-plus.ts) y los biombos lacados, hechos una vez. */
   private stands: StandEntry[] = [];
@@ -249,12 +252,11 @@ export class ArcsSystem extends createSystem({}) {
   /** La altura de tus ojos de pie al calibrar (RepArena: calibRef). */
   calibRef = 1.6;
   private readonly env: ArcsEnv;
-  /** Lo mismo, con el fondo a ras de la compuerta: las cuchillas salen de la mano de los robots, no de dentro del túnel. */
-  private readonly envNear: ArcsEnv;
   private readonly tmp = new Vector3();
   private readonly tmpB = new Vector3();
   private readonly tmpC = new Vector3();
   private readonly tmpQ = new Quaternion();
+  private readonly tmpR = new Quaternion();
   private readonly lw = { x: 0, y: 0, z: 0 };
   private readonly rw = { x: 0, y: 0, z: 0 };
 
@@ -282,7 +284,6 @@ export class ArcsSystem extends createSystem({}) {
         return self.clock;
       },
     };
-    this.envNear = Object.create(this.env, { arenaDepth: { get: gateDist } }) as ArcsEnv;
   }
 
   init(): void {
@@ -522,7 +523,7 @@ export class ArcsSystem extends createSystem({}) {
     for (const e of this.arcs) this.freeArc(e);
     for (const e of this.obstacles) this.freeObs(e);
     for (const e of this.orbs) this.freeOrb(e);
-    for (const e of this.blades) if (e.look !== e.by?.look) giveBladeLook(e.look);
+    for (const e of this.blades) if (e.look) giveBladeLook(e.look); // (las que aún están en una garra, `throwers.clear`)
     for (const e of this.abs) this.freeAbs(e);
     for (const e of this.stands) this.freeStand(e);
     this.stands.length = 0;
@@ -538,7 +539,7 @@ export class ArcsSystem extends createSystem({}) {
     this.queue.length = this.absQueue.length = 0;
     this.arx.orbT = -1;
     this.throwers.clear();
-    this.nextBy = null;
+    this.ahead = null;
     this.setFever(false);
     if (this.track) this.showTrack(LANDVIEW.on);
   }
@@ -579,10 +580,8 @@ export class ArcsSystem extends createSystem({}) {
       if (this.orbs.length) this.dropOrbs();
       if (LANDVIEW.on) this.stepTrack(dt, false); // (el camino sigue bajo tus pies; se para como una cinta de verdad)
       else this.showTrack(false);
-      if (this.nextBy || this.throwers.list.some((T) => T.drop.busy)) {
-        this.throwers.clear();
-        this.nextBy = null;
-      }
+      if (this.throwers.list.some((T) => T.drop.busy)) this.throwers.clear();
+      this.ahead = null;
       this.makeThrowers();
       return;
     }
@@ -596,7 +595,7 @@ export class ArcsSystem extends createSystem({}) {
       // (la compuerta del centro se abre un poco antes de que salga algo por ella; las cuchillas las lanzan los robots)
       if (this.gates && this.queue.length && this.queue[0].kind !== 'blade' && this.spawnT < (this.gates.centerOpen ? GATE_KEEP : GATE_LEAD)) this.openDoor(0.4);
       if (this.arx.orbT > 0 && this.arx.orbT < GATE_LEAD && !this.absOn) this.openDoor(0.4);
-      if (!this.absOn) this.callThrower();
+      if (!this.absOn) this.callThrowers();
       if (this.spawnT <= 0 && this.queue.length && onBeat) this.spawn();
       if (!this.absOn) this.moves.update((this.playT += dt), head.p.x, head.p.y, this.calibRef); // (lo que haces: de lado, hondo, saltos)
       if (this.spawnT <= 0 && this.absQueue.length && onBeat) this.spawnAbs();
@@ -633,12 +632,13 @@ export class ArcsSystem extends createSystem({}) {
       this.freeObs(this.obstacles[i]);
       this.obstacles.splice(i, 1);
     }
-    // (primero el robot, luego la cuchilla que lleva en la garra)
-    for (const e of this.blades) if (e.hold > 0 && e.by) e.by.rel = e.hold - dt;
+    // (primero el robot, luego el arma que lleva en la garra)
+    for (const e of this.blades) if (e.by && !e.blade.air) e.by.rel = e.blade.hold - dt;
     this.throwers.step(dt, LANDVIEW.on ? this.beltV : 0, LANDVIEW.on ? LAND.y : 0);
     for (const e of this.blades) this.stepBlade(e, dt, judging);
     for (let i = this.blades.length - 1; i >= 0; i--) if (!this.blades[i].blade.alive) {
-      giveBladeLook(this.blades[i].look);
+      const L = this.blades[i].look;
+      if (L) giveBladeLook(L);
       this.blades.splice(i, 1);
     }
     for (const e of this.stands) this.stepStand(e, dt, judging);
@@ -668,7 +668,6 @@ export class ArcsSystem extends createSystem({}) {
     arx.minNext = 0;
     this.feel.n++;
     this.lastKind = spec.kind;
-    // una cuchilla (RepArena XR): si sus hojas aún no han cargado, en su lugar, la maza
     // los retos nuevos de pie (RepArena XR: stand-plus.ts); el hueco que se mueve, con las paredes de siempre
     if (spec.kind === 'roof' || spec.kind === 'leap' || spec.kind === 'screen' || spec.kind === 'slide') {
       if (spec.kind === 'slide') this.addObs('walls', true);
@@ -680,11 +679,13 @@ export class ArcsSystem extends createSystem({}) {
       this.spawnT = arxBeatGap(Math.max(gap, wait), this.env, '');
       return;
     }
+    // un arma que lanza un robot (RepArena XR): si aún no han cargado, en su lugar, la maza
     if (spec.kind === 'blade') {
-      if (bladesReady()) this.addBlade(spec.blade as BladeKind);
-      else this.addObs('mace');
-      const gap = arxWait(arx, this.env, Math.min(this.spawnInterval * (spec.gap ?? arcGap(this.env, str('arcTiming') === 'regular')), num('arcMaxGap')));
-      this.spawnT = arxBeatGap(gap, this.env, '');
+      if (bladesReady()) this.spawnT = this.addBlade(spec);
+      else {
+        this.addObs('mace');
+        this.spawnT = arxBeatGap(this.bladeGap(spec), this.env, '');
+      }
       return;
     }
     const plan = arcSpawnPlan(spec, this.env, arx, this.spawnInterval, (kind) => {
@@ -907,68 +908,164 @@ export class ArcsSystem extends createSystem({}) {
     return hs;
   }
 
-  // ---------------------------------------------------------------- una cuchilla (RepArena XR)
-
-  /** Si lo siguiente es una cuchilla, su robot cae del cielo a tiempo de lanzarla (thrower-drop.ts): el suelo tiembla, coge impulso
-   * y la suelta cuando toca, para que llegue cuando llegaría lo que sale de la compuerta (con música, al compás). */
-  private callThrower(): void {
-    const q = this.queue[0];
-    if (q?.kind !== 'blade') return;
-    const speed = arxSpeed(this.env, this.arx), rel = arxBeatEta(this.spawnT, this.env, speed, BEAT.now()) + bladeHold(speed);
-    if (this.nextBy) this.nextBy.rel = rel;
-    else if (rel <= DROP_LEAD) {
-      const side = dropSide(this.lastSide, this.clock - this.lastDrop, rnd), land = LANDVIEW.on;
-      // (bien por fuera de las farolas, que no lo tapen, y sin meterse tras el marcador; por el paisaje, en la hierba del borde y
-      // algo más atrás: el suelo lo trae hacia ti mientras acaba)
-      const L = this.track.size.lampX, z = -gateDist() + (land ? 0.3 : 1.2), x = side * Math.max(L + 1, Math.min(land ? 3.4 : L + 2.1, -z * 0.4));
-      this.nextBy = this.throwers.call(q.blade as BladeKind, side, rel, x, z, land ? this.beltV : 0);
-      if (!this.nextBy) return;
-      this.lastSide = side;
-      this.lastDrop = this.clock;
-    }
-  }
+  // ---------------------------------------------------------------- las armas que lanzan los robots (RepArena XR: blades.ts)
 
   /** Los robots se hacen en el menú, de uno en uno (y, si sus modelos tardaron en cargar, antes de la primera oleada o entre dos). */
   private makeThrowers(): void {
     if (!this.absOn && num('arcBlades') > 0) this.throwers.build();
   }
 
-  private addBlade(kind: BladeKind): void {
-    // la lanza el robot que acaba de caer (si no hay ninguno, sale sola, creciendo, del fondo de la pista)
-    const T = this.nextBy, look = T?.look ?? takeBladeLook(kind);
-    this.nextBy = null;
-    if (!look) return;
-    const speed = arxSpeed(this.env, this.arx), blade = new BladeCore(kind, this.envNear, speed, arxHard(this.env), T?.side);
-    this.blades.push({ blade, look, by: T, hold: T ? bladeHold(speed) : 0, out: 0, from: new Vector3(blade.x, blade.y, blade.z), turn: new Quaternion() });
-    if (!T) this.root.add(look.grp);
+  /** Dónde se planta un robot (z, m): al fondo de la pista; por el paisaje, algo más atrás (el suelo lo trae hacia ti mientras acaba). */
+  private throwZ(): number {
+    return -gateDist() + (LANDVIEW.on ? 0.3 : 1.2);
+  }
+  /** Lo que tarda en salir lo que va detrás de un arma (s). */
+  private bladeGap(q: ArcSpec): number {
+    return arxWait(this.arx, this.env, Math.min(this.spawnInterval * (q.gap ?? 1), num('arcMaxGap')));
+  }
+  /** Un arma nueva, que soltarán dentro de `when` s: de qué lado viene (si va seguida de otra, del contrario) y cómo se esquiva. */
+  private newBlade(kind: BladeKind, when: number): BladeEntry {
+    const at = this.clock + when, side = dropSide(this.lastSide, at - this.lastDrop, rnd);
+    this.lastSide = side;
+    this.lastDrop = at;
+    return { blade: new BladeCore(kind, this.env, arxHard(this.env), side), by: null, look: null, turn: new Quaternion() };
+  }
+  /** El tiempo de un arma que sale ahora (en `plan`): que llegue cuando llegaría lo que sale por la compuerta (con música, al compás), sin
+   * atravesar lo que sale detrás (`next`, dentro de `gap` s) y con tiempo para el robot que ya viene (`by`). Devuelve lo que ha de
+   * tardar en salir lo siguiente (s). */
+  private planBlade(kind: BladeKind, next: ArcSpec | undefined, gap: number, by: Thrower | null): number {
+    const v = arxSpeed(this.env, this.arx), H = this.env.head.z, P = this.plan, half = this.env.beatP / 2, free = !next || next.kind === 'blade', least = by ? by.drop.least : 0;
+    let t = arxBeatGap(gap, this.env, '');
+    // (con música, lo siguiente sale en el pulso de después)
+    bladePlan(P, kind, H - this.throwZ() - TOSS_REACH, v, (H + this.env.arenaDepth - 0.9) / v, arxHard(this.env), free ? Infinity : t + half);
+    if (P.hold < least) {
+      P.fly = Math.max(0.6, P.fly + P.hold - least);
+      P.hold = least;
+    }
+    if (!free) while (t + half < P.gap - 1e-3) t += half ? 2 * half : P.gap - t;
+    return t;
+  }
+
+  /** Le toca a un arma: espera en la garra del robot hasta que tiene que soltarla. Devuelve lo que tarda en salir lo siguiente (s). */
+  private addBlade(q: ArcSpec): number {
+    const kind = q.blade as BladeKind, t = this.planBlade(kind, this.queue[0], this.bladeGap(q), this.ahead?.by ?? null), e = this.ahead ?? this.newBlade(kind, this.plan.hold);
+    e.blade.time(this.plan);
+    this.ahead = null;
+    this.blades.push(e);
+    return t;
+  }
+
+  /** A cada arma que está al caer, su robot baja del cielo a tiempo de lanzarla (thrower-drop.ts); también a la siguiente de la cola, si
+   * esperar a que le toque iba a ser tarde. */
+  private callThrowers(): void {
+    for (const e of this.blades) if (!e.by && !e.blade.air && e.blade.hold <= DROP_LEAD) this.callThrower(e);
+    const q = this.queue[0];
+    if (q?.kind !== 'blade' || !bladesReady()) return;
+    const eta = arxBeatEta(this.spawnT, this.env, arxSpeed(this.env, this.arx), BEAT.now());
+    if (eta > DROP_LEAD) return;
+    this.planBlade(q.blade as BladeKind, this.queue[1], this.bladeGap(q), null);
+    const rel = eta + this.plan.hold;
+    if (!this.ahead && rel > DROP_LEAD) return;
+    const e = (this.ahead ??= this.newBlade(q.blade as BladeKind, rel));
+    e.blade.time(this.plan);
+    e.blade.hold = rel;
+    if (e.by) e.by.rel = rel;
+    else this.callThrower(e);
+  }
+
+  private callThrower(e: BladeEntry): void {
+    const b = e.blade, rel = b.hold;
+    if (rel < DROP.fallMin + DROP.quick || !this.throwers.free) return;
+    // (bien por fuera de las farolas y sin meterse tras el marcador; por el paisaje, en la hierba del borde)
+    const land = LANDVIEW.on, L = this.track.size.lampX, z0 = this.throwZ(), x = b.from * Math.max(L + 1, Math.min(land ? 3.4 : L + 2.1, -z0 * 0.4)), floor = land ? LAND.y : 0, posts = this.postsAt(rel, b);
+    let best = -9, z = z0;
+    // (donde su arma pase entre las farolas y lo que va por la pista)
+    for (const d of SPOTS) {
+      const h = this.throwers.hand(b.kind, x, z0 + d, head.p, floor, this.tmpB), k = b.fit(h.x, h.y, h.z, floor, posts, 8);
+      if (k > best) best = k, z = z0 + d;
+      if (k > 0.04) break;
+    }
+    e.by = this.throwers.call(b.kind, b.from, rel, x, z, head.p, land ? this.beltV : 0);
+  }
+
+  /** Lo que habrá de pie en la pista dentro de `rel` s: las farolas de su lado y lo que va detrás de esa arma (ella lo adelanta). */
+  private postsAt(rel: number, b: BladeCore): BladePost[] {
+    const out = this.posts, S = this.track.size, side = b.from, v = arxSpeed(this.env, this.arx), z0 = -this.env.arenaDepth + 0.9;
+    out.length = 0;
+    const put = (x: number, z: number, vel: number, top: number): void => {
+      const P = this.postPool[out.length];
+      if (!P || z < -15 || z > -1) return;
+      P.x = x, P.z = z, P.v = vel, P.top = top;
+      out.push(P);
+    };
+    if (on('arcMove') || LANDVIEW.on) for (let i = 0; i < S.lamps; i++) {
+      const { z, up } = lampAt(i, this.scroll + this.beltV * rel, S);
+      if (up > 0.1) put(side * S.lampX, z, this.beltV, (this.boardSide() === side ? 1 : 2.7) * up);
+    }
+    // (lo que llegará después que ella: de lado a lado)
+    const wide = (z: number, vel: number): void => {
+      for (const x of [-1.3, -0.65, 0, 0.65, 1.3]) put(x, z, vel, 2.6);
+    }, tau = b.tau;
+    for (const o of [...this.arcs.map((e) => e.arc), ...this.obstacles.map((e) => e.obs), ...this.stands.map((e) => e.core)]) if (!o.judged && (head.p.z - o.z) / Math.max(0.1, o.speed) > tau) wide(o.z + o.speed * rel, o.speed);
+    if (this.queue.length && this.queue[0].kind !== 'blade' && this.spawnT < rel) wide(z0 + v * (rel - Math.max(0, this.spawnT)), v);
+    return out;
+  }
+
+  /** La suelta: del robot, donde y como la tenga; sin robot (aún no han cargado), sale sola, creciendo, de donde la lanzaría. */
+  private releaseBlade(e: BladeEntry): void {
+    const b = e.blade, T = e.by, land = LANDVIEW.on, floor = land ? LAND.y : 0, posts = this.postsAt(0, b), at = this.tmp;
+    if (T?.look) {
+      e.look = T.look;
+      T.look = null;
+      at.copy(T.at);
+    } else {
+      e.look = takeBladeLook(b.kind);
+      if (!e.look) return;
+      this.root.add(e.look.grp);
+      at.set(b.from * 3.6, b.kind === 'wheel' ? 2.3 : b.kind === 'spin' ? 1.45 : 0.4, this.throwZ() + TOSS_REACH);
+    }
+    const L = e.look;
+    b.launch(at.x, at.y, at.z, floor, posts);
+    L.grp.rotation.set(b.pitch, b.yaw, b.bank);
+    e.turn.identity();
+    if (T) {
+      // (de cómo iba en la garra, lo que ya giraba en su plano sigue girando; lo demás se le va pasando)
+      const Q = this.tmpQ.copy(L.grp.quaternion).multiply(bladePlane(b.kind)).invert().multiply(T.turn), a = 2 * Math.atan2(Q.y, Q.w);
+      e.turn.copy(Q).multiply(this.tmpR.set(0, Math.sin(-a / 2), 0, Math.cos(-a / 2)));
+      b.turn(Math.atan2(Math.sin(a), Math.cos(a)));
+    }
+    L.disc.visible = true;
+    SND.whoosh(at.multiplyScalar(Math.min(1, 4 / Math.max(1, at.length()))), 'throw'); // (como el robot: se oye de cerca)
   }
 
   private stepBlade(e: BladeEntry, dt: number, judging: boolean): void {
-    const b = e.blade, L = e.look, at = this.tmp;
-    if (e.hold > 0) {
-      // en la garra del robot, que coge impulso (la lleva él: throwers.ts)
-      e.hold -= dt;
-      if (e.hold > 0) return;
-      const T = e.by as Thrower;
-      T.look = null;
-      e.from.copy(T.at);
-      e.turn.copy(L.grp.quaternion);
-      SND.whoosh(at.copy(e.from), 'throw');
-      dt = -e.hold;
+    const b = e.blade;
+    if (!b.air) {
+      b.hold -= dt;
+      if (b.hold > 0) return;
+      dt = Math.min(dt, -b.hold);
+      this.releaseBlade(e);
     }
-    const f = b.update(dt, this.env, judging);
-    e.out += dt;
-    // (de la mano a su vuelo, sin saltos: enseguida va por donde manda su lógica)
-    const k = e.by ? Math.min(1, e.out / TOSS_EASE) : 1, u = k * k * (3 - 2 * k);
-    L.grp.rotation.set(0, 0, b.bank);
-    if (u < 1) L.grp.quaternion.slerpQuaternions(e.turn, this.tmpQ.copy(L.grp.quaternion), u);
-    at.set(b.x, b.y, b.z);
-    L.grp.position.copy(e.from).lerp(at, u);
-    L.spin.rotation.y = b.ang;
-    L.disc.visible = true;
-    L.disc.scale.y = b.dir; // (la estela, siempre detrás de las puntas)
-    L.grp.scale.setScalar(e.by ? 1 : Math.min(1, b.t / 0.35));
-    if (f.whoosh) SND.pass(this.tmp.set(b.x, b.y, b.z));
+    const f = b.update(dt, this.env, judging), L = e.look, at = this.tmp.set(b.x, b.y, b.z), k = Math.min(1, b.t / TOSS_EASE);
+    if (L) {
+      L.grp.position.copy(at);
+      L.grp.rotation.set(b.pitch, b.yaw, b.bank);
+      L.grp.scale.setScalar(Math.max(0.001, b.size * (e.by ? 1 : k)));
+      L.plane.quaternion.copy(bladePlane(b.kind));
+      if (k < 1) L.plane.quaternion.multiply(this.tmpQ.identity().slerp(e.turn, 1 - k * k * (3 - 2 * k)));
+      L.spin.rotation.y = b.ang;
+      // (la estela, con el giro: ni recién suelta ni al caer rebotada)
+      L.disc.visible = !b.hit;
+      L.disc.scale.setScalar(Math.min(1, 0.35 + b.t * 3.2));
+    }
+    if (f.clank) {
+      // (hierro contra el suelo: el bote del ancla, o al caer tras darte)
+      const y = Math.max(0.03, b.y - 0.1);
+      HOOKS.sparks(this.tmpB.set(b.x, y, b.z), b.hit ? 7 : 12, 0xffc27a);
+      vfx().puffs(this.tmpB, 3, 0.16, 0.6, PAL.dust, 0.5, 0.35, 1.6, 0.4);
+      SND.clank(at, b.hit ? 0.5 : 0.75);
+    }
+    if (f.whoosh) SND.pass(at);
     if (f.beep) SND.beep(f.beep);
     if (f.outcome) this.obsOutcome(f.outcome);
   }
@@ -1035,6 +1132,7 @@ export class ArcsSystem extends createSystem({}) {
           if (!L) continue;
           L.grp.position.set(x, core.barY + 0.04, z);
           L.spin.rotation.y = (i + x) * 1.3;
+          if (x < 0) L.grp.rotation.x = Math.PI; // (las de un lado giran al revés: del revés, y así también el filo va por delante)
           grp.add(L.grp);
           B.push(L);
         }
@@ -1438,7 +1536,7 @@ export class ArcsSystem extends createSystem({}) {
       }
       if (e.zapT <= 0) e.zapT = 0.045;
       if (e.walls) for (const m of e.walls.mats) m.uniforms.uA.value = c.danger ? 0.87 + 0.13 * Math.sin(t * 30) : 1;
-      if (e.blades) for (const L of e.blades) L.spin.rotation.y += dt * 13 * (L.grp.position.x >= 0 ? 1 : -1);
+      if (e.blades) for (const L of e.blades) L.spin.rotation.y -= dt * 13;
     }
     if (e.tag) {
       // (la letra, junto a la fruta, hacia fuera y algo arriba; con ella se va)
@@ -1639,8 +1737,15 @@ export class ArcsSystem extends createSystem({}) {
     H.length = 0;
     for (const e of this.arcs) H.push(e.arc);
     for (const e of this.obstacles) H.push(e.obs);
-    for (const e of this.blades) H.push(e.hold > 0 ? { z: e.blade.z - e.hold * e.blade.speed, speed: e.blade.speed } : e.blade);
     let ri = 0;
+    // (las armas vuelan a lo suyo: cuentan como un arco que llegara a su hora)
+    for (const e of this.blades) if (!e.blade.judged && ri < this.bladeHz.length) {
+      const R = this.bladeHz[ri++];
+      R.speed = speed;
+      R.z = headZ - e.blade.tau * speed;
+      H.push(R);
+    }
+    ri = 0;
     for (const e of this.stands) {
       H.push(e.core);
       if (e.core.kind === 'roof' && ri < this.roofEnds.length) {
