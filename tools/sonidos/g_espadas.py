@@ -36,6 +36,18 @@ for _i in range(3):
         return room(mix((lv(h), 0, 0), (lv(a), 0, -6)), .25, -21, seed='nave')
 
 for _i in range(2):
+    @snd('desenvainar' + S(_i), L=-17, lo=160, keep=.62, out=.14)
+    def _(i=_i):
+        # una hoja grande que sale de su funda (los robots de Arcos): el roce del acero, que sube, y lo que canta al soltarse
+        k = hit(src(('rpg:drawKnife1', 'rpg:drawKnife3')[i]))[: n(.42)]
+        d = .3
+        z = sweep(white(d, ('saca', i)), curve([(0, 1500), (.8 * d, (5200, 4700)[i]), (d, 4200)], d, 'exp'), 5) * swell(d, .72, 1.7, 1.2)
+        g = sweep(pink(d, ('saca2', i)), curve([(0, 420), (d, 1100)], d, 'exp'), 1.4) * swell(d, .6, 1.4, 1.4)
+        c = acero((1240, 1130)[i], .5, ('canta', i), .12)
+        y = mix((lv(speed(k, .84)), 0, 0), (lv(z), 0, -6), (lv(g), 0, -8), (lv(c), .2, -12))
+        return room(eq(y, (3400, -2, .8)), .3, -19, seed='aire libre')
+
+for _i in range(2):
     @snd('espada-corte' + S(_i), L=-13)
     def _(i=_i):
         # la hoja que parte algo: el filo que entra y lo que se abre

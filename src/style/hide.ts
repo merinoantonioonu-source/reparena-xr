@@ -74,6 +74,8 @@ export const HIDES: Record<string, HideLook> = {
   segador: { ...L([1, 0, 0, 0.001], [3.1, 0.5, 40, 0], 1, RED, [1, 0.2, 0.05, 3]), machine: 0.72 },
   destructor: { ...L([1, 0, 0, 0.001], [2.7, 0.5, 40, 0], 1, RED, [1, 0.2, 0.05, 3]), machine: 0.62 },
   coloso: { ...L([1, 0, 0, 0.001], [2.5, 0.5, 40, 0], 1, RED, [1, 0.2, 0.05, 3]), machine: 0.55 },
+  // las armas que lanzan en Arcos (tests/enemigos/armas.mjs): acero, latón y hierro viejo; el puño, de cuero
+  arma: { ...L([0.45, 0.3, 0.25, 0.0016], [5.5, 0.3, 26, 0], 1, RED, [1, 0.2, 0.05, 3]), machine: 0.34 },
 };
 
 /** La textura de la piel (la pone src/style/flesh-system.ts cuando el catálogo la ha cargado). */

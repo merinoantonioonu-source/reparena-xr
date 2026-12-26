@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { acc, image, mul, original, Out, readGlb, tr, trs } from './enemigos/glb.mjs';
 import { Matrix4 } from 'three';
+import { armory } from './enemigos/armas.mjs';
 import { apart, bundle, simplify, tints, write } from './enemigos/fardo.mjs';
 import { KIND, sculpt } from './enemigos/monstruitos.mjs';
 import { oriental, paintOriental, TINTS } from './enemigos/oriental.mjs';
@@ -140,24 +141,25 @@ for (const name of Object.keys(DRESS)) if (wanted(name)) {
   writeFileSync(to, out);
   sizes.push([name, `${before} tri → cerca ${A.I.length / 3} (${A.n} v, ±${(A.err * 1000).toFixed(1)} mm), lejos ${Z.I.length / 3} (${Z.n} v, ±${(Z.err * 1000).toFixed(1)} mm)`, Math.round(out.length / 1024) + ' KB', Q.bones.map((b) => b.name).join(' ')].join('\t'));
 }
-// Las armas sueltas que usan las cuchillas de Arcos (src/modes/arcs/blade-look.ts): en los piratas van ya fundidas con el cuerpo.
+// Las armas que lanzan los robots de Arcos (tests/enemigos/armas.mjs; las usa src/modes/arcs/blade-look.ts): el sable del Capitán, la espada
+// del tiburón y el ancla de la isla, forjadas con su mismo contorno. En cada nodo, dónde se agarran (`grip`)
 if (wanted('armas')) {
-  const parts = [['piratas/capitan.glb', 'Weapon_Cutlass'], ['piratas/sharky.glb', 'Weapon_Sword_2']].map(([f, n]) => [readGlb(original(BASE, 'public/models/' + f)), n]), O = new Out({ j: { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0, 1] }], nodes: [], meshes: [], materials: [{ name: 'armas', pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.7 } }] }, bin: null }), lin = (x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
-  for (const [G, name] of parts) {
-    // (cada una traía su muestrario de colores: el suyo, en cada vértice)
-    const nd = G.j.nodes.find((n) => n.name === name), pr = G.j.meshes[nd.mesh].primitives, V = { P: [], N: [], C: [], I: [] }, tex = sampler(await image(G, sharp));
-    for (const q of pr) {
-      const at = V.P.length / 3, U = acc(G, q.attributes.TEXCOORD_0);
-      V.P.push(...acc(G, q.attributes.POSITION)), V.N.push(...acc(G, q.attributes.NORMAL));
-      for (let i = 0; i < U.length; i += 2) V.C.push(...tex([U[i], U[i + 1]]).map((x) => lin(x / 255)), 1);
-      V.I.push(...[...acc(G, q.indices)].map((i) => i + at));
-    }
-    O.j.meshes.push({ name, primitives: [{ attributes: { POSITION: O.put(V.P, 'VEC3', 5126), NORMAL: O.put(V.N, 'VEC3', 5126), COLOR_0: O.put(V.C, 'VEC4', 5123, true) }, indices: O.index(V.I, V.P.length / 3), material: 0 }] });
-    O.j.nodes.push({ name, mesh: O.j.meshes.length - 1 });
+  const O = new Out({ j: { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [{ name: 'piel:arma', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.9 } }] }, bin: Buffer.alloc(0) }), said = [];
+  for (const { name, S, grip } of armory()) {
+    const full = bundle(S, { arma: 0 }, { size: 0.42, floor: null, crease: 38, keep: [], paint: () => {} }), A = await simplify(full, 1500, 0.0009, false);
+    O.j.nodes.push({ name, mesh: O.j.meshes.length, extras: { grip: grip.map((x) => Math.round(x * 1e4) / 1e4) } });
+    O.j.scenes[0].nodes.push(O.j.nodes.length - 1);
+    O.j.meshes.push({ name, primitives: [write(O, A, 0, true, false)] });
+    said.push(`${name} ${full.I.length / 3} tri → ${A.I.length / 3} (${A.n} v, ±${(A.err * 1000).toFixed(1)} mm)`);
   }
+  O.j.images = [{ name: 'blanco', mimeType: 'image/webp', bufferView: O.view(await sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } }).webp({ lossless: true }).toBuffer()) }];
+  O.j.samplers = [{ magFilter: 9729, minFilter: 9987 }];
+  O.j.textures = [{ sampler: 0, extensions: { EXT_texture_webp: { source: 0 } } }];
+  O.j.extensionsUsed = O.j.extensionsRequired = ['EXT_texture_webp', 'KHR_mesh_quantization'];
+  const out = O.bytes();
   mkdirSync(DIR + 'piratas', { recursive: true });
-  writeFileSync(DIR + 'piratas/armas.glb', O.bytes());
-  sizes.push('armas\t' + Math.round(O.bytes().length / 1024) + ' KB');
+  writeFileSync(DIR + 'piratas/armas.glb', out);
+  sizes.push(['armas', said.join(', '), Math.round(out.length / 1024) + ' KB'].join('\t'));
 }
 // El dragón oriental: no parte de ningún modelo (tests/enemigos/oriental.mjs). Dos juegos de colores en la misma malla: verde jade y, para
 // el jefe, rojo y oro (`_ROJO`)

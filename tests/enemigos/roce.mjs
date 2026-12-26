@@ -25,7 +25,7 @@ const LIMBS = [
   [/^(thigh|calf|foot|ball)_([lr])$/, (m) => ['pata' + m[2].toUpperCase(), !/^th/.test(m[1])]],
   [/^(Left|Right)(Shoulder|Arm|ForeArm|Hand\w*)$/, (m) => ['brazo' + m[1][0], !/^(Sh|Arm)/.test(m[2])]],
   [/^(Left|Right)(UpLeg|Leg|Foot|Toe\w*)$/, (m) => ['pata' + m[1][0], !/^Up/.test(m[2])]],
-  [/^(sh|el|ha|claw|gun)([LR])$/, (m) => ['brazo' + m[2], m[1] !== 'sh']], // (los robots)
+  [/^(sh|ho|el|ha|claw|gun)([LR])$/, (m) => ['brazo' + m[2], m[1] !== 'sh' && m[1] !== 'ho']], // (los robots; `ho`, las hombreras)
   [/^d([LR])\d$/, (m) => ['brazo' + m[1], true]],
   [/^(th|kn|an|to)([LR])$/, (m) => ['pata' + m[2], m[1] !== 'th']],
   [/^bic([LR]?)[ab]$/, (m) => ['brazo' + (m[1] || 'L'), false]],
@@ -225,6 +225,44 @@ export function rub(M, clips = [...M.clips.keys()], { n = 16, touch, per, vs, on
       }
     }
     for (const [k, w] of worst) out.push({ clip: c, limb: k, ...w });
+  }
+  return out;
+}
+
+/** Un arma en la mano (los lanzadores de Arcos): qué parte de ella (`pts`, puntos en lo suyo) queda dentro del cuerpo en cada momento de un
+ * gesto. `at(M)`: dónde va (Matrix4, en el modelo); `not`: los huesos que la agarran, que no cuentan. */
+export function rubHeld(M, clip, pts, at, { from = 0, to = 1, n = 16, not = /^(clawL|dL\d)$/ } = {}) {
+  const top = (v) => {
+    let b = 0, w = -1;
+    for (let c = 0; c < 4; c++) if (M.W[4 * v + c] > w) w = M.W[4 * v + c], b = M.J[4 * v + c];
+    return M.names[b];
+  }, skip = Array.from({ length: M.n }, (_, v) => not.test(top(v))), body = [], geo = new BufferGeometry(), out = [], ray = new Ray(), p = new Vector3();
+  for (let t = 0; t < M.I.length; t += 3) if (![0, 1, 2].some((c) => skip[M.I[t + c]])) body.push(M.I[t], M.I[t + 1], M.I[t + 2]);
+  geo.setAttribute('position', new BufferAttribute(M.out, 3));
+  geo.setIndex(body);
+  M.pose(null, 0);
+  const tree = new MeshBVH(geo, { indirect: true });
+  for (let i = 0; i <= n; i++) {
+    const t = from + ((to - from) * i) / n;
+    M.pose(clip, t);
+    tree.refit();
+    const m = at(M);
+    let inn = 0, low = Infinity, who = null;
+    for (const q of pts) {
+      ray.origin.copy(p.fromArray(q).applyMatrix4(m));
+      low = Math.min(low, p.y);
+      let hit = 0, back = 0, f = null;
+      for (const d of DIRS) {
+        ray.direction.copy(d);
+        const h = tree.raycastFirst(ray, DoubleSide);
+        if (!h) continue;
+        hit++;
+        f = h.face;
+        if (h.face.normal.dot(d) > 0) back++;
+      }
+      if (hit === DIRS.length && back > DIRS.length / 2) inn++, who = top(f.a);
+    }
+    out.push({ t, k: inn / pts.length, low, who });
   }
   return out;
 }

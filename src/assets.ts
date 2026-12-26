@@ -55,7 +55,7 @@ export default defineAssets({
   'foe-captain': foe('piratas/capitan.glb', 'Capitán Barbarroja'),
   'foe-sharky': foe('piratas/sharky.glb', 'Tiburón'),
   'foe-mako': foe('piratas/mako.glb', 'Tiburón gris'),
-  'pirate-arms': foe('piratas/armas.glb', 'El sable y la espada de los piratas (cuchillas de Arcos)'),
+  'pirate-arms': foe('piratas/armas.glb', 'Las armas que lanzan los robots de Arcos: el sable, la espada y el ancla'),
   'foe-demon': foe('monstruitos/demon.glb', 'Demonio'),
   'foe-greendemon': foe('monstruitos/greendemon.glb', 'Demonio verde'),
   'foe-cyclops': foe('monstruitos/cyclops.glb', 'Cíclope'),

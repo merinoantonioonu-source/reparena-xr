@@ -195,7 +195,8 @@ npm run build          # la versión publicable, en dist/
 - [ ] **Arcos, Flow y las frutas** (encargo del usuario del 25/12/2026, de seis puntos)
   - [x] La fiebre, un rato de intensidad alta que se acaba sola; el trueno de cada rayo; pasar un obstáculo suena a copa de cristal; y los
     mandos, vistos siempre al cogerlos — falta que el usuario lo vea en las gafas
-  - [ ] Las armas que lanzan los robots de Arcos, de verdad: el agarre, el lanzamiento, el vuelo con el filo por delante y la llegada
+  - [x] Las armas que lanzan los robots de Arcos, de verdad: el agarre, el lanzamiento, el vuelo con el filo por delante y la llegada —
+    falta que el usuario lo vea en las gafas
   - [ ] La cabeza fantasma de los abdominales, de persona de verdad, y las frutas de todo el juego, realistas
 
 ## Los PR
@@ -438,6 +439,26 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Arcos: las armas de los robots, de verdad (segunda de tres entregas)
+
+- El usuario: «hay una espada que viaja volando sin que su hoja pudiera cortar, sino que es como si fuera a golpear con la parte plana».
+  Era verdad en las tres: los modelos del kit se ponían a lo largo de X sin mirar hacia dónde quedaba el filo, y giraban en un plano que
+  no era el de la hoja. Ahora cada arma se forja en `tests/enemigos/armas.mjs` ya puesta para cortar (punta en +X, filo en +Z, giro en Y,
+  origen en su centro de masas) y `BladeCore.ang` siempre baja: el filo va por delante, y `turn` ajusta la velocidad de giro para que
+  llegue de punta.
+- **El tiempo** (`bladePlan`): antes volaban a la velocidad de los arcos (unos 2 m/s: flotaban). Ahora vuelan a la suya (de 3,9 a 4,8 m/s) y
+  la diferencia la esperan en la mano. Lo que sale detrás por la compuerta no puede ser alcanzado: si hace falta, el arma va algo más
+  despacio o lo siguiente espera un pulso más (`gap`). Por eso puede haber dos robots a la vez, y la cola se mira por adelantado
+  (`ahead`).
+- **El camino** (`path`): la curva de la hélice y la rasante llega delante de ti en el último segundo (con la diagonal, el ancla llegaba
+  por la esquina de la vista: a 0,4 s, a 41° de lado y 39° por debajo). La rueda se asienta 0,55 s antes.
+- **El gesto**: visto desde los ojos del jugador, el arma quedaba escondida tras el robot hasta que la soltaba. Por eso la alza
+  («presentación», de 0,3 a 0,5 s) antes de coger impulso. Un gesto nuevo, míralo desde ahí, no de lado.
+- **Medido** (con el cuerpo de prueba, 80 s de `cabo`, antes → ahora): con robots, 74 dibujos y 70 000 triángulos de media → 69 y 71 700; lo
+  máximo, 96 y 85 000 → 89 y 88 600. Nada se compila en plena ronda. En 260 s de cada uno en cuatro rangos y sitios (con música, por
+  el paisaje y en fiebre), las 117 armas salieron de un robot y dos rozaron una farola.
+- `tests/retratos-xr.mjs` no compilaba desde el PR G (el cómic mira ahora `UIKit`): arreglado.
 
 ### Arcos y Flow: la fiebre que se acaba, los truenos, la copa y los mandos (primera de tres entregas)
 

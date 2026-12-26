@@ -41,7 +41,7 @@ export const HISS_PITCH: Record<string, number> = { spider: 1, wasp: 0.9, crab: 
 export const SOUNDS: Record<string, SoundSpec> = {
   // disparos y golpes
   rayo: S(2), 'rayo-cargado': S(2), impacto: S(2), chispazo: S(), explosion: S(3), 'impacto-metal': S(2), 'golpe-recibido': S(),
-  punetazo: S(), 'golpe-aire': S(), 'golpe-piedra': S(2), zumba: S(), barril: S(), 'cristal-roto': S(1.2), 'cristal-golpe': S(1.2), fuego: S(2),
+  punetazo: S(), 'golpe-aire': S(), 'golpe-piedra': S(2), zumba: S(), desenvainar: S(), barril: S(), 'cristal-roto': S(1.2), 'cristal-golpe': S(1.2), fuego: S(2),
   escudo: S(), 'escudo-roto': S(2), 'cuerpo-cae': S(2), chatarra: S(2), tierra: S(2), tropiezo: S(),
   // enemigos
   'paso-robot': S(2), 'paso-pesado': S(2), servo: S(), compuerta: S(3), 'compuerta-madera': S(3), 'compuerta-hierro': S(3), reja: S(1.2), 'patas-arana': S(0.5), aplastar: S(0.6),
@@ -117,7 +117,7 @@ const ALL_MODES = ['clic', 'tic', 'menu-abre', 'menu-cierra', 'carga', 'carga-ni
 const SWORD = ['aire', 'choque', 'golpe', 'bloqueo', 'corte'].flatMap((k) => [`espada-${k}`, `espada-${k}-laser`]);
 const BY_MODE: Record<string, string[]> = {
   combat: ['rayo', 'rayo-cargado', 'compuerta', 'compuerta-madera', 'compuerta-hierro', ...VOICES, 'aplastar', 'punetazo', 'golpe-aire', 'cuerpo-cae', 'chatarra', 'paso-pesado', 'paso-robot', 'reja', 'tierra', 'escudo-roto', 'zumba', 'golpe-piedra', 'lanzamiento', 'ataque-volador', 'ataque-arana', 'patas-arana', 'servo', 'mejora', 'cofre', 'moneda', 'portal', 'onda-expansiva', ...Object.values(FLY_LOOP), ...SWORD, 'espada-cargada', 'espada-laser-zumbido'],
-  arcs: ['arco-pasa', 'zumba', 'tropiezo', 'arco-zumbido', 'supersalto', 'tablas', 'moneda', 'escudo-roto', 'fuego', 'lanzamiento', 'golpe-piedra', 'chapoteo', 'trueno', 'onda-expansiva', 'rayo', 'paso-robot', 'rugido-robot', ...VOICES],
+  arcs: ['arco-pasa', 'zumba', 'tropiezo', 'arco-zumbido', 'supersalto', 'tablas', 'moneda', 'escudo-roto', 'fuego', 'lanzamiento', 'desenvainar', 'golpe-piedra', 'chapoteo', 'trueno', 'onda-expansiva', 'rayo', 'paso-robot', 'rugido-robot', ...VOICES],
   touch: ['pompa', 'cristal-roto', 'cristal-golpe', 'onda-expansiva', 'portal', 'punetazo'],
   flow: ['cristal-roto', 'cristal-golpe', 'zumba', 'aro', 'tropiezo', 'rafaga', 'onda-expansiva'],
   trek: ['salto', 'aterriza', 'impulso', 'zumba', 'supersalto', 'trampolin', 'tropiezo', 'barril', 'golpe-piedra', 'aplastar', 'aro', 'portal', 'rafaga', 'aleteo', 'fuego', 'cofre', 'despega', 'moneda', 'chapoteo', 'rayo', 'cuerpo-cae', 'paso-pesado', 'onda-expansiva', ...VOICES],

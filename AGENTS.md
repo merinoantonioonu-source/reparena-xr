@@ -233,15 +233,14 @@ tabla de `README.md` dice qué hace cada archivo.
   El curl con barra y el de un brazo tienen un camino nuevo en pruebas, «Manos: filtro nuevo» (`handsNew` → `StandCfg.robust`
   → `barRobust`, `armRobust`): lo de siempre (`barStep`, `armStep`) no se toca mientras el usuario no lo dé por bueno.
 - Los modelos de las manos y los mandos se sirven desde el juego (`public/input-profiles`, `src/input/input-models.ts`).
-- **Arcos, la pasarela** (`src/modes/arcs/track-look.ts`, puro: `ARCS_LOOKS`, `TRACK`, `EMERGE`, `gateClear`, `bladeHold`): los
+- **Arcos, la pasarela** (`src/modes/arcs/track-look.ts`, puro: `ARCS_LOOKS`, `TRACK`, `EMERGE`, `gateClear`, `lampAt`): los
   materiales de cada sitio van por partes (`aPart` en cada vértice y `wearOwn` de `src/scene-assets/lib/wear.ts`), así que
   `setArcsLook` y `ArcTrackParts.look` solo cambian uniformes (`PLACE.now` dice el sitio; no recompila). **Nada se crea en la
   ronda**: `ArcPool` hace los arcos, vallas, obstáculos, techos, orbes, paredes y huellas en el arranque (`comicScan` + `warmKeep`) y
   los da y recoge (`take…`/`give…`); para otra altura o anchura se mueven los vértices de la misma malla (`shapeArc`, `setQuad`:
   la tinta comparte la geometría, no la cambies por otra). Lo que sale nace a `EMERGE.in` m dentro del túnel (`env.arenaDepth`) y
-  `GateSystem.openCenter` abre la compuerta del centro; las cuchillas usan `envNear` (a ras de la compuerta) porque salen de la
-  mano del robot (`clawL`; su lanzamiento con la zurda, `OverhandThrow_Izq`, va en su modelo). La distancia de las compuertas,
-  siempre con `gateDist()` y `gateSpot()`. Al repintar los materiales de un modelo, sáltate `userData.isOutline`: la tinta es
+  `GateSystem.openCenter` abre la compuerta del centro (las armas no salen por ella: las lanzan los robots). La distancia de las
+  compuertas, siempre con `gateDist()` y `gateSpot()`. Al repintar los materiales de un modelo, sáltate `userData.isOutline`: la tinta es
   un material para todo el juego.
 - **Lo construido en cada sitio** (las compuertas, `gate.scene-asset.ts`, y las trampillas, `hatch.scene-asset.ts`): las piezas se
   funden en una malla por material (`fuse`, `src/scene-assets/lib/site.ts`) y se pintan con uno solo, `siteMaterial()`, que mira en
@@ -253,12 +252,20 @@ tabla de `README.md` dice qué hace cada archivo.
   (`trackSize(…, road)`: larga, `ROAD`), `EnvSystem` (sin suelo de la arena ni entorno; su niebla) y lo que sale (`rise` en vez de
   `emerge`). Todo va en metros recorridos (`scroll`): las filas del terreno están clavadas al mundo y solo se calcula la que
   entra; lo que crece se recoloca al cambiar de trozo (24 m). Lo de cada foto, en `LAND_LOOKS` (los tonos multiplican en lineal).
-- **Los robots que lanzan las cuchillas de Arcos** (`src/modes/arcs/thrower-drop.ts`, puro: de la caída al salto; `throwers.ts`:
-  tres Destructores hechos en el menú que se turnan): la hora la manda la cuchilla, no el robot. `ArcsSystem.callThrower` mira
-  lo siguiente de la cola y llama a uno `DROP_LEAD` s antes de que tenga que soltarla (`arxBeatEta`, `state.ts`: con música, el
-  pulso en que de verdad saldrá) y le va diciendo lo que falta (`Thrower.rel`). Las hojas, de una reserva (`takeBladeLook`,
-  `giveBladeLook`). Caer, amortiguar, agacharse y saltar son gestos suyos (`caer`, `amortiguar`, `agacharse`, `saltar`:
-  `tests/enemigos/robots-gestos.mjs`); `throwers.ts` los mezcla.
+- **Las armas de los robots de Arcos** (`src/modes/arcs/blades.ts`, puro: cuánto vuelan, por dónde y si te dan; `blade-look.ts`: lo que se
+  ve): giran en el plano de su hoja con **el filo por delante** (`ang` siempre baja) y llegan **de punta** (−π/2: hacia ti);
+  `bladePlan` reparte el tiempo entre lo que esperan en la mano (`hold`) y lo que vuelan (`fly`), para llegar a la hora de lo que
+  saldría por la compuerta; `fit` busca, entre unos cuantos caminos, el que pasa entre las farolas (`ArcsSystem.postsAt`); si te
+  dan, `knock` y `fall`. Sus modelos (`piratas/armas.glb`: `Sable`, `Espada`, `Ancla`) los forja `tests/enemigos/armas.mjs`: a lo
+  largo de X con la punta en +X, el filo hacia +Z y el giro en Y, alrededor de su centro de masas; el tamaño, en `BLADE_SIZE`.
+- **Los robots que las lanzan** (`src/modes/arcs/thrower-drop.ts`, puro: de la caída al salto; `throwers.ts`: tres Destructores hechos
+  en el menú que se turnan): la hora la manda el arma, no el robot. `ArcsSystem.callThrowers` llama a uno `DROP_LEAD` s antes de que
+  tenga que soltarla (también a la siguiente de la cola: `arxBeatEta`, `state.ts`, dice con música en qué pulso saldrá) y le va
+  diciendo lo que falta (`Thrower.rel`). Cada arma tiene su gesto entero, de la caída a la suelta (`lanzar_rueda`, `lanzar_helice`,
+  `lanzar_rasante`: `tests/enemigos/robots-gestos.mjs`; la suelta, a los `THROW` s, que es `DROP.toss`); caer, agacharse y saltar,
+  aparte. Cómo va el arma en la garra, `HELD` y `PALM` (los mismos números que el taller); que no atraviese su cuerpo ni el suelo y
+  que salga con el filo por delante lo comprueba `tests/unit/foe-selfhit.test.ts`. Las armas, de una reserva (`takeBladeLook`,
+  `giveBladeLook`).
 - **La hora en todo lo dibujado** (`src/style/daylight.ts`, puro): el cómic no usa las luces de la escena; `EnvSystem.stepLight` pone en cada
   fotograma el color del sol y el de la sombra de la hora y del tiempo en dos juegos de uniformes: `COMIC.land`, el paisaje (los
   materiales con `asLand`, antes de que el cómic los prepare: cambia del todo), y `COMIC.fig`, lo demás (enemigos, obstáculos, armas:

@@ -497,6 +497,10 @@ export const SND = {
   portal: (at: Vector3): void => playSound('portal', at),
   explosion: (at: Vector3, big = false): void => playSound('explosion', at, big ? syn('explosion', 1.3) : 1),
   metalHit: (at: Vector3, heavy = false): void => playSound('impacto-metal', at, heavy ? syn('impacto-metal', 1.25) : 1, heavy ? syn('impacto-metal', 0.86) : 1),
+  /** Un arma de hierro que da contra el suelo (k: lo fuerte que suena). */
+  clank: (at: Vector3, k = 1): void => playSound('impacto-metal', at, k, syn('impacto-metal', 1.12)),
+  /** Un robot de Arcos saca su arma de la espalda (`heavy`: el ancla, más grave). */
+  unsheathe: (at: Vector3, heavy = false): void => playSound('desenvainar', at, heavy ? 1.1 : 1, heavy ? 0.7 : 1),
   /** La compuerta que se abre: de acero (la fortaleza), de madera o de hierro sobre piedra, como la de cada sitio. */
   door: (at: Vector3, of: 'acero' | 'madera' | 'hierro' = 'acero'): void => playSound(of === 'acero' ? 'compuerta' : `compuerta-${of}`, at),
   /** La reja de una trampilla, que el bicho abre de un golpe. */

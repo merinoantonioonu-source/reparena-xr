@@ -46,7 +46,7 @@ describe('la tabla', () => {
     expect(gateFoes(['robot', 'imp', 'thrower'])).toEqual(['robot', 'imp', 'thrower']);
     expect(['robot', 'robotheavy', 'robottitan'].map((k) => FOE_DEF[k].asset)).toEqual(['foe-segador', 'foe-destructor', 'foe-coloso']);
     expect(Object.entries(FOE_DEF).filter(([, d]) => d.machine).map(([k]) => k)).toEqual(['robot', 'robotheavy', 'robottitan']);
-    expect(animsOf(fileOf('foe-destructor'))).toEqual(expect.arrayContaining(['OverhandThrow_Izq', 'caer', 'amortiguar', 'agacharse', 'saltar']));
+    expect(animsOf(fileOf('foe-destructor'))).toEqual(expect.arrayContaining(['lanzar_rueda', 'lanzar_helice', 'lanzar_rasante', 'caer', 'caer_ancla', 'agacharse', 'saltar']));
   });
   it('los voladores: los elegidos con modelo, sin el dragón (solo de jefe); si ninguno, abeja y murciélago', () => {
     expect(flyFoes(['drone', 'hornet'])).toEqual(['bee', 'bat']);

@@ -1,49 +1,55 @@
 /**
- * El robot que lanza una cuchilla, de la caída al salto (pedido del usuario: «que caigan del cielo hasta el suelo justo antes de
+ * El robot que lanza un arma, de la caída al salto (pedido del usuario: «que caigan del cielo hasta el suelo justo antes de
  * lanzar sus armas, y que luego den un salto y desaparezcan en el cielo»; antes esperaban a los lados de la pista y, por el
  * paisaje, corrían de espaldas).
  *
- * Todo se cuenta desde que suelta la cuchilla (`rel`, lo que falta), que no lo decide él: la cuchilla sale cuando tiene que salir
- * para llegarte a su hora (al compás, con música). Se le llama `DROP_LEAD` s antes: cae, amortigua con las rodillas, coge impulso
- * con el brazo y, justo en `rel` = 0, la mano la suelta; luego acaba el gesto, se agacha y salta hasta perderse en el cielo.
+ * Todo se cuenta desde que suelta el arma (`rel`, lo que falta), que no lo decide él: el arma sale cuando tiene que salir para llegarte
+ * a su hora (al compás, con música). Se le llama `DROP_LEAD` s antes: cae con la garra ya en el puño del arma, que lleva a la espalda;
+ * se clava, la desenvaina por encima del hombro y la alza (se ve qué arma es), coge impulso con todo el cuerpo y, justo en `rel` = 0, la
+ * suelta (un solo gesto, de la caída al lanzamiento: `lanzar_*`, tests/enemigos/robots-gestos.mjs); lo acaba, se agacha y salta hasta
+ * perderse en el cielo.
  * Lógica pura, sin IWSDK (tests/unit/arcs-thrower.test.ts); los robots, src/modes/arcs/throwers.ts.
  */
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import type { BladeKind } from './blades.js';
 
 export const DROP = {
-  /** De qué altura cae (m) y lo que tarda (s); con prisa (dos cuchillas muy seguidas), no menos de `fallMin`. */
+  /** De qué altura cae (m) y lo que tarda (s); con prisa (dos armas muy seguidas), no menos de `fallMin`. */
   high: 16,
   fall: 0.8,
   fallMin: 0.4,
-  /** Lo que tarda en levantarse tras caer, con las rodillas dobladas (s). */
-  land: 0.34,
-  /** Lo que coge impulso con el brazo, como mucho (s). */
-  wind: 0.6,
+  /** Del golpe contra el suelo a soltarla (s; es también el momento de la animación en que la suelta), y con prisa, no menos de `quick`. */
+  toss: 0.98,
+  quick: 0.62,
+  /** A cuánto de caer tira del arma para desenvainarla (s). */
+  draw: 0.06,
   /** Ya lanzada: lo que acaba el gesto, lo que se agacha para saltar y lo que tarda en perderse de vista (s). */
-  after: 0.34,
+  out: 0.34,
   crouch: 0.24,
   up: 0.9,
   /** Hasta dónde salta (m). */
   top: 22,
 } as const;
-/** Con cuánto tiempo, antes de soltar la cuchilla, se le llama (s). */
-export const DROP_LEAD = DROP.fall + DROP.land + DROP.wind;
-/** A los cuántos segundos del gesto de lanzar (`OverhandThrow`) la mano va más deprisa hacia delante: ahí la suelta. Y lo deprisa
- * que va el gesto después. */
-export const TOSS_AT = 0.33;
-const TOSS_OUT = 1.5;
+/** Con cuánto tiempo, antes de soltar el arma, se le llama (s). */
+export const DROP_LEAD = DROP.fall + DROP.toss;
+/** Cómo va cada arma en la garra: lo del taller, del revés (`HOLD` y `PALM`, tests/enemigos/robots-gestos.mjs): el puño, a lo ancho de los
+ * dedos; una espada, con el filo hacia donde apunta la garra; el ancla, con su plano de través. Y a cuánto de la muñeca (m). */
+export const PALM = 0.145;
+const BLADE_HELD = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(-1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, -1, 0)));
+export const HELD: Record<BladeKind, Quaternion> = { spin: BLADE_HELD, wheel: BLADE_HELD, sweep: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI) };
+/** Los gestos de su modelo: cada arma, el suyo, de la caída al lanzamiento (y cómo cae con ella a la espalda). */
+export const CLIPS = { spin: 'lanzar_helice', wheel: 'lanzar_rueda', sweep: 'lanzar_rasante', fall: 'caer', fallSweep: 'caer_ancla', crouch: 'agacharse', leap: 'saltar' } as const;
 /** El salto: sale así de deprisa y la gravedad le frena esto (m/s y m/s²: arriba del todo, a los `up` s). */
 const LEAP_G = 18, LEAP_V = DROP.top / DROP.up + (LEAP_G * DROP.up) / 2;
 
 export type DropState = 'away' | 'fall' | 'ground' | 'crouch' | 'leap';
-export type DropEvent = '' | 'land' | 'throw' | 'leap' | 'gone';
-/** Cuánto pesa cada postura (0 a 1): cayendo, al amortiguar, lanzando, agachado para saltar, saltando y de pie. */
+export type DropEvent = '' | 'land' | 'draw' | 'throw' | 'leap' | 'gone';
+/** Cuánto pesa cada postura (0 a 1; juntas, siempre 1): cayendo, lanzando, agachado para saltar y saltando. */
 export interface DropPose {
   fall: number;
-  land: number;
   toss: number;
   crouch: number;
   leap: number;
-  idle: number;
 }
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -51,45 +57,47 @@ const ramp = (x: number, a: number, b: number): number => clamp((x - a) / (b - a
 
 export class ThrowerDrop {
   st: DropState = 'away';
-  /** Lo que lleva en ese estado (s) y lo que le falta para soltar la cuchilla (s; negativo, ya suelta). */
+  /** Lo que lleva en ese estado (s) y lo que le falta para soltar el arma (s; negativo, ya suelta). */
   t = 0;
   rel = 0;
   /** A qué altura va, desde el suelo (m). */
   y = 0;
-  /** Por dónde va el gesto de lanzar (s de su animación). */
+  /** Por dónde va el gesto de lanzar (s de su animación: 0, cae; `DROP.toss`, la suelta). */
   toss = 0;
   /** Lo que tarda esta caída (s). */
   private fallT: number = DROP.fall;
-  /** Lo que duraba el impulso al empezarlo (s; 0, aún no). */
-  private windT = 0;
 
   get busy(): boolean {
     return this.st !== 'away';
   }
 
-  /** Que caiga ya, para soltar la cuchilla dentro de `rel` s; falso si está ocupado o no le da tiempo ni con prisa. */
+  /** Lo que tarda como poco en soltarla desde donde va (s): lo que le queda de caída y el gesto, con prisa. */
+  get least(): number {
+    return !this.busy || this.rel <= 0 ? 0 : (this.st === 'fall' ? this.fallT - this.t : 0) + DROP.quick * (1 - this.toss / DROP.toss);
+  }
+
+  /** Que caiga ya, para soltar el arma dentro de `rel` s; falso si está ocupado o no le da tiempo ni con prisa. */
   call(rel: number): boolean {
-    if (this.busy || rel < DROP.fallMin + 0.2) return false;
+    if (this.busy || rel < DROP.fallMin + DROP.quick) return false;
     this.st = 'fall';
-    this.t = this.toss = this.windT = 0;
+    this.t = this.toss = 0;
     this.rel = rel;
     this.y = DROP.high;
-    this.fallT = clamp(rel - DROP.land - DROP.wind, DROP.fallMin, DROP.fall);
+    this.fallT = clamp(rel - DROP.toss, DROP.fallMin, DROP.fall);
     return true;
   }
 
   reset(): void {
     this.st = 'away';
-    this.t = this.y = this.toss = this.windT = 0;
+    this.t = this.y = this.toss = 0;
   }
 
-  /** Un fotograma. `rel`: lo que falta para soltar la cuchilla (se recalcula en cada uno: el compás manda); ya suelta, nada. */
+  /** Un fotograma. `rel`: lo que falta para soltar el arma (se recalcula en cada uno: el compás manda); ya suelta, nada. */
   step(dt: number, rel?: number): DropEvent {
     if (!this.busy) return '';
     const was = this.rel;
     this.rel = rel !== undefined && was > 0 ? Math.max(0, rel) : was - dt;
     this.t += dt;
-    this.swing(dt);
     if (this.st === 'fall') {
       // (viene ya deprisa de lo alto y aún coge más)
       const u = this.t / this.fallT;
@@ -99,8 +107,13 @@ export class ThrowerDrop {
       return 'land';
     }
     if (this.st === 'ground') {
+      const at = this.toss;
+      // (el gesto va a llegar a `toss` justo al soltarla —si el arma se retrasa, más despacio; nunca hacia atrás—; suelta, a su paso)
+      if (this.rel > 0) this.toss += (DROP.toss - this.toss) * Math.min(1, dt / (this.rel + dt));
+      else this.toss = was > 0 ? DROP.toss : this.toss + dt;
       if (was > 0 && this.rel <= 0) return 'throw';
-      if (this.rel <= -DROP.after) this.go('crouch', 0);
+      if (at < DROP.draw && this.toss >= DROP.draw) return 'draw';
+      if (this.toss >= DROP.toss + DROP.out) this.go('crouch', 0);
       return '';
     }
     if (this.st === 'crouch') {
@@ -120,25 +133,13 @@ export class ThrowerDrop {
     this.y = y;
   }
 
-  // el brazo: coge impulso para llegar a TOSS_AT justo al soltarla (nunca hacia atrás: si la cuchilla se retrasa, aguanta el
-  // gesto) y, suelta, lo acaba
-  private swing(dt: number): void {
-    if (this.rel <= 0) this.toss = Math.max(this.toss, TOSS_AT) + TOSS_OUT * dt;
-    else if (this.rel <= DROP.wind) {
-      this.windT ||= Math.max(0.15, this.rel);
-      this.toss = Math.max(this.toss, TOSS_AT * (1 - this.rel / this.windT));
-    }
-  }
-
   /** Cuánto pesa cada postura ahora (en `out`). */
   pose(out: DropPose): DropPose {
-    const g = this.st === 'ground', c = this.st === 'crouch', l = this.st === 'leap';
-    out.fall = this.st === 'fall' ? 1 : g ? 1 - ramp(this.t, 0, 0.07) : 0;
-    out.land = g ? Math.min(ramp(this.t, 0, 0.07), 1 - ramp(this.t, 0.12, DROP.land)) : 0;
-    out.toss = this.windT && !l ? (c ? 1 - ramp(this.t, 0, 0.12) : this.st === 'fall' ? 0 : ramp(this.windT - this.rel, 0, 0.16)) : 0;
-    out.crouch = c ? ramp(this.t, 0, 0.12) : l ? 1 - ramp(this.t, 0, 0.09) : 0;
-    out.leap = l ? ramp(this.t, 0, 0.1) : 0;
-    out.idle = Math.max(0, 1 - out.fall - out.land - out.toss - out.crouch - out.leap);
+    const t = this.t;
+    out.fall = this.st === 'fall' ? 1 : this.st === 'ground' ? 1 - ramp(t, 0, 0.07) : 0;
+    out.crouch = this.st === 'crouch' ? ramp(t, 0, 0.13) : this.st === 'leap' ? 1 - ramp(t, 0, 0.1) : 0;
+    out.leap = this.st === 'leap' ? ramp(t, 0, 0.1) : 0;
+    out.toss = Math.max(0, 1 - out.fall - out.crouch - out.leap);
     return out;
   }
 

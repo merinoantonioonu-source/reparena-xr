@@ -57,6 +57,7 @@ Los que se repiten mucho tienen varias versiones que se turnan, para que no suen
 | `bandido-dolor` | Travesía: le has esquivado una piedra a un bandido (un quejido: «¡uh!»). |
 | `bandido-muere` | Travesía: un bandido cae derrotado (su lamento). |
 | `lanzamiento` | El lanzador te tira una piedra. |
+| `desenvainar` | El robot de Arcos se saca el arma de la espalda, justo antes de lanzarla. |
 | `arco-pasa` | Has pasado bien un obstáculo de Arcos: el toque de una copa de cristal, breve y flojo. |
 | `onda-expansiva` | En el inchworm, al acabar la vuelta: la onda que lanza a los bichos a su trampilla. (Un golpe grave, un soplido que barre el suelo y un retumbar.) |
 | `siseo-avispa` | Un avispón carga antes de picar; en Barras, las avispas y la reina amenazan o te pican. |

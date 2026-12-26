@@ -1236,7 +1236,14 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   un lado. **La rasante**, a ras del suelo: saltarla. Entran desde un lado en curva, ondulando, y **en el último segundo y
   pico se asientan en su sitio** (se leen a tiempo, no desde lejos); con la dificultad ondulan más, la rueda a veces amaga
   (cambia de lado una vez, antes de asentarse) y llegan en ráfagas de dos o tres. Si te dan, como un arco (vida y racha).
-  Mientras sus modelos no han cargado, en su lugar sale la maza. **Su giro, con la estela de su barrido** (pedido del usuario:
+  Mientras sus modelos no han cargado, en su lugar sale la maza. **Armas de verdad** (pedido del usuario: «mejorar la posición,
+  realismo, movimientos (desde el momento en que sacan el arma hasta el que va volando y llegando al usuario)… hay una espada
+  que viaja volando al usuario sin que su hoja pudiera cortar, sino que es como si fuera a golpear con la parte plana»): son las
+  mismas tres, forjadas de nuevo (la hoja con su bisel y su filo claro, el puño con su cuero, la guarda dorada; el ancla, de
+  hierro con óxido y las uñas afiladas); **giran en el plano de su hoja, siempre con el filo por delante, y te llegan de punta**.
+  Salen de la garra, donde y como la tenga el robot, disparadas, y el aire las frena un poco; se inclinan en la curva; **el último
+  segundo vienen de frente, a la vista**; y el ancla, que pesa, da un bote en el suelo. Pasan entre las farolas, no a través. **Si
+  te dan, rebotan delante de tu cara y caen** con ruido de hierro (nunca te atraviesan); si no, pasan de largo. **Su giro, con la estela de su barrido** (pedido del usuario:
   «la trayectoria del movimiento circular se renderiza como un círculo blanco sólido, lo que no da un efecto de movimiento»):
   detrás de cada punta, un abanico blanquecino que se desvanece hacia atrás, más vivo hacia la punta y con rayitas de
   velocidad, que gira con la hoja; y giran algo más deprisa (unas dos vueltas por segundo). **Nunca parten lo que va junto**
@@ -1350,10 +1357,13 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Arcos: **los robots lanzan las cuchillas** (pedido del usuario: «que volvieras a traer a los robots de RepArena») y **caen del
   cielo justo antes** (corregido por el usuario: esperaban a los lados y, por el paisaje, «van corriendo hacia atrás, lo cual no
   tiene sentido. Prefiero que caigan del cielo hasta el suelo justo antes de lanzar sus armas, y que luego den un salto y
-  desaparezcan en el cielo»). Un Destructor baja a plomo con la cuchilla en la garra y rayas de velocidad, a un lado del fondo
+  desaparezcan en el cielo»). Un Destructor baja a plomo con rayas de velocidad, a un lado del fondo
   de la pista, por fuera de las farolas; se clava en el suelo doblando las rodillas (el golpe, un anillo de polvo y tierra que
-  salta, un rugido metálico); la lanza por encima del hombro **con la garra** (en el otro brazo lleva el cañón); se agacha y
-  salta hasta perderse en el cielo. Del golpe al lanzamiento, menos de un segundo; en todo, unos tres y medio. La cuchilla te
+  salta, un rugido metálico); la lanza **con la garra** (en el otro brazo lleva el cañón); se agacha y
+  salta hasta perderse en el cielo. **Cómo la saca y la lanza** (del mismo pedido): cae con el arma a la espalda y la garra ya en
+  su puño; la **desenvaina** por encima del hombro (suena el acero), la **alza** para que se vea cuál es, coge impulso con todo el
+  cuerpo, da un paso y la suelta, cada una a su manera: el machete, por encima del hombro; el sable, de revés; el ancla, agachado
+  y a ras de suelo. El arma nunca atraviesa su cuerpo ni el suelo. Del golpe al lanzamiento, menos de un segundo; en todo, unos tres y medio. La cuchilla te
   llega a la misma hora de siempre (con música, al compás). Si van seguidas, un robot por cuchilla, uno a cada lado por turnos.
   **Entre cuchilla y cuchilla no hay robots a la vista.** Solo con «Cuchillas que vuelan» por encima de 0.
 - Arcos de pie, **cinco retos nuevos** (pedido del usuario: «¿se te ocurre algún obstáculo más para arcos de pie?»; elegidos

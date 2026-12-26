@@ -117,4 +117,4 @@ export function tints(m, o) {
 }
 
 /** La escribe en el GLB y devuelve su malla (con sus otros colores, si los tiene, en `_ROJO`). */
-export const write = (O, o, material, fine = false) => ({ attributes: { ...(o.X ? { _ROJO: O.put(o.X, 'VEC4', 5123, true) } : {}), POSITION: O.put(o.P, 'VEC3', 5126), NORMAL: O.put(o.N, 'VEC3', 5120, true), TEXCOORD_0: O.put(o.U, 'VEC2', 5126), COLOR_0: O.put(o.C, 'VEC4', fine ? 5123 : 5121, true), _HIDE: O.put(o.H, 'VEC4', 5121, true), JOINTS_0: O.put(o.J, 'VEC4', 5121), WEIGHTS_0: O.put(o.W, 'VEC4', 5121, true) }, indices: O.index(o.I, o.n), material });
+export const write = (O, o, material, fine = false, bones = true) => ({ attributes: { ...(o.X ? { _ROJO: O.put(o.X, 'VEC4', 5123, true) } : {}), POSITION: O.put(o.P, 'VEC3', 5126), NORMAL: O.put(o.N, 'VEC3', 5120, true), TEXCOORD_0: O.put(o.U, 'VEC2', 5126), COLOR_0: O.put(o.C, 'VEC4', fine ? 5123 : 5121, true), _HIDE: O.put(o.H, 'VEC4', 5121, true), ...(bones ? { JOINTS_0: O.put(o.J, 'VEC4', 5121), WEIGHTS_0: O.put(o.W, 'VEC4', 5121, true) } : {}) }, indices: O.index(o.I, o.n), material });
