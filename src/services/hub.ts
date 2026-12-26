@@ -87,7 +87,7 @@ const spotifyEnv = (): SpotifyEnv => ({
     HOOKS.spChanged();
   },
   onRefresh: () => void bpm().autoTempo(), // (cambia la canción: su compás)
-  onMusic: (on) => setMusicPlaying(on), // (mientras suena Spotify, el ambiente se calla)
+  onMusic: (on) => setMusicPlaying(on), // (mientras suena Spotify, el ambiente se calla, menos la lluvia)
   menuOpen: () => HOOKS.screenOn(),
 });
 

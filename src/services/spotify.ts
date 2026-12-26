@@ -121,7 +121,7 @@ export interface SpotifyEnv {
   onChange?(): void;
   /** Tras leer el estado (spAutoTempo: el compás de la canción). */
   onRefresh?(): void;
-  /** Suena o deja de sonar Spotify (el ambiente se pone a 0 %: AUDM.music + applyVolume). */
+  /** Suena o deja de sonar Spotify (el ambiente se calla, menos la lluvia: `setMusicPlaying`). */
   onMusic?(on: boolean): void;
   /** Si está abierto un menú con la música (se pregunta a Spotify cada 5 s en vez de cada 8). */
   menuOpen?(): boolean;
@@ -183,7 +183,7 @@ export class Spotify {
   prevT = 0;
   /** La canción cuyo compás ya se buscó (lo lleva el compás: src/services/bpm.ts). */
   tempoId: string | null = null;
-  /** Si suena Spotify (el ambiente, callado). */
+  /** Si suena Spotify (del ambiente, solo la lluvia). */
   music = false;
   /** El volumen que lleva el juego (vol) y cuándo se cambió (volT). */
   vol = 0;

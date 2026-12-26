@@ -3,7 +3,7 @@
  * de serie, ver catalog.ts) que IWSDK carga, reparte en voces y coloca en 3D, con el oído en tu cabeza; al salir de la VR
  * lo pausa y, al volver, lo sigue. De RepArena (src/10_audio.js) se trae lo que IWSDK no tiene:
  *  - cada efecto con su volumen y su tono, con los nombres de RepArena (SND);
- *  - el volumen de los efectos y el del ambiente (a 0 mientras suena Spotify), y los sonidos que has apagado en la página;
+ *  - el volumen de los efectos y el del ambiente (mientras suena Spotify, solo la lluvia), y los sonidos que has apagado en la página;
  *  - el tono, un poco distinto cada vez, y varias versiones de lo que se repite mucho, por turnos, para que no suenen siempre
  *    iguales (los avisos y las notas, siempre a su tono: desafinados, sonaban mal);
  *  - la carga por adelantado de los sonidos de cada modo (warmList), para que el primero de cada uno no llegue tarde;
@@ -48,7 +48,7 @@ interface Sources {
 export const SOUND = {
   /** ¿Suena? Los navegadores no dejan sonar hasta el primer toque (o hasta entrar en la VR). */
   running: false,
-  /** ¿Suena Spotify? Mientras, el ambiente se calla. */
+  /** ¿Suena Spotify? Mientras, el ambiente se calla, menos la lluvia. */
   music: false,
   /** El último que se ha pedido y cuántas veces ha sonado cada uno. */
   last: '',
@@ -283,10 +283,10 @@ export class SoundSystem extends createSystem({}, {}) {
   }
 
   /** El fondo de donde estás (`AROUND`): cada uno va a su volumen poco a poco, así que uno se funde con otro; los que callan, parados.
-   * Con Spotify, o apagados, a cero. */
+   * Con Spotify, solo la lluvia. */
   private stepBeds(dt: number): void {
-    bedMix(AROUND, this.mix);
-    const vol = SOUND.music ? 0 : num('ambient') / 100;
+    bedMix(AROUND, this.mix, SOUND.music);
+    const vol = num('ambient') / 100;
     for (let i = 0; i < this.beds.length; i++) {
       const b = this.beds[i];
       let want = soundOff(b.n) ? 0 : this.mix[i] * vol;
@@ -302,7 +302,7 @@ export class SoundSystem extends createSystem({}, {}) {
       // (callarse por Spotify, enseguida; de un sitio a otro, en un par de segundos)
       const to = want * b.gain, d = to - b.vol;
       if (d === 0) continue;
-      b.vol = Math.abs(d) < 1e-3 ? to : b.vol + d * Math.min(1, dt / (vol > 0 ? 0.9 : 0.4));
+      b.vol = Math.abs(d) < 1e-3 ? to : b.vol + d * Math.min(1, dt / (!vol || (SOUND.music && !want) ? 0.4 : 0.9));
       b.e.setValue(AudioSource, 'volume', b.vol);
       if (b.vol === 0 && b.on) {
         b.on = false;
@@ -424,7 +424,7 @@ export function soundState(): { running: boolean; played: Record<string, number>
   return { running: SOUND.running, played: SOUND.played, cold: SOUND.cold, warm: sys ? sys.warmLeft() : 0, loaded: sys ? sys.loaded() : [0, 0], beds: sys ? sys.bedsNow() : {} };
 }
 
-/** Spotify suena o se para (PR 22): mientras suena, el ambiente se calla del todo. */
+/** Spotify suena o se para (PR 22): mientras suena, el ambiente se calla; solo queda la lluvia, bajita (`bedMix`). */
 export function setMusicPlaying(on: boolean): void {
   SOUND.music = on;
 }

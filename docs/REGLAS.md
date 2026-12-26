@@ -633,7 +633,7 @@ No las cambies sin preguntarle.
   - **Cada sitio suena a lo que es**: la isla y la costa, a olas (y gaviotas); los demás sitios al aire libre, a brisa y
     pájaros; de noche —y siempre en el cementerio y en el bosque de noche—, a grillos y viento, con búhos en vez de pájaros; el
     río, a agua que corre; y los golpes metálicos, solo en la fortaleza. **La lluvia se oye.** Al cambiar de sitio o de hora, un
-    sonido se funde con el otro. Con Spotify, el ambiente sigue a cero.
+    sonido se funde con el otro. Con Spotify, el ambiente sigue a cero, menos la lluvia, que se queda bajita.
   - **La roca, la madera y las hojas, con textura** (antes, de un color liso): la roca, con estratos, musgo en lo llano y
     grietas de cerca; las tablas, con su veta y sus nudos, cada una de un tono; las copas de los árboles, oscuras por dentro y
     claras por fuera, y cada árbol de un verde algo distinto. El arbusto rojo, de otoño.
@@ -1750,7 +1750,9 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   el sonido de una moto que pasa rápido, y es horroroso»; «algo más breve y sutil»): medio segundo, flojo, con tres notas de la misma
   escala que se turnan. Y lo que te pasa rozando (las cuchillas, la maza, una piedra), solo el aire que aparta: corto y sin zumbido de
   motor.
-- Mientras suena Spotify, el sonido ambiente se pone a 0 %. (El trueno de un rayo que se ve caer sí se oye: es un efecto.)
+- Mientras suena Spotify, el sonido ambiente se pone a 0 %, **menos la lluvia** (elegido por el usuario: «Oír la lluvia»), que se queda
+  bajita: por debajo de la canción, algo más fuerte en una tormenta. Va también con «Sonido ambiente»: a 0 %, no se oye. (El trueno de un
+  rayo que se ve caer sí se oye: es un efecto.)
 - **«La música manda»** (encargo del usuario del 23/12/2026; no hacía nada), con ritmo marcado o de Spotify: el relámpago
   (×2) empieza con una frase de la canción, con su «3, 2, 1» al compás; cada canción nueva trae uno (nunca con el jefe); y las
   luces de las compuertas laten en cada pulso.

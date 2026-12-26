@@ -251,7 +251,7 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
 - Los archivos: los del usuario de RepArena (`sounds/`, sustituibles por nombre: `sounds/LEEME.md`) y, si falta uno, el
   de serie (`sounds/de-serie/`: los sintetizados de RepArena, grabados una vez con `tests/sonidos.mjs`, con su eco).
 - De RepArena, lo que IWSDK no trae: cada efecto con su volumen y su tono (`SND`), el volumen de efectos y el del
-  ambiente (a 0 con Spotify: `setMusicPlaying`), los sonidos apagados (`reparena3-sndoff`), el tono que varía un poco, el
+  ambiente (con Spotify, solo la lluvia: `setMusicPlaying`), los sonidos apagados (`reparena3-sndoff`), el tono que varía un poco, el
   compresor de la mezcla y el ambiente de la arena con golpes metálicos lejanos; la voz de cada zombi; la compuerta suena
   y echa vapor al abrirse.
 
@@ -495,8 +495,11 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   cuenta los limpios hacia la siguiente (la racha, `streak`, sigue aparte: la usan los abdominales). `arxWait` acorta la espera entre lo
   que sale. Medido con el cuerpo de prueba (`cabo`): de 14 a 22 por minuto; de pie y con abdominales, sin golpes de más. En los
   abdominales, si la fiebre pilla el final de la oleada, su tiempo corre durante el jefe.
-- **Los truenos** (`src/env/storm.ts`, `boomDelay`; `SND.thunder(near, big)`): el del rayo ya no se calla con Spotify. La lluvia sí se
-  calla: es ambiente, y así lo fijó el usuario.
+- **Los truenos** (`src/env/storm.ts`, `boomDelay`; `SND.thunder(near, big)`): el del rayo ya no se calla con Spotify. La lluvia se callaba
+  (es ambiente, y así lo había fijado el usuario) hasta que eligió oírla: con una canción, `bedMix(…, song)` deja solo la lluvia, a
+  `RAIN_SONG`: medido lo que sale por los altavoces, unos 10 dB por debajo de una canción de entrenar en una tormenta y unos 13 si solo
+  llueve, con el Spotify del juego al 80 %. (El reproductor web no iguala el volumen de las canciones: con una más callada, la lluvia
+  queda más cerca.)
 - **Los sonidos** (`tools/sonidos/g_golpes.py`): el «de moto» era un diente de sierra que bajaba de tono al cruzarte (`arco-pasa`, y también
   `zumba`). `SND.cleared` es ahora un aviso (`cue`), a su tono.
 - **Los mandos**: ver Fallos de IWSDK. Probado con las gafas emuladas en las tres formas en que el navegador puede dar las cosas (la

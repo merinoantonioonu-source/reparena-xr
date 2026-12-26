@@ -4,7 +4,7 @@ import { BED_LEVEL, BEDS, bedMix, callOf, CALLS, levelGain, type Around, type Wh
 import { DEFAULT, SOUNDS } from '../../src/audio/catalog.js';
 
 const at = (w: Where, a: Partial<Around> = {}): Around => ({ at: w, night: 0, rain: 0, wind: 0.6, ...a });
-const mix = (a: Around): Record<(typeof BEDS)[number], number> => Object.fromEntries(bedMix(a, []).map((v, i) => [BEDS[i], v])) as never;
+const mix = (a: Around, song = false): Record<(typeof BEDS)[number], number> => Object.fromEntries(bedMix(a, [], song).map((v, i) => [BEDS[i], v])) as never;
 const PLACES: Where[] = ['arena', 'nature', 'village', 'island', 'cliff', 'sky', 'cemetery', 'night', 'river', 'open', 'map'];
 
 describe('el fondo de cada sitio', () => {
@@ -45,6 +45,22 @@ describe('el fondo de cada sitio', () => {
   it('la lluvia se oye en todas partes, y los grillos callan', () => {
     for (const p of PLACES) expect(mix(at(p, { rain: 1 })).lluvia, p).toBe(1);
     expect(mix(at('nature', { night: 1, rain: 1 }))['ambiente-bosque']).toBeLessThan(0.3);
+  });
+
+  it('con una canción de Spotify calla todo menos la lluvia, que se queda bajita', () => {
+    for (const p of PLACES) {
+      expect(bedMix(at(p, { night: 1 }), [], true), p).toEqual(BEDS.map(() => 0));
+      const storm = mix(at(p, { night: 1, rain: 1 }), true), rain = mix(at(p, { rain: 0.6 }), true);
+      for (const [n, v] of Object.entries(storm)) if (n !== 'lluvia') expect(v, `${p}: ${n}`).toBe(0);
+      expect(storm.lluvia, p).toBeGreaterThan(rain.lluvia);
+      expect(storm.lluvia, p).toBeLessThan(0.65);
+      expect(rain.lluvia, p).toBeGreaterThan(0.35);
+      expect(rain.lluvia, p).toBeLessThan(mix(at(p, { rain: 0.6 })).lluvia);
+    }
+    // (y al dejar de llover, se apaga del todo; al parar la canción, vuelve lo de siempre en la misma lista)
+    const out = bedMix(at('nature', { rain: 1 }), [], true);
+    expect(bedMix(at('nature'), out, true)[5]).toBe(0);
+    expect(bedMix(at('nature'), out)).toEqual(bedMix(at('nature'), []));
   });
 
   it('cuanto más sopla, más brisa; el río, a agua que corre', () => {
