@@ -2,7 +2,7 @@
  * Lo que se oye de fondo en cada sitio (pedido del usuario: «cada sitio suena a lo que es»): la isla y la costa, a olas; el bosque de
  * noche, el cementerio y los sitios con árboles cuando anochece, a viento y grillos, con búhos en vez de pájaros; lo demás al aire
  * libre, a brisa y pájaros; el río, a agua que corre; y la fortaleza, a lo suyo, con sus golpes metálicos (solo allí). Encima, la
- * lluvia, si llueve. Al cambiar de sitio o de hora, un sonido se funde con el otro.
+ * lluvia, si llueve. Al cambiar de sitio o de hora, un sonido se funde con el otro. Con Spotify calla todo menos la lluvia, bajita.
  *
  * Dónde estás lo dice EnvSystem en cada fotograma (`AROUND`); SoundSystem pone cada fondo a su volumen (`bedMix`) y suelta de vez en
  * cuando un pájaro, una gaviota o un búho (`callOf`). Lógica pura: se prueba en tests/unit/ambience.test.ts.
@@ -24,9 +24,19 @@ export const AROUND: Around = { at: 'arena', night: 0, rain: 0, wind: 0.6 };
 /** Los fondos, en el orden de `bedMix`. */
 export const BEDS = ['ambiente-arena', 'ambiente-bosque', 'ambiente-naturaleza', 'ambiente-isla', 'rio', 'lluvia'] as const;
 
-/** Cuánto suena cada fondo (0 a 1 o algo más), en el orden de `BEDS`, en `out`. */
-export function bedMix(a: Around, out: number[]): number[] {
-  const wet = Math.min(1, Math.max(0, a.rain)), dark = a.at === 'night' || a.at === 'cemetery' ? 1 : Math.min(1, Math.max(0, a.night));
+/** La lluvia de una tormenta por debajo de una canción (elegido por el usuario: que se oiga, bajita): unos 10 dB menos que las de entrenar;
+ * la lluvia corriente, unos 13. */
+const RAIN_SONG = 0.55;
+
+/** Cuánto suena cada fondo (0 a 1 o algo más), en el orden de `BEDS`, en `out`; `song`, si suena una canción de Spotify. */
+export function bedMix(a: Around, out: number[], song = false): number[] {
+  const wet = Math.min(1, Math.max(0, a.rain));
+  if (song) {
+    for (let i = 0; i < BEDS.length; i++) out[i] = 0;
+    out[5] = RAIN_SONG * Math.sqrt(wet); // (la floja no baja tanto: la canción la taparía)
+    return out;
+  }
+  const dark = a.at === 'night' || a.at === 'cemetery' ? 1 : Math.min(1, Math.max(0, a.night));
   const shore = a.at === 'island', hall = a.at === 'arena', land = !shore && !hall;
   // (la brisa, más fuerte cuanto más sopla; de noche baja y queda debajo de los grillos, que callan si llueve)
   const breeze = Math.min(1.6, 0.75 + 0.4 * a.wind), crickets = land ? dark * (1 - 0.8 * wet) : 0;

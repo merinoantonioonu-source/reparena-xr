@@ -119,7 +119,7 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
 - **Sonido** con el de IWSDK (en 3D: se oye de dónde viene): tus archivos de `sounds/` (sustituibles por nombre) y, donde no
   hay uno tuyo, los de serie: más de cien sonidos hechos para el juego, los que más se repiten con varias versiones que se
   turnan, con la voz de cada enemigo, el vuelo de cada volador, la compuerta que suena a lo que es (acero, madera o hierro)
-  y echa vapor al abrirse y el ambiente de la arena (a 0 mientras suena Spotify).
+  y echa vapor al abrirse y el ambiente de cada sitio (mientras suena Spotify, solo la lluvia, bajita).
 
 - **Ejercicios de suelo y sentado**: **fondos en silla** (baja doblando los
   codos: como la sentadilla, con su carga ×2-×4), **plancha lateral** (cada pocos segundos aguantados con la cadera

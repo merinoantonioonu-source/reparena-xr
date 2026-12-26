@@ -189,7 +189,7 @@ Que el final empalme con el principio sin corte. Pueden durar varios segundos.
 | `ambiente-isla` | Las olas que rompen y se retiran, y la brisa: la isla pirata y la costa de la Travesía. |
 | `ambiente-naturaleza` | La brisa entre las hojas: el bosque, la aldea, el risco, las islas del cielo, la Travesía, el río, con un fondo realista y volando sobre el mapa. Más fuerte cuanto más viento hace. |
 | `rio` | El agua que corre, en los rápidos del río (los abdominales de Arcos). |
-| `lluvia` | La lluvia, en las oleadas en que llueve y en las de tormenta. |
+| `lluvia` | La lluvia, en las oleadas en que llueve y en las de tormenta. También mientras suena Spotify, bajita. |
 | `vuelo-abeja` | La abeja, mientras vuela. |
 | `vuelo-murcielago` | Las alas del murciélago, a su ritmo. |
 | `vuelo-cthulhu` | Las alas de Cthulhu. |
@@ -207,7 +207,7 @@ volumen del archivo: el juego lo pone tal cual (con su posición en el espacio, 
 
 Los fondos (los `ambiente-*` menos el de la fortaleza, `rio` y `lluvia`) y el pájaro, la gaviota y el búho, en cambio, los
 iguala el juego para que todos se oigan parecido: da igual lo fuerte que estén grabados. Al cambiar de sitio o de hora, uno se
-funde con el otro en un par de segundos; con Spotify, callan todos.
+funde con el otro en un par de segundos; con Spotify, callan todos menos la lluvia, que se queda bajita.
 
 El juego no les añade eco (RepArena se lo ponía): si lo quieres, que lo lleve el archivo (los de serie lo llevan
 grabado). Y todos pasan por el compresor de la mezcla, como en RepArena: lo flojo se oye algo más fuerte y lo fuerte no
