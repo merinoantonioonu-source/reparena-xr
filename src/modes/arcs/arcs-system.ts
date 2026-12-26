@@ -122,7 +122,9 @@ interface AbsEntry {
 }
 /** Las frutas que saltan del agua en cada toque (no hay modelo de pez: se cambió el elemento). */
 const BOSS_HINT: Record<string, HintKey> = { high: 'boss-high', low: 'boss-low', side: 'boss-side' };
-const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.3], grab: ['Pineapple', 0.3], twist: ['Grapes', 0.26], wave: ['Apple', 0.22] };
+const RIVER_FRUIT: Record<string, [string, number]> = { reach: ['Watermelon', 0.38], grab: ['Pineapple', 0.54], twist: ['Grapes', 0.31], wave: ['Apple', 0.2] };
+/** Cuántas cabezas fantasma se hacen en el menú (las que puede haber a la vez, llegando una detrás de otra). */
+const GHOSTS = 6;
 /** Las compuertas (por el paisaje, se apartan) y lo que se ve del entorno de siempre y se aparta en el río. */
 const GATES = ['gate-left', 'gate-center', 'gate-right'];
 const RIVER_HIDE = ['player-pad', ...GATES];
@@ -313,8 +315,6 @@ export class ArcsSystem extends createSystem({}) {
     this.world.createTransformEntity(this.land.root);
     this.world.createTransformEntity(this.hints.root);
     this.hints.warm();
-    // (la cabeza fantasma, compilada en el menú)
-    warmKeep(this.ghostKit.make().g);
     // (los cuatro biombos: sus hojas se pintan una vez, ahora)
     this.screens.build();
   }
@@ -1181,7 +1181,11 @@ export class ArcsSystem extends createSystem({}) {
       y = Math.min(B.lie, c.barY - F - 0.1);
       z = 0.3;
     } else if (c.kind === 'liana') y = Math.min(B.sit, c.lowY + ABS.lianaOver + 0.08);
-    else if (c.kind === 'wave') y = Math.min(B.sit, c.lowY + F + 0.03);
+    else if (c.kind === 'wave') {
+      // (con la fruta a la altura de la boca y la cabeza detrás: delante, la tapaba)
+      y = Math.min(B.sit, c.lowY + F + (c.prize ? 0.18 : 0.03));
+      if (c.prize) z = -0.16;
+    }
     else if (c.kind === 'tilt') {
       x = c.gapAt;
       y = Math.min(B.sit, c.lowY + F + 0.08);
@@ -1191,14 +1195,23 @@ export class ArcsSystem extends createSystem({}) {
       z = 0.3;
     } else return;
     const G = this.ghostPool.pop() ?? this.ghostKit.make();
+    if (!G) return; // (su modelo aún no ha llegado)
     G.place(x, y, z, B.f(y), lean);
     G.g.userData.z = z;
     e.grp.add(G.g);
     e.ghost = G;
   }
 
+  /** Las cabezas fantasma, hechas y compiladas en el menú, al elegir los abdominales (en cuanto llega su modelo). */
+  private warmGhosts(): void {
+    if (this.ghostPool.length || !this.ghostKit.ready()) return;
+    for (let i = 0; i < GHOSTS; i++) this.ghostPool.push(this.ghostKit.make()!);
+    warmKeep(this.ghostPool[0]!.g);
+  }
+
   /** Los rápidos del río: se ven jugando a los abdominales (la arena y sus compuertas se apartan, y el entorno de siempre). */
   private stepRiver(dt: number): void {
+    if (this.on && this.absOn && GAME.phase !== 'playing') this.warmGhosts();
     // (el río y uno de cada reto se hacen en el menú, al elegir los abdominales: hechos al empezar y al salir cada uno, daban un tirón)
     if (this.on && this.absOn && !this.river.ready && this.river.build()) for (const o of this.river.samples(Object.values(RIVER_FRUIT))) warmKeep(o);
     const want = this.on && this.absOn && GAME.phase === 'playing' && this.river.ready;
@@ -1486,7 +1499,9 @@ export class ArcsSystem extends createSystem({}) {
     e.grp.position.z = c.z;
     if (e.ghost) {
       // (la cabeza fantasma, mientras llega; al llegar a la tuya, fuera: de cerca ya se apaga sola)
-      e.ghost.g.visible = !c.judged && c.z + (e.ghost.g.userData.z as number) < head.p.z + 0.1;
+      const d = head.p.z - c.z - (e.ghost.g.userData.z as number);
+      e.ghost.g.visible = !c.judged && d > -0.1;
+      e.ghost.at(d);
       this.ghostKit.tick(t);
     }
     if (e.river) {

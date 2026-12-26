@@ -66,7 +66,7 @@ export const GOLD_TAG = 99;
 const ARC_LIFT = 0.45;
 /** Las frutas del arco (van variando) y la dorada (un limón grande, con su brillo dorado que pone el sistema). */
 const ARC_FRUITS = ['Cherries', 'Strawberry', 'Apple', 'Orange', 'Grapes'] as const;
-export const GOLD_FRUIT = 'Lemon', GOLD_SIZE = 0.3;
+export const GOLD_FRUIT = 'Lemon', GOLD_SIZE = 0.32;
 
 /** Cuánto sobresale la repisa de roca por delante de `at` y por detrás de `at + len` (m): los montículos bajan en los extremos. */
 const STEP_FRONT = 0.5, STEP_BACK = 0.3;
@@ -492,18 +492,18 @@ export function rockFit(kit: Kit, n: string, u0: number, u1: number, y0: number,
   return put(kit, n, (s0 + s1) / 2 + f * ((z0 + z1) / 2) * sz, (u0 + u1) / 2 - f * ((x0 + x1) / 2) * sx, y0 - by0 * sy, { ry: flip ? Math.PI : 0, sx, sy, sz });
 }
 
-/** Las frutas: su caja (a escala 1, con la base en y = 0), de los vértices de `frutas.glb`. */
+/** Las frutas: su caja (a escala 1, con la base en y = 0), la que dice `node tests/frutas-glb.mjs` al hacerlas. */
 const FRUITS: Record<string, readonly [number, number, number, number, number, number]> = {
-  Apple: [-0.0981, 0, -0.0981, 0.0981, 0.1908, 0.0981],
-  Banana: [-0.0688, 0, -0.3149, 0.0688, 0.1958, 0.3149],
-  Cherries: [-0.044, 0, -0.081, 0.044, 0.1707, 0.081],
-  Orange: [-0.0848, 0, -0.0848, 0.0848, 0.1622, 0.0848],
-  Pear: [-0.0981, 0, -0.0981, 0.0981, 0.2708, 0.0981],
-  Strawberry: [-0.0598, 0, -0.0598, 0.0598, 0.177, 0.0598],
-  Pineapple: [-0.1206, 0, -0.1224, 0.1206, 0.4716, 0.1224],
-  Watermelon: [-0.2277, 0, -0.2277, 0.2277, 0.4761, 0.2277],
-  Lemon: [-0.0866, 0, -0.1, 0.0866, 0.224, 0.1],
-  Grapes: [-0.1395, 0, -0.1193, 0.1395, 0.4226, 0.1193],
+  Apple: [-0.102, 0, -0.0959, 0.102, 0.2167, 0.0959],
+  Banana: [-0.0664, 0, -0.0788, 0.0663, 0.2845, 0.0789],
+  Cherries: [-0.0982, 0, -0.0554, 0.0982, 0.2053, 0.0558],
+  Orange: [-0.0865, 0, -0.0855, 0.0866, 0.1823, 0.0854],
+  Pear: [-0.0924, 0, -0.0919, 0.0924, 0.3097, 0.0922],
+  Strawberry: [-0.0672, 0, -0.0633, 0.0673, 0.2013, 0.0634],
+  Pineapple: [-0.1517, 0.0006, -0.157, 0.1517, 0.452, 0.157],
+  Watermelon: [-0.1842, 0, -0.21, 0.1844, 0.4738, 0.2099],
+  Lemon: [-0.0826, 0, -0.079, 0.0826, 0.2186, 0.0792],
+  Grapes: [-0.1167, 0, -0.1131, 0.1167, 0.3507, 0.1131],
 };
 /** Un `Dock_Pole` tumbado a lo ancho e inclinado: su eje, de (`u0`, `y0`) a (`u1`, `y1`) (m), con grosor `th`. */
 export function tiltPole(ds: number, u0: number, y0: number, u1: number, y1: number, th: number): Put {
@@ -520,7 +520,7 @@ const FLY_TOP = 13;
 /** Las que salen como fruta normal (la piña es la especial). */
 const FRUIT_NORMAL = ['Apple', 'Banana', 'Cherries', 'Orange', 'Pear', 'Strawberry', 'Lemon', 'Grapes', 'Watermelon'] as const;
 /** Lo que mide de grande (su lado mayor, m) una fruta normal y la especial (la piña). */
-export const FRUIT_SIZE = 0.28, FRUIT_SIZE_SPECIAL = 0.4;
+export const FRUIT_SIZE = 0.3, FRUIT_SIZE_SPECIAL = 0.46;
 
 /** La fruta de una pieza (la misma para el mismo `id`), con su centro en (`s`, `u`, `y`) y su lado mayor de `size`. */
 function fruitPut(name: string, size: number, u: number, y: number): Put {
@@ -737,7 +737,7 @@ export function piecePuts(p: Piece, ref: number, out: Put[]): Put[] {
     }
     case 'paw':
       // un racimo de uvas en las tablas, a un lado (se coge con la mano)
-      out.push(fruitPut('Grapes', FRUIT_SIZE, p.side * PAW_U, 0.12));
+      out.push(fruitPut('Grapes', FRUIT_SIZE, p.side * PAW_U, FRUIT_SIZE / 2));
       break;
     case 'slap':
       // una seta pequeña en las tablas, a un lado (se chafa de una palmada)

@@ -11,7 +11,7 @@
  * (el aro va por encima). Los mapas, sin el estilo cómic ni niebla (son fotos de verdad), con solo el cielo alrededor
  * (`MAPVIEW`: lo pone EnvSystem, más oscuro cuanto más alto) y con sus créditos de Google a la vista (lo exigen).
  */
-import { AdditiveBlending, Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, SphereGeometry, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
+import { AdditiveBlending, Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
 import type { Material, PerspectiveCamera, WebGLRenderer } from '@iwsdk/core';
 // (el descompresor de los modelos de Google: el mismo paquete de Three que reexporta IWSDK —IWSDK lo importa igual—)
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -30,6 +30,7 @@ import { TrekSystem } from '../trek-system.js';
 import type { Runner } from '../plat/runner.js';
 import { thermalTexture } from '../thermal-tex.js';
 import { kitParts } from '../../../env/scenery.js';
+import { roundGlowTex } from '../../../scene-assets/arc-extras.scene-asset.js';
 import { ROOF, RoofStop, type RoofEv } from './roof-stop.js';
 import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, setMapLast } from './map-key.js';
 import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
@@ -75,12 +76,12 @@ const PARA_RING_AT: readonly [number, number][] = (() => {
 })();
 const PARA_RING_CLEAR = 40, PARA_RING_PTS = 4;
 const AX_Y = new Vector3(0, 1, 0), AX_Z = new Vector3(0, 0, 1);
+/** Las frutas sobre el mapa: cuáles, su tamaño (m: grandes, para verlas desde el aire), cada cuánto se mide la altura de una (s) y a
+ * partir de cuánto (m) van en su versión de lejos. */
+const MAP_FRUITS = ['Apple', 'Orange', 'Watermelon', 'Pineapple', 'Banana', 'Strawberry'] as const;
+const FRUIT_SIZE = 5, FRUIT_T = 0.15, FRUIT_FAR = 110;
 /** La flecha al aro que viene: desde cuánto de lado sale y hasta cuánto se queda (rad), lo adelante que va (m por delante de
  * ti, en el suelo) y su tamaño (× el de antes). Los créditos del mapa: lo atrás que van (m hacia los pies) y su tamaño. */
-/** Las frutas sobre el mapa: cuáles (del kit de comida), su tamaño (m: grandes, para verlas desde el aire), cada cuánto se
- * mide la altura de una (s) y su halo. */
-const MAP_FRUITS = ['Apple', 'Orange', 'Watermelon', 'Pineapple', 'Banana', 'Strawberry'] as const;
-const FRUIT_SIZE = 5, FRUIT_T = 0.15;
 const ARROW_ON = 0.6, ARROW_OFF = 0.35, ARROW_AT = 1.1, ARROW_K = 0.5, CREDITS_AT = 0.5, CREDITS_K = 0.5;
 
 /** La sombra de la vela: su silueta en arco, blanda. */
@@ -1014,17 +1015,17 @@ export class MapSystem extends createSystem({}) {
     if (this.fruitG.length) return true;
     const kit = kitParts('food');
     if (!kit) return false;
-    const halo = new MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
-    const haloGeo = new SphereGeometry(0.75, 16, 10);
+    // (el halo, un resplandor suave que asoma por detrás de la fruta: con una bola de luz alrededor, se veía lavada)
+    const halo = new SpriteMaterial({ map: roundGlowTex(), color: 0xffd98a, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
     for (let i = 0; i < MAP.fruitN; i++) {
-      const parts = kit[MAP_FRUITS[i % MAP_FRUITS.length]] ?? [], g = new Group(), body = new Group();
-      for (const P of parts) body.add(new Mesh(P.geo, P.mat));
+      const P = kit[MAP_FRUITS[i % MAP_FRUITS.length]][0], g = new Group(), body = new Group();
+      body.add(new Mesh(P.geo, P.mat), new Mesh(P.far ?? P.geo, P.mat));
       // (a su tamaño: lo más largo, `FRUIT_SIZE`; centrada)
       const box = new Box3().setFromObject(body), size = box.getSize(this.v), c = box.getCenter(this.w), k = FRUIT_SIZE / Math.max(0.05, size.x, size.y, size.z);
       body.position.set(-c.x * k, -c.y * k, -c.z * k);
       body.scale.setScalar(k);
-      const h = new Mesh(haloGeo, halo);
-      h.scale.setScalar(FRUIT_SIZE);
+      const h = new Sprite(halo);
+      h.scale.setScalar(FRUIT_SIZE * 2.6);
       h.userData.noInk = true;
       g.add(body, h);
       g.visible = false;
@@ -1056,6 +1057,8 @@ export class MapSystem extends createSystem({}) {
       if (!g.visible) continue;
       g.position.set(f.x, f.y + Math.sin(t * 2 + i) * 1.2, f.z);
       g.rotation.set(0, t * 1.5 + i, 0);
+      const [near, far] = g.children[0].children;
+      far.visible = !(near.visible = Math.hypot(f.x - F.x, f.y - F.alt, f.z - F.z) < FRUIT_FAR);
     }
     // lo que ha pasado: cada fruta, sus puntos y su sonido; llena la energía, el turbo
     const E = F.ev;

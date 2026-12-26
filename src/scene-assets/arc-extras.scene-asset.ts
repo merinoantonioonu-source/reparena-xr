@@ -161,7 +161,7 @@ export interface MaceParts {
 }
 /** Un resplandor redondo que se difumina hacia fuera (RepArena: glowSprite): sin bordes, para que no se vea un plano. */
 let GLOW_TEX: DataTexture | null = null;
-function roundGlowTex(): DataTexture {
+export function roundGlowTex(): DataTexture {
   if (GLOW_TEX) return GLOW_TEX;
   const n = 64, d = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {

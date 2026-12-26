@@ -2,46 +2,23 @@
 // zapatillas y pelo corto, listo para ponerlo en cualquier postura (pose.mjs). Solo hace falta para rehacer la figura; los dibujos se
 // hacen con el archivo ya guardado (tests/cortinillas-xr.mjs).
 // Uso: node tests/cortinillas/cuerpo.mjs <carpeta assets de ara3d-data>   (npm pack ara3d-data: los datos de MakeHuman, CC0)
-import { readFileSync, writeFileSync } from 'node:fs';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { hairLine } from './atleta.mjs';
+import { human } from './makehuman.mjs';
 
-const A = process.argv[2], OUT = path.join(import.meta.dirname, 'atleta.bin');
-const T = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, u8: Uint8Array, Float32Array, Uint32Array, Uint16Array, Uint8Array };
-
-function pack(file) {
-  const b = gunzipSync(readFileSync(path.join(A, file))), n = b.readUInt32LE(4), h = JSON.parse(b.subarray(8, 8 + n).toString()), o = {};
-  for (const a of h.arrays) {
-    const K = T[a.type], at = 8 + n + a.offset;
-    o[a.name] = new K(new Uint8Array(b.subarray(at, at + a.length * K.BYTES_PER_ELEMENT)).buffer);
-  }
-  return { meta: h.meta, a: o };
-}
-/** Suma una de sus formas al cuerpo (los índices y los desplazamientos van en diferencias). */
-function morph(P, tg, name, w) {
-  const [s, c, k] = tg.meta.targets[name], d = [0, 0, 0];
-  let v = 0;
-  for (let i = s; i < s + c; i++) {
-    v += tg.a.idx[i];
-    ['x', 'y', 'z'].forEach((q, j) => {
-      const e = tg.a[q + 'lo'][i] | (tg.a[q + 'hi'][i] << 8);
-      d[j] += e > 32767 ? e - 65536 : e;
-      P[v * 3 + j] += d[j] * k * w;
-    });
-  }
-}
-const quads = (a) => Array.from({ length: a.faceVerts.length / 4 }, (_, f) => [...a.faceVerts.subarray(f * 4, f * 4 + (a.faceSizes ? a.faceSizes[f] : 4))]);
+const OUT = path.join(import.meta.dirname, 'atleta.bin'), MH = human(process.argv[2]), { base, pack, quads } = MH;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- el cuerpo: joven, en forma, ni flaco ni culturista
-const base = pack('base.pack'), tg = pack('targets.pack'), P = Float32Array.from(base.a.positions);
-morph(P, tg, 'macrodetails/caucasian-male-young', 1);
-morph(P, tg, 'macrodetails/universal-male-young-averagemuscle-averageweight', 0.45);
-morph(P, tg, 'macrodetails/universal-male-young-maxmuscle-averageweight', 0.55);
-morph(P, tg, 'macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions', 0.5);
+const P = MH.body();
+MH.morph(P, 'macrodetails/caucasian-male-young', 1);
+MH.morph(P, 'macrodetails/universal-male-young-averagemuscle-averageweight', 0.45);
+MH.morph(P, 'macrodetails/universal-male-young-maxmuscle-averageweight', 0.55);
+MH.morph(P, 'macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions', 0.5);
 const at = (v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
-const J = (n) => { const l = base.meta.joints[n], o = [0, 0, 0]; for (const v of l) at(v).forEach((x, j) => (o[j] += x / l.length)); return o; };
+const J = (n) => MH.joint(n, P);
 
 // ---------------------------------------------------------------- los huesos: los que se mueven (la cara, los pechos y el metacarpo van con su padre)
 const all = new Map(base.meta.bones.map((b) => [b.name, b]));
@@ -82,9 +59,8 @@ const put = (p, w, g) => V.push({ p, w, g }) - 1;
 const add = (fs, g, get) => { const m = new Map(), id = (v) => { if (!m.has(v)) m.set(v, put(...get(v), g)); return m.get(v); }; for (const q of fs) Q.push({ q: q.map(id), g }); return m; };
 /** Una prenda puesta sobre el cuerpo, separada en trozos (del más grande al más pequeño). */
 function wear(file) {
-  const px = pack(file), { refs, weights, offsets } = px.a, n = refs.length / 3, sc = px.meta.scale.map(([a, b, l], j) => Math.abs(P[a * 3 + j] - P[b * 3 + j]) / l);
-  const p = Array.from({ length: n }, (_, i) => [0, 1, 2].map((j) => offsets[i * 3 + j] * sc[j] + [0, 1, 2].reduce((s, k) => s + P[refs[i * 3 + k] * 3 + j] * weights[i * 3 + k], 0)));
-  const w = Array.from({ length: n }, (_, i) => { const m = new Map(); for (let k = 0; k < 3; k++) for (const [b, x] of skinOf(refs[i * 3 + k])) m.set(b, (m.get(b) ?? 0) + x * weights[i * 3 + k]); return m; });
+  const px = pack(file), { refs, weights } = px.a, p = MH.fit(P, px);
+  const w = Array.from({ length: p.length }, (_, i) => { const m = new Map(); for (let k = 0; k < 3; k++) for (const [b, x] of skinOf(refs[i * 3 + k])) m.set(b, (m.get(b) ?? 0) + x * weights[i * 3 + k]); return m; });
   const fs = quads(px.a), par = p.map((_, i) => i), top = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
   for (const q of fs) for (const v of q) par[top(v)] = top(q[0]);
   const by = new Map();
@@ -130,7 +106,7 @@ add(suit.parts[0], 1, (v) => [suit.p[v], suit.w[v]]);
 {
   const legs = (v) => { let s = 0; for (const [b, w] of skinOf(v)) if (/^(upper|lower)leg|^foot|^toes/.test(NAMES[b])) s += w; return s > 0.5; };
   const hide = (v) => shoe.del.has(v) || (suit.del.has(v) && !(legs(v) && P[v * 3 + 1] < HEM + 0.7));
-  const skin = quads(base.a).filter((q) => q.every((v) => v < 13380) && !q.some(hide)), N = normals(skin, at), eye = J('eye.L____head');
+  const skin = MH.faces().filter((q) => !q.some(hide)), N = normals(skin, at), eye = J('eye.L____head');
   const hair = (v) => { let h = 0; for (const [b, w] of skinOf(v)) if (NAMES[b] === 'head') h += w; const p = at(v); return h > 0.5 ? (p[1] - eye[1]) * 0.1 - hairLine((p[2] - eye[2]) * 0.1) : -1; };
   // lo que queda dentro de la manga, algo más delgado: que no asome por la tela
   const arms = ['.L', '.R'].map((s) => { const a = bones[idx.get('upperarm01' + s)].h, b = bones[idx.get('lowerarm01' + s)].h, d = b.map((x, j) => x - a[j]), l = Math.hypot(...d), u = d.map((x) => x / l), k = (p) => u.reduce((t, x, j) => t + x * (p[j] - a[j]), 0); let end = 0; for (const v of new Set(suit.parts[0].flat())) if (suit.p[v][0] * (s === '.L' ? 1 : -1) > 1.6) end = Math.max(end, k(suit.p[v])); return { a, u, k, end, s: s === '.L' ? 1 : -1 }; });

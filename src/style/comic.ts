@@ -238,9 +238,9 @@ function outlMat(faceless: boolean, wind?: Sway): MeshBasicMaterial {
 		oN = mat3( instanceMatrix ) * oN;
 	#endif
 	vec2 oD = ( projectionMatrix * vec4( normalize( normalMatrix * oN ), 0.0 ) ).xy;
-	float oK = 1.0;
+	float oK = length( aOutN ); // (de serie, 1; quien trae la suya hecha, más fina: las frutas)
 	#ifdef OUT_K
-		oK = aOutK;
+		oK *= aOutK;
 	#endif
 	float oL = length( oD );
 	gl_Position.xy += oD / max( oL, 1e-4 ) * smoothstep( 0.03, 0.3, oL ) * uOutW * oK * min( gl_Position.w, uOutD );`,
