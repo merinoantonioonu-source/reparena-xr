@@ -12,9 +12,11 @@
  *  - salen **de la mano del robot**, donde la tenga y con el ángulo que lleve (`launch`), disparadas, y el aire las frena un poco;
  *  - giran en el plano de su hoja y **con el filo por delante** (`ang` siempre baja), alrededor de su centro de masas, y llegan **de
  *    punta**: al tocarte, la hoja apunta hacia ti;
- *  - vienen desde el lado del robot en una curva abierta, serpenteando un poco e inclinándose con ella, y al final van ya a su altura y,
- *    la rueda, derecha por su línea (`FLY.line`): se lee a tiempo, pero no desde lejos. La rueda, a veces, amaga: enfila un lado y
- *    cruza al otro antes de asentarse. El ancla, que pesa, rebota una vez contra el suelo;
+ *  - van **como va algo lanzado: una sola curva**, siempre hacia el mismo lado, cada vez menos cerrada, y un solo arco que sube un poco y
+ *    cae hacia ti; nunca serpentean, ni cambian de carril, ni dan un quiebro para ponerse en su sitio (corregido por el usuario: «la
+ *    trayectoria… es muy poco realista, hace una especie de quiebros que jamás ocurrirían en la realidad»). Lo que cambia de una a otra:
+ *    lo cerrada que es la curva, lo que se eleva y, en la rueda, si se queda del lado del robot o cruza al otro. Solo el ancla, que
+ *    pesa, cambia de rumbo: al botar, una vez, contra el suelo;
  *  - no atraviesan las farolas ni los arcos que haya por medio: de unos cuantos caminos, el que pasa entre ellos (`fit`);
  *  - si te dan, **rebotan** delante de tu cara y caen (nunca te atraviesan); si no, pasan de largo rozándote.
  * Llegan a la hora de siempre (la de lo que sale por la compuerta en ese momento; con música, al compás): `bladePlan` reparte ese tiempo
@@ -41,9 +43,6 @@ export const FLY = {
   v: [3.9, 4.8], wheel: 0.9, min: 1.3, max: 2.7,
   /** Salen disparadas y el aire las frena: qué parte del camino hacen de más al principio y en cuánto se les pasa (s). */
   dash: 0.1, tau: 0.25,
-  /** Lo último, ya en su sitio (s, de fácil a difícil; un cuarto de segundo antes les falta menos de un palmo), y qué parte del vuelo es
-   * como mucho. */
-  line: [0.6, 0.5], lineMax: 0.36,
 } as const;
 /** La hélice: por debajo de lo alto de la cabeza (m, de menos a más difícil). La rueda: lo que hay que apartar la cabeza de
  * su plano (m). La rasante: su altura (m). */
@@ -56,11 +55,11 @@ const AHEAD = 2.2;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 const lerp = (r: readonly [number, number], k: number): number => r[0] + (r[1] - r[0]) * clamp(k, 0, 1);
-/** De 0 a 1 sin tirones ni al salir ni al llegar (u de 0 a 1). */
-const ease = (u: number): number => u * u * u * (10 - 15 * u + 6 * u * u);
-const bump = (u: number): number => 16 * u * u * (1 - u) * (1 - u);
-/** Lo que tarda la rueda en cruzar de lado al amagar (s) y a qué altura va el centro del ancla al pegar en el suelo (m). */
-const CROSS = 0.44, LOW = 0.13;
+/** A qué altura va el centro del ancla al pegar en el suelo (m) y en qué momento de su vuelo pega (0 a 1; la que sale de más abajo que la
+ * pasarela, más tarde: tiene que pasar por encima de su borde). */
+const LOW = 0.13, SKIP = 0.3, SKIP_DEEP = 0.6;
+/** Lo que se eleva el ancla en el bote (m). */
+const HOP = 0.12;
 
 /** A qué distancia de tu cabeza queda su centro al llegarte (m): su punta, delante de tu cara; la rasante pasa por debajo de ti. */
 const reach = (kind: BladeKind): number => (kind === 'sweep' ? 0 : BLADE_SIZE[kind].tip + FACE);
@@ -137,23 +136,19 @@ export class BladeCore {
   w = BLADE_SPIN;
   readonly frame: BladeFrame = { danger: false, beep: 0, whoosh: false, outcome: null, clank: false };
 
-  // el camino: de dónde sale, a dónde llega (z), lo que tarda en asentarse, lo que se eleva por el camino y cómo serpentea
+  // el camino: de dónde sale, a dónde llega (z), lo que se eleva por el camino, lo cerrada que es su curva y, el ancla, cuándo bota
   private x0 = 0;
   private y0 = 0;
   private z0 = 0;
   private zc = 0;
-  private tIn = 1;
   private lob = 0;
-  private curve = 0.5;
-  private skip = 0.36;
-  private amp = 0;
-  private ampY = 0;
-  private turns = 1;
-  private ph = 0;
+  private curve = 0;
+  private skip: number = SKIP;
+  private set = false;
   private a0 = BLADE_OUT;
   private vOut = 1;
-  /** El amago (la rueda): el lado que enfila primero (m; 0, sin amago). Y si el ancla ya ha botado. */
-  private feint = 0;
+  /** La rueda que cruza al otro lado del robot (la que no, se queda del suyo). Y si el ancla ya ha botado. */
+  readonly cross: boolean = false;
   private bounced = false;
   // al darte: cómo sale rebotada (m/s, rad/s) y lo que le queda (s)
   private falling = false;
@@ -179,10 +174,11 @@ export class BladeCore {
       this.yf = env.calibRef + HEAD_TOP - d;
       this.xf = rand(-0.15, 0.15);
     } else if (kind === 'wheel') {
-      // (se planta cerca del centro, algo hacia un lado: hay que llevar la cabeza al otro)
-      this.xf = -side * rand(0.02, 0.14);
+      // (llega cerca del centro, algo hacia un lado: hay que llevar la cabeza al otro. Casi siempre, el del robot; a veces, más cuanto más
+      // difícil, cruza por delante de ti y llega por el contrario)
+      this.cross = env.rnd() < 0.15 + 0.35 * hard;
+      this.xf = this.cross ? -side * rand(0.08, 0.16) : side * rand(0.02, 0.14);
       this.yf = env.calibRef - 0.15;
-      if (env.rnd() < 0.15 + 0.35 * hard) this.feint = -Math.sign(this.xf) * rand(0.42, 0.6);
     } else {
       this.xf = rand(-0.12, 0.12);
       this.yf = SWEEP_Y;
@@ -213,29 +209,21 @@ export class BladeCore {
     this.zc = this.env.head.z - reach(this.kind);
     const L = this.zc - z, k = Math.exp(-F / FLY.tau);
     this.vOut = L * ((1 - FLY.dash) / F + (FLY.dash / FLY.tau) * (k / (1 - k)));
-    this.tIn = F - Math.min(lerp(FLY.line, this.hard), F * FLY.lineMax);
     // (el ancla, casi rasa, y bota enseguida; desde más abajo que la pasarela —la hierba, por el paisaje—, por encima de su borde, y bota en ella)
     const deep = floor < -0.1;
-    this.lob = this.kind === 'wheel' ? 0.26 : this.kind === 'spin' ? 0.08 : deep ? 0.32 : 0.03;
-    this.skip = deep ? 0.78 : 0.36;
-    this.ampY = this.kind === 'spin' ? 0.08 + 0.08 * this.hard : 0;
-    let best = -Infinity, bc = 0, ba = 0, bt = 0, bp = 0;
-    // (el que ya tenía, si sigue valiendo; si no, los de siempre y, si todos rozan algo, más abiertos o más cerrados y casi sin serpentear)
-    for (let i = this.amp > 0 ? -1 : 0; i < tries && best < 0.08; i++) {
-      if (i >= 0) {
-        const wide = i > 4;
-        this.curve = wide ? rand(0.5, 1.25) : rand(0.7, 0.95);
-        this.amp = (0.16 + 0.2 * this.hard) * (wide ? rand(0.1, 0.8) : rand(0.6, 1));
-        this.turns = rand(0.8, 1.25);
-        this.ph = rand(0, 2 * Math.PI);
-      }
+    if (!this.set) this.lob = this.kind === 'wheel' ? rand(0.1, 0.3) : this.kind === 'spin' ? rand(0.02, 0.055) : 0;
+    if (this.kind === 'sweep') this.lob = deep ? 0.32 : 0.03;
+    this.skip = deep ? SKIP_DEEP : SKIP;
+    let best = -Infinity, bc = 0;
+    // (la que ya tenía, si sigue valiendo; si no, las de siempre y, si todas rozan algo, más abiertas o más cerradas)
+    for (let i = this.set ? -1 : 0; i < tries && best < 0.08; i++) {
+      const [lo, hi] = this.kind !== 'wheel' ? (i > 4 ? [0.5, 1.15] : [0.75, 1]) : this.cross ? [2.8, i > 4 ? 3.8 : 3.2] : i > 4 ? [2, 3.6] : [2.1, 2.7];
+      if (i >= 0) this.curve = rand(lo, hi);
       const free = posts.length ? this.clear(posts, S.r) : 1;
-      if (free > best) best = free, bc = this.curve, ba = this.amp, bt = this.turns, bp = this.ph;
+      if (free > best) best = free, bc = this.curve;
     }
     this.curve = bc;
-    this.amp = ba;
-    this.turns = bt;
-    this.ph = bp;
+    this.set = true;
     return best;
   }
 
@@ -255,19 +243,30 @@ export class BladeCore {
     this.w = (ang + Math.PI / 2 + 2 * Math.PI * n) / this.fly;
   }
 
-  /** Por dónde va a los `t` s de soltarla (en `o`). */
+  /** Qué parte del camino lleva a los `t` s de soltarla (1, al llegarte; luego, más): sale disparada y el aire la frena. */
+  private gone(t: number): number {
+    const F = this.fly;
+    return t < F ? ((1 - FLY.dash) * t) / F + (FLY.dash * (1 - Math.exp(-t / FLY.tau))) / (1 - Math.exp(-F / FLY.tau)) : 1 + (this.vOut * (t - F)) / (this.zc - this.z0);
+  }
+  /** Por dónde va a los `t` s de soltarla (en `o`): una curva y un arco, sin nada encima. El aire la frena a lo largo de ellos: si solo
+   * frenara lo que avanza, al salir el rumbo se le iría de lado y volvería. */
   private path(t: number, o: P3): P3 {
-    const F = this.fly, T = this.tIn, u = clamp(t / T, 0, 1), all = t / F, near = (1 - u) * (1 - u), k = 1 - Math.exp(-F / FLY.tau), wave = bump(u) * Math.sin(2 * Math.PI * this.turns * u + this.ph);
-    o.z = t < F ? this.z0 + (this.zc - this.z0) * (((1 - FLY.dash) * t) / F + (FLY.dash * (1 - Math.exp(-t / FLY.tau))) / k) : this.zc + this.vOut * (t - F);
-    // (la curva de algo que sale abierto y va cayendo hacia ti: el último segundo, ya delante de ti, a la vista; al pasar, sigue recta. La
-    // rueda, hasta quedarse en su línea —con el amago, en la del otro lado, y luego cruza—)
-    const to = this.feint || this.xf;
-    o.x = to + (this.x0 - to) * (this.kind === 'wheel' ? near : all < 1 ? (1 - all) * (1 - this.curve * all) : (this.curve - 1) * (all - 1)) + this.amp * wave + (this.feint ? (this.xf - to) * ease(clamp((t - T + CROSS) / CROSS, 0, 1)) : 0);
+    const s = this.gone(Math.max(0, t)), left = Math.max(0, 1 - s), dx = this.x0 - this.xf;
+    o.z = this.z0 + (this.zc - this.z0) * s;
+    // (de lado, un tirón constante, como el de un disco que gira: el último segundo, ya delante de ti, a la vista; al pasar, sigue recta. La
+    // rueda, con un tirón que se le va según se frena: acaba en su línea sin un solo quiebro)
+    if (this.kind === 'wheel') o.x = this.xf + dx * Math.pow(left, this.curve);
+    else o.x = this.xf + dx * (s < 1 ? (1 - s) * (1 - this.curve * s) : (this.curve - 1) * (s - 1));
     if (this.kind === 'sweep') {
-      // (el ancla: cae, pega en el suelo y, del bote, coge su altura)
-      const s = this.skip, w = clamp(u / s, 0, 1), up = clamp((u - s) / (1 - s), 0, 1);
-      o.y = u < s ? this.y0 + (LOW - this.y0) * w + 4 * this.lob * w * (1 - w) : LOW + (this.yf - LOW) * ease(up) + 2.6 * (1 - s) * up * (1 - up) * (1 - up) * (1 - up);
-    } else o.y = this.yf + (this.y0 - this.yf) * near + this.lob * 4 * u * (1 - u) * (1 - u) + this.ampY * wave;
+      // (el ancla: cae, pega en el suelo y, del bote, otro arco que baja hacia tus pies)
+      const c = this.skip, w = Math.min(1, s / c), up = (s - c) / (1 - c);
+      if (s < c) o.y = this.y0 + (LOW - this.y0) * w + 4 * this.lob * w * (1 - w);
+      else o.y = LOW + (this.yf - LOW) * Math.min(1, up) + (up < 1 ? 4 * HOP * up * (1 - up) : Math.max(-0.1, ((this.yf - LOW - 4 * HOP) * (up - 1)) * 0.5));
+    } else {
+      // (sube un poco y cae: el mismo arco sigue al pasar de largo)
+      const e = Math.min(s, 1.6);
+      o.y = this.y0 + (this.yf - this.y0) * e + 4 * this.lob * e * (1 - e);
+    }
     return o;
   }
 
@@ -290,7 +289,7 @@ export class BladeCore {
   private clear(posts: readonly BladePost[], r: number): number {
     let min = 9;
     for (let i = 1; i <= 22; i++) {
-      const t = (i / 22) * this.tIn, p = this.path(t, A), q = this.path(t + 0.03, B), wheel = this.kind === 'wheel', low = p.y - (wheel ? r : 0.35 * r), m = Math.hypot(q.x - p.x, q.z - p.z) || 1, hx = (q.x - p.x) / m, hz = (q.z - p.z) / m;
+      const t = (i / 22) * this.fly, p = this.path(t, A), q = this.path(t + 0.03, B), wheel = this.kind === 'wheel', low = p.y - (wheel ? r : 0.35 * r), m = Math.hypot(q.x - p.x, q.z - p.z) || 1, hx = (q.x - p.x) / m, hz = (q.z - p.z) / m;
       for (const P of posts) {
         if (low > P.top) continue;
         const dx = P.x - p.x, dz = P.z + P.v * t - p.z;
@@ -323,7 +322,7 @@ export class BladeCore {
       return f;
     }
     this.place(dt);
-    if (this.kind === 'sweep' && !this.bounced && this.t > this.skip * this.tIn) this.bounced = f.clank = true;
+    if (this.kind === 'sweep' && !this.bounced && this.gone(this.t) > this.skip) this.bounced = f.clank = true;
     if (dt > 0) {
       const v = Number.isNaN(this.headY) ? 0 : (H.y - this.headY) / dt;
       this.headV += (v - this.headV) * 0.4;

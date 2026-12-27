@@ -199,6 +199,9 @@ npm run build          # la versión publicable, en dist/
     falta que el usuario lo vea en las gafas
   - [x] La cabeza fantasma de los abdominales, de persona de verdad, y las frutas de todo el juego, realistas — falta que el usuario lo vea
     en las gafas
+- [x] **Arcos: el vuelo de las armas, sin quiebros** (encargo del usuario del 27/12/2026: «la trayectoria que describen hasta colocarse en la
+  pasarela es muy poco realista, ya que hace una especie de quiebros que jamás ocurrirían en la realidad») — falta que el usuario lo vea
+  en las gafas
 
 ## Los PR
 
@@ -440,6 +443,15 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Arcos: el vuelo de las armas, sin quiebros
+
+- El usuario: «la trayectoria que describen hasta colocarse en la pasarela… hace una especie de quiebros que jamás ocurrirían en la realidad».
+  Eran tres cosas puestas encima de la curva (`BladeCore.path`): la onda de lado y de alto, el amago de la rueda (medio metro en 0,44 s) y el
+  frenazo para asentarse 0,55 s antes. Fuera las tres. Ahora la curva es una y fija, y el aire solo cambia lo deprisa que se recorre (`gone`):
+  si frena solo el avance, el rumbo se va de lado al salir y vuelve. Medido: el giro más brusco, de 330°/s a unos 50°/s; los cambios de
+  sentido de la curva, de hasta 6 a ninguno (lo vigila `arcs-blades.test.ts`).
+- La variedad que daba el amago la da ahora por qué lado llega la rueda (`cross`).
 
 ### La cabeza fantasma y las frutas (tercera de tres entregas)
 
