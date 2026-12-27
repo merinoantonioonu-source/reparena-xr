@@ -1,20 +1,25 @@
 /**
- * Tu carrera, como en RepArena (src/73_career.js): para que apetezca volver y superarse.
- *  · cada repetición da experiencia (las perfectas, el doble; ganar la ronda, 20 más) y al subir de nivel cambia tu título
- *    y desbloqueas colores de las manos y del rayo normal (solo se ven: nunca dan más cargas ni más daño)
- *  · cada día, tres misiones (volumen, calidad y variedad), +40 XP cada una y, con las tres, el cofre del día (+100 XP, un
- *    escudo de racha y un color antes de tiempo)
- *  · los escudos de racha (como mucho tres): si un día no entrenas, se gasta uno solo y la racha sigue (ese día no suma)
- *  · una campaña por modo y ejercicio: 35 niveles en 7 regiones (una por rango; el quinto de cada una, con jefe)
- * Se guarda en la misma clave y con la misma forma que RepArena (las dos versiones comparten tu progreso). Lo que en
- * RepArena eran variables sueltas (ajustes, la hora, el azar, los avisos) aquí se recibe en CareerEnv, para probarlo. Sin IWSDK.
+ * Tu progreso, para que apetezca volver (pedido del usuario: «que se simplifique el sistema de premios»): una meta, un cofre y
+ * una racha.
+ *  · la meta: los minutos que quieres entrenar al día (ajuste `goalMin`), en lo que te apetezca
+ *  · el cofre: al llegar a la meta espera en el menú, y lo abres tú, tocándolo. Dentro, un color nuevo para las manos o el rayo (hay
+ *    ocho; después, experiencia). Si no lo abres, no se pierde: sigue ahí al día siguiente
+ *  · la racha: los días que llevas, con dos descansos por semana (src/core/days.ts)
+ *  · el nivel: cada repetición da experiencia (las perfectas, el doble; ganar la ronda, 20 más) y cambia tu título. Nada que gestionar
+ * Los colores solo se ven: nunca dan más cargas ni más daño. Lo que había antes: las misiones del día y los escudos de racha se
+ * quitaron; la campaña (35 niveles por modo y ejercicio, con sus estrellas) está escondida (`CAMPAIGN`), con lo guardado intacto.
+ * Se guarda en la misma clave que RepArena. Lo de fuera (la hora, el guardado, los avisos) se recibe en CareerEnv, para probarlo.
+ * Sin IWSDK.
  */
-import { EX_NAMES, EX_SHORT, MODE_NAMES, RANKS, exOk } from './catalog.js';
-import { DAY_MS, dayKey, daysTxt, mmss, noonOf, progress, type HistRow, type Progress } from './days.js';
+import { RANKS } from './catalog.js';
+import { dayKey, mmss, progress, type HistRow, type Progress } from './days.js';
 import { HIST_KEY } from './run.js';
 
-export const CAREER_KEY = 'reparena3-career', PROG_COL = '#c8f560', SHIELD_MAX = 3, SHIELD_COL = '#7fd4ff';
-export const MIS_XP = 40, CHEST_XP = 100, STAR_XP = 15, WIN_XP = 20;
+export const CAREER_KEY = 'reparena3-career', PROG_COL = '#c8f560';
+/** La campaña, escondida (el usuario quiso una sola meta): con `true` vuelve su pestaña en Progreso, con lo que tuvieras. */
+export const CAMPAIGN: boolean = false;
+/** Lo que da el cofre cuando ya tienes todos los colores, una estrella de la campaña y ganar la ronda. */
+export const CHEST_XP = 100, STAR_XP = 15, WIN_XP = 20;
 
 /** Lo que la carrera necesita de fuera (en RepArena, globales). */
 export interface CareerEnv {
@@ -22,21 +27,12 @@ export interface CareerEnv {
   now(): number;
   /** La meta del día, en minutos (ajuste goalMin). */
   goalMin(): number;
-  random(): number;
   /** Tu peso (ajuste weight), para las calorías. */
   kg(): number;
-  /** ¿Se puede jugar este modo / este ejercicio en esta versión? (para las misiones de variedad) */
-  playMode(m: string): boolean;
-  /** Los modos de RepArena XR que piden también las misiones de variedad («Juega una ronda en…»), además de los de RepArena
-   * (la Travesía de plataformas). Sin él, como en RepArena. */
-  moreModes?(): string[];
-  playEx(x: string): boolean;
   trophy(title: string, sub?: string, color?: string): void;
   cheer(text: string, color: string, secs: number): void;
 }
 
-export interface MisItem { t: string; n: number; got: number; done: boolean; arg?: string; cel?: boolean }
-export interface Mis { day: string; list: MisItem[]; chest: boolean }
 export interface CampEntry { at: number; stars: Record<string, number> }
 export interface CampRun { id: string; lv: number }
 export interface CampResult { lv: number; stars: number; prev: number; newStars: number; next: number | null }
@@ -44,22 +40,26 @@ export interface Gain { xp0: number; xp: number; notes: [string, string][]; camp
 export interface CareerState {
   xp: number;
   seeded: boolean;
-  /** Los colores que dio un cofre antes de tiempo («hands:pink»). */
+  /** Los colores que tienes («hands:pink»), además de los de serie. */
   own: string[];
   equip: Record<string, string>;
-  mis: Mis | null;
+  /** Los colores ya no dependen del nivel: los que tenías por él se apuntaron en `own` (una vez). */
+  cols: boolean;
+  /** Los cofres: cuántos esperan a que los abras y el día del último ganado (uno al día). */
+  box: { n: number; day: string };
   camp: Record<string, CampEntry>;
+  /** Lo de antes (los escudos que tenías y los días que salvaron: siguen sin cortar la racha). */
   shield: number;
-  /** Los días que salvó un escudo. */
   frozen: string[];
-  saved: { day: string; n: number; told: boolean } | null;
   /** Lo ganado hasta que lo enseña el resumen (no se guarda). */
   gain: Gain | null;
 }
-/** Lo que suma a las misiones (una ronda o lo de una fila del historial). */
-export interface MisAdd { reps?: number; mins?: number; perfect?: number; combo?: number; win?: boolean; taken?: number; mode?: string; ex?: string; hang?: boolean; stars?: number }
+/** El cofre: espera a que lo abras; ya abierto hoy; o lo que falta para ganarlo (min). `mins`, lo entrenado hoy (enteros). */
+export interface ChestState { state: 'ready' | 'open' | 'wait'; left: number; mins: number; goal: number; k: number }
+/** Lo que salió del cofre: un color (ya puesto) o experiencia. */
+export interface ChestPrize { look: LookKey | null; label: string; hex: number; xp: number }
 /** Lo de la ronda al acabar (RepArena: lo que saveRun pasa a careerRun). */
-export interface RunInfo { reps: number; perfect: number; mins: number; combo: number; win: boolean; taken: number; falls: number; mode: string; ex: string; hang: boolean; stars?: number }
+export interface RunInfo { reps: number; perfect: number; win: boolean; taken: number; falls: number; hang: boolean }
 /** La ronda en marcha (en RepArena, stats, score, settings, state, SES y las distancias). run cambia en cada ronda. */
 export interface LiveStats { run: number; playing: boolean; session: boolean; exercise: string; mode: string; toFail: boolean; reps: number; hold: number; time: number; perfect: number; bestCombo: number; score: number; dist: number }
 
@@ -69,7 +69,7 @@ export const lvlNeed = (n: number): number => 100 + 20 * (n - 1);
 export const TITLES: [number, string][] = [[1, 'Novato'], [3, 'Aprendiz'], [6, 'Luchador'], [10, 'Guerrero'], [15, 'Gladiador'], [20, 'Campeón'], [30, 'Héroe'], [40, 'Titán'], [50, 'Leyenda']];
 export const titleOf = (n: number): string => (TITLES.filter((t) => n >= t[0]).pop() as [number, string])[1];
 
-// Los colores que se desbloquean: [clave, nombre, nivel, color]. El rayo normal (el perfecto y los cargados no cambian: su
+// Los colores: [clave, nombre, orden en que salen del cofre (1: de serie), color]. El rayo normal (el perfecto y los cargados no cambian: su
 // color dice lo que valen)
 export type LookKey = 'hands' | 'bolt';
 export type LookOpt = [string, string, number, number];
@@ -77,65 +77,8 @@ export const LOOKS: Record<LookKey, { name: string; opts: LookOpt[] }> = {
   hands: { name: 'Manos', opts: [['teal', 'Turquesa', 1, 0x3cf0c6], ['pink', 'Rosa', 4, 0xff4fa3], ['gold', 'Oro', 8, 0xffd166], ['lime', 'Ácido', 12, 0x9dff3c], ['violet', 'Violeta', 16, 0xa68bff], ['white', 'Blanco', 22, 0xffffff]] },
   bolt: { name: 'Rayo', opts: [['blue', 'Azul', 1, 0x4aa8ff], ['white', 'Plasma', 5, 0xe8f4ff], ['lime', 'Ácido', 10, 0x8dff5a], ['violet', 'Violeta', 18, 0xb070ff]] },
 };
-/** Los colores que se desbloquean en el nivel n («Manos: Rosa»). */
-export const unlocksAt = (n: number): string[] => (n > 1 ? Object.values(LOOKS).flatMap((L) => L.opts.filter((o) => o[2] === n).map((o) => `${L.name}: ${o[1]}`)) : []);
-
-/* ---------- Misiones del día ---------- */
-// n: lo que piden (según tu nivel y tu meta del día). La de la estrella ya no sale: solo para las guardadas de antes
-export const MIS: Record<string, { kind: string; n: (L: number, goalMin: number) => number; txt: (m: MisItem) => string }> = {
-  reps: { kind: 'vol', n: (L) => 50 + 10 * Math.min(L, 10), txt: (m) => `Haz ${m.n} repeticiones` },
-  mins: { kind: 'vol', n: (_L, g) => Math.max(5, g), txt: (m) => `Entrena ${m.n} minutos` },
-  perfect: { kind: 'q', n: (L) => 20 + 4 * Math.min(L, 10), txt: (m) => `Consigue ${m.n} perfectas` },
-  combo: { kind: 'q', n: (L) => (L < 5 ? 8 : L < 15 ? 12 : 16), txt: (m) => `Llega a un combo de ×${m.n}` },
-  clean: { kind: 'q', n: () => 1, txt: () => 'Gana una ronda sin que te golpeen' },
-  mode: { kind: 'var', n: () => 1, txt: (m) => `Juega una ronda en ${MODE_NAMES[m.arg as string] || m.arg}` },
-  ex: { kind: 'var', n: () => 1, txt: (m) => `Haz una ronda de ${(EX_NAMES[m.arg as string] || (m.arg as string)).toLowerCase()}` },
-  set: { kind: 'var', n: (L) => 25 + 3 * Math.min(L, 10), txt: (m) => `Haz ${m.n} repeticiones en una sola ronda` },
-  star: { kind: 'var', n: () => 1, txt: () => 'Gana una estrella nueva en la campaña' },
-};
-/** Lo que llevas de una misión (los minutos, enteros). */
-export const misGot = (m: MisItem): number => Math.min(m.n, m.t === 'mins' ? Math.floor(m.got) : m.got);
-/** Las misiones en pocas palabras (la franja del menú y la columna HOY). */
-export const MIS_SHORT: Record<string, (m: MisItem) => string> = {
-  reps: (m) => `${m.n} repeticiones`,
-  mins: (m) => `${m.n} minutos`,
-  perfect: (m) => `${m.n} perfectas`,
-  combo: (m) => `Combo ×${m.n}`,
-  clean: () => 'Ronda sin golpes',
-  mode: (m) => `Ronda de ${MODE_NAMES[m.arg as string] || m.arg}`,
-  ex: (m) => `Ronda de ${String(EX_SHORT[m.arg as string] || EX_NAMES[m.arg as string] || m.arg || '').toLowerCase()}`,
-  set: (m) => `${m.n} en una ronda`,
-  star: () => 'Estrella nueva',
-};
-export const misShort = (m: MisItem): string => (MIS_SHORT[m.t] || ((x: MisItem) => MIS[x.t].txt(x)))(m);
-
-/** Lo que suma cada ronda a las misiones. */
-export function misAdd(list: MisItem[], o: MisAdd): void {
-  for (const m of list) {
-    if (m.t === 'reps') m.got += o.reps || 0;
-    else if (m.t === 'mins') m.got += o.mins || 0;
-    else if (m.t === 'perfect') m.got += o.perfect || 0;
-    else if (m.t === 'combo') m.got = Math.max(m.got, o.combo || 0);
-    else if (m.t === 'clean') { if (o.win && !o.taken) m.got = 1; }
-    else if (m.t === 'mode') { if (o.mode === m.arg) m.got = 1; }
-    else if (m.t === 'ex') { if (o.ex === m.arg) m.got = 1; }
-    else if (m.t === 'set') { if (!o.hang) m.got = Math.max(m.got, o.reps || 0); }
-    else if (m.t === 'star') m.got += o.stars || 0;
-  }
-}
-
-/** El azar de cada día (el mismo para todos: el día es la semilla). */
-function seeded(str: string): () => number {
-  let h = 2166136261;
-  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return () => {
-    h = (h + 0x6d2b79f5) | 0;
-    let t = h;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** El título siguiente y el nivel en que llega (null: ya eres Leyenda). */
+export const nextTitle = (n: number): [number, string] | null => TITLES.find((t) => t[0] > n) ?? null;
 
 /* ---------- Récords, en plena ronda ---------- */
 // [clave, nombre, lo de ahora, lo de una ronda guardada, el texto]
@@ -182,18 +125,27 @@ export class Career {
   readonly cr: CareerState;
   // el color puesto de cada cosa, ya resuelto (se mira en cada fotograma)
   private lookC: Partial<Record<LookKey, number>> = {};
-  private misRun: number | null = null;
+  /** Lo guardado tal como vino: lo que aquí ya no se usa (las misiones…) se conserva. */
+  private old: Saved = {};
   private rec: { run: number | null; best: Record<string, number>; got: Record<string, boolean> } = { run: null, best: {}, got: {} };
 
   constructor(private env: CareerEnv) {
     const s = obj<unknown>(env.store(CAREER_KEY)) as Saved;
-    this.cr = { xp: Math.max(0, +s.xp || 0), seeded: !!s.seeded, own: Array.isArray(s.own) ? s.own : [], equip: obj(s.equip), mis: s.mis && Array.isArray(s.mis.list) ? s.mis : null, camp: obj(s.camp), shield: Math.min(SHIELD_MAX, Math.max(0, +s.shield || 0)), frozen: Array.isArray(s.frozen) ? s.frozen.slice(-120) : [], saved: s.saved && s.saved.day ? s.saved : null, gain: null };
+    this.old = s;
+    const b = obj<unknown>(s.box);
+    this.cr = { xp: Math.max(0, +s.xp || 0), seeded: !!s.seeded, own: Array.isArray(s.own) ? s.own : [], cols: !!s.cols, equip: obj(s.equip), box: { n: Math.max(0, Math.floor(Number(b.n) || 0)), day: String(b.day || '') }, camp: obj(s.camp), shield: Math.max(0, +s.shield || 0), frozen: Array.isArray(s.frozen) ? s.frozen.slice(-120) : [], gain: null };
+    const known = this.cr.seeded && this.cr.cols;
     if (!this.cr.seeded) {
       this.cr.xp += this.hist().reduce((a, r) => a + runXP(r), 0);
       this.cr.seeded = true;
-      this.save();
     }
-    this.shieldCheck();
+    if (!this.cr.cols) {
+      // (antes, los colores llegaban con el nivel: los que ya tenías son tuyos para siempre)
+      const n = this.lvlOf().n;
+      for (const L of this.looks()) if (L.at > 1 && L.at <= n && !this.cr.own.includes(L.id)) this.cr.own.push(L.id);
+      this.cr.cols = true;
+    }
+    if (!known) this.save();
   }
 
   private hist(): HistRow[] {
@@ -203,34 +155,13 @@ export class Career {
   /** Guarda (sin lo ganado aún por enseñar) y olvida los colores resueltos. */
   save(): void {
     const { gain: _gain, ...o } = this.cr;
-    this.env.store(CAREER_KEY, o);
+    this.env.store(CAREER_KEY, { ...this.old, ...o });
     this.lookC = {};
-  }
-
-  /** Escudos de racha: si entre tu último día entrenado y hoy faltan días (como mucho tantos como escudos tengas), se
-   * gastan solos y esos días quedan salvados; si faltan más, la racha se pierde y los escudos se guardan. */
-  shieldCheck(now = this.env.now(), h = this.hist()): void {
-    const C = this.cr;
-    if (!C.shield) return;
-    const days = new Set(h.map((r) => dayKey(r.date))), fz = new Set(C.frozen), miss: string[] = [];
-    if (!days.size) return;
-    for (let d = noonOf(now) - DAY_MS; !days.has(dayKey(d)) && !fz.has(dayKey(d)) && miss.length <= SHIELD_MAX; d -= DAY_MS) miss.push(dayKey(d));
-    if (!miss.length || miss.length > C.shield) return;
-    C.shield -= miss.length;
-    C.frozen = [...C.frozen, ...miss].slice(-120);
-    C.saved = { day: dayKey(now), n: miss.length, told: false };
-    this.save();
-  }
-
-  /** Los escudos tal como están guardados (RepArena: streakSave). */
-  streakSave(): { n: number; frozen: string[]; saved: CareerState['saved'] } {
-    const c = obj<unknown>(this.env.store(CAREER_KEY)) as Saved;
-    return { n: Math.max(0, +c.shield || 0), frozen: Array.isArray(c.frozen) ? c.frozen : [], saved: c.saved || null };
   }
 
   /** La racha y lo entrenado, con el historial guardado. */
   progress(h = this.hist(), now = this.env.now()): Progress {
-    return progress(h, now, this.streakSave().frozen, this.env.kg());
+    return progress(h, now, this.cr.frozen, this.env.kg());
   }
 
   /* ---------- Nivel y colores ---------- */
@@ -250,7 +181,7 @@ export class Career {
   }
   lookOwn(k: LookKey, v: string): boolean {
     const o = LOOKS[k].opts.find((x) => x[0] === v);
-    return !!o && (this.lvlOf().n >= o[2] || this.cr.own.includes(k + ':' + v));
+    return !!o && (o[2] === 1 || this.cr.own.includes(k + ':' + v));
   }
   lookOpt(k: LookKey): LookOpt {
     const v = this.cr.equip[k], o = LOOKS[k].opts;
@@ -265,77 +196,57 @@ export class Career {
     this.cr.equip[k] = v;
     this.save();
   }
-  unlocksAt(n: number): string[] {
-    return unlocksAt(n);
+  /** Todos los colores, en el orden en que salen del cofre. */
+  private looks(): { id: string; k: LookKey; v: string; at: number; label: string; hex: number }[] {
+    return (Object.entries(LOOKS) as [LookKey, (typeof LOOKS)[LookKey]][]).flatMap(([k, L]) => L.opts.map((o) => ({ id: k + ':' + o[0], k, v: o[0], at: o[2], label: `${L.name}: ${o[1]}`, hex: o[3] }))).sort((a, b) => a.at - b.at);
   }
+  /** Los que aún no tienes. */
   lockedLooks(): { id: string; label: string }[] {
-    return (Object.entries(LOOKS) as [LookKey, (typeof LOOKS)[LookKey]][]).flatMap(([k, L]) => L.opts.filter((o) => !this.lookOwn(k, o[0])).map((o) => ({ id: k + ':' + o[0], label: `${L.name}: ${o[1]}` })));
-  }
-  /** El siguiente color que se desbloquea (para el menú). */
-  nextUnlock(): { n: number; label: string } | null {
-    const n = this.lvlOf().n;
-    let best: { n: number; label: string } | null = null;
-    for (const L of Object.values(LOOKS)) for (const o of L.opts) if (o[2] > n && (!best || o[2] < best.n)) best = { n: o[2], label: `${L.name}: ${o[1]}` };
-    return best;
+    return this.looks().filter((L) => !this.lookOwn(L.k, L.v));
   }
 
-  /* ---------- Misiones del día ---------- */
-  /** Las misiones de hoy: se eligen con el día como semilla, y lo que ya hiciste hoy antes de que salieran cuenta. */
-  misToday(now = this.env.now()): Mis {
-    const C = this.cr, day = dayKey(now);
-    if (C.mis && C.mis.day === day) {
-      for (const m of C.mis.list) if (m.t === 'star' && !m.done) Object.assign(m, { t: 'set', n: MIS.set.n(this.lvlOf().n, this.env.goalMin()), got: 0 }); // (la de la estrella de hoy, ya cambiada)
-      return C.mis;
-    }
-    this.shieldCheck(now); // (un día nuevo: ¿hace falta un escudo?)
-    const R = seeded('reparena' + day), pickR = <T>(a: T[]): T => a[Math.floor(R() * a.length) % a.length], L = this.lvlOf().n, h = this.hist();
-    const env = this.env;
-    // variedad: el modo que menos has jugado esta semana (de los que se pueden jugar aquí), o un ejercicio que ya conoces y
-    // llevas días sin hacer
-    const week = h.filter((r) => r.date > now - 7 * DAY_MS);
-    let modes = ['combat', 'arcs', 'touch', ...(h.some((r) => r.mode === 'bars') ? ['bars'] : []), ...(env.moreModes?.() ?? [])].filter((m) => env.playMode(m)).sort((a, b) => week.filter((r) => r.mode === a).length - week.filter((r) => r.mode === b).length);
-    if (!modes.length) modes = ['combat'];
-    const recent = new Set(h.filter((r) => r.date > now - 3 * DAY_MS).map((r) => r.ex));
-    const exs = [...new Set(h.map((r) => r.ex))].filter((x) => EX_NAMES[x] && !recent.has(x) && env.playEx(x) && Object.keys(MODE_NAMES).some((m) => env.playMode(m) && exOk(m, x)));
-    let t3 = pickR(['mode', 'ex', 'set', 'set']);
-    if (t3 === 'ex' && !exs.length) t3 = 'set'; // (de entrenar: un modo, un ejercicio o muchas repeticiones seguidas en una ronda)
-    const g = this.env.goalMin();
-    const list: MisItem[] = [pickR(['reps', 'reps', 'mins']), pickR(['perfect', 'combo', 'clean']), t3].map((t) => ({ t, n: MIS[t].n(L, g), got: 0, done: false, ...(t === 'mode' ? { arg: pickR(modes.slice(0, 2)) } : t === 'ex' ? { arg: pickR(exs) } : {}) }));
-    for (const r of h.filter((r) => dayKey(r.date) === day)) misAdd(list, { reps: r.ex === 'hang' ? 0 : r.reps, perfect: r.perfect, mins: (r.time || 0) / 60, mode: r.mode, ex: r.ex, win: r.win, taken: 1 });
-    let xp = 0;
-    list.forEach((m) => { if (m.got >= m.n) { m.done = true; xp += MIS_XP; } }); // (lo cumplido antes de salir, también)
-    C.xp += xp;
-    C.mis = { day, list, chest: false };
+  /* ---------- La meta y el cofre ---------- */
+  /** Cómo está el cofre (solo mira: no guarda nada; también lo usa la página). */
+  chest(now = this.env.now(), h = this.hist()): ChestState {
+    const day = dayKey(now), secs = h.reduce((a, r) => a + (dayKey(r.date) === day ? r.time || 0 : 0), 0), goal = Math.max(1, this.env.goalMin()), B = this.cr.box, met = secs >= goal * 60;
+    const wait = { left: Math.max(0, Math.ceil(goal - secs / 60 - 1e-9)), mins: Math.floor(secs / 60 + 1e-9), goal, k: Math.min(1, secs / (goal * 60)) };
+    // (el de hoy ya abierto manda sobre «faltan…» si luego subes la meta: uno al día)
+    return { ...wait, state: B.n > 0 || (met && B.day !== day) ? 'ready' : B.day === day ? 'open' : 'wait' };
+  }
+  /** Si hoy has llegado a la meta y aún no tenías el cofre de hoy, ya es tuyo (espera en el menú). Dice si es nuevo. */
+  chestEarn(now = this.env.now()): boolean {
+    const B = this.cr.box, day = dayKey(now), c = this.chest(now);
+    if (c.k < 1 || B.day === day) return false;
+    B.day = day;
+    B.n++;
     this.save();
-    return C.mis;
+    return true;
   }
-  misLeft(): number {
-    return this.misToday().list.filter((m) => !m.done).length;
+  /** Lo abres: el color siguiente que te falte, ya puesto (se cambia en Progreso), o, si los tienes todos, experiencia. null: no hay
+   * ninguno esperando. */
+  chestOpen(now = this.env.now()): ChestPrize | null {
+    this.chestEarn(now);
+    const C = this.cr, B = C.box;
+    if (!B.n) return null;
+    B.n--;
+    const L = this.looks().find((x) => !this.lookOwn(x.k, x.v));
+    if (L) {
+      C.own.push(L.id);
+      C.equip[L.k] = L.v;
+      this.save();
+      return { look: L.k, label: L.label, hex: L.hex, xp: 0 };
+    }
+    this.addXP(CHEST_XP);
+    this.save();
+    return { look: null, label: `+${CHEST_XP} de experiencia`, hex: 0xffd166, xp: CHEST_XP };
   }
-  misAdd(list: MisItem[], o: MisAdd): void {
-    misAdd(list, o);
-  }
-  misGot(m: MisItem): number {
-    return misGot(m);
-  }
-  misShort(m: MisItem): string {
-    return misShort(m);
-  }
-  // Cada misión cumplida se celebra en grande. cel: ya celebrada en esta ronda (al acabar no se repite)
-  private misCheer(m: MisItem, M: Mis): void {
-    const k = M.list.filter((x) => x.done || x.cel).length;
-    this.env.trophy(k >= 3 ? '¡TRES DE TRES!' : `¡MISIÓN ${k} DE 3!`, k >= 3 && !M.chest ? `${MIS[m.t].txt(m)} · el cofre, al acabar` : MIS[m.t].txt(m), '#3cf0c6');
-  }
-  /** En plena ronda: las de cantidad y calidad (repeticiones, minutos, perfectas, combo, serie) se celebran en cuanto llegas. */
-  misLive(l: LiveStats): void {
-    if (!l.playing) return;
-    const M = this.misToday();
-    if (this.misRun !== l.run) { this.misRun = l.run; M.list.forEach((m) => { if (!m.done) m.cel = false; }); } // (una ronda nueva: lo de la anterior sin acabar, no cuenta)
-    const hang = l.exercise === 'hang', live: Record<string, number> = { reps: hang ? 0 : l.reps, mins: l.time / 60, perfect: l.perfect, combo: l.bestCombo, set: hang ? 0 : l.reps };
-    M.list.forEach((m) => {
-      if (m.done || m.cel || !(m.t in live)) return;
-      if ((m.t === 'combo' || m.t === 'set' ? Math.max(m.got, live[m.t]) : m.got + live[m.t]) >= m.n) { m.cel = true; this.misCheer(m, M); }
-    });
+  // Suma experiencia y, si cambia el nivel, su aviso grande. Devuelve los niveles nuevos
+  private addXP(xp: number): number[] {
+    const l0 = this.lvlOf().n;
+    this.cr.xp += xp;
+    const l1 = this.lvlOf().n;
+    if (l1 > l0) this.env.trophy(`¡NIVEL ${l1}!`, titleOf(l1) !== titleOf(l0) ? `Ahora eres ${titleOf(l1)}` : `${this.cr.xp} XP`);
+    return Array.from({ length: l1 - l0 }, (_, i) => l0 + 1 + i);
   }
 
   /** En plena ronda: en cuanto superas una marca de este modo y ejercicio (al fallo, aparte), su aviso grande (una vez por
@@ -368,43 +279,17 @@ export class Career {
   /** Lo ganado en la ronda se va juntando en cr.gain hasta que lo enseña el resumen. camp: el nivel de la campaña que se
    * jugaba (o null). */
   run(o: RunInfo, camp: CampRun | null): void {
-    const C = this.cr, env = this.env, G = C.gain || (C.gain = { xp0: C.xp, xp: 0, notes: [] });
+    const C = this.cr, G = C.gain || (C.gain = { xp0: C.xp, xp: 0, notes: [] });
     let xp = (o.hang ? Math.round(o.reps / 2) : o.reps + o.perfect) + (o.win ? WIN_XP : 0);
     if (camp) {
       const c = this.campResult(camp, o);
-      G.camp = c; xp += STAR_XP * c.newStars; o.stars = c.newStars;
+      G.camp = c; xp += STAR_XP * c.newStars;
       if (c.newStars) G.notes.push([`Campaña: ${c.newStars === 1 ? 'una estrella nueva' : `${c.newStars} estrellas nuevas`}`, '#ffd166']);
     }
-    const M = this.misToday(), was = M.list.map((m) => m.done);
-    misAdd(M.list, o);
-    M.list.forEach((m, i) => {
-      if (!was[i] && m.got >= m.n) {
-        m.done = true; xp += MIS_XP;
-        G.notes.push([`Misión cumplida: ${MIS[m.t].txt(m)}`, '#3cf0c6']);
-        if (!m.cel) this.misCheer(m, M);
-        m.cel = false;
-      }
-    });
-    if (!M.chest && M.list.every((m) => m.done)) {
-      // el cofre: experiencia, un escudo de racha (si no tienes ya los tres) y un color antes de tiempo (si queda alguno)
-      M.chest = true; xp += CHEST_XP;
-      const lk = this.lockedLooks(), p = lk.length ? lk[Math.floor(env.random() * lk.length)] : null;
-      if (p) C.own.push(p.id);
-      const sh = C.shield < SHIELD_MAX;
-      if (sh) C.shield++;
-      env.trophy('¡COFRE DEL DÍA!', `Las tres misiones de hoy · +${CHEST_XP} XP${p ? ` · ${p.label}` : ''}`);
-      if (sh) env.trophy('¡ESCUDO DE RACHA!', `Tienes ${C.shield} de ${SHIELD_MAX}: si un día no entrenas, tu racha sigue`, SHIELD_COL); // (el premio que más cuenta: su propio aviso)
-      G.notes.push([`¡Cofre del día! +${CHEST_XP} XP${sh ? ` · escudo de racha (${C.shield}/${SHIELD_MAX})` : ''}${p ? ` · ${p.label}` : ''}`, '#ffd166']);
-    }
-    if (C.saved && !C.saved.told) { C.saved.told = true; G.notes.push([`Un escudo salvó tu racha: ${daysTxt(this.progress().streak)}`, SHIELD_COL]); }
-    const l0 = this.lvlOf().n;
-    C.xp += xp; G.xp += xp;
-    const l1 = this.lvlOf().n;
-    if (l1 > l0) env.trophy(`¡NIVEL ${l1}!`, titleOf(l1) !== titleOf(l0) ? `Ahora eres ${titleOf(l1)}` : `${C.xp} XP`);
-    for (let n = l0 + 1; n <= l1; n++) {
-      G.notes.push([`¡Nivel ${n}!${titleOf(n) !== titleOf(n - 1) ? ` Ahora eres ${titleOf(n)}` : ''}`, '#ffd166']);
-      unlocksAt(n).forEach((u) => G.notes.push([`Desbloqueado: ${u}`, '#ff4fa3']));
-    }
+    if (this.chestEarn()) G.notes.push(['¡Meta del día! Tu cofre te espera', '#ffd166']);
+    const up = this.addXP(xp);
+    G.xp += xp;
+    for (const n of up) G.notes.push([`¡Nivel ${n}!${titleOf(n) !== titleOf(n - 1) ? ` Ahora eres ${titleOf(n)}` : ''}`, '#ffd166']);
     this.save();
   }
   /** Lo ganado desde la última vez (para el resumen), y se vacía. */

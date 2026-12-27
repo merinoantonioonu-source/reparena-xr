@@ -386,6 +386,7 @@ export class RaMenuSystem extends createSystem({}, {}) {
     const m = UI.menu;
     if (m) {
       m.age += dt;
+      m.tick?.(dt);
       const shown = !m.closed && m.group.visible && (!m.wrist || WM.on);
       pokeWidgets(activeWidgets(), dt, m.age > 0.5 && wristReady(), true, m, shown);
     } else pokeIdle('menu'); // (sin menú, nada se queda pulsado ni apoyado: la de EMPEZAR seguía «hundida» en la partida)

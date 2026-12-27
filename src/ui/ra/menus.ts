@@ -3,7 +3,7 @@
  * src/79_perks.js: perkMenu), portados con los datos de RepArena XR (opción B del usuario, PR 31). Cada uno es una lista de
  * filas que pinta openMenu (src/ui/ra/menu-core.ts).
  */
-import { Group } from '@iwsdk/core';
+import { AdditiveBlending, Group, Vector3, type Mesh, type MeshBasicMaterial } from '@iwsdk/core';
 import { BODY_NOTE, EX_NAMES, EX_SHORT, MODE_COL, MODE_EX, MODE_NAMES, RANKS } from '../../core/catalog.js';
 import { FIELD, SCHEMA } from '../../core/schema.js';
 import { comboKnown, fieldShown, fieldVisible, menuFull, nLives, nWaves, rankIdx, rankName, setSetting, speedKey, devEye } from '../../core/settings.js';
@@ -13,8 +13,8 @@ import { tiltOfGaze } from '../../modes/bars/para.js';
 import { foeList, isCombat } from '../../core/rules.js';
 import { devFoe } from '../../combat/foes.js';
 import { DEV, devTap } from '../../core/dev.js';
-import { CAMP_N, CAMP_REG, campId, LOOKS, MIS, PROG_COL, SHIELD_COL, SHIELD_MAX, CHEST_XP, MIS_XP, type LookKey } from '../../core/career.js';
-import { career, history, progressNow, setLook } from '../../combat/career-hub.js';
+import { CAMP_N, CAMP_REG, CAMPAIGN, campId, LOOKS, PROG_COL, type LookKey } from '../../core/career.js';
+import { career, history, openChest, progressNow, setLook } from '../../combat/career-hub.js';
 import type { Summary } from '../../core/run.js';
 import { PLAY_MODES, playableEx } from '../../core/playable.js';
 import { settingsGroups, groupName, NOT_HERE } from '../fields.js';
@@ -22,13 +22,15 @@ import { uiPrefs, uiSave } from '../../page/dom.js';
 import { resetGroup } from '../../page/form.js';
 import { musicScreen, spWideRows, tempoRows } from '../screens/music-screens.js';
 import { syncScreen, xferScreen } from '../screens/xfer-screens.js';
-import { drawCampMap, drawGoal, drawHoy, drawMissions, drawStreakTile, drawWeek, drawXP } from './career-draw.js';
+import { chestTxt, drawCampMap, drawChestKey, drawHoy, drawWeek, drawXP, HOY_CHEST } from './career-draw.js';
 import { drawSummary, SUM_CHIP, SUM_H } from './summary-draw.js';
 import { MC, type FoeCard } from './kit.js';
-import { ENV, GAP, hideMenu, lowAnchor, menuClose, menuOccluder, MW, openMenu, RO, UI, type Menu, type Row, type RowItem } from './menu-core.js';
+import { ENV, GAP, hideMenu, lowAnchor, menuClose, menuOccluder, MW, openMenu, RO, UI, upTex, type Menu, type Row, type RowItem } from './menu-core.js';
 import { fichaImg, fichasLoad, FICHAS, paintFicha } from './ex-cards.js';
 import { CARD_H } from './kit.js';
-import { cachedQuad } from './btn.js';
+import { Btn, cachedQuad, flatKeys, KEY_H } from './btn.js';
+import { SND } from '../../audio/sound.js';
+import { daysTxt, restsTxt } from '../../core/days.js';
 
 /** Lo que estos menús necesitan del juego (lo pone el sistema de los menús). */
 export const MENU_ENV = {
@@ -101,39 +103,75 @@ function lobbyExRows(again: () => void, cw = MW): Row[] {
   return rows;
 }
 
-// Las metas de hoy, bajo EMPEZAR: tres teclas con sus metas y una con la racha (al tocarlas, Progreso → Misiones)
-function goalTiles(): RowItem[] {
-  const M = career().misToday(), go = (): void => progressOpen('mis'), k = careerSig();
-  // (psig: lo que dibujan; si no ha cambiado, el dibujo guardado: rehacer el menú no las vuelve a pintar ni a subir)
-  return [
-    ...M.list.map((m) => ({ label: `${m.done ? 'Cumplida: ' : 'Meta: '}${MIS[m.t].txt(m)}`, flex: 1.15, onPress: go, psig: 'meta|' + JSON.stringify(m), paint: (c: CanvasRenderingContext2D, W: number, H: number, tc: string) => drawGoal(c, m, H * 0.14, H * 0.1, W - H * 0.28, H * 0.8, tc) })),
-    { label: 'Racha', onPress: go, psig: 'racha|' + k, paint: (c: CanvasRenderingContext2D, W: number, H: number, tc: string) => drawStreakTile(c, W, H, tc) },
-  ];
-}
-/** Lo que enseñan la columna HOY y la racha (si no cambia, sus dibujos guardados valen). */
+/** Lo que enseña la columna HOY (si no cambia, su dibujo guardado vale). */
 function careerSig(): string {
-  const K = career();
-  let raw = '';
-  try {
-    raw = localStorage.getItem('reparena3-career') ?? '';
-  } catch {
-    /* sin almacenamiento */
-  }
-  return JSON.stringify([K.misToday(), progressNow(), K.lvlOf(), new Date().toDateString()]) + raw;
+  const K = career(), P = progressNow();
+  return JSON.stringify([K.chest(), P.streak, P.rests, P.trainedToday, K.lvlOf()]);
 }
 
-// La columna «HOY», a la izquierda del menú principal (se va con él)
+/** Abre el cofre del día: suena, el premio sale de él flotando y un aviso grande dice qué te ha tocado (un color: ya lo llevas).
+ * from: la tecla pulsada; again: rehace el menú. Si aún no toca, dice lo que falta. */
+function chestPress(from: Mesh, again: () => void): void {
+  const B = career().chest();
+  if (B.state !== 'ready') {
+    say(B.state === 'open' ? 'El cofre de hoy ya está abierto: mañana, otro' : `Entrena ${B.left} min más y se abre`, '#ffd166', 2.5);
+    return;
+  }
+  const at = from.localToWorld(new Vector3(0, 0, 0.04)), P = openChest();
+  if (!P) return;
+  const hex = '#' + P.hex.toString(16).padStart(6, '0');
+  SND.chest(at);
+  HOOKS.prize(at, [{ icon: P.look ?? 'perk', text: P.look ? P.label.replace(/^.*: /, '') : `+${P.xp} XP`, color: hex }]);
+  HOOKS.trophy('¡COFRE ABIERTO!', P.look ? `${P.label} · ya lo llevas puesto` : P.label, hex);
+  again();
+}
+
+// La columna «HOY», a la izquierda del menú principal (se va con él): la meta, el cofre —una tecla de verdad, que brilla cuando te
+// espera—, la racha y el nivel
 const HOY_W = 0.36, HOY_H = 0.52;
-function goalSide(m: Menu): void {
+function goalSide(m: Menu, again: () => void): void {
   // (un dibujo guardado: si no ha cambiado nada, rehacer el menú no la vuelve a pintar ni a subir)
   const q = cachedQuad('hoy|' + careerSig(), HOY_W, HOY_H, (512 * 1.5) / HOY_W, (c, W, H) => {
     c.scale(1.5, 1.5);
-    drawHoy(c, W / 1.5, H / 1.5, false);
+    drawHoy(c, W / 1.5, H / 1.5);
   });
-  q.position.set(-MW / 2 - 0.03 - HOY_W / 2, m.H / 2 - HOY_H / 2, 0);
+  const x = -MW / 2 - 0.03 - HOY_W / 2, y = m.H / 2 - HOY_H / 2;
+  q.position.set(x, y, 0);
   q.renderOrder = RO.menu;
   (m.group as Group).add(q);
   menuOccluder(q, HOY_W, HOY_H);
+  const B = career().chest(), ready = B.state === 'ready', w = HOY_W - 0.04, h = HOY_H * HOY_CHEST.h, ky = y + HOY_H * (0.5 - HOY_CHEST.y), [big, small] = chestTxt(B);
+  const b = new Btn(`Cofre: ${big} ${small}`, w, h, () => chestPress(b.mesh, again), { fill: '#ffd166', style: ready ? 'selected' : 'normal', psig: `cofre|${B.state}|${B.left}`, paint: (c, W, H, tc) => drawChestKey(c, W, H, tc, B) });
+  b.mesh.position.set(x, ky, 0.003);
+  b.mesh.renderOrder = RO.widget;
+  (m.group as Group).add(b.mesh);
+  flatKeys([b], KEY_H / m.group.scale.x);
+  m.widgets.push(b);
+  if (ready) {
+    // el resplandor: late detrás de la tecla (solo cambian su tamaño y su luz: no se repinta nada)
+    const glow = cachedQuad('cofre-luz', w + 0.1, h + 0.1, 512, (c, W, H) => {
+      c.filter = 'blur(16px)';
+      c.fillStyle = '#ffd166';
+      c.fillRect(W * 0.13, H * 0.26, W * 0.74, H * 0.48);
+    }), mat = glow.material as MeshBasicMaterial;
+    mat.blending = AdditiveBlending;
+    mat.depthWrite = false;
+    mat.alphaTest = 0;
+    glow.position.set(x, ky, 0.001);
+    glow.renderOrder = RO.menu + 0.6;
+    (m.group as Group).add(glow);
+    let t = 0;
+    m.tick = (dt) => {
+      t += dt;
+      const k = 0.5 + 0.5 * Math.sin(t * 4);
+      mat.opacity = 0.35 + 0.65 * k;
+      glow.scale.setScalar(1 + 0.05 * k);
+      // (y cada tres segundos, un meneo: algo quiere salir)
+      const u = t % 3;
+      b.mesh.rotation.z = u < 0.5 ? 0.035 * Math.sin(u * 38) * (1 - u / 0.5) : 0;
+    };
+  }
+  upTex(m.group);
 }
 
 // Las pestañas de arriba del menú grande (modelo A del usuario): Jugar (el principal) y las de Opciones, y en las gafas «✕
@@ -186,7 +224,7 @@ function lobbyPlayRows(again: () => void, start: () => void, last: string): Row[
 }
 
 /** El menú principal (modelo A del usuario: en las gafas, la pantalla grande a distancia): arriba, las pestañas (Jugar y las de
- * Opciones) y las metas de hoy; a la izquierda, el modo y el ejercicio en fichas con su cortinilla; a la derecha, EMPEZAR con
+ * Opciones); a la izquierda, el modo y el ejercicio en fichas con su cortinilla; a la derecha, EMPEZAR con
  * lo de la última vez de ese ejercicio y la dificultad; abajo, Spotify. A la izquierda del menú, la columna «HOY». */
 export function lobbyMenu(last = ''): void {
   const again = (): void => lobbyMenu(last);
@@ -200,7 +238,6 @@ export function lobbyMenu(last = ''): void {
   const known = comboKnown();
   const rows: Row[] = [
     topTabs('play'),
-    { t: 'btns', h: 0.09, items: goalTiles() },
     {
       t: 'cols',
       fr: FR,
@@ -216,7 +253,7 @@ export function lobbyMenu(last = ''): void {
   ];
   const m = openMenu(rows, { noClose: true }, 'lobby');
   m.rebuild = again;
-  goalSide(m); // (a la izquierda, la columna «HOY»)
+  goalSide(m, again); // (a la izquierda, la columna «HOY»)
   // (las fichas de este modo, cuando llegan sus imágenes: el menú se rehace una vez)
   FICHAS.onReady = (mode) => {
     if (UI.menu === m && mode === settings.mode) again();
@@ -249,24 +286,22 @@ function foesRows(again: () => void, arms = false): Row[] {
   return rows;
 }
 
-// La parte Progreso: Nivel (con los colores que se desbloquean), Misiones, Campaña y Semana
+// La parte Progreso: el nivel con tus colores, y tu meta del día con la semana (y la campaña, si no estuviera escondida)
 function progRows(again: () => void): Row[] {
-  const c = career(), left = c.misToday().list.filter((m) => !m.done).length, rows: Row[] = [];
-  const tabs: [string, string][] = [['lvl', 'Nivel'], ['mis', 'Misiones'], ['camp', 'Campaña'], ['week', 'Semana']];
-  rows.push({ t: 'tabs', items: tabs.map(([k, l]) => ({ label: k === 'mis' && left ? `${l} (${left})` : l, on: k === PROG.tab, onPress: () => ((PROG.tab = k), uiSave('prog', k), again()) })) });
+  const c = career(), rows: Row[] = [];
+  const tabs: [string, string][] = [['lvl', 'Nivel y colores'], ['week', 'Meta y racha'], ...(CAMPAIGN ? [['camp', 'Campaña'] as [string, string]] : [])];
+  if (!tabs.some(([k]) => k === PROG.tab)) PROG.tab = 'lvl';
+  rows.push({ t: 'tabs', items: tabs.map(([k, l]) => ({ label: l, on: k === PROG.tab, onPress: () => ((PROG.tab = k), uiSave('prog', k), again()) })) });
   if (PROG.tab === 'lvl') {
     const L = c.lvlOf();
     rows.push({ t: 'canvas', h: 0.1, text: `Nivel ${L.n} · ${c.titleOf(L.n)} · ${L.into} / ${L.need} XP`, draw: (cc, x, y, w, h) => drawXP(cc, x, y, w, h) });
     for (const k of Object.keys(LOOKS) as LookKey[]) {
       const O = LOOKS[k].opts, per = Math.ceil(O.length / Math.ceil(O.length / 3)); // (de tres en tres como mucho: si no, no se leen)
       for (let i = 0; i < O.length; i += per)
-        rows.push({ t: 'choice', label: i ? '' : LOOKS[k].name, value: c.lookOpt(k)[0], opts: O.slice(i, i + per).map((o) => [o[0], c.lookOwn(k, o[0]) ? o[1] : `Nivel ${o[2]}`, !c.lookOwn(k, o[0])]), onPick: (v) => (setLook(k, String(v)), again()) });
+        rows.push({ t: 'choice', label: i ? '' : LOOKS[k].name, value: c.lookOpt(k)[0], opts: O.slice(i, i + per).map((o) => [o[0], c.lookOwn(k, o[0]) ? o[1] : 'En un cofre', !c.lookOwn(k, o[0])]), onPick: (v) => (setLook(k, String(v)), again()) });
     }
-    rows.push({ t: 'text', text: 'Cada repetición da experiencia (las perfectas, el doble). Los colores solo se ven', color: '#a49fc8' });
-  } else if (PROG.tab === 'mis') {
-    rows.push({ t: 'canvas', h: 0.24, text: c.misToday().list.map((m) => MIS[m.t].txt(m) + (m.done ? ' (cumplida)' : '')).join(' · '), draw: drawMissions });
-    rows.push({ t: 'text', text: `Tres nuevas cada día: +${MIS_XP} XP cada una. Con las tres se abre el cofre: +${CHEST_XP} XP, un escudo de racha y, si queda alguno, un color`, color: '#a49fc8' });
-    rows.push({ t: 'text', text: `Escudos de racha: ${c.cr.shield} de ${SHIELD_MAX}. Si un día no entrenas, se gasta uno solo y tu racha sigue`, color: SHIELD_COL });
+    const left = c.lockedLooks().length;
+    rows.push({ t: 'text', text: `Cada repetición da experiencia (las perfectas, el doble). ${left ? 'Los colores salen del cofre del día' : 'Ya tienes todos los colores'}, y solo se ven`, color: '#a49fc8' });
   } else if (PROG.tab === 'camp') {
     const id = campId(settings.mode, settings.exercise), C = c.campOf(id), sel = Math.max(1, Math.min(CAMP_N, PROG.lv || C.at)), reg = PROG.reg >= 0 ? PROG.reg : Math.floor((sel - 1) / 5);
     rows.push({ t: 'canvas', h: 0.2, text: `Campaña de ${EX_NAMES[settings.exercise]} en ${MODE_NAMES[settings.mode]} · ${CAMP_REG[reg][0]}`, draw: (cc, x, y, w, h) => drawCampMap(cc, x, y, w, h, reg, sel) });
@@ -288,14 +323,17 @@ function progRows(again: () => void): Row[] {
     const L = c.campLv(sel);
     rows.push({ t: 'text', text: `Nivel ${sel}: ${RANKS[L.r][1].toLowerCase()}, ${L.waves} oleadas${L.boss && isCombat() ? ', con jefe' : ''} · ${exName(settings.exercise)} en ${MODE_NAMES[settings.mode]}`, color: '#a49fc8' });
   } else {
-    rows.push({ t: 'canvas', h: 0.17, text: 'Tu semana', draw: drawWeek });
+    const P = progressNow();
+    rows.push({ t: 'field', key: 'goalMin', after: again });
+    rows.push({ t: 'canvas', h: 0.17, draw: drawWeek });
+    rows.push({ t: 'text', text: P.streak ? `Racha: ${daysTxt(P.streak)} · la mejor, ${daysTxt(P.best)}. ${restsTxt(P)}` : 'Tu racha: los días que entrenas, con dos descansos por semana sin perderla', color: '#ffb36b' });
     const b = c.bestRunOf(history(), settings.exercise, settings.mode);
     rows.push({ t: 'text', text: b ? `Tu mejor ronda de ${exName(settings.exercise).toLowerCase()} en ${MODE_NAMES[settings.mode]}: ${b.reps} reps${b.reps ? ` · ${Math.round((100 * (b.perfect || 0)) / b.reps)} % perfectas` : ''}` : 'Aún no tienes ninguna ronda de este ejercicio en este modo', color: '#a49fc8' });
   }
   void PROG_COL;
   return rows;
 }
-/** Abre Opciones → Progreso en esa parte (las metas de hoy llevan a Misiones). */
+/** Abre Opciones → Progreso en esa parte . */
 export function progressOpen(tab: string): void {
   PROG.tab = tab;
   uiSave('prog', tab);
@@ -527,11 +565,13 @@ export function endMenu(S: Summary): void {
           { t: 'btns' as const, items: [{ label: 'Menú principal', onPress: () => lobbyMenu() }] },
         ]
       : [
+          ...(career().chest().state === 'ready' ? [{ t: 'btns' as const, h: 0.08, items: [{ label: 'Abrir el cofre del día', style: 'selected', fill: '#ffd166', onPress: () => chestPress(chestKey(), () => endMenu(S)) }] }] : []),
           ...(F ? [{ t: 'btns' as const, items: [fit(F)] }] : []),
           { t: 'btns' as const, items: [{ label: 'Otra ronda', style: 'primary', onPress: () => HOOKS.startRound() }, { label: 'Menú principal', onPress: () => lobbyMenu() }] },
         ]),
   ];
   const m = openMenu(rows, { accent: col }, 'summary');
+  const chestKey = (): Mesh => m.widgets.find((w) => w.kind === 'btn' && (w as Btn).label.startsWith('Abrir el cofre'))?.mesh ?? (m.widgets[0].mesh);
   m.rebuild = () => endMenu(S);
 }
 

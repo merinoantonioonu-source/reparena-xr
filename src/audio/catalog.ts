@@ -113,7 +113,7 @@ export const soundId = (n: string, k = 0): string => 'snd-' + n + (k ? `-${k + 1
 // ---------------------------------------------------------------- lo que se carga antes de que haga falta
 
 const VOICES = [...new Set([...Object.values(VOICE.roar), ...Object.values(VOICE.hiss)])];
-const ALL_MODES = ['clic', 'tic', 'menu-abre', 'menu-cierra', 'carga', 'carga-nivel', 'pitido', 'listo', 'tope', 'perfecta', 'a-medias', 'fallo', 'combo', 'oleada', 'golpe-recibido', 'victoria', 'derrota', 'logro', 'vida', 'cambio', 'aviso', 'jefe', 'turbo', 'chispazo', 'explosion', 'impacto', 'impacto-metal', 'orbe', 'escudo', 'fruta', 'gema', 'monedas'];
+const ALL_MODES = ['clic', 'tic', 'menu-abre', 'menu-cierra', 'carga', 'carga-nivel', 'pitido', 'listo', 'tope', 'perfecta', 'a-medias', 'fallo', 'combo', 'oleada', 'golpe-recibido', 'victoria', 'derrota', 'logro', 'vida', 'cambio', 'aviso', 'jefe', 'turbo', 'chispazo', 'explosion', 'impacto', 'impacto-metal', 'orbe', 'escudo', 'fruta', 'gema', 'monedas', 'moneda', 'cofre'];
 const SWORD = ['aire', 'choque', 'golpe', 'bloqueo', 'corte'].flatMap((k) => [`espada-${k}`, `espada-${k}-laser`]);
 const BY_MODE: Record<string, string[]> = {
   combat: ['rayo', 'rayo-cargado', 'compuerta', 'compuerta-madera', 'compuerta-hierro', ...VOICES, 'aplastar', 'punetazo', 'golpe-aire', 'cuerpo-cae', 'chatarra', 'paso-pesado', 'paso-robot', 'reja', 'tierra', 'escudo-roto', 'zumba', 'golpe-piedra', 'lanzamiento', 'ataque-volador', 'ataque-arana', 'patas-arana', 'servo', 'mejora', 'cofre', 'moneda', 'portal', 'onda-expansiva', ...Object.values(FLY_LOOP), ...SWORD, 'espada-cargada', 'espada-laser-zumbido'],

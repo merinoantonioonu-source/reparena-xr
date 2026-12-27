@@ -5,7 +5,7 @@
  */
 import { FD, TAU, fitFont } from './canvas-kit.js';
 
-export type PrizeIcon = 'key' | 'gem' | 'treasure' | 'coins' | 'heart' | 'perk';
+export type PrizeIcon = 'key' | 'gem' | 'treasure' | 'coins' | 'heart' | 'perk' | 'hands' | 'bolt';
 
 /** Un premio: su dibujo, lo que dice y su color. */
 export interface Prize {
@@ -137,6 +137,31 @@ const ICONS: Record<PrizeIcon, Icon> = {
     c.bezierCurveTo(-r * 1.1, r * 0.1, -r * 0.75, -r * 0.85, 0, -r * 0.35);
     c.bezierCurveTo(r * 0.75, -r * 0.85, r * 1.1, r * 0.1, 0, r * 0.85);
     ink(c, '#ff4f7b', r * 0.1);
+  },
+  // un color para las manos: la mano abierta, de su color
+  hands: (c, r, col) => {
+    const w = r * 0.1, hand = (st: string, k: number): void => {
+      c.strokeStyle = c.fillStyle = st;
+      c.lineWidth = r * 0.27 + k;
+      for (const [x, y, x2, y2] of [[-0.3, 0.2, -0.5, -0.5], [-0.1, 0.1, -0.16, -0.76], [0.12, 0.1, 0.18, -0.74], [0.32, 0.2, 0.5, -0.46], [-0.3, 0.55, -0.78, 0.14]]) {
+        c.beginPath();
+        c.moveTo(x * r, y * r);
+        c.lineTo(x2 * r, y2 * r);
+        c.stroke();
+      }
+      c.beginPath();
+      c.ellipse(0, r * 0.42, r * 0.44 + k / 2, r * 0.44 + k / 2, 0, 0, TAU);
+      c.fill();
+    };
+    hand(INK, w * 2);
+    hand(col, 0);
+  },
+  // un color para el rayo: el relámpago, de su color
+  bolt: (c, r, col) => {
+    c.beginPath();
+    for (const [x, y] of [[0.18, -0.95], [-0.55, 0.12], [-0.08, 0.12], [-0.22, 0.95], [0.55, -0.2], [0.08, -0.2]]) c.lineTo(x * r, y * r);
+    c.closePath();
+    ink(c, col, r * 0.1);
   },
   // la mejora: una estrella de su color
   perk: (c, r, col) => {

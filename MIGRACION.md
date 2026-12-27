@@ -202,6 +202,10 @@ npm run build          # la versión publicable, en dist/
 - [x] **Arcos: el vuelo de las armas, sin quiebros** (encargo del usuario del 27/12/2026: «la trayectoria que describen hasta colocarse en la
   pasarela es muy poco realista, ya que hace una especie de quiebros que jamás ocurrirían en la realidad») — falta que el usuario lo vea
   en las gafas
+- [ ] **Premios más simples, retos nuevos de Arcos y oblicuos** (elegidos por el usuario el 27/12/2026 entre las propuestas), en tres entregas:
+  - [x] Premios: una meta, un cofre que se abre tocándolo y una racha con dos descansos por semana — falta que el usuario lo vea en las gafas
+  - [ ] Arcos de sentadilla: el muelle, la prensa y las aspas
+  - [ ] Oblicuos: rápidos en zigzag, la peña larga, los lados repartidos y el giro de verdad
 
 ## Los PR
 
@@ -443,6 +447,16 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Premios: una meta, un cofre y una racha
+
+- El usuario no entendía el cofre del panel: se abría solo al cumplir tres misiones, y una («gana una ronda sin que te golpeen») no se podía
+  cumplir «Al fallo». Fuera las misiones, los escudos y la lámina de entrada; la campaña, escondida con `CAMPAIGN` (`career.ts`): con `true`
+  vuelve su pestaña. Lo guardado no se borra (`Career.old` conserva los campos que ya no se usan).
+- Los colores ya no salen por nivel: los que se tenían por él se apuntan en `own` una vez (`cols`). Los nuevos, del cofre, en orden.
+- `Menu.tick` (nuevo): lo que se mueve en un menú en cada fotograma sin repintarlo. Una tecla fuera de la bandeja (la del cofre) se añade a
+  `m.widgets` tras `openMenu`, con `flatKeys` y `upTex`.
+- `PrizeSystem` sirve también en el menú (`renderOrder` 30, por delante de las teclas); iconos nuevos `hands` y `bolt`.
 
 ### Arcos: el vuelo de las armas, sin quiebros
 

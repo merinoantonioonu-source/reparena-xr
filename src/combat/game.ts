@@ -1438,7 +1438,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // lo que se guarda (el historial de RepArena: las dos versiones comparten tu progreso) y el resumen (opción A), tras un
     // fundido a negro (RepArena: endRun y showOutcome; al terminarla tú, enseguida)
     const hist = history(), s = this.runStats(win), P0 = progressNow(hist);
-    this.saveRun(win, s); // (con su experiencia, misiones y escudos: la carrera)
+    this.saveRun(win, s); // (con su experiencia y, si llegas a la meta del día, su cofre)
     const fit = this.rankAsk(win, manual, s);
     const P = progressNow(), gain = career().take();
     const AX = settings.mode === 'arcs' ? this.arcs()?.end(GAME.score, GAME.reps, GAME.taken) ?? null : null; // (medalla, metros, orbes y fantasma)
@@ -1485,7 +1485,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (!row) return;
     store(HIST_KEY, [...history(), row].slice(-400));
     const falls = s.falls ?? 0;
-    career().run({ reps: s.reps, perfect: s.perfect, mins: s.time / 60, combo: s.bestCombo, win, taken: s.ex === 'hang' ? GAME.taken - falls : GAME.taken, falls, mode: s.mode, ex: s.ex, hang: s.ex === 'hang' }, CAMP.run);
+    career().run({ reps: s.reps, perfect: s.perfect, win, taken: s.ex === 'hang' ? GAME.taken - falls : GAME.taken, falls, hang: s.ex === 'hang' }, CAMP.run);
     this.dayRefresh();
   }
 
@@ -1499,14 +1499,14 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     return dayLive(this.dayB, s && { time: s.time, kcal: kcalOf(s.ex, s.work, s.time - s.work, s.kg), n: s.reps });
   }
 
-  // La ronda en curso, para las misiones y los récords en vivo (RepArena: misLive, recLive)
+  // La ronda en curso, para los récords en vivo (RepArena: recLive)
   private roundId = 0;
   private liveT = 0;
   private metDay: boolean | null = null;
   private liveStats(): LiveStats {
     return { run: this.roundId, playing: GAME.phase === 'playing' && GAME.wave > 0 && !GAME.between && !this.resting && this.calibT < 0, session: false, exercise: settings.exercise, mode: settings.mode, toFail: num('toFail') > 0, reps: GAME.reps, hold: settings.exercise === 'hang' ? GAME.reps : 0, time: this.clock - GAME.startTime, perfect: GAME.perfect, bestCombo: GAME.bestCombo, score: GAME.score, dist: this.distNow() };
   }
-  // Cada segundo: las misiones y los récords, en cuanto se cumplen o se baten, y la meta diaria al alcanzarla en plena ronda
+  // Cada segundo: los récords, en cuanto se baten, y la meta diaria al alcanzarla en plena ronda
   // (si ya la tenías al empezar, no)
   private stepCareer(dt: number): void {
     if (GAME.phase !== 'playing') {
@@ -1516,10 +1516,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if ((this.liveT -= dt) > 0) return;
     this.liveT = 1;
     const L = this.liveStats();
-    career().misLive(L);
     career().recLive(L);
     const met = this.dayNow().time >= num('goalMin') * 60;
-    if (this.metDay !== null && met && !this.metDay) this.trophy('¡META DIARIA!', `${num('goalMin')} min entrenados hoy`);
+    if (this.metDay !== null && met && !this.metDay) this.trophy('¡META DEL DÍA!', `${num('goalMin')} min · al acabar, abre tu cofre en el menú`);
     this.metDay = met;
   }
 

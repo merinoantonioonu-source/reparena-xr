@@ -403,7 +403,7 @@ export class Sync {
   readonly salt = SYNC_SALT;
   readonly key = SYNC_KEY;
   /** `busy`: subiendo; `applying`: importando (lo guardado entonces no cuenta como cambio); `ready`: lo que la página guarda
-   * sola al cargarse (las misiones del día, los ajustes recolocados…) no cuenta: si no, al abrirla siempre parecería lo más nuevo. */
+   * sola al cargarse (los ajustes recolocados…) no cuenta: si no, al abrirla siempre parecería lo más nuevo. */
   busy = false;
   applying = false;
   ready = false;

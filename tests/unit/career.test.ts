@@ -1,8 +1,8 @@
-// La carrera (src/core/career.ts): la curva de niveles, los títulos, el cofre del día, los escudos de racha, lo guardado
+// Tu progreso (src/core/career.ts): la curva de niveles, los títulos, la meta del día con su cofre, los colores, lo guardado
 // por versiones viejas y que lo ganado sin enseñar no se guarde.
 import { describe, expect, it } from 'vitest';
-import { CAREER_KEY, Career, SHIELD_MAX, lvlNeed, titleOf, type CareerEnv, type LiveStats, type RunInfo } from '../../src/core/career.js';
-import { DAY_MS, dayKey, noonOf, type HistRow } from '../../src/core/days.js';
+import { CAREER_KEY, CHEST_XP, Career, lvlNeed, titleOf, type CareerEnv, type LiveStats, type RunInfo } from '../../src/core/career.js';
+import { DAY_MS, noonOf, type HistRow } from '../../src/core/days.js';
 import { HIST_KEY } from '../../src/core/run.js';
 
 function world(saved: Record<string, unknown> = {}, opts: Partial<CareerEnv> = {}) {
@@ -18,17 +18,14 @@ function world(saved: Record<string, unknown> = {}, opts: Partial<CareerEnv> = {
     },
     now: () => clock.t,
     goalMin: () => 10,
-    random: () => 0,
     kg: () => 70,
-    playMode: () => true,
-    playEx: () => true,
     trophy: (t) => trophies.push(t),
     cheer: () => {},
     ...opts,
   };
   return { m, clock, trophies, env, saved: () => JSON.parse(m[CAREER_KEY]) };
 }
-const round = (o: Partial<RunInfo> = {}): RunInfo => ({ reps: 0, perfect: 0, mins: 0, combo: 0, win: false, taken: 1, falls: 0, mode: 'combat', ex: 'squat', hang: false, ...o });
+const round = (o: Partial<RunInfo> = {}): RunInfo => ({ reps: 0, perfect: 0, win: false, taken: 1, falls: 0, hang: false, ...o });
 const row = (date: number, o: Partial<HistRow> = {}): HistRow => ({ ex: 'squat', mode: 'combat', reps: 10, perfect: 5, time: 300, date, ...o });
 
 describe('la carrera', () => {
@@ -69,59 +66,81 @@ describe('la carrera', () => {
     expect(saved()).toMatchObject({ xp: 30 + 10 + 20 + 21, seeded: true });
   });
 
-  it('con las tres misiones hechas, el cofre se abre una vez y da un escudo (como mucho tres)', () => {
-    for (const sh0 of [0, 2, 3]) {
-      const { env, saved, trophies } = world({ [CAREER_KEY]: { seeded: true, shield: sh0 } });
-      const c = new Career(env);
-      const big = round({ reps: 400, perfect: 300, mins: 60, combo: 40, win: true, taken: 0, ex: 'squat' });
-      // la de variedad: se cumple con su modo o ejercicio
-      for (const m of c.misToday().list) if (m.t === 'mode') big.mode = m.arg as string; else if (m.t === 'ex') big.ex = m.arg as string;
-      c.run({ ...big }, null);
-      expect(c.misToday().list.every((m) => m.done)).toBe(true);
-      expect(c.misToday().chest).toBe(true);
-      expect(saved().shield).toBe(Math.min(SHIELD_MAX, sh0 + 1));
-      expect(trophies.filter((t) => t === '¡COFRE DEL DÍA!')).toHaveLength(1);
-      expect(trophies.filter((t) => t === '¡ESCUDO DE RACHA!')).toHaveLength(sh0 < SHIELD_MAX ? 1 : 0);
-      // (un color antes de tiempo)
-      expect(saved().own).toHaveLength(1);
-      c.run({ ...big }, null);
-      expect(trophies.filter((t) => t === '¡COFRE DEL DÍA!')).toHaveLength(1);
-      expect(saved().shield).toBe(Math.min(SHIELD_MAX, sh0 + 1));
+  it('la meta del día da un cofre, uno al día, y dentro un color nuevo ya puesto', () => {
+    const { env, clock, saved } = world({ [CAREER_KEY]: { seeded: true, cols: true } }); // (la meta, 10 min)
+    const c = new Career(env), play = (time: number) => { env.store(HIST_KEY, [...(env.store<HistRow[]>(HIST_KEY) ?? []), row(clock.t, { time })]); c.run(round({ reps: 5 }), null); };
+    expect(c.chest()).toMatchObject({ state: 'wait', left: 10, mins: 0, goal: 10 });
+    expect(c.chestOpen()).toBeNull();
+    play(299);
+    expect(c.chest()).toMatchObject({ state: 'wait', left: 6, mins: 4 });
+    expect(c.take()!.notes).toEqual([]);
+    play(301);
+    expect(c.chest()).toMatchObject({ state: 'ready', left: 0, mins: 10, k: 1 });
+    expect(c.take()!.notes[0][0]).toBe('¡Meta del día! Tu cofre te espera');
+    expect(c.chestOpen()).toMatchObject({ look: 'hands', label: 'Manos: Rosa', hex: 0xff4fa3 });
+    expect(c.lookHex('hands')).toBe(0xff4fa3);
+    expect(c.chest().state).toBe('open');
+    expect(c.chestOpen()).toBeNull();
+    play(900); // (más minutos el mismo día: ya no hay otro)
+    expect(c.chest().state).toBe('open');
+    // al día siguiente, otra vez
+    clock.t += DAY_MS;
+    expect(c.chest()).toMatchObject({ state: 'wait', left: 10 });
+    play(600);
+    clock.t += DAY_MS; // (sin abrirlo: no se pierde)
+    expect(c.chest().state).toBe('ready');
+    expect(c.chestOpen()).toMatchObject({ look: 'bolt', label: 'Rayo: Plasma' });
+    expect(c.chest().state).toBe('wait');
+    expect(saved().own).toEqual(['hands:pink', 'bolt:white']);
+  });
+
+  it('hay ocho colores; con todos, el cofre da experiencia', () => {
+    const { env, clock, trophies } = world({ [CAREER_KEY]: { seeded: true, cols: true } });
+    const c = new Career(env), got: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      env.store(HIST_KEY, [row(clock.t, { time: 600 })]);
+      const xp = c.cr.xp, P = c.chestOpen()!;
+      got.push(P.label);
+      expect(c.cr.xp - xp).toBe(i < 8 ? 0 : CHEST_XP);
+      clock.t += DAY_MS;
     }
+    expect(new Set(got.slice(0, 8)).size).toBe(8);
+    expect(c.lockedLooks()).toEqual([]);
+    expect(got[9]).toBe('+100 de experiencia');
+    expect(trophies).toEqual(['¡NIVEL 2!']);
   });
 
-  it('un día sin entrenar gasta un escudo solo y la racha sigue', () => {
-    const today = noonOf(new Date(2026, 10, 11).getTime());
-    const hist = [row(today - 3 * DAY_MS), row(today - 2 * DAY_MS)];
-    const { env, saved } = world({ [HIST_KEY]: hist, [CAREER_KEY]: { seeded: true, shield: 2 } });
+  it('al bajar la meta, el cofre ya está; al subirla después de abrirlo, no vuelve a pedirse', () => {
+    let goal = 30;
+    const { env, clock } = world({ [CAREER_KEY]: { seeded: true, cols: true } }, { goalMin: () => goal });
+    env.store(HIST_KEY, [row(clock.t, { time: 900 })]);
     const c = new Career(env);
-    expect(saved().shield).toBe(1);
-    expect(saved().frozen).toEqual([dayKey(today - DAY_MS)]);
-    expect(saved().saved).toEqual({ day: dayKey(today), n: 1, told: false });
-    expect(c.progress().streak).toBe(2);
-    // al acabar la ronda siguiente, la nota (una sola vez)
-    c.run(round({ reps: 5 }), null);
-    expect(c.take()?.notes.map((n) => n[0])).toContain('Un escudo salvó tu racha: 2 días');
-    c.run(round({ reps: 5 }), null);
-    expect(c.take()?.notes.some((n) => n[0].startsWith('Un escudo'))).toBe(false);
+    expect(c.chest()).toMatchObject({ state: 'wait', left: 15 });
+    goal = 15;
+    expect(c.chest().state).toBe('ready');
+    expect(c.chestOpen()).not.toBeNull();
+    goal = 60;
+    expect(c.chest().state).toBe('open');
   });
 
-  it('si faltan más días que escudos, no se gastan', () => {
-    const today = noonOf(new Date(2026, 10, 11).getTime());
-    const { env, saved } = world({ [HIST_KEY]: [row(today - 4 * DAY_MS)], [CAREER_KEY]: { seeded: true, shield: 2 } });
+  it('los colores que ya tenías por tu nivel siguen siendo tuyos', () => {
+    const { env, saved } = world({ [CAREER_KEY]: { seeded: true, xp: 1000, own: ['bolt:violet'], equip: { hands: 'pink' }, shield: 2, mis: { day: 'x', list: [] }, camp: { 'combat:squat': { at: 4, stars: { 1: 3 } } } } }); // nivel 7
     const c = new Career(env);
-    expect(saved().shield).toBe(2);
-    expect(c.progress().streak).toBe(0);
+    expect(c.lvlOf().n).toBe(7);
+    expect(saved().own.sort()).toEqual(['bolt:violet', 'bolt:white', 'hands:pink']);
+    expect(c.lookHex('hands')).toBe(0xff4fa3);
+    expect(saved().camp['combat:squat'].at).toBe(4); // (lo de la campaña, guardado, y lo que ya no se usa también)
+    expect(saved().mis).toEqual({ day: 'x', list: [] });
+    expect(c.lookOwn('hands', 'gold')).toBe(false);
   });
 
   it('lo guardado por una versión vieja (sin campos nuevos o roto) se carga bien', () => {
-    for (const old of [{ xp: 250 }, { xp: '12', shield: 9, own: 'x', equip: [1], camp: null, mis: { day: 'x' } }, 'roto', null]) {
+    for (const old of [{ xp: 250 }, { xp: '12', shield: 9, own: 'x', equip: [1], camp: null, mis: { day: 'x' }, box: { n: 'x', day: 3 } }, 'roto', null]) {
       const { env } = world({ [CAREER_KEY]: old });
       const c = new Career(env);
-      expect(c.cr.shield).toBeLessThanOrEqual(SHIELD_MAX);
+      expect(c.chest().state).toBe('wait');
       expect(Array.isArray(c.cr.own) && Array.isArray(c.cr.frozen)).toBe(true);
       expect(c.cr.camp).toEqual({});
-      expect(c.misToday().list).toHaveLength(3);
       expect(c.lookHex('hands')).toBe(0x3cf0c6);
     }
   });
@@ -134,22 +153,6 @@ describe('la carrera', () => {
     expect('gain' in saved()).toBe(false);
     expect(c.take()).not.toBeNull();
     expect(c.take()).toBeNull();
-  });
-
-  it('la misión de modo solo pide los modos que se pueden jugar aquí', () => {
-    let modes = 0;
-    for (let d = 0; d < 200; d++) {
-      const { env, clock } = world({ [CAREER_KEY]: { seeded: true } }, { playMode: (m) => m === 'combat', playEx: (x) => x === 'squat' || x === 'lunge' });
-      clock.t += d * DAY_MS;
-      const now = clock.t;
-      env.store(HIST_KEY, [row(now - 5 * DAY_MS, { ex: 'curl' }), row(now - 6 * DAY_MS, { ex: 'lunge' }), row(now - 6 * DAY_MS, { ex: 'row', mode: 'bars' })]);
-      const c = new Career(env);
-      for (const m of c.misToday().list) {
-        if (m.t === 'mode') { modes++; expect(m.arg).toBe('combat'); }
-        if (m.t === 'ex') expect(m.arg).toBe('lunge');
-      }
-    }
-    expect(modes).toBeGreaterThan(10);
   });
 
   it('la campaña: estrellas y el nivel siguiente', () => {

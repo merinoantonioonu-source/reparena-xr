@@ -800,8 +800,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   con la cabeza). Al acabar la oleada, el juego lo dice: «¡Oleada superada! Suéltate y descansa».
 - **El brillo de la barra virtual, suave**, y se apaga cerca de los ojos (del mismo encargo: en las dominadas, con la barbilla en la
   barra, cruzaba la cara una banda verde de bordes duros).
-- **Las rondas colgado cuentan** (del mismo encargo: no se guardaban): lo que aguantas, en segundos, va al historial, a la racha, a las
-  metas del día, a los récords y a la campaña, y el resumen dice «48 segundos colgado».
+- **Las rondas colgado cuentan** (del mismo encargo: no se guardaban): lo que aguantas, en segundos, va al historial, a la racha, a la
+  meta del día y a los récords, y el resumen dice «48 segundos colgado».
 - **La aventura en la cuerda del remo invertido** (pedido del usuario; elegido de las propuestas: «A con tramos de B»; plan en
   `docs/PLAN-BARRAS-CUERDA.md`): una opción de Barras («Remo invertido: aventura en la cuerda», *en pruebas*), con **una
   paralela o dos**. Cuelgas boca arriba de un cable y **cada remo es un tirón** (corregido por el usuario: «no un movimiento
@@ -1164,10 +1164,19 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Sube **poco a poco de una oleada a otra**, no dentro de cada oleada: que se note un poco, pero que sea real.
 - Las mejoras, sorpresas y demás premios (`src/79_perks.js`) nunca dan más cargas ni más daño: cambian el ritmo, la
   defensa o los puntos, pero las oleadas piden las mismas repeticiones.
-- Para animar a volver (`src/73_career.js`): experiencia y nivel con título y colores desbloqueables (solo se ven),
-  misiones del día con su cofre (+100 XP, un escudo de racha —como mucho tres: un día sin entrenar se gasta solo y la racha
-  sigue— y un color), campaña por modo y ejercicio (7 regiones, una por rango, con jefe en el quinto nivel,
-  estrellas) y, en Progreso, tu semana y tu mejor ronda. Los ajustes de un nivel de la campaña no tocan los tuyos.
+- **Para animar a volver: una meta, un cofre y una racha** (`src/core/career.ts`, `src/core/days.ts`; elegido por el usuario el 27/12/2026: «sigo
+  sin entender muy bien el sistema de premios… me aparece un cofre… y no sé qué hacer con él ni cómo acceder a él. Necesito que se
+  simplifique»):
+  - **Una meta**: los minutos que quieras entrenar al día (20 de serie, «Meta diaria»), en lo que te apetezca; un anillo se va llenando.
+  - **Un cofre**: al llegar a la meta brilla en la columna HOY (y sale su botón en el resumen) y **lo abres tú, tocándolo**. Dentro, siempre algo
+    que se ve: un color nuevo para las manos o el rayo, que se pone solo (hay ocho, en orden); con todos, +100 de experiencia. Uno al día;
+    el que no abras te espera. Siempre dice cómo está: «Faltan 8 min», «¡ÁBRELO!» o «Abierto · mañana, otro»; tocarlo antes de tiempo dice lo
+    que falta.
+  - **Una racha**: los días que entrenas, con **dos descansos por semana** (de lunes a domingo) sin perderla y sin tener que ganar nada antes.
+  - **El nivel** sube solo con cada repetición y cambia tu título. Nada que gestionar: ya no da colores.
+  - **Quitado de la vista**: las tres misiones del día, los escudos de racha, la lámina «Metas de hoy» que tapaba la vista al entrar y la
+    campaña (escondida: `CAMPAIGN`; lo que tuvieras sigue guardado). No añadas otra moneda, otra lista de tareas ni otro sitio donde mirar premios.
+  - Siguen igual los récords, la medalla del resumen y lo de dentro de la partida (cartas, cofre del descanso, llaves de la Travesía).
 - El resumen de la ronda, lo esencial (opción A elegida): dónde acabó y el ejercicio, el número grande, la medalla y las
   perfectas, tres casillas (puntos, tiempo y kcal), un solo logro (el más importante) y dos botones, «Otra ronda» y «Menú
   principal» (y, **solo cuando toca, uno más encima: subir o bajar de rango**, elegido por el usuario; abajo). Nada de nivel,
@@ -1599,7 +1608,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     puntos, un solo hueco para mensajes a 48 px o más. En el relámpago, el borde es una mecha. Nada de cargas ni escudo en
     el marcador: se ven en el juego (bola en la mano, celdas del bláster, brazalete del escudo en el antebrazo).
 - Las celebraciones (`cheer`) van solo al marcador; delante de la cara, solo lo que pide hacer algo ya o colocarse. Los
-  logros importantes (meta del día, cada misión cumplida, cofre del día, escudo de racha, nivel, récord al fallo y cada
+  logros importantes (meta del día, lo que sale de su cofre, nivel, récord al fallo y cada
   récord de la ronda: repeticiones, tiempo, puntos, combo, perfectas, metros, en cuanto se baten) salen además en grande, en
   su propio aviso dorado (`trophy`, `src/60_ui.js`), sin tapar lo que llega. **Los récords que caen a la vez, en un solo aviso, y a
   partir de algo que celebrar** (encargo del usuario del 23/12/2026: con «2 repeticiones» de marca salían cuatro
@@ -1637,7 +1646,7 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - **Antes de empezar**, la colocación y la caricatura van juntas y centradas delante de ti, y vienen a tu mirada enseguida
   (antes quedaban a un lado, hacia donde estaba el menú). **Nunca bajo el suelo** (pedido del usuario: preparándose en
   plancha o tumbado, «se entierran en el suelo y desaparecen»): mirando al suelo, los avisos de la vista (la colocación, la
-  caricatura, el breve, el logro, el panel de la oleada, las metas de hoy y la carátula) se acercan hasta él por tu mirada,
+  caricatura, el breve, el logro, el panel de la oleada y la carátula) se acercan hasta él por tu mirada,
   encogiéndose en proporción (se ven igual de grandes) y de cara a tus ojos; si así quedarían a menos de 60 cm, se adelantan
   por el suelo hacia lo alto de tu cabeza.
 - **Con un menú abierto, nada lo tapa**: ni los avisos del suelo ni el breve ni la carga del suelo (pedido del usuario), ni el rojo
@@ -1669,10 +1678,10 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     El rayo tiene **imán** (la tecla iluminada no se suelta hasta que el punto sale de ella más de 3 cm) y, al pellizcar,
     cuenta la tecla de un momento antes (al juntar los dedos el rayo se desvía). Se cierra con «✕ Cerrar» (la palma hacia
     abajo no lo cierra: está lejos).
-  - El principal: arriba, las pestañas (Jugar, Rivales y armas, Progreso, Sonido, Entorno y Ajustes) y las metas de hoy; a
+  - El principal: arriba, las pestañas (Jugar, Rivales y armas, Progreso, Sonido, Entorno y Ajustes); a
     la izquierda, el modo y **los ejercicios en fichas con sus dos momentos** (la figura de su cortinilla, en grande y sin fondo); a la
     derecha, **EMPEZAR**, siempre a la vista,
-    con cómo será la ronda y la dificultad; abajo, Spotify; y, a la izquierda del menú, la columna HOY.
+    con cómo será la ronda y la dificultad; abajo, Spotify; y, a la izquierda del menú, la columna HOY (la meta, el cofre —una tecla—, la racha y el nivel).
   - **La tira de la muñeca** (modelo 3): en plena ronda, el botón MENÚ de la muñeca izquierda (o X/Y del mando) abre una tira
     pequeña, quieta delante del pecho, **y la partida se para** (pedido del usuario: «debería parar para que el usuario pueda
     reajustar los parámetros»; antes seguía): la música y «Esta partida» (lo que se puede cambiar sobre la
@@ -1717,10 +1726,8 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - Menús compactos (el grande, a distancia: «El menú grande y la tira de la muñeca», arriba):
   - lo poco usado va en submenús (Sonido, Entorno, Ajustes…);
   - el menú principal, simple (el usuario lo complica si quiere, en Opciones; modelo A del usuario): arriba, las pestañas
-    (**Jugar** y las de Opciones: Rivales y armas, Progreso, Sonido, Entorno y Ajustes) y, debajo, las **metas de hoy** en
-    una franja (las tres misiones con su barra y la racha con sus escudos; al tocarla, Progreso → Misiones); a la izquierda
-    del menú, la columna «HOY» (metas, cofre, racha y nivel); al entrar en las gafas, la carátula «METAS DE HOY» (8 s, o
-    cualquier botón). Las tres cosas, elegidas por el usuario. Luego, en dos cajas: a la izquierda, el **modo** (Combate,
+    (**Jugar** y las de Opciones: Rivales y armas, Progreso, Sonido, Entorno y Ajustes); a la izquierda del menú, la columna «HOY»: el anillo de la
+    meta, el cofre, la racha y el nivel (ver «Para animar a volver»). Luego, en dos cajas: a la izquierda, el **modo** (Combate,
     Arcos, Barras, Toques, Travesía, con su color, y **Sesiones**) y sus ejercicios **en fichas con sus dos momentos**; a la
     derecha, **EMPEZAR** (con Sesiones, EMPEZAR SESIÓN), «Como la última vez» (cómo será la ronda: el rango, las oleadas o
     tramos, las vidas y lo que cambia la forma de jugar, como volar sobre un mapa), la dificultad (galones, «Al fallo» y lo

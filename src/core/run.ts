@@ -82,20 +82,20 @@ export interface Summary {
   fit: { up: boolean; from: string; to: string; done: boolean } | null;
 }
 
-/** Los logros del resumen en su orden (RepArena: sumChips): el cofre y el nivel nuevo primero; luego el primer logro de la
- * ronda (récord…); luego el resto de lo ganado (misiones, campaña, escudos…, sin los «Desbloqueado»); y, al final, los demás
+/** Los logros del resumen en su orden (RepArena: sumChips): la meta del día (con su cofre) y el nivel nuevo primero; luego el primer logro de la
+ * ronda (récord…); luego el resto de lo ganado; y, al final, los demás
  * de la ronda. Solo se enseña el primero. */
 export function sumChips(chips: [string, string][], notes: [string, string][] | null): [string, string][] {
   if (!notes) return chips;
-  const ch = notes.find(([t]) => /^¡Cofre/.test(t)), lv = notes.find(([t]) => /^¡Nivel/.test(t)), top = [ch, lv].filter((n): n is [string, string] => !!n);
-  return [...top, ...chips.slice(0, 1), ...notes.filter((n) => !top.includes(n) && !/^Desbloqueado/.test(n[0])), ...chips.slice(1)];
+  const ch = notes.find(([t]) => /^¡Meta del día/.test(t)), lv = notes.find(([t]) => /^¡Nivel/.test(t)), top = [ch, lv].filter((n): n is [string, string] => !!n);
+  return [...top, ...chips.slice(0, 1), ...notes.filter((n) => !top.includes(n)), ...chips.slice(1)];
 }
 
 /** El resumen (RepArena: endRun, opción A). hist: el historial de antes de esta ronda. manual: la terminaste tú. */
 export interface CareerBits {
   /** La racha de días si ha subido hoy (y con más de un día), con tu mejor racha; si no, null. */
   streakUp: { n: number; best: number } | null;
-  /** Lo ganado en la ronda (la carrera: misiones, cofre, nivel, escudos…); si no hay, null. */
+  /** Lo ganado en la ronda (la meta del día, el nivel…); si no hay, null. */
   notes: [string, string][] | null;
   /** Arcos (y la Travesía): la medalla, si llegaste más lejos que nunca y los orbes cogidos (la Travesía, las frutas). */
   arcs?: { medal: [string, string] | null; farther: boolean; orbs: number; fruits?: number } | null;

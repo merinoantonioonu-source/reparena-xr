@@ -1,6 +1,6 @@
 /**
- * Los premios que salen de un cofre al abrirlo (pedido del usuario: «que se sepa qué contienen»; el de la Travesía y el del
- * descanso de Combate): cada uno, un medallón con su dibujo y lo que es (src/ui/prize-draw.ts), sale de la boca del cofre,
+ * Los premios que salen de un cofre al abrirlo (pedido del usuario: «que se sepa qué contienen»; el de la Travesía, el del
+ * descanso de Combate y el del día, en el menú): cada uno, un medallón con su dibujo y lo que es (src/ui/prize-draw.ts), sale de la boca del cofre,
  * sube flotando en vertical (src/ui/prize-path.ts) y, arriba, se esfuma con unas chispas: recibido. Siempre de cara a ti y
  * derecho. Lo pide quien abre el cofre con `HOOKS.prize(boca, premios)`.
  *
@@ -9,6 +9,7 @@
  */
 import { createSystem, Vector3 } from '@iwsdk/core';
 import { GAME, HOOKS } from '../core/state.js';
+import { keepInBlack } from './black-out.js';
 import { head } from '../input/hand-model.js';
 import { SND } from '../audio/sound.js';
 import { makeCanvasPanel, type CanvasPanel } from './canvas-panel.js';
@@ -19,7 +20,7 @@ import { prizeAt, PRIZE_GAP, PRIZE_LIFE, type PrizePose } from './prize-path.js'
 export const PRIZE_MAX = 5;
 const W = 0.38, H = 0.48;
 /** El color de las chispas al esfumarse, por dibujo. */
-const SPARK: Record<Prize['icon'], number> = { key: 0xffc531, gem: 0x3cd8ff, treasure: 0xffd166, coins: 0xffc531, heart: 0xff4f7b, perk: 0xc8ff3a };
+const SPARK: Record<Prize['icon'], number> = { key: 0xffc531, gem: 0x3cd8ff, treasure: 0xffd166, coins: 0xffc531, heart: 0xff4f7b, perk: 0xc8ff3a, hands: 0xffd166, bolt: 0xffd166 };
 
 interface Slot {
   P: CanvasPanel;
@@ -43,6 +44,7 @@ export class PrizeSystem extends createSystem({}) {
       P.mesh.renderOrder = 20;
       P.mat.depthWrite = false;
       P.mesh.visible = false;
+      keepInBlack(P.mesh); // (el cofre se puede abrir en el resumen, sobre el negro)
       this.world.createTransformEntity(P.mesh);
       this.slots.push({ P, icon: 'coins', i, burst: false });
     }
@@ -56,6 +58,7 @@ export class PrizeSystem extends createSystem({}) {
     this.t = 0;
     for (let i = 0; i < PRIZE_MAX; i++) {
       const S = this.slots[i];
+      S.P.mesh.renderOrder = GAME.phase === 'playing' ? 20 : 30; // (en el menú, por delante de sus teclas)
       S.burst = false;
       S.P.mesh.visible = false;
       if (i >= this.n) continue;
