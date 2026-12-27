@@ -204,7 +204,7 @@ npm run build          # la versión publicable, en dist/
   en las gafas
 - [ ] **Premios más simples, retos nuevos de Arcos y oblicuos** (elegidos por el usuario el 27/12/2026 entre las propuestas), en tres entregas:
   - [x] Premios: una meta, un cofre que se abre tocándolo y una racha con dos descansos por semana — falta que el usuario lo vea en las gafas
-  - [ ] Arcos de sentadilla: el muelle, la prensa y las aspas
+  - [x] Arcos de sentadilla: el muelle, la prensa y las aspas — falta que el usuario lo vea en las gafas
   - [ ] Oblicuos: rápidos en zigzag, la peña larga, los lados repartidos y el giro de verdad
 
 ## Los PR
@@ -447,6 +447,16 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Arcos de pie: el muelle, la prensa y las aspas
+
+- `src/modes/arcs/stand-force.ts` (lógica pura: `ForceCore`, con `kind` `bell`, `press` o `vanes`) y `stand-force-look.ts` (`ForceLooks`, un montón
+  que se reutiliza, hecho en el menú). Salen de la cola con `standMix` (`spring`, `press`, `vanes`) y viven en `stands` de `arcs-system.ts`
+  (`addForce`, `stepForce`), al lado de los `StandXCore`. El arco del muelle es un `ArcCore` normal; `ForceCore` solo lleva la campana y la carga.
+- La prensa y las aspas se paran contigo (`phase: 'with'`): `wait`, lo que tarda en salir lo siguiente; `left()`, lo que les queda (para los orbes).
+- La campana, `sounds/de-serie/campana.ogg` (receta en `tools/sonidos/g_avisos.py`), sube de tono con la carga (`SND.bell`).
+- Pruebas en `tests/unit/arcs-stand-force.test.ts`. **Pendiente con el usuario**: el tiempo entre el arco y la campana (1 s, `BELL.gap`), su altura
+  (`BELL.up`) y el ritmo de la prensa (`PRESS.down`).
 
 ### Premios: una meta, un cofre y una racha
 

@@ -1409,6 +1409,22 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **El eslalon** («Eslalon», 10 %): una ráfaga de cuatro a seis arcos inclinados alternos, muy seguidos: apartarse a un
     lado y al otro, como entre palos.
   Los que hacen daño, si te dan, como un arco (vida y racha). *En pruebas* hasta que el usuario los vea en las gafas.
+- Arcos de pie, **tres retos de fuerza** (elegidos por el usuario el 27/12/2026 entre las propuestas para «los arcos de sentadilla, que están muy
+  bien pero seguro que se podría mejorar»; `src/modes/arcs/stand-force.ts`; cada uno con su ajuste, 10 % de serie, sustituyen a arcos
+  sueltos y rectos como los cinco de antes):
+  - **El muelle** («Muelle y campana»): un arco bajo y, un segundo detrás, una campana de bronce en lo alto de un pórtico. **Cuanto más hondo y más
+    rato se aguanta bajo el arco, más se carga** (×2, ×3, ×4: lo dice un cartel bajo la campana, con su nota y su vibración); al salir, se
+    salta y se golpea con la mano: 100 puntos por cada carga. El arco, si te da, quita vida, como todos; la campana, si se escapa, **no**.
+  - **La prensa** («Prensa»): un techo con pistones que **se para contigo debajo y baja despacio**, unos tres segundos (hasta 3,6 con la
+    dificultad), hasta una sentadilla de verdad; abajo **se retira de golpe** para que subas deprisa. Yendo a su ritmo (la cabeza, a menos de un palmo
+    del techo) pasa de ámbar a turquesa: +150, y +250 si además subes de golpe. Tirarse abajo antes de tiempo vale, sin premio. Solo quita
+    vida pararlo con la cabeza.
+  - **Las aspas** («Aspas»): un poste se planta a un metro delante de ti y despliega dos brazos que giran: **el de arriba (rosa), a la altura de la
+    cabeza: agacharse; el de abajo (amarillo), por los tobillos: saltar.** De cuatro a seis pasadas alternas, a 1,5 s una de otra (1,15 con la
+    dificultad); con música, cada una en su pulso. Cada pasada cuenta como una repetición. Un golpe y se acaba (nunca seis golpes). Al
+    acabar pliega los brazos y se hunde en la pasarela: no atraviesa a nadie.
+  Lo que viene detrás de la prensa y de las aspas espera a que acaben. Como siempre en Arcos, no se anuncian. *En pruebas* hasta que el usuario
+  los vea en las gafas.
 - Arcos: **los orbes, gemas doradas talladas** (pedido del usuario: «más atractivos, más relieve, más sombreado»): con caras
   de varios tonos que giran y atrapan la luz, un núcleo de luz, un halo con destello y sus dos aros; al cogerlos, muchos más
   destellos (oro, blanco y turquesa) y el sonido más fuerte. «¡En el pulso! ×2» es solo para el que se coge en el pulso de la

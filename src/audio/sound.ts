@@ -492,6 +492,8 @@ export const SND = {
   gem: (at: At = null): void => playSound('gema', at),
   chest: (at: At = null): void => playSound('cofre', at),
   fruit: (at: At = null, big = false): void => playSound('fruta', at, big ? 1.25 : 1),
+  /** La campana del muelle (Arcos): con más carga, más aguda y más fuerte. */
+  bell: (at: Vector3, lv = 1): void => playSound('campana', at, 0.85 + 0.12 * lv, syn('campana', CHORD[lv] ?? 1)),
   hoop: (at: At = null): void => playSound('aro', at),
   /** Un portal que se abre, o que cruzas. */
   portal: (at: Vector3): void => playSound('portal', at),
