@@ -18,7 +18,9 @@ export const ABS_HINT: Record<HintKey, { t: string; how: string; col: string }> 
   tilt: { t: 'Paso entre rocas', how: 'Siéntate e inclínate al hueco', col: '#9ad0ff' },
   tunnel: { t: 'Cascada', how: 'Medio tumbado, aguanta', col: '#7fd4ff' },
   reach: { t: 'Sandía', how: 'Incorpórate y tócala', col: '#5cff9d' },
-  grab: { t: 'Piña', how: 'Estira el brazo y cógela', col: '#ffd166' },
+  grab: { t: 'Piña', how: 'Gira y cógela cruzando', col: '#ffd166' },
+  zig: { t: 'Rápidos en zigzag', how: 'Medio tumbado, de hueco a hueco', col: '#9ad0ff' },
+  long: { t: 'Peña larga', how: 'Inclínate, a la liana y aguanta', col: '#c9b79a' },
   twist: { t: 'Uvas', how: 'Gira y cógelas cruzando', col: '#c99bff' },
   snake: { t: 'Perlas', how: 'Cógelas con la cabeza', col: '#ffd166' },
   shield: { t: 'Bolas de plasma', how: 'Medio tumbado, brazos arriba ante la cara: escudo', col: '#3cf0c6' },
@@ -30,11 +32,10 @@ export const ABS_HINT: Record<HintKey, { t: string; how: string; col: string }> 
   'boss-dizzy': { t: 'Jefe mareado', how: 'Abdominal explosivo', col: '#fff27a' },
 };
 
-/** La mano con que se coge una fruta a un lado (`side`: +1, a tu derecha): la piña, la de su lado; las uvas del giro, la
- * contraria (cruzando). 'I' o 'D'; '' si no va con una mano concreta. */
+/** La mano con que se coge una fruta a un lado (`side`: +1, a tu derecha): la contraria, cruzando (así gira el
+ * tronco), también al pasar entre las rocas del zigzag y al agarrar la liana de la peña larga. 'I' o 'D'; '' si no va con una mano concreta. */
 export function absHand(kind: string, side: number): '' | 'I' | 'D' {
-  if (kind === 'grab') return side > 0 ? 'D' : 'I';
-  if (kind === 'twist') return side > 0 ? 'I' : 'D';
+  if (kind === 'grab' || kind === 'twist' || kind === 'zig' || kind === 'long') return side > 0 ? 'I' : 'D';
   return '';
 }
 

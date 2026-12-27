@@ -20,7 +20,7 @@
  * usuario: la de antes «se hunde y desaparece»): cada abdominal es una palada que la empuja río abajo (el río corre más un
  * momento, cabecea y salpica a los lados). Hecho una vez y reutilizado.
  */
-import { BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector3, type DataTexture, type Material, type Object3D, type ShaderMaterial } from '@iwsdk/core';
+import { BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector3, type DataTexture, type Material, type Object3D, type ShaderMaterial } from '@iwsdk/core';
 import { groundTexture, kitParts } from '../../env/scenery.js';
 import { asFigure } from '../../style/comic.js';
 import { asLand, matte } from '../../style/daylight.js';
@@ -159,6 +159,10 @@ export class RiverScene {
   private lianaGeo: TubeGeometry | null = null;
   private lianaMat: MeshStandardMaterial | null = null;
   private readonly ants: AntRun[] = [];
+  /** La liana recta de la peña larga (1 m: se estira a su largo), apagada (se ve bien: es donde va la mano) y agarrada. */
+  private readonly ropeGeo = new CylinderGeometry(0.022, 0.022, 1, 7, 1, true);
+  private readonly ropeMat = new MeshStandardMaterial({ color: 0xa6c24a, emissive: 0x3c4a10, roughness: 0.9, metalness: 0 });
+  private readonly ropeLit = new MeshStandardMaterial({ color: 0x5fe3cc, emissive: 0x138a78, roughness: 0.6, metalness: 0 });
   private readonly antQ = new Quaternion();
   private readonly antE = new Euler();
 
@@ -404,6 +408,42 @@ export class RiverScene {
     putMeshes(rockFit('nature', 'Rock_Medium_1', a, b, y0, sillY, -0.4, 0.4), g);
   }
 
+  /** Una roca del zigzag: como el paso entre rocas, pero el hueco es una ventana, con otra roca por encima (de `loY` a `hiY`: se
+   * pasa medio tumbado). */
+  window(gx: number, gw: number, loY: number, hiY: number, g: Group): void {
+    this.rocks(gx, gw, loY, g);
+    putMeshes(rockFit('nature', 'Rock_Medium_3', gx - gw / 2 - 0.75, gx + gw / 2 + 0.75, hiY, hiY + 0.75, -0.55, 0.45, gx > 0), g);
+  }
+
+  /** La peña larga: una hilera de peñascos pegados, a lo largo de `len`, del borde `edge` del paso hacia la otra orilla (el paso, del
+   * lado `sd`), con un escalón bajo de roca en el paso (`loY`) y, al otro lado de la cabeza, una liana atada a unos postes (en
+   * `ropeX`, a `ropeY`) a la que se agarra la mano contraria. Devuelve la liana (se enciende al agarrarla: `lit`). */
+  longRock(sd: number, edge: number, loY: number, len: number, ropeX: number, ropeY: number, g: Group): Mesh {
+    const out = BANK_MAX + 0.5, n = Math.max(2, Math.round(len / 2.6)), st = len / n, y0 = RIVER.water - 0.3, H = [1.35, 1.6, 1.2, 1.5];
+    const span = (a: number, b: number): [number, number] => (sd > 0 ? [a, b] : [-b, -a]);
+    for (let i = 0; i < n; i++) {
+      // (dos por tramo: la de al lado de tu cabeza y, detrás, la que llega a la orilla)
+      const s0 = i * st - 0.45, s1 = (i + 1) * st + 0.45, [a, b] = span(edge - 2.2, edge), [c, d] = span(-out, edge - 1.5), [e, f] = span(edge - 0.1, edge + 0.75);
+      putMeshes(rockFit('nature', i % 2 ? 'Rock_Medium_1' : 'Rock_Medium_3', a, b, y0, H[i % 4], s0, s1, (i >> 1) % 2 === 0), g);
+      putMeshes(rockFit('nature', i % 2 ? 'Rock_Medium_3' : 'Rock_Medium_1', c, d, y0, H[(i + 2) % 4] + 0.3, s0, s1, i % 2 === 0), g);
+      putMeshes(rockFit('nature', 'Rock_Medium_1', e, f, y0, loY, s0, s1, i % 2 === 0), g);
+    }
+    const P = Math.max(2, Math.round(len / 3.4) + 1);
+    for (let i = 0; i < P; i++) putMeshes(standPole((len * i) / (P - 1), sd * (Math.abs(ropeX) + 0.1), y0, ropeY + 0.12 - y0, 0.55), g);
+    const R = new Mesh(this.ropeGeo, this.ropeMat);
+    R.rotation.x = -Math.PI / 2;
+    R.scale.y = len;
+    R.position.set(ropeX, ropeY, -len / 2);
+    R.userData.noInk = true;
+    g.add(R);
+    return R;
+  }
+
+  /** La liana de la peña larga: encendida (agarrada) o no. */
+  lit(R: Mesh, on: boolean): void {
+    R.material = on ? this.ropeLit : this.ropeMat;
+  }
+
   /** La cascada: una losa de roca por encima (su cara de abajo en `barY`) a lo largo de `len`, sobre dos pilares a las
    * orillas, cortinas de agua a cada lado y dos troncos abajo (su lomo a `lowY`). Devuelve los troncos (ruedan). */
   fall(barY: number, lowY: number, len: number, g: Group): Group[] {
@@ -458,6 +498,9 @@ export class RiverScene {
     this.bridge(1, 1.9, g);
     this.rocks(0.5, 1, 0.6, g);
     this.fall(1, 0.4, 2.4, g);
+    this.window(0.3, 0.4, 0.3, 0.6, g);
+    this.lit(this.longRock(1, 0.1, 0.3, 6, 0.6, 0.6, g), true);
+    g.add(new Mesh(this.ropeGeo, this.ropeMat));
     this.bigFall(0, 0.45, fall);
     const A = this.liana(1, g);
     if (A) this.freeAnts(A);

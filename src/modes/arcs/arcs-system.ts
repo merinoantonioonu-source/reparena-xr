@@ -121,6 +121,12 @@ interface AbsEntry {
   headFruit?: Group;
   ants?: AntRun | null;
   tag?: Sprite;
+  /** La liana de la peña larga (se enciende al agarrarla), si ya se tiene agarrada, y de qué zigzag es la roca. */
+  rope?: Mesh;
+  held?: boolean;
+  /** Lo que lleva hundiéndose la peña larga que te ha dado (s). */
+  sinkT?: number;
+  spec?: AbsSpec;
   /** El marco verde de por dónde pasar la cabeza (los de esquivar; del montón, no se tira). */
   ghost?: GhostHead;
 }
@@ -181,6 +187,10 @@ export class ArcsSystem extends createSystem({}) {
   /** Los abdominales (RepArena XR: abs.ts): lo que hay en la arena, lo que falta por salir y tu cuerpo en el suelo. */
   private abs: AbsEntry[] = [];
   private absQueue: AbsSpec[] = [];
+  /** Lo que van los oblicuos de más a la derecha (se lleva de una oleada a otra) y el zigzag en el que ya te han dado (su número). */
+  private readonly absBal = { d: 0 };
+  private zigHit = 0;
+  private zigMiss = false;
   readonly absBody = new AbsBody();
   private readonly absHands: AbsHands = { l: { ok: false, x: 0, y: 0, z: 0 }, r: { ok: false, x: 0, y: 0, z: 0 } };
   /** Lo nuevo de los abdominales (abs-plus.ts): los retos nuevos (la serpiente, el escudo y los bichos), lo que
@@ -479,7 +489,9 @@ export class ArcsSystem extends createSystem({}) {
   startWave(total: number): void {
     if (this.absOn) {
       // (los abdominales: su cola, más espaciada —tumbado se reacciona más despacio—)
-      this.absQueue = buildAbsWave(total, arxHard(this.env), rnd, { snake: num('absSnake') / 100, shield: num('absShield') / 100, bugs: num('absBugs') / 100 });
+      this.absQueue = buildAbsWave(total, arxHard(this.env), rnd, { snake: num('absSnake') / 100, shield: num('absShield') / 100, bugs: num('absBugs') / 100 }, { share: num('absSide') / 100, zig: +on('absZig'), long: +on('absLong'), bal: this.absBal });
+      this.zigHit = 0;
+      this.zigMiss = false;
       // (el jefe, al acabar la oleada; cada oleada, el suyo)
       this.boss.stop();
       this.dropBigFall();
@@ -1123,7 +1135,10 @@ export class ArcsSystem extends createSystem({}) {
   private spawnAbs(): void {
     const spec = this.absQueue.shift() as AbsSpec, B = this.absBody;
     if (ABSX_KINDS.includes(spec.kind as AbsXKind)) return this.spawnX(spec);
-    const core = new AbsCore(spec.kind as AbsKind, spec.side, B, this.env, arxSpeed(this.env, this.arx)), grp = new Group(), e: AbsEntry = { core, grp, arcs: [], zapT: 0 };
+    // (sin las piezas del río aún, el zigzag y la peña larga son el paso de siempre)
+    if (!this.river.ready && (spec.kind === 'zig' || spec.kind === 'long')) spec.kind = 'tilt';
+    const core = new AbsCore(spec.kind as AbsKind, spec.side, B, this.env, arxSpeed(this.env, this.arx), spec.hold), grp = new Group(), e: AbsEntry = { core, grp, arcs: [], zapT: 0, spec };
+    core.soft = !!spec.serie && spec.serie === this.zigHit;
     const arc = (y: number, low: boolean, tilt = 0, hw = 1, z = 0): void => {
       const p = this.pool.takeArc(y, tilt, low, hw);
       p.grp.position.z = z;
@@ -1145,6 +1160,8 @@ export class ArcsSystem extends createSystem({}) {
         e.headFruit = f;
       } else if (spec.kind === 'liana') e.ants = Rv.liana(core.lowY, grp);
       else if (spec.kind === 'tilt') Rv.rocks(core.gapAt, ABS.gapW, core.lowY, grp);
+      else if (spec.kind === 'zig') Rv.window(core.gapAt, ABS.gapW, core.lowY, core.barY, grp);
+      else if (spec.kind === 'long') e.rope = Rv.longRock(core.side, ABS.gapX - ABS.gapW / 2, core.lowY, core.len, core.at.x, core.at.y, grp);
       else if (spec.kind === 'tunnel') e.rolls = Rv.fall(core.barY, core.lowY, core.len, grp);
       else {
         const [name, size] = RIVER_FRUIT[spec.kind] ?? RIVER_FRUIT.reach, f = new Group();
@@ -1198,7 +1215,7 @@ export class ArcsSystem extends createSystem({}) {
       grp.add(e.orb.grp);
     }
     // la letra de la mano junto a cada fruta de un lado (pedido del usuario: «al lado de cada fruta, indicar con I y D qué mano
-    // tiene que agarrarla»): la piña, la de su lado; las uvas del giro, la contraria
+    // tiene que agarrarla»): la contraria, cruzando
     const hand = absHand(spec.kind, spec.side);
     if (hand) {
       e.tag = this.hints.tag(hand);
@@ -1238,6 +1255,15 @@ export class ArcsSystem extends createSystem({}) {
       x = c.gapAt;
       y = Math.min(B.sit, c.lowY + F + 0.08);
       lean = Math.sign(c.gapAt) * 0.35;
+    } else if (c.kind === 'zig') {
+      x = c.gapAt;
+      y = (c.lowY + c.barY) / 2;
+      lean = c.side * 0.35;
+    } else if (c.kind === 'long') {
+      // (inclinada, por el paso, entre la peña y la liana)
+      x = c.side * 0.3;
+      y = Math.min(B.sit - 0.06, c.lowY + F + 0.16);
+      lean = c.side * 0.4;
     } else if (c.kind === 'tunnel') {
       y = (c.lowY + F + c.barY - F) / 2;
       z = 0.3;
@@ -1284,6 +1310,12 @@ export class ArcsSystem extends createSystem({}) {
 
   /** Lo que falta para el siguiente: su hueco (con la racha, menos). */
   private nextAbs(spec: AbsSpec): void {
+    if (spec.secs) {
+      // (el zigzag y la peña larga, a su tiempo justo; con música, en el pulso siguiente a ese tiempo)
+      const P = this.env.beatP;
+      this.spawnT = P ? (Math.max(1, Math.ceil(spec.secs / P - 0.15)) - 0.5) * P : spec.secs;
+      return;
+    }
     this.spawnT = arxBeatGap(arxWait(this.arx, this.env, Math.min(this.spawnInterval * absGap(spec) * absTempo(this.tier).gap, num('arcMaxGap') * 1.3 || 99), FEVER_ABS), this.env, '');
   }
 
@@ -1556,6 +1588,26 @@ export class ArcsSystem extends createSystem({}) {
       // (los troncos ruedan hacia ti; la fruta salta del agua, se queda a tu alcance meciéndose y, cogida, se va)
       if (e.rolls) for (const R of e.rolls) R.rotation.x += (dt * c.speed) / Math.max(0.1, R.userData.r as number);
       if (e.ants) this.river.stepAnts(e.ants, dt, t);
+      if (c.kind === 'zig' || c.kind === 'long') {
+        // (sale del agua, y al llegar ya está arriba)
+        const u = Math.min(1, c.t / 0.8);
+        e.grp.position.y = -1.9 * (1 - u) * (1 - u);
+        if (c.kind === 'long' && c.judged && c.hit) {
+          e.sinkT = (e.sinkT ?? 0) + dt;
+          e.grp.position.y = -2.2 * Math.min(1, e.sinkT / 0.3);
+          e.grp.visible = e.sinkT < 0.3;
+        }
+        if (c.t - dt <= 0) SND.splash(this.tmp.set(c.gapAt, 0, c.z));
+      }
+      if (e.rope) {
+        // (la liana se enciende, y la mano lo nota, al agarrarla)
+        const over = c.crossed && !c.judged && c.z > head.p.z - 0.15;
+        if (over !== !!e.held) {
+          e.held = over;
+          this.river.lit(e.rope, over);
+          if (over) haptic(c.side > 0 ? 'left' : 'right', 0.5, 90);
+        }
+      }
       if (e.headFruit) {
         // (la fruta, a la altura de la cabeza incorporada, meciéndose; comida, se esfuma; cerca de los ojos se encoge —y a
         // menos de 12 cm desaparece—, como lo que se coge con la cabeza en la Travesía)
@@ -1603,12 +1655,28 @@ export class ArcsSystem extends createSystem({}) {
     }
     if (e.tag) {
       // (la letra, junto a la fruta, hacia fuera y algo arriba; con ella se va)
-      const host = e.fruit ?? e.orb?.grp;
-      e.tag.position.set(c.at.x + c.side * 0.24, (host ? host.position.y : c.at.y) + 0.12, 0);
+      const host = e.fruit ?? e.orb?.grp, rock = c.kind === 'zig' || c.kind === 'long';
+      e.tag.position.set(c.at.x + c.side * (rock ? 0.16 : 0.24), (host ? host.position.y : c.at.y) + 0.12, rock ? 0.62 : 0);
       e.tag.visible = !c.judged;
     }
     if (c.beep) SND.beep(c.beep);
+    if (out && e.spec?.serie) this.zigOut(out, e.spec);
     if (out) this.absOutcome(out, !!e.orb || !!e.fruit || !!e.headFruit);
+  }
+
+  /** Una roca del zigzag: si te da, las que quedan de esa serie ya no quitan vida; entera y sin fallo, un premio. */
+  private zigOut(o: AbsOutcome, s: AbsSpec): void {
+    if (o.hurt) {
+      this.zigHit = s.serie!;
+      for (const e of this.abs) if (e.spec?.serie === s.serie) e.core.soft = true;
+    }
+    if (o.hurt || o.miss) this.zigMiss = true;
+    if (!s.end) return;
+    if (!this.zigMiss) {
+      HOOKS.score(300, false);
+      o.say = ['¡Zigzag limpio! +300', '#3cf0c6', 1.4, false];
+    }
+    this.zigMiss = false;
   }
 
   private absOutcome(o: AbsOutcome, touch: boolean): void {

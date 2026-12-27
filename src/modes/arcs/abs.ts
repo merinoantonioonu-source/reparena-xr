@@ -11,6 +11,9 @@
  *   brazos); si no, muerden.
  * - **Oblicuos**: el **arco inclinado**, con su campo de fuerza en el lado bajo y la ola debajo: inclinar o girar el tronco
  *   hacia el lado libre, sin tumbarse.
+ *   En el río, además, los **rápidos en zigzag** (de cuatro a seis rocas seguidas, el hueco a un lado y al otro: medio tumbado y
+ *   sin volver al centro) y la **peña larga** (inclinado, aguantando dos o tres segundos mientras pasa). Las gafas solo ven la
+ *   cabeza y las manos: para saber que giras el tronco de verdad, la mano contraria tiene que cruzar al otro lado.
  * - **Aguante a media altura**: el **túnel de cuchillas**, con cuchillas arriba y la ola abajo todo su largo: medio tumbado,
  *   sin subir ni bajar, mientras pasa.
  * - **Tocar con las manos**: el **orbe sobre las rodillas** (incorporarte con los brazos estirados hasta tocarlo) y las
@@ -27,8 +30,10 @@ import type { ArcsEnv } from './env.js';
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
 /** Los retos. */
-export type AbsKind = 'beam' | 'wave' | 'tilt' | 'tunnel' | 'reach' | 'twist' | 'grab' | 'liana';
-export const ABS_KINDS: AbsKind[] = ['beam', 'wave', 'tilt', 'tunnel', 'reach', 'twist', 'grab', 'liana'];
+export type AbsKind = 'beam' | 'wave' | 'tilt' | 'tunnel' | 'reach' | 'twist' | 'grab' | 'liana' | 'zig' | 'long';
+export const ABS_KINDS: AbsKind[] = ['beam', 'wave', 'tilt', 'tunnel', 'reach', 'twist', 'grab', 'liana', 'zig', 'long'];
+/** Los oblicuos (los que piden inclinar o girar el tronco a un lado). */
+export const ABS_SIDE: ReadonlySet<string> = new Set(['tilt', 'grab', 'twist', 'zig', 'long']);
 
 /** Los números (las alturas, en fracción de lo que subes del todo: 0, tumbado; 1, sentado). */
 export const ABS = {
@@ -50,16 +55,35 @@ export const ABS = {
   /** El oblicuo: la reja de Arcos con un hueco a un lado (pedido del usuario: el inclinado con la ola «es muy confuso…
    * mejor las rejillas de Arcos, en las que queda un hueco claro por el que pasar la cabeza»): dónde está el hueco (m a un
    * lado), su ancho (m) y, para no pasarlo tumbado, la reja cierra el hueco por abajo hasta esta altura (fracción). */
-  gapX: 0.22,
+  gapX: 0.28, // (a 22 cm bastaba con ladear la cabeza)
   gapW: 0.36,
   sillF: 0.42,
+  /** Los rápidos en zigzag: el hueco, a media altura (ni tumbado ni sentado; fracciones), lo que va de una roca a la siguiente (s:
+   * fácil y difícil) y cuántas (de `zigN[0]` a `zigN[1]`). */
+  zigX: 0.26,
+  zigLo: 0.2,
+  zigHi: 0.72,
+  zigGap: [1.6, 1.3],
+  zigN: [4, 6],
+  /** La peña larga: lo que dura pasando (s: fácil y difícil), lo de tregua antes de darte (s), su escalón (para no pasarla
+   * tumbado, fracción) y la liana a la que se agarra la mano contraria (m a un lado; altura, fracción). */
+  longT: [2, 3],
+  longOff: 0.3,
+  longLo: 0.28,
+  ropeX: 0.62,
+  ropeF: 0.62,
+  /** Lo que tiene que cruzar la mano contraria (m: al otro lado del centro, y más allá de tu cabeza). */
+  crossX: 0.2,
+  crossHead: 0.04,
+  /** Lo mínimo que se abre un hueco a media altura (m: quien sube poco no cabía). */
+  slot: 0.26,
   /** El túnel: lo que mide (m) y su franja (la ola, abajo; arriba, cuchillas en horizontal por debajo de tu cabeza sentado
    * —pedido del usuario: «las cuchillas en vertical habrían destrozado la cabeza… en horizontal y algo más bajas»—). */
   tunnelLen: 2.4,
   tunnelLo: 0.25,
   tunnelHi: 0.68,
-  /** El orbe a un lado, tras la reja (estirar el brazo): a qué lado (m), por debajo de tu cabeza sentado (m) y por delante. */
-  grabX: 0.6,
+  /** El orbe a un lado, tras la reja (se coge cruzando la otra mano): a qué lado (m), por debajo de tu cabeza sentado (m) y por delante. */
+  grabX: 0.5, // (con la mano contraria, cruzando: gira el tronco)
   grabY: 0.12,
   grabZ: 0.15,
   /** El orbe sobre las rodillas: por delante de tu cabeza sentado (m), por debajo de ella (m), lo cerca que hay que tocarlo
@@ -163,8 +187,17 @@ export class AbsCore {
   private warnT = 0;
   private hitMsg = '';
   private minClear = 1;
+  /** La mano contraria, cruzada al otro lado ahora; y lo que llevas pasando el reto, con esa mano a la vista, cruzada y fuera del
+   * hueco (s). */
+  crossed = false;
+  private passT = 0;
+  private seenT = 0;
+  private crossT = 0;
+  private offT = 0;
+  /** De una serie (el zigzag) en la que ya te han dado: las que quedan ya no quitan vida. */
+  soft = false;
 
-  constructor(kind: AbsKind, side: 1 | -1, body: AbsBody, env: ArcsEnv, speed: number) {
+  constructor(kind: AbsKind, side: 1 | -1, body: AbsBody, env: ArcsEnv, speed: number, hold = 2.5) {
     this.kind = kind;
     this.side = side;
     this.speed = speed * ABS.speedK;
@@ -175,9 +208,19 @@ export class AbsCore {
     } else if (kind === 'wave') this.lowY = body.y(ABS.waveF);
     else if (kind === 'liana') this.lowY = body.y(ABS.lianaF);
     else if (kind === 'tilt') this.lowY = body.y(ABS.sillF);
-    else if (kind === 'tunnel') {
-      this.barY = body.y(ABS.tunnelHi);
+    else if (kind === 'zig') {
+      this.lowY = body.y(ABS.zigLo);
+      this.barY = Math.max(body.y(ABS.zigHi), this.lowY + ABS.slot);
+      this.at.x = side * (ABS.zigX + 0.1);
+      this.at.y = (this.lowY + this.barY) / 2;
+    } else if (kind === 'long') {
+      this.lowY = body.y(ABS.longLo);
+      this.len = hold * this.speed;
+      this.at.x = side * ABS.ropeX;
+      this.at.y = body.y(ABS.ropeF);
+    } else if (kind === 'tunnel') {
       this.lowY = body.y(ABS.tunnelLo);
+      this.barY = Math.max(body.y(ABS.tunnelHi), this.lowY + ABS.slot);
       this.len = ABS.tunnelLen;
     } else if (kind === 'reach') {
       this.at.x = 0;
@@ -205,7 +248,7 @@ export class AbsCore {
 
   /** La reja del oblicuo: el centro de su hueco (x). */
   get gapAt(): number {
-    return this.side * ABS.gapX;
+    return this.side * (this.kind === 'zig' ? ABS.zigX : ABS.gapX);
   }
 
   /** ¿Te daría con la cabeza donde está? (los de esquivar) Y, si sí, qué hay que hacer. */
@@ -218,6 +261,15 @@ export class AbsCore {
     if (this.kind === 'tilt') {
       if (y - F < this.lowY) return '¡Arriba, sin tumbarte!';
       return Math.abs(x - this.gapAt) > ABS.gapW / 2 - 0.06 ? `¡Por el hueco: inclínate a la ${this.side > 0 ? 'derecha' : 'izquierda'}!` : '';
+    }
+    const to = this.side > 0 ? 'derecha' : 'izquierda';
+    if (this.kind === 'zig') {
+      if (Math.abs(x - this.gapAt) > ABS.gapW / 2 - 0.06) return `¡De hueco a hueco: ahora, a la ${to}!`;
+      return y + F > this.barY ? '¡Más abajo, medio tumbado!' : y - F < this.lowY ? '¡Más arriba, medio tumbado!' : '';
+    }
+    if (this.kind === 'long') {
+      if (this.side * x < ABS.gapX - ABS.gapW / 2 + 0.06) return `¡Aguanta inclinado a la ${to}!`;
+      return y - F < this.lowY ? '¡Arriba, sin tumbarte!' : '';
     }
     if (this.kind === 'tunnel') return y + F > this.barY ? '¡Más abajo, a media altura!' : y - F < this.lowY ? '¡Más arriba, a media altura!' : '';
     void body;
@@ -236,7 +288,7 @@ export class AbsCore {
     const front = this.z, back = this.z - this.len;
     const near = !this.judged && front > hz - 2.4 && back < hz + 0.15;
     const msg = this.wrong(H.x, H.y, body);
-    this.danger = near && !!msg && !this.prize; // (la fruta no pita: no hace daño)
+    this.danger = near && !!msg && !this.prize && !this.soft; // (la fruta no pita: no hace daño)
     if (this.danger) {
       this.warnT -= dt;
       if (this.warnT <= 0) {
@@ -245,9 +297,18 @@ export class AbsCore {
         this.beep = 1 + (2.4 - d) * 0.25;
       }
     }
+    // la mano contraria, al otro lado: así se sabe que el tronco gira (en el zigzag, desde un poco antes de cada roca)
+    const C = this.side > 0 ? hands.l : hands.r;
+    this.crossed = C.ok && this.side * C.x > Math.max(ABS.crossX, this.side * H.x + ABS.crossHead);
+    if (this.kind === 'zig' && !this.judged && this.crossed && front > hz - 1.6) this.crossT += dt;
     // al pasar por tu cabeza (el túnel, todo su largo)
     if (!this.judged && front > hz - 0.15 && back < hz + 0.15) {
-      if (msg && !this.hit) {
+      this.passT += dt;
+      if (C.ok) this.seenT += dt;
+      if (this.kind === 'long' && this.crossed) this.crossT += dt;
+      // (en la peña larga, un descuido corto se perdona: antes de darte, pita)
+      this.offT = msg ? this.offT + dt : Math.max(0, this.offT - dt);
+      if (msg && !this.hit && (this.kind !== 'long' || this.offT > ABS.longOff)) {
         this.hit = true;
         this.hitMsg = msg;
       }
@@ -257,7 +318,8 @@ export class AbsCore {
       this.minClear = Math.min(this.minClear, c);
     }
     let out: AbsOutcome | null = null;
-    if (!this.judged && back > hz + 0.15) {
+    // (la peña larga, si te da, se juzga ya: se hunde, y no te quedas dentro de la roca)
+    if (!this.judged && (back > hz + 0.15 || (this.kind === 'long' && this.hit))) {
       this.judged = true;
       out = playing ? this.result(env, body) : null;
     }
@@ -272,8 +334,8 @@ export class AbsCore {
 
   private result(env: ArcsEnv, body: AbsBody): AbsOutcome {
     const o = this.out(env, Number.isNaN(this.barY) ? this.lowY : this.barY);
-    if (this.hit && this.prize) {
-      // (la fruta que no se come: solo se rompe la racha)
+    if (this.hit && (this.prize || this.soft)) {
+      // (la fruta que no se come, o el zigzag en el que ya te han dado: solo se rompe la racha)
       Object.assign(o, { kind: 'lane', miss: true, say: [this.hitMsg, '#ff8a3d', 1.3, true] });
       return o;
     }
@@ -281,8 +343,13 @@ export class AbsCore {
       Object.assign(o, { kind: 'hurt', hurt: true, sound: 'zap', say: [this.kind === 'liana' ? `¡Te han mordido! ${this.hitMsg}` : this.hitMsg, '#ff3b5c', 1.3, true] });
       return o;
     }
-    const perfect = this.minClear >= 0.06 || this.prize;
-    const ok = this.kind === 'tunnel' || this.kind === 'beam' ? '¡Aguantado!' : this.kind === 'tilt' ? '¡Oblicuo!' : this.kind === 'wave' ? '¡Fruta!' : this.kind === 'liana' ? '¡Por encima!' : '¡Esquivado!';
+    // la peña larga, con la mano a la vista y sin cruzarla: el tronco no ha girado (se rompe la racha, sin quitar vida)
+    if (this.kind === 'long' && this.seenT > this.passT * 0.4 && this.crossT < this.passT * 0.3) {
+      Object.assign(o, { kind: 'lane', miss: true, say: [`¡La mano ${this.side > 0 ? 'izquierda' : 'derecha'}, a la liana: gira el tronco!`, '#ff8a3d', 1.3, true] });
+      return o;
+    }
+    const perfect = this.kind === 'zig' ? this.crossT > 0 : this.kind === 'long' ? this.crossT > this.passT * 0.6 : this.minClear >= 0.06 || this.prize;
+    const ok = this.kind === 'tunnel' || this.kind === 'beam' || this.kind === 'long' ? '¡Aguantado!' : this.kind === 'tilt' || this.kind === 'zig' ? '¡Oblicuo!' : this.kind === 'wave' ? '¡Fruta!' : this.kind === 'liana' ? '¡Por encima!' : '¡Esquivado!';
     Object.assign(o, { kind: 'pass', perfect, rep: true, sound: 'whoosh', perfectSound: perfect, say: [perfect ? '¡PERFECTA!' : ok, perfect ? '#3cf0c6' : '#ffffff', 0.9, false] });
     void body;
     return o;
@@ -301,12 +368,12 @@ export class AbsCore {
     }
     const here = A.z - this.z < 0.05;
     if (here) this.waitT += dt;
-    // ¿tocado? (el orbe, con cualquier mano; la diana del giro, con la contraria: cruzando; sin manos a la vista, la cabeza)
+    // ¿tocado? (el orbe de las rodillas, con cualquier mano; los de un lado, con la contraria: cruzando; sin manos a la vista, la cabeza)
     const R2 = (this.kind === 'twist' ? ABS.twistR : ABS.reachR) ** 2;
     const d2 = (p: { x: number; y: number; z: number }): number => (p.x - A.x) ** 2 + (p.y - A.y) ** 2 + (p.z - this.z) ** 2;
     const L = hands.l, Rr = hands.r;
     let got = false;
-    if (this.kind !== 'twist') got = (L.ok && d2(L) < R2) || (Rr.ok && d2(Rr) < R2);
+    if (this.kind === 'reach') got = (L.ok && d2(L) < R2) || (Rr.ok && d2(Rr) < R2);
     else {
       const cross = this.side > 0 ? L : Rr;
       got = cross.ok && d2(cross) < R2;
@@ -323,7 +390,7 @@ export class AbsCore {
       o.hitPoint.x = A.x;
       o.hitPoint.y = A.y;
       o.hitPoint.z = this.z;
-      Object.assign(o, { kind: 'pass', perfect: true, rep: true, sound: 'whoosh', perfectSound: true, say: [this.kind === 'twist' ? '¡Giro!' : '¡Tocado!', '#3cf0c6', 0.9, false] });
+      Object.assign(o, { kind: 'pass', perfect: true, rep: true, sound: 'whoosh', perfectSound: true, say: [this.kind !== 'reach' ? '¡Giro!' : '¡Tocado!', '#3cf0c6', 0.9, false] });
       return o;
     }
     if (here && this.waitT > ABS.wait) {
@@ -331,7 +398,7 @@ export class AbsCore {
       this.waitT = 0;
       if (!playing) return null;
       const o = this.out(env, A.y);
-      const msg = this.kind === 'reach' ? '¡Incorpórate y tócalo!' : this.kind === 'grab' ? '¡Estira el brazo y tócalo!' : `¡Con la mano ${this.side > 0 ? 'izquierda' : 'derecha'}, girando!`;
+      const msg = this.kind === 'reach' ? '¡Incorpórate y tócalo!' : `¡Con la mano ${this.side > 0 ? 'izquierda' : 'derecha'}, girando!`;
       Object.assign(o, { kind: 'lane', miss: true, say: [msg, '#ff8a3d', 1.3, true] });
       return o;
     }
@@ -344,28 +411,79 @@ export interface AbsSpec {
   kind: AbsKind | AbsXKind;
   side: 1 | -1;
   gap?: number;
+  /** Lo que tarda el siguiente, en segundos justos (el zigzag y la peña larga: no dependen de lo seguido que salga lo demás). */
+  secs?: number;
+  /** Lo que dura pasando la peña larga (s). */
+  hold?: number;
+  /** De qué zigzag es (cada uno, su número) y si es su última roca. */
+  serie?: number;
+  end?: boolean;
 }
+
+/** Cómo se quieren los oblicuos: qué parte de los retos (0 a 1), si salen el zigzag y la peña larga (0, no), y la cuenta de lo que
+ * va de más a la derecha (se lleva de una oleada a otra: así salen los mismos a un lado que al otro). */
+export interface AbsSides {
+  share: number;
+  zig: number;
+  long: number;
+  bal: { d: number };
+}
+const lerp = (p: readonly number[], k: number): number => p[0] + (p[1] - p[0]) * k;
 
 /**
  * La cola de una oleada (`total` retos, cada uno una repetición). La primera, siempre la ola (te incorporas: así se mide lo
  * que subes sentado); luego, de todo, y con la dificultad (`hard`, de 0 a 1) más abdominales completos (viga y ola pegadas)
  * y giros dobles (una diana a cada lado, seguidas). Con `extra`, los retos nuevos (abs-plus.ts: la serpiente, el escudo
- * y los bichos), cada uno con su probabilidad (0 a 1) en lugar de uno de los de siempre.
+ * y los bichos), cada uno con su probabilidad (0 a 1) en lugar de uno de los de siempre. Los oblicuos, la parte que diga
+ * `sides.share` (cuantos menos llevas, más fácil que toque) y siempre al lado que va de menos.
  */
-export function buildAbsWave(total: number, hard: number, rnd: () => number, extra: Partial<Record<AbsXKind, number>> = {}): AbsSpec[] {
-  const q: AbsSpec[] = [];
-  const side = (): 1 | -1 => (rnd() < 0.5 ? -1 : 1);
-  const pick = (): AbsKind => {
-    const w: [AbsKind, number][] = [['beam', 3], ['wave', 3], ['tilt', 2], ['tunnel', 1.2], ['reach', 1.6], ['twist', 1.6], ['liana', 1.2]];
+export function buildAbsWave(total: number, hard: number, rnd: () => number, extra: Partial<Record<AbsXKind, number>> = {}, sides: AbsSides = { share: 0.35, zig: 1, long: 1, bal: { d: 0 } }): AbsSpec[] {
+  const q: AbsSpec[] = [], B = sides.bal;
+  // (el lado que va de menos; a la par, al azar)
+  const side = (): 1 | -1 => (B.d > 0 ? -1 : B.d < 0 ? 1 : rnd() < 0.5 ? -1 : 1);
+  const draw = <K>(w: [K, number][]): K => {
     let r = rnd() * w.reduce((a, b) => a + b[1], 0);
     for (const [k, n] of w) if ((r -= n) <= 0) return k;
-    return 'beam';
+    return w[0][0];
   };
-  let last: AbsKind | AbsXKind | null = null;
+  const pick = (): AbsKind => draw<AbsKind>([['beam', 3], ['wave', 3], ['tunnel', 1.2], ['reach', 1.6], ['liana', 1.2]]);
+  let last: AbsKind | AbsXKind | null = null, ob = 0, serie = 0;
+  const put = (s: AbsSpec): void => {
+    q.push(s);
+    last = s.kind;
+    if (!ABS_SIDE.has(s.kind)) return;
+    ob++;
+    B.d += s.side;
+  };
+  /** Un oblicuo (o los que van juntos). */
+  const oblique = (): void => {
+    const room = total - q.length, w: [AbsKind, number][] = [['tilt', 2], ['twist', 1.6]];
+    // (el zigzag, más con la dificultad, y no dos seguidos; la peña larga, más en los rangos bajos)
+    if (room >= ABS.zigN[0] && last !== 'zig') w.push(['zig', sides.zig * (0.6 + 0.9 * hard)]);
+    if (last !== 'long') w.push(['long', sides.long * (1.5 - 0.6 * hard)]);
+    const k = draw(w), s = side(), o = (-s) as 1 | -1;
+    if (k === 'zig') {
+      const n = Math.min(room, ABS.zigN[0] + Math.floor(rnd() * (1 + 1.99 * hard))), secs = lerp(ABS.zigGap, hard);
+      serie++;
+      for (let i = 0; i < n; i++) put({ kind: 'zig', side: i % 2 ? o : s, serie, ...(i < n - 1 ? { secs } : { end: true }) });
+    } else if (k === 'long') {
+      // (y la siguiente, hacia el otro lado)
+      const hold = lerp(ABS.longT, hard);
+      put({ kind: 'long', side: s, hold, secs: hold + 1.4 });
+      if (room > 1) put({ kind: 'long', side: o, hold, secs: hold + 1.6 });
+    } else if (k === 'tilt') {
+      // la reja y, tras ella, del lado del hueco, el orbe que se coge cruzando la otra mano
+      put({ kind: 'tilt', side: s, ...(room > 1 ? { gap: 0.5 } : {}) });
+      if (room > 1) put({ kind: 'grab', side: s });
+    } else {
+      const two = room > 1 && rnd() < 0.35 + 0.3 * hard;
+      put({ kind: 'twist', side: s, ...(two ? { gap: 0.6 } : {}) });
+      if (two) put({ kind: 'twist', side: o });
+    }
+  };
   while (q.length < total) {
     if (!q.length) {
-      q.push({ kind: 'wave', side: 1 });
-      last = 'wave';
+      put({ kind: 'wave', side: 1 });
       continue;
     }
     // los retos nuevos (sin ninguno, ni se tira el dado: la cola de siempre)
@@ -377,33 +495,28 @@ export function buildAbsWave(total: number, hard: number, rnd: () => number, ext
         break;
       }
       if (k && k !== last) {
-        q.push({ kind: k, side: side() });
-        last = k;
+        put({ kind: k, side: side() });
         continue;
       }
+    }
+    // ¿toca un oblicuo? (según los que falten para su parte)
+    if (rnd() < clamp(sides.share + (sides.share * (q.length + 1) - ob) * 0.4, 0, 1)) {
+      oblique();
+      continue;
     }
     // el abdominal completo: una viga y enseguida una ola (o al revés)
     if (q.length + 1 < total && rnd() < 0.12 + 0.25 * hard) {
       const first: AbsKind = rnd() < 0.5 ? 'beam' : 'wave';
       // (tras el puente, lo que tarda en pasar entero; tras la fruta, enseguida)
-      q.push({ kind: first, side: 1, gap: first === 'beam' ? 1.05 - 0.1 * hard : 0.45 - 0.1 * hard }, { kind: first === 'beam' ? 'wave' : 'beam', side: 1 });
-      last = q[q.length - 1].kind;
+      put({ kind: first, side: 1, gap: first === 'beam' ? 1.05 - 0.1 * hard : 0.45 - 0.1 * hard });
+      put({ kind: first === 'beam' ? 'wave' : 'beam', side: 1 });
       continue;
     }
     let k = pick();
-    if (k === last && (k === 'tunnel' || k === 'reach' || k === 'liana' || k === 'beam')) k = pick(); // (dos aguantes seguidos, mejor no)
-    if (k === 'grab') k = 'tilt'; // (el orbe a un lado sale con su reja)
-    if (k === 'tilt' && q.length + 1 < total) {
-      // la reja y, tras ella, del lado del hueco, el orbe al que estirar el brazo
-      const s = side();
-      q.push({ kind: 'tilt', side: s, gap: 0.5 }, { kind: 'grab', side: s });
-    } else if (k === 'twist' && q.length + 1 < total && rnd() < 0.35 + 0.3 * hard) {
-      const s = side();
-      q.push({ kind: 'twist', side: s, gap: 0.6 }, { kind: 'twist', side: (-s) as 1 | -1 });
-    } else q.push({ kind: k, side: side() });
-    last = q[q.length - 1].kind;
+    if (k === last && k !== 'wave') k = pick(); // (dos aguantes seguidos, mejor no)
+    put({ kind: k, side: 1 });
   }
-  return q.slice(0, total);
+  return q;
 }
 
 /** Lo que tarda el siguiente tras uno (× el intervalo de salida): el túnel y los toques dejan más hueco. */

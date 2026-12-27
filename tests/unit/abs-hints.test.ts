@@ -13,9 +13,8 @@ describe('los indicadores de los abdominales', () => {
       expect(H.how.length).toBeLessThanOrEqual(52);
     }
   });
-  it('la piña, con la mano de su lado; las uvas, cruzando', () => {
-    expect(absHand('grab', 1)).toBe('D');
-    expect(absHand('grab', -1)).toBe('I');
+  it('la piña, las uvas, el zigzag y la liana de la peña, cruzando la otra mano', () => {
+    for (const k of ['grab', 'zig', 'long']) expect(absHand(k, 1) + absHand(k, -1), k).toBe('ID');
     expect(absHand('twist', 1)).toBe('I');
     expect(absHand('twist', -1)).toBe('D');
     expect(absHand('beam', 1)).toBe('');
