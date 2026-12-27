@@ -258,23 +258,26 @@ export function slalomRun(env: ArcsEnv, hard: number): ArcSpec[] {
   return out;
 }
 
-/** Lo que piden los ajustes (de 0 a 1 cada uno): «Techo que baja», «Salta y coge», «Biombos», «Hueco que se mueve» y
- * «Eslalon». */
+/** Lo que piden los ajustes (de 0 a 1 cada uno): «Techo que baja», «Salta y coge», «Biombos», «Hueco que se mueve», «Eslalon» y los de
+ * fuerza (stand-force.ts): «Muelle y campana», «Prensa» y «Aspas». */
 export interface StandMixP {
   roof: number;
   leap: number;
   screens: number;
   slide: number;
   slalom: number;
+  spring?: number;
+  press?: number;
+  vanes?: number;
 }
 
 /**
  * Mete los retos nuevos en la cola de la oleada (la de RepArena no se toca: se le cambian o añaden piezas). Por cada arco
- * suelto y recto de la cola, uno de los retos según su probabilidad: el techo, los biombos, el hueco que se mueve y el
- * eslalon lo sustituyen (la oleada pide lo mismo); el orbe alto, un premio, va detrás de él.
+ * suelto y recto de la cola, uno de los retos según su probabilidad: el techo, los biombos, el hueco que se mueve, el
+ * eslalon, la prensa y las aspas lo sustituyen (la oleada pide lo mismo); el orbe alto y la campana del muelle, premios, van detrás de él.
  */
 export function standMix(queue: ArcSpec[], env: ArcsEnv, hard: number, p: StandMixP): ArcSpec[] {
-  const P = [clamp(p.roof, 0, 0.6), clamp(p.leap, 0, 0.6), clamp(p.screens, 0, 0.6), clamp(p.slide, 0, 0.6), clamp(p.slalom, 0, 0.6)];
+  const P = [p.roof, p.leap, p.screens, p.slide, p.slalom, p.spring ?? 0, p.press ?? 0, p.vanes ?? 0].map((v) => clamp(v, 0, 0.6));
   const sum = P.reduce((a, b) => a + b, 0);
   if (sum <= 0) return queue;
   const out: ArcSpec[] = [];
@@ -299,7 +302,10 @@ export function standMix(queue: ArcSpec[], env: ArcsEnv, hard: number, p: StandM
       run[run.length - 1].gap = Math.max(1.1, gap ?? 1);
       out.push(...run);
     } else if (which === 3) out.push({ kind: 'slide', drop: q.drop, tilt: 0, hp: 1, gap: Math.max(1.2, gap ?? 1) });
-    else out.push(...slalomRun(env, hard));
+    else if (which === 4) out.push(...slalomRun(env, hard));
+    // (los de fuerza: el muelle —el arco, hondo, y su campana— y los dos que se paran contigo)
+    else if (which === 5) out.push({ kind: 'spring', drop: q.drop, tilt: 0, hp: 1, gap: Math.max(1.2, gap ?? 1) });
+    else out.push({ kind: which === 6 ? 'press' : 'vanes', drop: q.drop, tilt: 0, hp: 1, gap: 1.2 });
   });
   return out;
 }

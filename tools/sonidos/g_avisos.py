@@ -302,6 +302,17 @@ def _():
     return room(y, 0.7, -13, seed='avisos')
 
 
+@snd('campana', L=-12)
+def _():
+    # la campana del muelle (Arcos): bronce de verdad —la nota de abajo, la suya, la tercera, la quinta y la octava, cada una con su
+    # cola— y el golpe de la mano en el primer milisegundo
+    f = M(74)
+    y = modal([f * r for r in (0.5, 1, 1.003, 1.26, 1.5, 2, 2.006, 2.52, 3.01, 4.12, 5.43, 6.8)], [1.5, 1.1, 1.05, 0.7, 0.55, 0.6, 0.58, 0.32, 0.25, 0.16, 0.1, 0.07],
+              [0.55, 0.8, 0.5, 0.5, 0.35, 1.0, 0.6, 0.45, 0.4, 0.3, 0.22, 0.15], 2.6, seed='campana', hard=1.0)
+    g = hp(white(0.05, 'campana'), 1800) * decay(0.05, 0.008)
+    return room(mix((rmsn(y, .1), 0, 0), (rmsn(g, .1), 0, -9), (rmsn(thump(150, 0.15, 0.03), .1), 0, -8)), 1.0, -15, seed='avisos')
+
+
 @snd('aro', L=-13)
 def _():
     # pasas por el aro: el aire que te abraza y el acorde que se queda detrás

@@ -30,6 +30,8 @@ import { ArcObsCore, ArcOrbCore, ORB_SAFE, orbFits, type ObsOutcome } from './ob
 import { BladeCore, bladeMix, bladePlan, type BladeKind, type BladePlan, type BladePost } from './blades.js';
 import { SCREEN, standMix, StandXCore, type StandOutcome, type StandXKind } from './stand-plus.js';
 import { ScreenLooks, type RoofParts } from './stand-plus-look.js';
+import { ForceCore, type ForceKind } from './stand-force.js';
+import { ForceLooks, type ForceLook } from './stand-force-look.js';
 import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome, type AbsSpec } from './abs.js';
 import { ABOSS, ABOSS_SAY, ABS_TINT, ABSX, ABSX_KINDS, AbsBoss, AbsBugs, AbsRow, AbsShield, AbsSnake, absTempo, absTier, SitCal, SitUps, type AbsChallenge, type AbsXKind } from './abs-plus.js';
 import { AbsPlusLook, type AbsBugTarget } from './abs-plus-look.js';
@@ -89,12 +91,14 @@ interface OrbEntry {
 }
 /** Un reto nuevo de Arcos de pie (stand-plus.ts) y lo que se ve: el techo, el biombo (del montón) o el orbe alto y su columna. */
 interface StandEntry {
-  core: StandXCore;
+  core: StandXCore | ForceCore;
   grp: Group;
   roof?: RoofParts;
   screen?: Group;
   orb?: OrbParts;
   beam?: Mesh;
+  /** El muelle, la prensa o las aspas (stand-force.ts). */
+  force?: ForceLook;
 }
 /** Un reto de los abdominales (abs.ts) y lo que se ve de él: sus arcos (la viga, la ola, el inclinado o los del túnel), su
  * campo de fuerza (el inclinado) o su orbe (los toques). */
@@ -171,6 +175,7 @@ export class ArcsSystem extends createSystem({}) {
   /** Los retos nuevos de Arcos de pie (RepArena XR: stand-plus.ts) y los biombos lacados, hechos una vez. */
   private stands: StandEntry[] = [];
   private readonly screens = new ScreenLooks();
+  private readonly forces = new ForceLooks();
   /** El final de cada techo (para que un orbe no llegue mientras estás abajo), reutilizados. */
   private readonly roofEnds: { z: number; speed: number }[] = [{ z: 0, speed: 1 }, { z: 0, speed: 1 }, { z: 0, speed: 1 }, { z: 0, speed: 1 }];
   /** Los abdominales (RepArena XR: abs.ts): lo que hay en la arena, lo que falta por salir y tu cuerpo en el suelo. */
@@ -317,6 +322,7 @@ export class ArcsSystem extends createSystem({}) {
     this.hints.warm();
     // (los cuatro biombos: sus hojas se pintan una vez, ahora)
     this.screens.build();
+    this.forces.build();
   }
 
   /** El destello de cada pulso de la música (sin ella, 1): la cinta, las farolas y la luz de los arcos. */
@@ -486,7 +492,7 @@ export class ArcsSystem extends createSystem({}) {
     // (la cola de RepArena y, encima, las cuchillas de RepArena XR)
     this.queue = bladeMix(buildArcsWave(total, this.env, this.newKind), this.env, arxHard(this.env));
     // (y los retos nuevos de pie: el techo, el orbe alto, los biombos, el hueco que se mueve y el eslalon)
-    this.queue = standMix(this.queue, this.env, arxHard(this.env), { roof: num('arcRoof') / 100, leap: num('arcLeap') / 100, screens: num('arcScreens') / 100, slide: num('arcSlide') / 100, slalom: num('arcSlalom') / 100 });
+    this.queue = standMix(this.queue, this.env, arxHard(this.env), { roof: num('arcRoof') / 100, leap: num('arcLeap') / 100, screens: num('arcScreens') / 100, slide: num('arcSlide') / 100, slalom: num('arcSlalom') / 100, spring: num('arcSpring') / 100, press: num('arcPress') / 100, vanes: num('arcVanes') / 100 });
     // (a tu medida: el ritmo de esta oleada sale de cómo fue la anterior —golpes y pulso—; dentro de la oleada no cambia)
     if (on('adaptMoves')) {
       this.feel.hr = pulse().bpm();
@@ -679,6 +685,13 @@ export class ArcsSystem extends createSystem({}) {
       this.spawnT = arxBeatGap(Math.max(gap, wait), this.env, '');
       return;
     }
+    // los de fuerza (stand-force.ts): el muelle, un arco de los de siempre y su campana detrás; la prensa y las aspas se paran contigo
+    if (spec.kind === 'spring' || spec.kind === 'press' || spec.kind === 'vanes') {
+      if (spec.kind === 'spring') this.addArc(new ArcCore({ drop: spec.drop }, this.env, arx));
+      const c = this.addForce(spec.kind === 'spring' ? 'bell' : spec.kind, spec), gap = arxWait(arx, this.env, Math.min(this.spawnInterval * (spec.gap ?? 1), num('arcMaxGap')));
+      this.spawnT = arxBeatGap(Math.max(gap, c.wait), this.env, '');
+      return;
+    }
     // un arma que lanza un robot (RepArena XR): si aún no han cargado, en su lugar, la maza
     if (spec.kind === 'blade') {
       if (bladesReady()) this.spawnT = this.addBlade(spec);
@@ -795,7 +808,7 @@ export class ArcsSystem extends createSystem({}) {
     } else if (kind === 'screen') {
       // (va a por tu tercio; en fila, sin pegarse detrás del de delante que aún no ha pasado)
       let prev: StandXCore | null = null;
-      for (const o of this.stands) if (o.core.kind === 'screen' && o.core.alive && !o.core.judged) prev = o.core;
+      for (const o of this.stands) if (o.core instanceof StandXCore && o.core.kind === 'screen' && o.core.alive && !o.core.judged) prev = o.core;
       core.follow(prev, this.env.head.x);
       e.screen = this.screens.take(core.look);
       e.grp.add(e.screen);
@@ -822,8 +835,42 @@ export class ArcsSystem extends createSystem({}) {
     this.stands.push(e);
   }
 
+  private addForce(kind: ForceKind, spec: ArcSpec): ForceCore {
+    const core = new ForceCore(kind, this.env, arxSpeed(this.env, this.arx), arxHard(this.env), spec), look = this.forces.take(core);
+    this.leave(core.speed, core.len + core.lead);
+    look.grp.position.z = core.z;
+    this.root.add(look.grp);
+    this.stands.push({ core, grp: look.grp, force: look });
+    this.forces.step(look, core, 0, this.clock);
+    return core;
+  }
+  private stepForce(e: StandEntry, c: ForceCore, dt: number, judging: boolean): void {
+    const f = c.update(dt, this.env, judging, this.handsNow(), BEAT.now()), d = c.z + gateDist(), g = e.grp, at = this.tmp;
+    g.position.set(0, 0, c.z);
+    // (sale por la compuerta; por el paisaje, se levanta del camino)
+    if (LANDVIEW.on) this.rise(g, d, 1.15);
+    else g.visible = d > -1.45;
+    this.forces.step(e.force!, c, dt, this.clock);
+    if (f.level) {
+      SND.power(f.level);
+      haptic('left', 0.3 + 0.1 * f.level, 50);
+      haptic('right', 0.3 + 0.1 * f.level, 50);
+    }
+    if (f.start) SND.servo(at.set(0, 1.6, c.z));
+    if (f.open) {
+      SND.boost(at.set(0, 1.8, c.z - 0.7));
+      HOOKS.sparks(at, 16, 0x7ff7e0);
+    }
+    if (f.swish) SND.swing(at.set(0, f.swish === 'low' ? 0.2 : c.y, c.z + 0.6), f.swish === 'low' ? 0.8 : 1);
+    if (f.beep) SND.beep(f.beep);
+    if (!f.outcome) return;
+    if (c.rung && f.outcome.pts) SND.bell(at.set(0, c.y, c.z), c.level);
+    this.standOutcome(f.outcome);
+  }
+
   private stepStand(e: StandEntry, dt: number, judging: boolean): void {
     const c = e.core, t = this.clock;
+    if (c instanceof ForceCore) return this.stepForce(e, c, dt, judging);
     const hs = this.handsNow(), f = c.update(dt, this.env, judging, hs);
     e.grp.position.z = c.z;
     const d = c.z + gateDist(), land = LANDVIEW.on, up = land ? riseK(d) : 1;
@@ -858,7 +905,7 @@ export class ArcsSystem extends createSystem({}) {
     // el orbe alto, cogido: sus puntos, su sonido y sus destellos, y cuenta como una repetición perfecta
     const at = this.tmp.set(o.at.x, o.at.y, o.at.z);
     HOOKS.score(o.pts * arxPtsK(this.arx), false);
-    SND.orb(at, true);
+    if (o.sounds.length) SND.orb(at, true); // (la campana del muelle lleva su propio sonido)
     HOOKS.sparks(at, 36, 0x7ff7e0);
     HOOKS.sparks(at, 18, 0xffffff);
     haptic('left', 0.5, 70);
@@ -871,6 +918,7 @@ export class ArcsSystem extends createSystem({}) {
 
   private freeStand(e: StandEntry): void {
     this.root.remove(e.grp);
+    if (e.force) this.forces.give(e.force);
     if (e.screen) this.screens.give(e.screen); // (todo vuelve a su montón: comparte mallas y materiales)
     if (e.roof) this.pool.giveRoof(e.roof);
     if (e.beam) this.pool.giveBeam(e.beam);
@@ -1763,9 +1811,9 @@ export class ArcsSystem extends createSystem({}) {
     ri = 0;
     for (const e of this.stands) {
       H.push(e.core);
-      if (e.core.kind === 'roof' && ri < this.roofEnds.length) {
+      if ((e.core.kind === 'roof' || e.core instanceof ForceCore) && ri < this.roofEnds.length) {
         const R = this.roofEnds[ri++];
-        R.z = e.core.z - e.core.len;
+        R.z = e.core instanceof ForceCore ? headZ - e.core.left(headZ) * e.core.speed : e.core.z - e.core.len;
         R.speed = e.core.speed;
         H.push(R);
       }
