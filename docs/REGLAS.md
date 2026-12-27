@@ -1279,10 +1279,22 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Las sierras de la ola, tumbadas** (corregido por el usuario con su vídeo: «giran en perpendicular con el suelo y llegan
     frente a la cara»): discos planos que giran en paralelo al suelo, como una sierra de mesa, un poco por debajo de tu cabeza
     al incorporarte. **Todo, algo más deprisa** (pedido del usuario): llega a la velocidad de los arcos de pie y más seguido.
-  - **Oblicuos**: **la reja de Arcos con un hueco claro a un lado** (corregido por el usuario: el arco inclinado con su campo
+  - **Oblicuos, a partes iguales y girando de verdad** (elegido por el usuario el 27/12/2026 entre las propuestas de mejora): salen **los mismos a
+    la derecha que a la izquierda** (siempre al lado que va de menos; antes, al azar, un lado podía salir el doble), y son **un tercio de los
+    retos** (35 %; ajuste «Oblicuos», de 10 a 70 %). Las gafas solo ven la cabeza y las manos: para saber que el tronco gira, **la mano contraria
+    cruza al otro lado** (la piña de detrás de las rocas, las uvas, la liana de la peña larga y, en el zigzag, para la perfecta). El hueco de las
+    rocas, más apartado (28 cm: con 22 bastaba con ladear la cabeza). Y dos retos, en el río:
+    - **Los rápidos en zigzag** (ajuste, sí de serie): de **cuatro a seis rocas** seguidas, cada 1,6 s (1,3 con la dificultad; con música, en su
+      pulso), con el hueco a un lado y al otro, **en ventana**: con roca por encima y por debajo, se pasan **medio tumbado y sin volver al
+      centro**. Con la mano contraria cruzada, perfecta; entero y sin fallo, +300. Un golpe quita una vida; las que quedan de ese zigzag, ya no.
+    - **La peña larga** (ajuste, sí de serie): una hilera de peñascos con el paso a un lado: **inclínate, agarra la liana con la mano contraria**
+      (se enciende y vibra) **y aguanta** dos o tres segundos; la siguiente, hacia el otro lado. Un descuido de 0,3 s se perdona (pita antes). Sin
+      cruzar la mano (si las gafas la ven), se rompe la racha, sin quitar vida. Si te da, se hunde: nunca te quedas dentro de la roca.
+    Las dos salen del agua al fondo, con la cabeza fantasma y la letra de la mano. *En pruebas* hasta que el usuario los vea en las gafas.
+  - **El paso entre rocas**: **la reja de Arcos con un hueco claro a un lado** (corregido por el usuario: el arco inclinado con su campo
     de fuerza y la ola «es muy confuso, se mezclan muchísimos elementos»): por el hueco se pasa **sentado e inclinado o
     girando el tronco hacia ese lado** (la reja cierra el hueco por abajo hasta media altura: tumbado no se pasa); y justo
-    detrás, del mismo lado, **un orbe al que estirar el brazo**.
+    detrás, del mismo lado, **un orbe que se coge cruzando la otra mano** (antes, con la de su lado: no pedía girar).
   - **Aguante a media altura**: el **túnel** (unos 2,4 m de largo): la ola abajo y, arriba, **cuchillas en horizontal**
     (las hélices de Arcos, girando) **por debajo de tu cabeza sentado** (corregido por el usuario: en vertical «habrían
     destrozado la cabeza»): medio tumbado, sin subir ni bajar, mientras pasa.

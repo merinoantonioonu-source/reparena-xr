@@ -202,10 +202,10 @@ npm run build          # la versión publicable, en dist/
 - [x] **Arcos: el vuelo de las armas, sin quiebros** (encargo del usuario del 27/12/2026: «la trayectoria que describen hasta colocarse en la
   pasarela es muy poco realista, ya que hace una especie de quiebros que jamás ocurrirían en la realidad») — falta que el usuario lo vea
   en las gafas
-- [ ] **Premios más simples, retos nuevos de Arcos y oblicuos** (elegidos por el usuario el 27/12/2026 entre las propuestas), en tres entregas:
+- [x] **Premios más simples, retos nuevos de Arcos y oblicuos** (elegidos por el usuario el 27/12/2026 entre las propuestas), en tres entregas:
   - [x] Premios: una meta, un cofre que se abre tocándolo y una racha con dos descansos por semana — falta que el usuario lo vea en las gafas
   - [x] Arcos de sentadilla: el muelle, la prensa y las aspas — falta que el usuario lo vea en las gafas
-  - [ ] Oblicuos: rápidos en zigzag, la peña larga, los lados repartidos y el giro de verdad
+  - [x] Oblicuos: rápidos en zigzag, la peña larga, los lados repartidos y el giro de verdad — falta que el usuario lo vea en las gafas
 
 ## Los PR
 
@@ -447,6 +447,16 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Oblicuos: el zigzag, la peña larga, los lados repartidos y el giro de verdad
+
+- Todo en `src/modes/arcs/abs.ts`: los retos `zig` y `long` de `AbsCore`, y `buildAbsWave` con `AbsSides` (la parte de oblicuos, cuáles salen y
+  `bal`, la cuenta de los lados, que `arcs-system.ts` guarda de una oleada a otra en `absBal`). `AbsSpec.secs` es el tiempo justo hasta el siguiente.
+- `crossed` (la mano contraria, al otro lado y más allá de la cabeza) es la única manera de saber que el tronco gira: las gafas no lo ven.
+- Un golpe en un zigzag pone `soft` a las rocas que le quedan (`zigOut`). La peña larga que te da se juzga en el acto y se hunde (`sinkT`).
+- Lo que se ve, en `river-look.ts` (`window`, `longRock`). Sin las piezas del río aún, los dos son el paso entre rocas de siempre.
+- Pruebas en `tests/unit/arcs-abs.test.ts`. **Pendiente con el usuario**: el ritmo del zigzag (`ABS.zigGap`), lo que dura la peña (`ABS.longT`) y lo
+  lejos que queda la liana (`ABS.ropeX`).
 
 ### Arcos de pie: el muelle, la prensa y las aspas
 

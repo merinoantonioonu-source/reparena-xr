@@ -1,6 +1,6 @@
 // Arcos con abdominales (src/modes/arcs/abs.ts): cada reto, con la cabeza donde hay que llevarla y donde no.
 import { describe, expect, it } from 'vitest';
-import { ABS, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome } from '../../src/modes/arcs/abs';
+import { ABS, ABS_SIDE, AbsBody, AbsCore, absGap, buildAbsWave, type AbsHands, type AbsKind, type AbsOutcome } from '../../src/modes/arcs/abs';
 import type { ArcsEnv } from '../../src/modes/arcs/env';
 
 const DT = 1 / 72;
@@ -70,15 +70,15 @@ describe('arcos con abdominales', () => {
     expect(run('tilt', head(0, 0.7), 1)?.say?.[0]).toBe('¡Por el hueco: inclínate a la derecha!');
     expect(run('tilt', head(0.2, 0.15), 1)?.say?.[0]).toBe('¡Arriba, sin tumbarte!');
   });
-  it('tras la reja, el orbe a ese lado: se toca estirando el brazo', () => {
+  it('tras la reja, el orbe a ese lado: se coge cruzando la otra mano (con la de su lado, no)', () => {
     const B = body();
     const got = run('grab', (_t, E, Hn) => {
       E.head.x = 0.2;
       E.head.y = 0.7;
-      Object.assign(Hn.r, { ok: true, x: ABS.grabX, y: B.sit - ABS.grabY, z: B.sitZ - ABS.grabZ });
+      Object.assign(Hn.l, { ok: true, x: ABS.grabX, y: B.sit - ABS.grabY, z: B.sitZ - ABS.grabZ });
     }, 1, B);
     expect(got).toMatchObject({ kind: 'pass', rep: true });
-    expect(run('grab', head(0, 0.15))?.say?.[0]).toBe('¡Estira el brazo y tócalo!');
+    expect(run('grab', head(0, 0.15))?.say?.[0]).toBe('¡Con la mano izquierda, girando!');
     // (en la oleada, la reja siempre con su orbe detrás, del mismo lado)
     let seed = 3;
     const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -142,5 +142,112 @@ describe('arcos con abdominales', () => {
     expect(absGap({ kind: 'tunnel', side: 1 })).toBeGreaterThan(absGap({ kind: 'wave', side: 1 }));
     expect(absGap({ kind: 'beam', side: 1 })).toBeGreaterThan(absGap({ kind: 'wave', side: 1 })); // (el puente es largo)
     expect(easy.some((s) => s.kind === 'liana')).toBe(true);
+  });
+});
+
+describe('los oblicuos del río', () => {
+  const mk = (seed: number) => (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const cross = (side: 1 | -1, x: number, y: number) => (_t: number, E: ArcsEnv, Hn: AbsHands): void => {
+    E.head.x = x;
+    E.head.y = y;
+    Object.assign(side > 0 ? Hn.l : Hn.r, { ok: true, x: side * 0.6, y: 0.5, z: -0.4 });
+  };
+  it('el zigzag: medio tumbado y por el hueco; con la mano contraria cruzada, perfecta', () => {
+    for (const s of [1, -1] as const) {
+      expect(run('zig', head(s * ABS.zigX, 0.43), s)).toMatchObject({ kind: 'pass', rep: true, perfect: false });
+      expect(run('zig', cross(s, s * ABS.zigX, 0.43), s)).toMatchObject({ kind: 'pass', rep: true, perfect: true });
+    }
+    expect(run('zig', head(0, 0.43), 1)?.say?.[0]).toBe('¡De hueco a hueco: ahora, a la derecha!');
+    expect(run('zig', head(0.26, 0.75), 1)?.say?.[0]).toBe('¡Más abajo, medio tumbado!');
+    expect(run('zig', head(0.26, 0.15), 1)?.say?.[0]).toBe('¡Más arriba, medio tumbado!');
+  });
+  it('en un zigzag en el que ya te han dado, las que quedan solo rompen la racha', () => {
+    const E = env(), B = body(), a = new AbsCore('zig', 1, B, E, 4);
+    a.soft = true;
+    E.head.y = 0.43;
+    let o: AbsOutcome | null = null, beeps = 0;
+    for (let t = 0; t < 30 && !o; t += DT) {
+      o = a.update(DT, E, B, noHands());
+      beeps += a.beep;
+    }
+    expect(o).toMatchObject({ kind: 'lane', miss: true, hurt: false });
+    expect(beeps).toBe(0);
+  });
+  it('quien sube poco también cabe por los huecos a media altura', () => {
+    for (const rise of [0.2, 0.3, 0.6, 0.9]) {
+      const B = new AbsBody();
+      B.reset(0.15, rise);
+      for (const k of ['zig', 'tunnel'] as const) {
+        const a = new AbsCore(k, 1, B, env(), 4);
+        expect(a.barY - a.lowY - 2 * ABS.face).toBeGreaterThan(0.15);
+        expect(a.lowY + ABS.face).toBeLessThan(B.sit);
+      }
+    }
+  });
+  it('la peña larga: inclinado y agarrado a la liana todo su paso; se perdona un descuido corto, no soltarse ni volver al centro', () => {
+    expect(run('long', cross(1, 0.28, 0.55), 1)).toMatchObject({ kind: 'pass', rep: true, perfect: true });
+    expect(run('long', cross(-1, -0.28, 0.55), -1)).toMatchObject({ kind: 'pass', rep: true, perfect: true });
+    // (sin manos a la vista, vale; con ellas a la vista y sin cruzar, se rompe la racha sin quitar vida)
+    expect(run('long', head(0.28, 0.55), 1)).toMatchObject({ kind: 'pass', rep: true, perfect: false });
+    const lazy = run('long', (t, E, Hn) => {
+      head(0.28, 0.55)(t, E);
+      Object.assign(Hn.l, { ok: true, x: -0.2, y: 0.4, z: -0.3 });
+    }, 1);
+    expect(lazy).toMatchObject({ kind: 'lane', miss: true, hurt: false });
+    expect(lazy?.say?.[0]).toBe('¡La mano izquierda, a la liana: gira el tronco!');
+    expect(run('long', head(0, 0.55), 1)).toMatchObject({ hurt: true });
+    expect(run('long', head(0.28, 0.2), 1)?.say?.[0]).toBe('¡Arriba, sin tumbarte!');
+    for (const [off, hurt] of [[0.2, false], [0.6, true]] as const) {
+      const E = env(), B = body(), a = new AbsCore('long', 1, B, E, 4, 2.5);
+      let o: AbsOutcome | null = null, inT = 0;
+      for (let t = 0; t < 30 && !o; t += DT) {
+        if (a.z > 0) inT += DT;
+        E.head.x = inT > 1 && inT < 1 + off ? 0 : 0.28;
+        E.head.y = 0.55;
+        o = a.update(DT, E, B, noHands());
+      }
+      expect(o?.hurt).toBe(hurt);
+    }
+  });
+  it('la peña dura lo suyo a cualquier velocidad', () => {
+    for (const v of [2.5, 4, 6]) expect(new AbsCore('long', 1, body(), env(), v, 2.5).len / v).toBeCloseTo(2.5);
+  });
+  it('en la cola: los mismos a un lado que al otro y la parte de oblicuos que se pide', () => {
+    for (const share of [0.1, 0.35, 0.7]) for (const hard of [0, 0.5, 1]) {
+      const rnd = mk(77), bal = { d: 0 };
+      let ob = 0, all = 0, worst = 0;
+      for (let w = 0; w < 300; w++) {
+        const q = buildAbsWave(20, hard, rnd, { snake: 0.15, shield: 0.1, bugs: 0.15 }, { share, zig: 1, long: 1, bal });
+        expect(q.length).toBe(20);
+        const S = q.filter((s) => ABS_SIDE.has(s.kind));
+        ob += S.length;
+        all += q.length;
+        worst = Math.max(worst, Math.abs(bal.d));
+      }
+      expect(Math.abs(ob / all - share), `${share} ${hard}`).toBeLessThan(0.06);
+      expect(worst).toBeLessThanOrEqual(3);
+    }
+  });
+  it('el zigzag, de cuatro a seis rocas alternas y seguidas; la peña larga, a un lado y luego al otro; y se pueden quitar', () => {
+    const rnd = mk(5), waves = Array.from({ length: 200 }, () => buildAbsWave(20, 1, rnd)), q = waves.flat(), runs = new Map<string, number>();
+    for (const q of waves) q.forEach((s, i) => {
+      if (s.kind === 'zig' && !s.end) {
+        expect(q[i + 1]).toMatchObject({ kind: 'zig', side: -s.side, serie: s.serie });
+        expect(s.secs).toBeGreaterThanOrEqual(1.3);
+      }
+      if (s.kind === 'long' && s.secs! < s.hold! + 1.5 && i < q.length - 1) expect(q[i + 1]).toMatchObject({ kind: 'long', side: -s.side });
+      if (s.kind === 'long') expect(s.secs).toBeGreaterThan(s.hold! + 1);
+    });
+    let n = 0;
+    for (const s of q) if (s.kind === 'zig') {
+      n++;
+      if (s.end) {
+        runs.set(String(n), 1);
+        n = 0;
+      }
+    }
+    expect([...runs.keys()].sort()).toEqual(['4', '5', '6']);
+    const none = Array.from({ length: 50 }, () => buildAbsWave(20, 0.5, rnd, {}, { share: 0.5, zig: 0, long: 0, bal: { d: 0 } })).flat();
+    expect(none.some((s) => s.kind === 'zig' || s.kind === 'long')).toBe(false);
   });
 });
