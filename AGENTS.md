@@ -198,11 +198,11 @@ tabla de `README.md` dice qué hace cada archivo.
 - **Que algo te dé o se te escape** (`HitEdge`, `src/ui/hit-edge.ts`; `HOOKS.playerHit(fuerza, callado, suave)`): el golpe de un
   enemigo, rojo por los bordes y con su quejido; lo que se te escapa (Toques), ámbar en el filo, sin voz (`suave`). Las dos cuestan
   lo mismo: solo cambia lo que se ve y se oye.
-- **Carrera** (`src/core/career.ts`, de RepArena; en el juego, `career()` de `src/combat/career-hub.ts`): experiencia, nivel,
-  misiones del día, cofre y escudos de racha; los guarda en `reparena3-career` (la misma clave y forma que RepArena). La
-  partida le pasa cada ronda al acabar (`GameSystem.saveRun` → `career().run`) y cada segundo lo que llevas (`misLive`,
-  `recLive`: los avisos grandes). Qué modos y ejercicios se pueden jugar aquí lo dice `playMode`/`playEx` del hub: las
-  misiones de variedad solo piden lo que ya hay. El menú principal enseña las metas y la columna HOY, y Opciones → Progreso. La campaña (`src/core/campaign.ts`:
+- **Tu progreso** (`src/core/career.ts`; en el juego, `career()` de `src/combat/career-hub.ts`): una meta, un cofre y una racha, más el
+  nivel; se guarda en `reparena3-career`. `chest()` solo mira cómo está el cofre (lo usa también la página: que no guarde nada, o la
+  sincronización lo tomaría por lo más nuevo); `chestEarn` lo gana y `openChest` (hub) lo abre y pone el color. La partida le pasa cada ronda al
+  acabar (`GameSystem.saveRun` → `career().run`) y cada segundo lo que llevas (`recLive`: los récords). La racha, `streakOf` (`days.ts`,
+  `REST_DAYS`). La columna HOY, `goalSide` (`menus.ts`), con el cofre como una tecla más del menú (`m.widgets`) y su resplandor en `Menu.tick`. La campaña, escondida (`CAMPAIGN`; `src/core/campaign.ts`:
   `campBegin`, `campEnd`; `HOOKS.campPlay`) pone los ajustes del nivel por encima de los tuyos con `OVERLAY`: no se guardan.
   Colgado de la barra se cuentan segundos (`HOOKS.hangSec` → `GAME.reps`, `RunStats.falls`). **Subir o bajar de rango**: `fitAdd`
   (`src/core/rankfit.ts`, puro; `reparena3-rankfit`, un renglón por modo y ejercicio) desde `GameSystem.rankAsk`; el botón, en `endMenu`

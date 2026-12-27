@@ -85,6 +85,8 @@ export interface Menu extends PokeMenu {
   keypad: Keypad | null;
   /** Cómo se rehace (al cambiar algo desde fuera: los ajustes, la música…). */
   rebuild?: () => void;
+  /** Lo que se mueve en él en cada fotograma (el resplandor del cofre). */
+  tick?: (dt: number) => void;
   /** Qué menú es (para GAME.menu: lobby, options, pause, summary, perks…). */
   kind: string;
   perks?: boolean;

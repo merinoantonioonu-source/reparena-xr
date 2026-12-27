@@ -1,5 +1,5 @@
 /**
- * Qué modos y ejercicios se pueden jugar: lo que ofrecen los menús, la página y las misiones. Los del catálogo (`MODE_EX`) que no
+ * Qué modos y ejercicios se pueden jugar: lo que ofrecen los menús y la página. Los del catálogo (`MODE_EX`) que no
  * están aquí no salen en ningún sitio. Sin IWSDK.
  */
 import { MODE_EX } from './catalog.js';

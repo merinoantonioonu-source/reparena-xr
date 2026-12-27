@@ -1,12 +1,11 @@
 /**
- * Los dibujos de la carrera de RepArena (src/73_career.js: drawStar, drawLvlBadge, drawXP, drawWeek, drawFlame, drawShield,
- * drawChest, drawMissions, drawCampMap, drawGoal, la tecla de la racha de goalTiles y drawHoy; src/60_ui.js: glowText),
- * portados tal cual (misma geometría, colores, letras y textos): los menús son los de RepArena enteros. Cada uno pinta en
- * el lienzo que se le da, en el hueco que se le da; los datos, de la carrera del juego (career(), progressNow(), history()).
+ * Los dibujos de tu progreso en los menús: la insignia y la barra del nivel, tu semana, la llama de la racha, el cofre, la columna
+ * «HOY» (una meta, un cofre y una racha: pedido del usuario) y el mapa de la campaña (escondida). Cada uno pinta en el lienzo que
+ * se le da, en el hueco que se le da; los datos, de la carrera del juego (career(), progressNow(), history()).
  */
-import { CAMP_N, CAMP_REG, campId, CHEST_XP, MIS, MIS_XP, misGot, misShort, PROG_COL, SHIELD_MAX, type Gain, type MisItem } from '../../core/career.js';
+import { CAMP_N, CAMP_REG, campId, nextTitle, PROG_COL, type ChestState, type Gain } from '../../core/career.js';
 import { RANKS } from '../../core/catalog.js';
-import { daysTxt, dayStats, WDAY } from '../../core/days.js';
+import { daysTxt, dayStats, restsTxt, WDAY } from '../../core/days.js';
 import { num, settings } from '../../core/values.js';
 import { career, history, progressNow } from '../../combat/career-hub.js';
 import { FB, FD, fitFont, rr, TAU } from '../canvas-kit.js';
@@ -97,7 +96,7 @@ export function drawXP(c: Ctx, x: number, y: number, w: number, h: number, G: Ga
     c.fillStyle = '#ffd166';
     c.fill();
   }
-  const u = C.nextUnlock(), t = `${L.into} / ${L.need} XP`, t2 = G && G.xp ? `+${G.xp} XP` : u ? `Nivel ${u.n}: ${u.label}` : '';
+  const u = nextTitle(L.n), t = `${L.into} / ${L.need} XP`, t2 = G && G.xp ? `+${G.xp} XP` : u ? `${u[1]}: nivel ${u[0]}` : '';
   c.fillStyle = '#a49fc8';
   fitFont(c, t, bw * 0.5, Math.round(h * 0.19), '600 %px ' + FB);
   c.fillText(t, bx, y + h * 0.8);
@@ -164,32 +163,6 @@ export function drawFlame(c: Ctx, x: number, y: number, s: number): void {
   c.fill();
 }
 
-/** Un escudo de racha (lleno: lo tienes; hueco: te falta). */
-export function drawShield(c: Ctx, x: number, y: number, s: number, on: boolean): void {
-  c.beginPath();
-  c.moveTo(x, y - s);
-  c.lineTo(x + s * 0.8, y - s * 0.7);
-  c.lineTo(x + s * 0.72, y + s * 0.15);
-  c.quadraticCurveTo(x + s * 0.5, y + s * 0.7, x, y + s);
-  c.quadraticCurveTo(x - s * 0.5, y + s * 0.7, x - s * 0.72, y + s * 0.15);
-  c.lineTo(x - s * 0.8, y - s * 0.7);
-  c.closePath();
-  if (on) {
-    const g = c.createLinearGradient(x, y - s, x, y + s);
-    g.addColorStop(0, '#bfeaff');
-    g.addColorStop(1, '#3a8fd8');
-    c.fillStyle = g;
-    c.fill();
-    c.lineWidth = Math.max(1.5, s * 0.12);
-    c.strokeStyle = '#eaf8ff';
-    c.stroke();
-  } else {
-    c.lineWidth = Math.max(1.5, s * 0.12);
-    c.strokeStyle = 'rgba(128,128,128,0.55)';
-    c.stroke();
-  }
-}
-
 /** Un cofre (abierto o cerrado). */
 export function drawChest(c: Ctx, x: number, y: number, s: number, open: boolean): void {
   c.fillStyle = '#7a4318';
@@ -215,61 +188,6 @@ export function drawChest(c: Ctx, x: number, y: number, s: number, open: boolean
     c.fillStyle = '#ffd166';
     c.fillRect(x - s * 0.12, y - s * 0.35, s * 0.24, s * 0.3);
   }
-}
-
-/** Las tres misiones con su progreso, el cofre del día y la racha. */
-export function drawMissions(c: Ctx, x: number, y: number, w: number, h: number): void {
-  const C = career(), M = C.misToday(), P = progressNow(), rh = h * 0.24;
-  M.list.forEach((m, i) => {
-    const ry = y + i * rh, cy = ry + rh * 0.45, r = rh * 0.26, done = m.done;
-    c.beginPath();
-    c.arc(x + r + 4, cy, r, 0, TAU);
-    c.fillStyle = done ? '#3cf0c6' : 'rgba(255,255,255,0.08)';
-    c.fill();
-    if (done) {
-      c.strokeStyle = '#06261f';
-      c.lineWidth = r * 0.3;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(x + 4 + r * 0.5, cy);
-      c.lineTo(x + 4 + r * 0.9, cy + r * 0.4);
-      c.lineTo(x + 4 + r * 1.5, cy - r * 0.45);
-      c.stroke();
-    }
-    const tx = x + r * 2 + 16, tw = w - (tx - x), txt = MIS[m.t].txt(m), got = misGot(m);
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillStyle = done ? '#3cf0c6' : '#eeeaff';
-    fitFont(c, txt, tw * 0.76, Math.round(rh * 0.4), '600 %px ' + FB);
-    c.fillText(txt, tx, cy - rh * 0.14);
-    const by = cy + rh * 0.2, bh = Math.max(6, rh * 0.13);
-    rr(c, tx, by, tw * 0.72, bh, bh / 2);
-    c.fillStyle = 'rgba(255,255,255,0.1)';
-    c.fill();
-    if (got > 0) {
-      rr(c, tx, by, Math.max(bh, (tw * 0.72 * got) / m.n), bh, bh / 2);
-      c.fillStyle = done ? '#3cf0c6' : PROG_COL;
-      c.fill();
-    }
-    const g = done ? `+${MIS_XP} XP` : `${got} / ${m.n}`;
-    c.textAlign = 'right';
-    c.fillStyle = '#a49fc8';
-    fitFont(c, g, tw * 0.22, Math.round(rh * 0.34), '700 %px ' + FB);
-    c.fillText(g, x + w, cy);
-  });
-  const fy = y + h * 0.84, s = h * 0.075;
-  drawChest(c, x + s + 4, fy + s * 0.2, s, M.chest);
-  c.textAlign = 'left';
-  c.fillStyle = M.chest ? '#ffd166' : '#a49fc8';
-  const ct = M.chest ? '¡Cofre del día abierto!' : `Cofre: +${CHEST_XP} XP y un escudo`;
-  fitFont(c, ct, w * 0.36, Math.round(h * 0.085), '600 %px ' + FB);
-  c.fillText(ct, x + s * 2 + 14, fy);
-  drawFlame(c, x + w * 0.5, fy, s * 0.9);
-  c.fillStyle = '#ffb36b';
-  const st = `Racha: ${daysTxt(P.streak)} · mejor ${P.best}`;
-  fitFont(c, st, w * 0.3, Math.round(h * 0.085), '600 %px ' + FB);
-  c.fillText(st, x + w * 0.5 + s + 8, fy);
-  for (let i = 0; i < SHIELD_MAX; i++) drawShield(c, x + w - (SHIELD_MAX - i) * s * 2 + s * 0.8, fy, s * 0.85, i < C.cr.shield); // (los escudos de racha)
 }
 
 // el fondo de cada región, según su entorno (arriba y abajo del degradado)
@@ -342,130 +260,95 @@ export function drawCampMap(c: Ctx, x: number, y: number, w: number, h: number, 
   });
 }
 
-/** Una meta: el círculo (con ✓ si está), su texto (long: el largo), la barra y lo que llevas; tc: el color de la letra. */
-export function drawGoal(c: Ctx, m: MisItem, x: number, y: number, w: number, h: number, tc: string, long = false): void {
-  const r = h * 0.2, cx = x + r, cy = y + h * 0.36, done = m.done, got = misGot(m), tx = x + r * 2 + h * 0.12, tw = w - (tx - x);
-  c.beginPath();
-  c.arc(cx, cy, r, 0, TAU);
-  c.fillStyle = done ? '#3cf0c6' : 'rgba(128,128,128,0.35)';
-  c.fill();
-  if (done) {
-    c.strokeStyle = '#06261f';
-    c.lineWidth = r * 0.32;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(cx - r * 0.45, cy);
-    c.lineTo(cx - r * 0.1, cy + r * 0.38);
-    c.lineTo(cx + r * 0.5, cy - r * 0.42);
-    c.stroke();
-  }
-  const t = long ? MIS[m.t].txt(m) : misShort(m);
-  c.textAlign = 'left';
-  c.textBaseline = 'middle';
-  c.fillStyle = done ? '#2bd4ad' : tc;
-  fitFont(c, t, tw, Math.round(h * 0.3), '700 %px ' + FB);
-  c.fillText(t, tx, cy);
-  const by = y + h * 0.7, bh = Math.max(4, h * 0.11), bw = tw * 0.62;
-  rr(c, tx, by - bh / 2, bw, bh, bh / 2);
-  c.fillStyle = 'rgba(128,128,128,0.3)';
-  c.fill();
-  if (got > 0) {
-    rr(c, tx, by - bh / 2, Math.max(bh, (bw * got) / m.n), bh, bh / 2);
-    c.fillStyle = done ? '#3cf0c6' : PROG_COL;
-    c.fill();
-  }
-  c.textAlign = 'right';
-  c.fillStyle = done ? '#2bd4ad' : tc;
-  const g = done ? `+${MIS_XP} XP` : `${got} / ${m.n}`;
-  fitFont(c, g, tw * 0.34, Math.round(h * 0.24), '700 %px ' + FB);
-  c.fillText(g, x + w, by);
-}
+/** Dónde va el cofre en la columna «HOY» (una tecla de verdad, encima del dibujo), en partes de su alto: su centro y su altura. */
+export const HOY_CHEST = { y: 0.555, h: 0.19 };
 
-/** La cuarta tecla de la franja de metas (RepArena: goalTiles): la racha con su llama, los escudos y el cofre; W × H, la
- * tecla entera; tc, el color de la letra. */
-export function drawStreakTile(c: Ctx, W: number, H: number, tc: string): void {
-  const C = career(), M = C.misToday(), P = progressNow(), dt = daysTxt(P.streak);
-  drawFlame(c, H * 0.32, H * 0.32, H * 0.2);
-  c.textAlign = 'left';
-  c.textBaseline = 'middle';
-  c.fillStyle = tc;
-  const x = H * 0.6;
-  fitFont(c, dt, W - x - 6, Math.round(H * 0.26), '800 %px ' + FB);
-  c.fillText(dt, x, H * 0.32);
-  const sr = H * 0.12;
-  for (let i = 0; i < SHIELD_MAX; i++) drawShield(c, H * 0.2 + sr + i * sr * 2.3, H * 0.72, sr, i < C.cr.shield);
-  const tx = H * 0.2 + SHIELD_MAX * sr * 2.3 + 6, left = M.list.filter((m) => !m.done).length, ct = M.chest ? 'cofre ✓' : `cofre: ${left}`;
-  drawChest(c, tx + sr, H * 0.74, sr * 0.8, M.chest);
-  c.fillStyle = M.chest ? '#c99a1e' : tc;
-  fitFont(c, ct, W - tx - sr * 2.4 - 4, Math.round(H * 0.19), '700 %px ' + FB);
-  c.fillText(ct, tx + sr * 2.4, H * 0.72);
-}
-
-/** Lo común de la carátula «METAS DE HOY» (big) y de la columna «HOY»: título, las tres metas, el cofre, la racha con los
- * escudos y (en la columna) el nivel. Pinta el lienzo entero (W × H), que antes se borra. */
-export function drawHoy(c: Ctx, W: number, H: number, big: boolean): void {
-  const K = career(), M = K.misToday(), P = progressNow(), L = K.lvlOf(), pad = W * 0.06, done = M.list.filter((m) => m.done).length;
+/** La columna «HOY»: el anillo de la meta con los minutos, el hueco del cofre, la racha con los descansos que quedan y el nivel.
+ * Pinta el lienzo entero (W × H), que antes se borra. */
+export function drawHoy(c: Ctx, W: number, H: number): void {
+  const K = career(), B = K.chest(), P = progressNow(), L = K.lvlOf(), pad = W * 0.07, met = B.k >= 1;
   c.clearRect(0, 0, W, H);
   rr(c, 6, 6, W - 12, H - 12, W * 0.05);
-  {
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, 'rgba(42,31,69,0.97)');
-    g.addColorStop(1, 'rgba(24,18,44,0.97)');
-    c.fillStyle = g;
-  }
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(42,31,69,0.97)');
+  g.addColorStop(1, 'rgba(24,18,44,0.97)');
+  c.fillStyle = g;
   c.fill();
-  c.lineWidth = big ? 10 : 7;
-  c.strokeStyle = big ? '#ff4fa3' : '#3cf0c6';
+  c.lineWidth = 7;
+  c.strokeStyle = '#3cf0c6';
   c.stroke();
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  const t = big ? 'METAS DE HOY' : 'HOY';
-  fitFont(c, t, W - pad * 2, Math.round(H * (big ? 0.09 : 0.075)), '%px ' + FD);
-  glowText(c, t, W / 2, H * (big ? 0.1 : 0.075), '#ffd166', 14);
-  if (big) {
-    c.fillStyle = '#a49fc8';
-    const st = M.chest ? '¡Las tres cumplidas! El cofre de hoy ya es tuyo' : `${done} de 3 · cumple las tres y se abre el cofre del día`;
-    fitFont(c, st, W - pad * 2, Math.round(H * 0.045), '600 %px ' + FB);
-    c.fillText(st, W / 2, H * 0.18);
+  fitFont(c, 'HOY', W - pad * 2, Math.round(H * 0.07), '%px ' + FD);
+  glowText(c, 'HOY', W / 2, H * 0.07, '#ffd166', 14);
+  // el anillo de la meta: se va llenando con los minutos de hoy
+  const cx = W / 2, cy = H * 0.275, R = H * 0.135, lw = H * 0.034;
+  c.lineCap = 'round';
+  c.lineWidth = lw;
+  c.strokeStyle = 'rgba(255,255,255,0.1)';
+  c.beginPath();
+  c.arc(cx, cy, R, 0, TAU);
+  c.stroke();
+  if (B.k > 0.005) {
+    const r = c.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+    r.addColorStop(0, '#3cf0c6');
+    r.addColorStop(1, met ? '#ffd166' : '#5ab8ff');
+    c.strokeStyle = r;
+    c.beginPath();
+    c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + TAU * B.k);
+    c.stroke();
   }
-  const y0 = H * (big ? 0.24 : 0.14), gh = H * (big ? 0.15 : 0.13);
-  M.list.forEach((m, i) => drawGoal(c, m, pad, y0 + i * gh * 1.08, W - pad * 2, gh, '#eeeaff', big));
-  // debajo, cada cosa en su renglón, con sitio para su icono (sin montarse): el cofre, la racha con los escudos a la derecha
-  // y, en la columna, el nivel con su barra. Cada texto, alineado a la izquierda y sin pasar de lo que le toca
-  let y = y0 + 3 * gh * 1.08 + H * (big ? 0.03 : 0.04);
-  const s = H * (big ? 0.045 : 0.04), row = s * (big ? 2.4 : 2.6), tx = pad + s * 2.8;
-  const line = (tt: string, lx: number, yy: number, maxW: number, px: number, col: string, wt = 700): void => {
+  c.fillStyle = '#ffffff';
+  fitFont(c, String(B.mins), R * 1.3, Math.round(R * 0.8), '%px ' + FD);
+  c.fillText(String(B.mins), cx, cy - R * 0.14);
+  const goal = `de ${B.goal} min`;
+  c.fillStyle = met ? '#3cf0c6' : '#a49fc8';
+  fitFont(c, goal, R * 1.4, Math.round(R * 0.29), '700 %px ' + FB);
+  c.fillText(goal, cx, cy + R * 0.44);
+  // la racha y el nivel, cada uno en su renglón, con su icono
+  const s = H * 0.04, tx = pad + s * 2.7, tw = W - pad - tx;
+  const line = (tt: string, yy: number, px: number, col: string, wt = 700): void => {
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillStyle = col;
-    fitFont(c, tt, maxW, Math.round(px), `${wt} %px ` + FB);
-    c.fillText(tt, lx, yy);
+    fitFont(c, tt, tw, Math.round(px), `${wt} %px ` + FB);
+    c.fillText(tt, tx, yy);
   };
-  drawChest(c, pad + s, y + s * 0.2, s, M.chest);
-  line(M.chest ? '¡Cofre del día abierto!' : `Cofre: +${CHEST_XP} XP, un escudo y un color`, tx, y, W - pad - tx, H * (big ? 0.045 : 0.036), '#ffd166');
-  y += row;
-  drawFlame(c, pad + s, y, s * 0.9);
-  const sw = s * 1.9, sx0 = W - pad - SHIELD_MAX * sw + sw / 2;
-  for (let i = 0; i < SHIELD_MAX; i++) drawShield(c, sx0 + i * sw, y, s * 0.8, i < K.cr.shield);
-  line(`Racha: ${daysTxt(P.streak)}`, tx, y, sx0 - sw / 2 - s * 0.5 - tx, H * (big ? 0.045 : 0.04), '#ffb36b');
-  if (!big) {
-    y += row;
-    drawLvlBadge(c, pad + s, y, s * 1.05, L.n);
-    line(`Nivel ${L.n} · ${K.titleOf(L.n)}`, tx, y - s * 0.45, W - pad - tx, H * 0.036, '#eeeaff');
-    const bw = W - pad - tx, bh = H * 0.014, by = y + s * 0.45;
-    rr(c, tx, by, bw, bh, bh / 2);
-    c.fillStyle = 'rgba(128,128,128,0.35)';
+  let y = H * 0.745;
+  drawFlame(c, pad + s, y, s);
+  line(P.streak ? `Racha: ${daysTxt(P.streak)}` : 'Sin racha todavía', y - H * 0.02, H * 0.046, '#ffb36b');
+  line(restsTxt(P), y + H * 0.027, H * 0.031, '#c9c3e6', 600);
+  y = H * 0.885;
+  drawLvlBadge(c, pad + s, y, s * 1.1, L.n);
+  line(`Nivel ${L.n} · ${K.titleOf(L.n)}`, y - H * 0.022, H * 0.038, '#eeeaff');
+  const bh = H * 0.018, by = y + H * 0.02;
+  rr(c, tx, by, tw, bh, bh / 2);
+  c.fillStyle = 'rgba(128,128,128,0.35)';
+  c.fill();
+  if (L.into) {
+    rr(c, tx, by, Math.max(bh, (tw * L.into) / L.need), bh, bh / 2);
+    c.fillStyle = PROG_COL;
     c.fill();
-    if (L.into) {
-      rr(c, tx, by, Math.max(bh, (bw * L.into) / L.need), bh, bh / 2);
-      c.fillStyle = PROG_COL;
-      c.fill();
-    }
-    line(`${L.into} / ${L.need} XP`, tx, by + bh + s * 0.55, bw, H * 0.026, '#a49fc8', 600);
-  } else {
-    c.textAlign = 'center';
-    c.fillStyle = '#a49fc8';
-    fitFont(c, 'Cualquier botón (o el pulgar arriba) para seguir', W - pad * 2, Math.round(H * 0.038), '600 %px ' + FB);
-    c.fillText('Cualquier botón (o el pulgar arriba) para seguir', W / 2, H * 0.94);
   }
+}
+
+/** Lo que dice el cofre: [lo grande, lo pequeño]. */
+export const chestTxt = (B: ChestState): [string, string] =>
+  B.state === 'ready' ? ['¡ÁBRELO!', 'Tu cofre te espera'] : B.state === 'open' ? ['Abierto', 'Mañana, otro'] : [`Faltan ${B.left} min`, 'para abrir el cofre'];
+
+/** La tecla del cofre en la columna «HOY» (W × H, la tecla entera; tc, el color de la letra). */
+export function drawChestKey(c: Ctx, W: number, H: number, tc: string, B: ChestState): void {
+  const [big, small] = chestTxt(B), s = H * 0.27, tx = H * 0.98, tw = W - tx - H * 0.1;
+  c.save();
+  if (B.state === 'wait') c.globalAlpha = 0.75;
+  drawChest(c, H * 0.52, B.state === 'open' ? H * 0.58 : H * 0.48, s, B.state === 'open');
+  c.restore();
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  c.fillStyle = tc;
+  if (B.state === 'ready') fitFont(c, big, tw, Math.round(H * 0.32), '%px ' + FD);
+  else fitFont(c, big, tw, Math.round(H * 0.3), '800 %px ' + FB);
+  c.fillText(big, tx, H * 0.4);
+  fitFont(c, small, tw, Math.round(H * 0.18), '600 %px ' + FB);
+  c.fillText(small, tx, H * 0.7);
 }

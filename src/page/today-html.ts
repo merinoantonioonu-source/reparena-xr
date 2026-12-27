@@ -4,17 +4,14 @@
  * que la hoja de estilos portada sirva igual. Aquí solo se arma el texto, con los datos que se le pasan (sin DOM ni
  * globales, para probarlo); lo escribe en la página src/page/today.ts.
  */
-import { CHEST_XP, MIS, SHIELD_MAX, titleOf, type Career, type Mis } from '../core/career.js';
+import { titleOf, type ChestState } from '../core/career.js';
 import { EX_NAMES } from '../core/catalog.js';
-import { MONTH, WDAY, dayKey, dayStats, daysTxt, fmtDur, progress, runKcal, type HistRow } from '../core/days.js';
+import { MONTH, WDAY, dayKey, dayStats, daysTxt, fmtDur, progress, restsTxt, runKcal, type HistRow } from '../core/days.js';
 import { escHTML } from './dom.js';
 
 /** Las cifras que suben (data-to): enteras. (En RepArena, con decimales iba por fmtNum con 0,1, que también redondea a
  * entero: así queda igual.) */
 export const numTxt = (v: number, dec: number): string => (dec ? v.toFixed(0) : String(Math.round(v)));
-
-/** Los escudos tal como están guardados (Career.streakSave). */
-export type ShieldState = ReturnType<Career['streakSave']>;
 
 export interface TodayData {
   h: HistRow[];
@@ -23,35 +20,31 @@ export interface TodayData {
   goalMin: number;
   /** Tu peso (ajuste weight), para las calorías de las rondas antiguas. */
   kg: number;
-  shield: ShieldState;
-  /** El bloque del nivel y las misiones (careerHTML), o '' si no hay carrera. */
+  /** Los días que salvó un escudo de los de antes (siguen sin cortar la racha). */
+  frozen: string[];
+  /** El bloque del cofre y el nivel (careerHTML), o '' si no hay carrera. */
   career: string;
 }
 
-/** El nivel y las misiones de hoy, dentro del panel de Hoy (RepArena: careerHTML). L: lvlOf() antes de pedir las
- * misiones (al pedirlas en un día nuevo puede ganarse experiencia: RepArena enseña el nivel de antes); shield: los escudos
- * que tienes (cr.shield, ya después de pedir las misiones: en un día nuevo puede gastarse alguno). */
-export function careerHTML(L: { n: number; into: number; need: number }, M: Mis, shield: number): string {
-  return `<div class="career"><div class="lvl"><b>${L.n}</b><span>Nivel ${L.n} · ${titleOf(L.n)}<i style="--k:${Math.round((100 * L.into) / L.need)}%"></i><small>${L.into} / ${L.need} XP</small></span></div>
-    <ul class="mis">${M.list.map((m) => `<li class="${m.done ? 'done' : ''}"><span>${escHTML(MIS[m.t].txt(m))}</span><em>${m.done ? '✓' : `${Math.min(m.n, Math.floor(m.got))} / ${m.n}`}</em></li>`).join('')}</ul>
-    <p class="chest">${M.chest ? 'Cofre del día abierto' : `Cumple las tres misiones y se abre el cofre del día: +${CHEST_XP} XP, un escudo de racha y, si queda alguno, un color`}</p>
-    <p class="shield">🛡 Escudos de racha: <b>${shield} de ${SHIELD_MAX}</b>. Si un día no entrenas, se gasta uno solo y tu racha sigue.</p></div>`;
+/** El cofre del día y el nivel, dentro del panel de Hoy. El cofre se abre en las gafas: aquí solo dice cómo está. */
+export function careerHTML(L: { n: number; into: number; need: number }, B: ChestState): string {
+  const chest = B.state === 'ready' ? ['Tu cofre te espera', 'Ábrelo en las gafas: tócalo en el panel «Hoy», a la izquierda del menú.'] : B.state === 'open' ? ['Cofre de hoy, abierto', 'Mañana, otro.'] : [`Faltan ${B.left} min para tu cofre`, 'Dentro hay un color nuevo para tus manos o tus rayos.'];
+  return `<div class="career"><p class="chest ${B.state}"><b>${chest[0]}</b><span>${chest[1]}</span></p>
+    <div class="lvl"><b>${L.n}</b><span>Nivel ${L.n} · ${titleOf(L.n)}<i style="--k:${Math.round((100 * L.into) / L.need)}%"></i><small>${L.into} / ${L.need} XP</small></span></div></div>`;
 }
 
 /** Lo de hoy, grande (#todayBox) y en pequeño en el panel fijo (#todayMini): el anillo hacia tu meta, las cifras frente a
- * ayer, tu racha, el nivel y las misiones, los ejercicios de hoy y los últimos 7 días en barras. */
+ * ayer, tu racha, el cofre y el nivel, los ejercicios de hoy y los últimos 7 días en barras. */
 export function todayHTML(o: TodayData): { box: string; mini: string } {
   const { h, now, goalMin } = o;
-  const D = dayStats(h, now, o.kg), P = progress(h, now, o.shield.frozen, o.kg), T = D.today, goal = goalMin * 60, k = Math.min(1, T.time / goal), d = new Date(now);
-  const R = 52, C = 2 * Math.PI * R, mins = Math.round(T.time / 60);
+  const D = dayStats(h, now, o.kg), P = progress(h, now, o.frozen, o.kg), T = D.today, goal = goalMin * 60, k = Math.min(1, T.time / goal), d = new Date(now);
+  const R = 52, C = 2 * Math.PI * R, mins = Math.floor(T.time / 60 + 1e-9);
   const cmp = (a: number, b: number, unit: string) => (!b ? '' : a > b ? `<em class="up">▲ ${Math.round(a - b)} ${unit} más que ayer</em>` : a < b ? `<em class="down">${Math.round(b - a)} ${unit} menos que ayer</em>` : '<em>igual que ayer</em>');
   const tile = (cls: string, val: number, dec: number, lab: string, extra = '') => `<div class="tile ${cls}"><b data-to="${val}" data-dec="${dec}">${numTxt(val, dec)}</b><span>${lab}</span>${extra}</div>`;
   const maxW = Math.max(goal, ...D.week.map((w) => w.v.time)) || 1;
   // (el nombre de un ejercicio que no conocemos viene tal cual del historial guardado: se escapa)
   const exs = Object.entries(T.ex).sort((a, b) => b[1] - a[1]).map(([x, n]) => `<span class="chip">${escHTML(EX_NAMES[x] || x)} · ${n}</span>`).join('');
-  const SV = o.shield, shTxt = SV.n ? ` · 🛡 ${SV.n} ${SV.n === 1 ? 'escudo' : 'escudos'}` : '';
-  const msg = SV.saved && SV.saved.day === dayKey(now) && !T.time ? `🛡 Un escudo ha salvado tu racha de ${daysTxt(P.streak)}: ${SV.saved.n === 1 ? 'ayer no entrenaste' : `llevabas ${SV.saved.n} días sin entrenar`}. ¡Hoy no lo dejes!`
-    : !T.time ? (P.streak ? `Aún no has entrenado hoy: tu racha de ${daysTxt(P.streak)} te espera. ¡A por ella!` : 'Hoy es un buen día para empezar una racha.')
+  const msg = !T.time ? (P.streak ? `Aún no has entrenado hoy: tu racha de ${daysTxt(P.streak)} te espera. ¡A por ella!` : 'Hoy es un buen día para empezar una racha.')
     : k >= 1 ? `¡Meta cumplida! ${D.best.time && T.time > D.best.time ? 'Y es tu mejor día. 🏆' : `Tu mejor día: ${fmtDur(D.best.time)}. ¿Lo superas?`}`
     : `Te ${goal - T.time > 90 ? `faltan ${Math.ceil((goal - T.time) / 60)} min` : 'falta muy poco'} para tu meta de ${goalMin} min.`;
   const box = `
@@ -66,7 +59,7 @@ export function todayHTML(o: TodayData): { box: string; mini: string } {
         ${tile('t-reps', T.reps, 0, 'repeticiones', cmp(T.reps, D.yest.reps, 'reps'))}
         ${tile('t-kcal', Math.round(T.kcal), 0, '≈ kcal', cmp(T.kcal, D.yest.kcal, 'kcal'))}
         ${tile('t-perf', T.perfect, 0, 'perfectas', T.reps ? `<em>${Math.round((100 * T.perfect) / T.reps)} % de las reps</em>` : '')}
-        ${tile('t-streak', P.streak, 0, P.streak === 1 ? 'día de racha 🔥' : 'días de racha 🔥', `<em>mejor: ${daysTxt(P.best)}${shTxt}</em>`)}
+        ${tile('t-streak', P.streak, 0, P.streak === 1 ? 'día de racha 🔥' : 'días de racha 🔥', `<em>${P.streak ? restsTxt(P).toLowerCase() : `mejor: ${daysTxt(P.best)}`}</em>`)}
       </div>
     </div>
     ${o.career}
@@ -82,7 +75,7 @@ export interface HistData {
   h: HistRow[];
   now: number;
   kg: number;
-  /** Los días que salvó un escudo (streakSave().frozen), leídos antes de pintar «Hoy», como RepArena. */
+  /** Los días que salvó un escudo de los de antes. */
   frozen: string[];
 }
 

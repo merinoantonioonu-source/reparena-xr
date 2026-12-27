@@ -81,7 +81,7 @@ const APP_SECS: AppSec[] = [
   { g: 'Ajustes', id: 'soundsBox', i: 'speaker', c: '#c9c3ea', t: 'Sonidos: escuchar y cambiar', v: '' },
   { g: 'Ajustes', id: 'secMap', i: 'trail', c: '#3cf0c6', t: 'Volar sobre el mapa', v: '' },
   { g: 'Ajustes', id: 'devSection', i: 'wrench', c: '#a49fc8', t: 'Tabla del desarrollador', v: '' },
-  { g: 'Tú', id: 'todayBox', i: 'sun', c: '#ffd166', t: 'Hoy, racha y misiones', v: '' },
+  { g: 'Tú', id: 'todayBox', i: 'sun', c: '#ffd166', t: 'Hoy: tu meta y tu racha', v: '' },
   { g: 'Tú', id: 'secHist', i: 'chart', c: '#3cf0c6', t: 'Progreso e historial', v: '' },
   { g: 'Ayuda', id: 'secHow', i: 'visor', c: '#7ee2ff', t: 'Dentro del juego', v: '' },
 ];
@@ -209,7 +209,7 @@ function appRender(): void {
 }
 function appHomeHTML(): string {
   const h = store<HistRow[]>(HIST_KEY) || [], kg = num('weight') || 70, D = dayStats(h, Date.now(), kg), P = progressNow(h), T = D.today, goal = num('goalMin');
-  const mins = Math.round(T.time / 60), k = Math.min(1, T.time / Math.max(60, goal * 60));
+  const mins = Math.floor(T.time / 60 + 1e-9), k = Math.min(1, T.time / Math.max(60, goal * 60));
   const R = 27, C = 2 * Math.PI * R, secs = navSecs(), known = new Set(APP_SECS.map((s) => s.id)), groups: { g: string; rows: AppSec[] }[] = [];
   for (const s of APP_SECS) {
     if (!secs.some((x) => x.id === s.id)) continue;

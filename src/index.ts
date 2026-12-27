@@ -33,7 +33,6 @@ import { SoundSystem } from './audio/sound.js';
 import { EchoSystem } from './ui/echo-system.js';
 import { ViewSystem } from './ui/view-panels.js';
 import { PrizeSystem } from './ui/prize-system.js';
-import { GoalsSystem } from './ui/goals-intro.js';
 import { RaMenuSystem } from './ui/ra/menu-system.js';
 import { useLocalInputModels } from './input/input-models.js';
 import { devInit } from './core/dev.js';
@@ -71,7 +70,6 @@ World.create(document.getElementById('scene-container') as HTMLDivElement, proje
   world.registerSystem(ViewSystem, { priority: 6 });
   world.registerSystem(EchoSystem, { priority: 7 }); // (lo que entiende el mando de los vuelos, en el suelo)
   world.registerSystem(PrizeSystem, { priority: 6 }); // (los premios que salen de los cofres)
-  world.registerSystem(GoalsSystem, { priority: 6 });
   world.registerSystem(GloveSystem, { priority: 7 }); // (detrás de la partida: el mundo ya está en su sitio)
   world.registerSystem(ComicSystem, { priority: 7 });
   world.registerSystem(SoundSystem, { priority: 8 });
@@ -80,6 +78,6 @@ World.create(document.getElementById('scene-container') as HTMLDivElement, proje
   world.registerSystem(PerfSystem, { priority: 100 }); // (el medidor y el registro de tirones: después de todo)
   // (que un error en un fotograma no deje la imagen congelada para siempre: se apunta y se sigue; src/core/guard.ts)
   spriteRayFix(); // (el rayo de IWSDK no toca sprites: con él, la imagen se congelaba; src/input/sprite-ray.ts)
-  guardWorld(world, { PerfStartSystem, HandSystem, GateSystem, FleshSystem, EnemySystem, FlyerSystem, HatchSystem, ArcsSystem, TouchSystem, FlowSystem, BarsSystem, TrekSystem, MapSystem, EnvSystem, GameSystem, VfxSystem, RaMenuSystem, ViewSystem, GoalsSystem, GloveSystem, ComicSystem, SoundSystem, FitTextSystem, DiagSystem, PerfSystem });
+  guardWorld(world, { PerfStartSystem, HandSystem, GateSystem, FleshSystem, EnemySystem, FlyerSystem, HatchSystem, ArcsSystem, TouchSystem, FlowSystem, BarsSystem, TrekSystem, MapSystem, EnvSystem, GameSystem, VfxSystem, RaMenuSystem, ViewSystem, GloveSystem, ComicSystem, SoundSystem, FitTextSystem, DiagSystem, PerfSystem });
   pageWorld(world);
 });

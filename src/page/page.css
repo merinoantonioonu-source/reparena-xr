@@ -188,12 +188,9 @@ button{font:inherit;cursor:pointer}
 .career .lvl span{flex:1;min-width:0;font-weight:700}
 .career .lvl i{display:block;height:8px;margin:6px 0 2px;border-radius:99px;background:linear-gradient(90deg,#c8f560 var(--k),rgba(255,255,255,.1) var(--k))}
 .career .lvl small{font-weight:500;color:var(--muted);font-size:.75rem}
-.career .mis{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
-.career .mis li{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}
-.career .mis li em{flex:none;white-space:nowrap;font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
-.career .mis li.done span{color:var(--teal)}.career .mis li.done em{color:var(--teal);font-weight:700}
-.career .chest{margin:8px 0 0;font-size:.8rem;color:var(--muted)}
-.career .shield{margin:4px 0 0;font-size:.8rem;color:#7fd4ff}.career .shield b{color:#bfeaff}
+.career .chest{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,209,102,.08);display:grid;gap:2px;font-size:.8rem;color:var(--muted)}
+.career .chest b{font-size:.98rem;color:var(--gold)}
+.career .chest.ready{background:rgba(255,209,102,.2);box-shadow:0 0 0 1px rgba(255,209,102,.6)}.career .chest.ready span{color:inherit}
 @keyframes tileIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (max-width:560px){.todayGrid{grid-template-columns:1fr;justify-items:center}.tiles{width:100%}}
 @media (prefers-reduced-motion:reduce){.tile{animation:none}.ring .fill,.bar i{transition:none}}

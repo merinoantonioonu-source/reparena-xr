@@ -1,13 +1,12 @@
 // «Hoy», el progreso y el historial de la página (src/page/today-html.ts): lo que se escribe en cada caso.
 import { describe, expect, it } from 'vitest';
-import type { Mis } from '../../src/core/career.js';
+import type { ChestState } from '../../src/core/career.js';
 import { DAY_MS, noonOf, type HistRow } from '../../src/core/days.js';
 import { careerHTML, historyHTML, numTxt, todayHTML } from '../../src/page/today-html.js';
 
 const now = noonOf(new Date(2026, 10, 11).getTime()); // miércoles 11 de noviembre
-const noShield = { n: 0, frozen: [], saved: null };
 const row = (daysAgo: number, o: Partial<HistRow> = {}): HistRow => ({ ex: 'squat', mode: 'combat', reps: 20, perfect: 5, time: 300, kcal: 10, date: now - daysAgo * DAY_MS, ...o });
-const today = (h: HistRow[], goalMin = 10, shield = noShield) => todayHTML({ h, now, goalMin, kg: 70, shield, career: '' });
+const today = (h: HistRow[], goalMin = 10, frozen: string[] = []) => todayHTML({ h, now, goalMin, kg: 70, frozen, career: '' });
 
 describe('«Hoy» en la página', () => {
   it('sin historial: el aviso de empezar, los mensajes vacíos y la tabla sin partidas', () => {
@@ -19,14 +18,15 @@ describe('«Hoy» en la página', () => {
     expect(T.mini).toContain('<b>0 / 10 min</b>');
   });
 
-  it('la racha: esperándote hoy, en singular y con los escudos', () => {
+  it('la racha: esperándote hoy, en singular y con los descansos que quedan', () => {
     expect(today([row(1), row(2)]).box).toContain('Aún no has entrenado hoy: tu racha de 2 días te espera. ¡A por ella!');
     const one = today([row(0)]).box;
     expect(one).toContain('día de racha 🔥');
-    expect(one).toContain('<em>mejor: 1 día</em>');
-    expect(today([row(0)], 10, { n: 2, frozen: [], saved: null }).box).toContain('<em>mejor: 1 día · 🛡 2 escudos</em>');
-    const saved = today([row(2)], 10, { n: 0, frozen: ['2026-11-10'], saved: { day: '2026-11-11', n: 1, told: false } }).box;
-    expect(saved).toContain('🛡 Un escudo ha salvado tu racha de 1 día: ayer no entrenaste. ¡Hoy no lo dejes!');
+    expect(one).toContain('<em>te quedan 2 descansos esta semana</em>');
+    // (hoy es miércoles: sin entrenar el lunes ni el martes, el domingo sí)
+    expect(today([row(3)]).box).toContain('<em>entrena hoy para no perderla</em>');
+    expect(today([row(3), row(0)]).box).toContain('<em>sin descansos hasta el lunes</em>');
+    expect(today([]).box).toContain('<em>mejor: 0 días</em>');
     const H = historyHTML({ h: [row(1)], now, kg: 70, frozen: [] });
     expect(H.prog).toContain('<b>1 día</b><span>seguidos: entrena hoy para no perderla</span>');
   });
@@ -60,16 +60,13 @@ describe('«Hoy» en la página', () => {
     expect(H.body).toBe('<tr><td>Colgado (segundos)</td><td>2</td><td>40</td><td>40</td><td>5</td><td>10 min</td><td>20</td></tr>');
   });
 
-  it('el nivel y las misiones', () => {
-    const M: Mis = { day: '2026-11-11', chest: false, list: [{ t: 'reps', n: 60, got: 75, done: true }, { t: 'mins', n: 15, got: 7.8, done: false }, { t: 'ex', n: 1, got: 0, done: false, arg: 'curl2' }] };
-    const html = careerHTML({ n: 3, into: 30, need: 140 }, M, 2);
+  it('el cofre y el nivel', () => {
+    const L = { n: 3, into: 30, need: 140 }, B: ChestState = { state: 'wait', left: 8, mins: 12, goal: 20, k: 0.6 };
+    const html = careerHTML(L, B);
     expect(html).toContain('<b>3</b><span>Nivel 3 · Aprendiz<i style="--k:21%"></i><small>30 / 140 XP</small>');
-    expect(html).toContain('<li class="done"><span>Haz 60 repeticiones</span><em>✓</em></li>');
-    expect(html).toContain('<li class=""><span>Entrena 15 minutos</span><em>7 / 15</em></li>');
-    expect(html).toContain('Haz una ronda de curl con barra o kettlebell');
-    expect(html).toContain('+100 XP, un escudo de racha');
-    expect(html).toContain('<b>2 de 3</b>');
-    expect(careerHTML({ n: 1, into: 0, need: 100 }, { ...M, chest: true }, 0)).toContain('Cofre del día abierto');
+    expect(html).toContain('Faltan 8 min para tu cofre');
+    expect(careerHTML(L, { ...B, state: 'ready' })).toContain('<p class="chest ready"><b>Tu cofre te espera</b>');
+    expect(careerHTML(L, { ...B, state: 'open' })).toContain('Cofre de hoy, abierto');
   });
 
   it('las cifras que suben, enteras', () => {

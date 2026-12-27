@@ -17,10 +17,8 @@ const hist = (): HistRow[] => store<HistRow[]>(HIST_KEY) || [];
 /** Lo de hoy en #todayBox (y en pequeño en #todayMini). host: dónde va el grande (de serie, #todayBox). */
 export function renderToday(host: HTMLElement | null = $('#todayBox'), h: HistRow[] = hist(), now = Date.now()): void {
   if (!host) return;
-  const c = career(), shield = c.streakSave();
-  // (el nivel antes que las misiones: al salir las de un día nuevo puede subir la experiencia, como en RepArena)
-  const L = c.lvlOf(), M = c.misToday();
-  const { box, mini } = todayHTML({ h, now, goalMin: num('goalMin'), kg: kg(), shield, career: careerHTML(L, M, c.cr.shield) });
+  const c = career();
+  const { box, mini } = todayHTML({ h, now, goalMin: num('goalMin'), kg: kg(), frozen: c.cr.frozen, career: careerHTML(c.lvlOf(), c.chest(now, h)) });
   host.innerHTML = box;
   const m = $('#todayMini');
   if (m) m.innerHTML = mini;
@@ -56,9 +54,7 @@ export function animateToday(host: HTMLElement): void {
 /** Tu progreso (#progBox) y el historial por ejercicio (#histBody), y también lo de hoy. */
 export function renderHistory(): void {
   const h = hist(), now = Date.now();
-  // (los días salvados, leídos antes de pintar «Hoy»: al pedir las misiones de un día nuevo puede gastarse un escudo, y
-  // RepArena enseña el progreso de antes)
-  const frozen = career().streakSave().frozen;
+  const frozen = career().cr.frozen;
   renderToday($('#todayBox'), h, now);
   const { prog, body } = historyHTML({ h, now, kg: kg(), frozen });
   const p = $('#progBox'), b = $('#histBody');
