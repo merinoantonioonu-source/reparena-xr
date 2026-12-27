@@ -1240,9 +1240,11 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   descomunales) de los kits que ya hay (no hay hachas: el
   sable del Capitán, la espada del tiburón y el ancla de la isla pirata, elegidas por el usuario) girando hacia ti. **La
   hélice**, en horizontal a la altura de la cabeza: agacharse. **La rueda**, de canto cerca del centro: apartar el tronco a
-  un lado. **La rasante**, a ras del suelo: saltarla. Entran desde un lado en curva, ondulando, y **en el último segundo y
-  pico se asientan en su sitio** (se leen a tiempo, no desde lejos); con la dificultad ondulan más, la rueda a veces amaga
-  (cambia de lado una vez, antes de asentarse) y llegan en ráfagas de dos o tres. Si te dan, como un arco (vida y racha).
+  un lado. **La rasante**, a ras del suelo: saltarla. **Vuelan como algo lanzado: una sola curva y un solo arco** (corregido por el
+  usuario el 27/12/2026: «la trayectoria que describen hasta colocarse en la pasarela es muy poco realista, ya que hace una especie de
+  quiebros que jamás ocurrirían en la realidad»): desde la mano del robot, siempre girando hacia el mismo lado y cada vez menos, sin
+  serpentear, sin amagos ni cambios de carril; medio segundo antes ya se ve por dónde te llegan. La rueda llega por el lado de su robot
+  o, más a menudo cuanto más difícil, cruza al otro. Con la dificultad llegan en ráfagas de dos o tres. Si te dan, como un arco (vida y racha).
   Mientras sus modelos no han cargado, en su lugar sale la maza. **Armas de verdad** (pedido del usuario: «mejorar la posición,
   realismo, movimientos (desde el momento en que sacan el arma hasta el que va volando y llegando al usuario)… hay una espada
   que viaja volando al usuario sin que su hoja pudiera cortar, sino que es como si fuera a golpear con la parte plana»): son las

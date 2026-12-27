@@ -1,6 +1,6 @@
 // Las armas que lanzan los robots de Arcos (src/modes/arcs/blades.ts): salen de su mano, giran con el filo por delante y llegan de punta, a
 // la hora de siempre; cada una se esquiva con su gesto (la hélice, agachándose; la rueda, apartando el tronco; la rasante, saltando) y
-// quedarse quieto no vale; vienen en curva y al final van ya por su sitio (ni simple ni imprevisible); si te dan, rebotan: nunca te
+// quedarse quieto no vale; van como va algo lanzado, en una sola curva y sin quiebros, y se leen a tiempo; si te dan, rebotan: nunca te
 // atraviesan; pasan entre las farolas; y se mezclan en la cola de la oleada sin tocar lo demás.
 import { describe, expect, it } from 'vitest';
 import { BLADE_KINDS, BLADE_SIZE, BladeCore, bladeMix, bladePlan, type BladeKind, type BladePlan, type BladePost } from '../../src/modes/arcs/blades.js';
@@ -49,7 +49,7 @@ describe('las armas de los robots', () => {
   it('quieto y de pie, cualquiera te da', () => {
     for (const k of BLADE_KINDS) for (let s = 1; s < 9; s++) for (const pace of [1.1, 2, 4]) expect(run(k, () => {}, s, 0.5, pace).hit, `${k} ${s} ${pace}`).toBe(true);
   });
-  it('la hélice se esquiva agachándose; la rueda, apartando el tronco (aunque amague); la rasante, saltando', () => {
+  it('la hélice se esquiva agachándose; la rueda, apartando el tronco (aunque cruce); la rasante, saltando', () => {
     for (const k of BLADE_KINDS) for (let s = 1; s < 25; s++) for (const pace of [1.1, 2, 4]) expect(run(k, DODGE[k], s, s % 2, pace).hit, `${k}, semilla ${s}, a ${pace} m/s`).toBe(false);
   });
   it('con otro gesto, no: agacharse no salva de la rueda ni de la rasante, ni saltar de la hélice', () => {
@@ -118,26 +118,48 @@ describe('las armas de los robots', () => {
       expect(Math.cos(b.ang + Math.PI / 2), `${k} ${ang}`).toBeGreaterThan(0.95); // (−π/2: hacia ti)
     }
   });
-  it('de lejos viene en curva; al final ya va a su altura (y la rueda, por su línea): se lee a tiempo', () => {
-    for (const k of BLADE_KINDS) for (let s = 1; s < 12; s++) {
-      const env = mkEnv({}, s), b = thrown(k, env, { hard: 1 });
-      let bend = 0, px = b.x, pvx = NaN;
+  it('va como algo lanzado: una sola curva, siempre hacia el mismo lado y sin tirones, y un solo arco (el ancla, dos: bota)', () => {
+    for (const k of BLADE_KINDS) for (const hard of [0, 1]) for (const from of [-1, 1] as const) for (let s = 1; s < 40; s++) {
+      const env = mkEnv({}, s * 7919 + 3), b = thrown(k, env, { hard, from }), P = [[b.x, b.y, b.z]], id = `${k} ${s} ${hard}`;
+      while (b.tau > 0.12) {
+        b.update(DT, env, false);
+        P.push([b.x, b.y, b.z]);
+      }
+      const n = 4, rumbo = (i: number): number => Math.atan2(P[i + n][0] - P[i][0], P[i + n][2] - P[i][2]);
+      let way = 0, hops = 0, up = P[1][1] > P[0][1];
+      for (let i = 0; i + 2 * n < P.length; i++) {
+        const d = rumbo(i + n) - rumbo(i);
+        expect(Math.abs(d) / (n * DT), id).toBeLessThan(1); // (nunca más de unos 57° por segundo: antes, más de 300)
+        if (Math.abs(d) > 0.002) {
+          if (way) expect(Math.sign(d), id).toBe(way);
+          way = Math.sign(d);
+        }
+      }
+      for (let i = 1; i < P.length; i++) {
+        const u = P[i][1] > P[i - 1][1] + 1e-9;
+        if (u && !up) hops++; // (deja de bajar y sube)
+        up = u;
+      }
+      expect(hops, id).toBe(k === 'sweep' ? 1 : 0);
+    }
+  });
+  it('se lee a tiempo: medio segundo antes ya va por su sitio, y nunca parece que vaya a ir por el otro lado', () => {
+    for (const k of BLADE_KINDS) for (let s = 1; s < 40; s++) {
+      const env = mkEnv({}, s * 31), b = thrown(k, env, { hard: 1 });
       for (;;) {
         b.update(DT, env, false);
         if (b.judged) break;
-        const vx = (b.x - px) / DT;
-        if (!Number.isNaN(pvx) && b.tau > 0.8) bend = Math.max(bend, Math.abs(vx - pvx) / DT);
-        pvx = vx, px = b.x;
+        const id = `${k} ${s} a ${b.tau.toFixed(2)} s`;
         if (b.tau < 0.55) {
-          expect(Math.abs(b.y - b.yf), `${k} ${s} a ${b.tau.toFixed(2)} s`).toBeLessThan(0.06);
-          if (k === 'wheel') expect(Math.abs(b.x - b.xf), `${k} ${s} a ${b.tau.toFixed(2)} s`).toBeLessThan(0.07);
+          if (k !== 'wheel') expect(Math.abs(b.y - b.yf), id).toBeLessThan(0.065);
+          // (la rueda: en su línea o, si llega por el lado de su robot, por fuera de ella; nunca del lado al que te apartas)
+          else expect(Math.sign(b.xf) * (b.x - b.xf), id).toBeGreaterThan(-0.1);
         }
         if (b.tau < 0.1) expect(Math.abs(b.x - b.xf), `${k} ${s}`).toBeLessThan(0.3);
         // (inclinada en la curva, pero no del revés)
         expect(Math.abs(b.bank)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(b.pitch)).toBeLessThan(0.4);
       }
-      expect(bend, `${k} ${s}`).toBeGreaterThan(3);
       expect(Math.abs(b.bank)).toBeLessThan(0.16);
     }
   });
@@ -155,23 +177,18 @@ describe('las armas de los robots', () => {
       expect(after, `${k} ${s}`).toBeLessThan(1.4);
     }
   });
-  it('con la dificultad, la rueda a veces amaga: enfila un lado y cruza al otro antes de asentarse', () => {
-    const feints = (hard: number): number => {
+  it('la rueda llega por el lado de su robot o, más a menudo cuanto más difícil, cruza al otro (de una curva, no de un quiebro)', () => {
+    const crosses = (hard: number): number => {
       let n = 0;
       for (let s = 1; s < 60; s++) {
-        const env = mkEnv({}, s * 7919 + 3), b = thrown('wheel', env, { hard, from: s % 2 ? 1 : -1 });
-        // (cruza de golpe, a menos de un segundo de llegar)
-        let cross = 0, px = b.x;
-        while (b.tau > 0) {
-          b.update(DT, env, false);
-          if (b.tau < 0.85 && b.tau > 0.6) cross = Math.max(cross, Math.abs(b.x - px) / DT);
-          px = b.x;
-        }
-        if (cross > 1.6) n++;
+        const from = s % 2 ? 1 : -1, b = thrown('wheel', mkEnv({}, s * 7919 + 3), { hard, from });
+        expect(Math.sign(b.xf) === from).toBe(!b.cross);
+        if (b.cross) n++;
       }
       return n;
     };
-    const easy = feints(0), tough = feints(1);
+    const easy = crosses(0), tough = crosses(1);
+    expect(easy).toBeGreaterThan(2);
     expect(tough).toBeGreaterThan(easy + 5);
     expect(tough).toBeLessThan(45);
   });
