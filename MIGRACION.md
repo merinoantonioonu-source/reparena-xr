@@ -210,7 +210,7 @@ npm run build          # la versión publicable, en dist/
   - [x] Flow con bastones: la coreografía, por frases con la música y con un orden de ejercicios — falta que el usuario lo vea en las gafas
   - [x] Los movimientos de los enemigos, sobre todo en Combate — falta que el usuario lo vea en las gafas
   - [x] Los mapas, que tardan en cargarse — falta que el usuario lo vea en las gafas
-  - [ ] La mecánica del vuelo en flexiones
+  - [x] La mecánica del vuelo en flexiones — falta que el usuario lo vea en las gafas
   - [ ] Los paisajes, más reales e inmersivos
 
 ## Los PR
@@ -453,6 +453,15 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### El vuelo en flexiones, como un ave
+
+- `src/modes/trek/plat/wing.ts` (puro): `Wing` lee el pecho (0, brazos estirados; 1, la flexión entera) y dice lo que se baja (`sink`, que crece al aguantar), el
+  empujón (`lift`, `part`), el aletazo completo (`beat`) y el ritmo (`power`); `Lift` lo pasa a metros, con lo que devuelve de lo caído. Lo usan `Glider.stepWing`
+  (números, `BIRD`) y `MapFlight` (`MAP.wing…`, si `MapIn.wing`).
+- El ajuste es nuevo, `flyWing` (0, como un ave), y sustituye a `flyAlt`: con la clave de antes, la media flexión guardada en las gafas habría tapado el cambio.
+- Lo que hay que mirar con el usuario: si el picado tarda demasiado en llegar (`WING.hold`), si estirar «despacio» se distingue bien de una flexión lenta
+  (`WING.slow`, `quick`) y si el vaivén de cada flexión marea (`BIRD.sink`).
 
 ### Los mapas, antes a la vista
 

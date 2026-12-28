@@ -130,7 +130,7 @@ class DownMove implements CalMove<PlankSig> {
     if (!this.ready()) return { text: 'Baja más el pecho y vuelve arriba con los brazos estirados', ok: false };
     const cm = clamp(Math.round(this.low * 100 * 0.85), 4, 35);
     this.D.set.flyDown = cm;
-    return { text: `Bajas ${Math.round(this.low * 100)} cm · subes con los brazos estirados, recto a media flexión y bajas desde ${Math.round(cm / 2)} cm`, ok: true };
+    return { text: `Bajas ${Math.round(this.low * 100)} cm · desde ${cm} cm, la flexión cuenta entera`, ok: true };
   }
 }
 

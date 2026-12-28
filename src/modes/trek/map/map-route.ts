@@ -2,8 +2,8 @@
  * El vuelo sobre el mapa (elegido por el usuario: «Vuelo por el mundo», con los mapas 3D de Google a través de Cesium ion): los
  * mismos mandos que el vuelo de la Travesía (el planeador de fly.ts), pero sobre una ciudad de verdad y **libre** (pedido del
  * usuario: «explorar con su cuerpo volando, sin límites»): sin tramos ni cofres, sin techo (hasta el espacio) y por todo el
- * mundo. Escorarte te ladea como a un ave y el ladeo te hace virar, con su inercia (entra y sale suave); la media flexión manda
- * lo que subes o bajas, más deprisa cuanto más alto vas; la marcha de la Travesía (tus flexiones, el avance solo, la cabeza
+ * mundo. Escorarte te ladea como a un ave y el ladeo te hace virar, con su inercia (entra y sale suave); cada flexión es un
+ * aletazo que te sube y aguantar abajo, el picado (o, con el mando de antes, la media flexión manda lo que subes o bajas), más deprisa cuanto más alto vas; la marcha de la Travesía (tus flexiones, el avance solo, la cabeza
  * por delante de las manos) es el gas, y también corre más cuanto más alto. No se atraviesa nada: el suelo y los tejados te
  * sostienen, y ante una pared frenas. Una ruta de aros grandes pasa por encima de los monumentos de cada ciudad.
  *
@@ -12,6 +12,7 @@
  * y z hacia el norte**, con +y arriba, como deja el mapa el ReorientationPlugin de 3d-tiles-renderer (comprobado con sus
  * números: al principio se pusieron al revés, este y sur, y los aros salían al otro lado de la ciudad, dentro de edificios).
  */
+import { Lift, Wing } from '../plat/wing.js';
 
 /** Un monumento de la ruta: su nombre y dónde está (grados). */
 export interface Landmark {
@@ -158,6 +159,11 @@ export const MAP = {
    * llena cada una la energía, sus puntos y el turbo al llenarla (s y × la velocidad); a cuánto se dan por perdidas (m). */
   fruitN: 6, fruitAheadT: 8, fruitAhead: [250, 1500] as const, fruitGapT: 0.6, fruitGap: [18, 90] as const, fruitSway: 30,
   fruitUp: 14, fruitR: 11, fruitEvery: [18, 30] as const, fruitFill: 1 / 6, fruitPts: 50, turboT: 8, turboK: 1.6, fruitLost: 2500,
+  /** Como un ave (de serie en flexiones: `plat/wing.ts`; todo × lo deprisa que va según la altura): lo bajo que va el pecho con
+   * la flexión entera (como `low`…`upFull`), lo que sube un aletazo entero (m), lo que se baja planeando sin flexiones (m/s), lo
+   * que devuelve el empujón de lo caído y su tope (m), lo que corre de más a buen ritmo (×) y lo que tarda en gastarse la
+   * velocidad del picado (s) y, tras dejarte caer de golpe, lo que hay que quedarse abajo para el picado brusco (s). */
+  wingLow: 0.32, wingBeat: 42, wingGlide: 2.5, wingStore: 0.65, wingMax: 160, wingTau: 0.25, wingSpeed: 0.45, wingCoast: 2.2, wingFall: 0.35,
   aheadT: 1.3, aheadMin: 30, stopAt: 10,
   reanchor: 25000,
 } as const;
@@ -177,6 +183,9 @@ export interface MapIn {
   /** Una flexión explosiva (la subida brusca) y el freno medido por el asistente: desde cuánto atrás (m) y aguantándolo
    * cuánto (s) (sin ellos, los de serie). */
   pop?: boolean;
+  /** Como un ave: planear, aletazos y picado aguantando abajo (si no, el mando de media flexión), y la fuerza del aletazo (×). */
+  wing?: boolean;
+  flapK?: number;
   brakeOn?: number;
   brakeHold?: number;
   /** Con otro mando (el parapente de Barras: `para.ts`), lo que sube o baja (−1 a 1) y la marcha, ya decididos: entonces no
@@ -205,6 +214,12 @@ export class MapFlight {
   climb = 0;
   dive = 0;
   top = NaN;
+  /** Desde que te dejaste caer de golpe (s; −1, no). */
+  private fellT = -1;
+  /** El aletazo (como un ave) y los metros que da. */
+  readonly wing = new Wing();
+  private readonly air = new Lift();
+  private readonly airK = { beat: 0, sink: 0, store: MAP.wingStore as number, max: 0, tau: MAP.wingTau as number, can: 1 };
   private nF = NaN;
   /** La flexión de golpe: lo deprisa que va la cabeza (flexiones enteras por segundo, suavizado), lo que lleva el golpe (s;
    * −1, ninguno), lo que mueve (m; −, abajo), la espera y el de este fotograma (+1 sube, −1 baja; 0, ninguno). */
@@ -364,7 +379,14 @@ export class MapFlight {
     // la flexión de golpe: subir de golpe, una subida brusca; dejarte caer de golpe, un picado
     if (!Number.isNaN(this.nL)) this.nV += ((n - this.nL) / dt - this.nV) * Math.min(1, dt / 0.05);
     this.nL = n;
-    const drop = this.nV < -MAP.joltV;
+    // (como un ave, dejarte caer de golpe cuenta si te quedas abajo: al bajar deprisa en una flexión seguida, no)
+    let drop = this.nV < -MAP.joltV;
+    if (I.wing) {
+      if (drop) this.fellT = 0;
+      else if (this.fellT >= 0) this.fellT = this.wing.pushing || this.fellT > 1 ? -1 : this.fellT + dt;
+      drop = this.fellT > MAP.wingFall && this.wing.d > 0.7;
+      if (drop) this.fellT = -1;
+    }
     if (this.joltCd <= 0 && this.joltAt < 0 && (I.pop || drop)) {
       this.jolted = drop ? -1 : 1;
       this.joltD = this.jolted * MAP.jolt * this.scale;
@@ -372,8 +394,13 @@ export class MapFlight {
       this.joltCd = MAP.joltCool;
     }
     const up = c01((this.nF - MAP.upFrom) / (MAP.upFull - MAP.upFrom)), down = c01((MAP.downFrom - this.nF) / (MAP.downFrom - MAP.downFull));
-    this.climb = up > 0 ? up : -down;
-    this.dive = c01((down - 0.6) / 0.4);
+    if (I.wing) {
+      this.wing.step(dt, (MAP.upFull - this.nF) / (MAP.upFull - MAP.wingLow));
+      this.dive = this.wing.dive;
+    } else {
+      this.climb = up > 0 ? up : -down;
+      this.dive = c01((down - 0.6) / 0.4);
+    }
     // la marcha: cada impulso, una más; adelante y aguantando, sube poco a poco; atrás, frena; si no, se mantiene
     // (echado atrás, frena solo aguantándolo: el retroceso para coger impulso, no)
     const bOn = I.brakeOn ?? MAP.brakeFrom, bFull = bOn + (MAP.brakeFull - MAP.brakeFrom);
@@ -410,8 +437,24 @@ export class MapFlight {
     this.bank += ((I.live ? c(I.steer) : 0) - this.bank) * (1 - Math.exp(-dt / (MAP.bankTau * k)));
     this.heading -= MAP.turn * this.bank * dt; // (ladeado a la derecha, viras a la derecha)
     const f = this.scale, cl = this.climb;
-    this.vs += ((cl > 0 ? MAP.climb : MAP.sink) * r * cl * f - this.vs) * (1 - Math.exp(-dt / (MAP.vsTau * k)));
-    this.alt = Math.min(MAP.altMax, this.alt + this.vs * dt);
+    const bird = !!I.wing && I.live && !I.ctl, W = this.wing;
+    if (bird) {
+      // como un ave: los aletazos suben, planeando se baja muy despacio y aguantar abajo es el picado
+      const K = this.airK;
+      K.beat = MAP.wingBeat * (I.flapK ?? 1) * f;
+      K.sink = MAP.sink * f;
+      K.max = MAP.wingMax * f;
+      K.can = this.alt > this.ground + MAP.floor + 0.5 ? 1 : 0;
+      const dy = this.air.step(dt, W, K) - (W.sink > 0 || W.pushing ? 0 : MAP.wingGlide * f * (1 - W.power) * dt);
+      this.vs = dy / dt;
+      this.alt = Math.min(MAP.altMax, this.alt + dy);
+      this.climb = c(this.vs / ((this.vs > 0 ? MAP.climb : MAP.sink) * f)); // (lo que se dice y se ve: subes, bajas)
+    } else {
+      this.air.reset();
+      if (!I.live) W.reset();
+      this.vs += ((cl > 0 ? MAP.climb : MAP.sink) * r * cl * f - this.vs) * (1 - Math.exp(-dt / (MAP.vsTau * k)));
+      this.alt = Math.min(MAP.altMax, this.alt + this.vs * dt);
+    }
     // la flexión de golpe: de golpe, pero arrancando y frenando suave (sin tirones que mareen)
     if (this.joltAt >= 0) {
       const ease = (u: number): number => u * u * (3 - 2 * u), a = this.joltAt / MAP.joltT, b = Math.min(1, (this.joltAt + dt) / MAP.joltT);
@@ -425,11 +468,13 @@ export class MapFlight {
       if (this.vs < 0) this.vs = 0;
     }
     // la marcha, con su inercia (y el picado la aviva); ante una pared, no más de lo que da tiempo a frenar (y a `stopAt`, parado)
-    let want = I.live ? MAP.gear * this.gear * (1 + MAP.diveK * this.dive) * Math.pow(f, MAP.scalePow) * (this.turboT > 0 ? MAP.turboK : 1) : 0;
+    let want = I.live ? MAP.gear * this.gear * (1 + MAP.diveK * this.dive) * (bird ? 1 + MAP.wingSpeed * W.power : 1) * Math.pow(f, MAP.scalePow) * (this.turboT > 0 ? MAP.turboK : 1) : 0;
     const room = this.ahead - MAP.stopAt;
+    // (como un ave, la velocidad del picado se gasta poco a poco al remontar; frenando, no)
+    const coast = bird && want < this.speed && !this.braking && this.gear > 0 && room > this.speed * MAP.aheadT;
     if (room < want * MAP.aheadT) want = Math.max(0, room / MAP.aheadT);
     // (frenar, más vivo que acelerar; ante una pared, en seco)
-    this.speed += (want - this.speed) * (1 - Math.exp(-dt / (want >= this.speed ? MAP.speedTau * k : room < this.speed * MAP.aheadT ? 0.25 : (MAP.speedTau * k) / 2)));
+    this.speed += (want - this.speed) * (1 - Math.exp(-dt / (coast ? MAP.wingCoast : want >= this.speed ? MAP.speedTau * k : room < this.speed * MAP.aheadT ? 0.25 : (MAP.speedTau * k) / 2)));
     if (room <= 0) this.speed = 0;
     const d = this.speed * dt;
     this.x += -Math.sin(this.heading) * d;

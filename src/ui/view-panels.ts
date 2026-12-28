@@ -406,7 +406,7 @@ export class ViewSystem extends createSystem({}) {
     C.exercise = ex;
     C.trekFly = num('trekFly') > 0;
     C.flyMap = mapWanted() ? 'map' : '';
-    C.flyAlt = num('flyAlt');
+    C.flyAlt = num('flyWing');
     C.trekAuto = num('trekAuto') > 0;
     C.barPara = paraWanted() ? str('barPara') : '';
     const card = flyCardOf(C);

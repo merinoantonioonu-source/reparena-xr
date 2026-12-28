@@ -55,7 +55,7 @@ describe('el lado, como sobre el mapa: lo que te escoras es lo deprisa que vas d
     expect(g.u).toBeCloseTo(FLY.uMax, 6);
   });
   it('al calibrar recolocado, el centro es el de después (0, 0, mirando a −Z), no donde estaba la cabeza (caja negra del usuario)', () => {
-    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyWing: 3 });
     // (antes de recolocar: la cabeza a 2,2 m y el cuerpo girado; el mundo aún no se ha deslizado)
     Object.assign(s.env.head, { x: 2.2, z: -0.7, yaw: 0.8 });
     s.r.calibrate(0.45, 0, 0, 0);
@@ -213,7 +213,7 @@ describe('la altura, media flexión (de serie, elegido por el usuario)', () => {
 
 describe('la Travesía volando con media flexión', () => {
   it('despega solo; a media flexión, recto; y el aro se pasa bajando un poco más hasta su altura', () => {
-    const TOP = 0.45, HALF = 0.065, s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    const TOP = 0.45, HALF = 0.065, s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyWing: 3 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} });
     s.env.calibRef = TOP;
@@ -295,8 +295,8 @@ describe('la altura, aleteo (A)', () => {
 
 describe('el planeador', () => {
   it('el mando de serie: media flexión (elegido por el usuario), en la suave y en la dura; o el que se elija', () => {
-    expect(flyModel(0, true)).toBe('mid');
-    expect(flyModel(0, false)).toBe('mid');
+    expect(flyModel(3, true)).toBe('mid');
+    expect(flyModel(0, false)).toBe('wing');
     expect(flyModel(1, false)).toBe('pos');
     expect(flyModel(2, true)).toBe('flap');
   });
@@ -325,7 +325,7 @@ describe('la Travesía volando', () => {
   const TOP = 0.45;
   const fly = (): Sim => {
     // (con el mando de posición: los retos se juzgan igual con cualquiera)
-    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyAlt: 1 });
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyWing: 1 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} }); // (la práctica de vuelo, ya hecha)
     s.env.calibRef = TOP;
@@ -471,7 +471,7 @@ describe('el portal de cada tramo, volando (sin cofres ni aterrizar: pedido del 
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} });
     s.env.calibRef = TOP;
-    s.head.y = TOP - 0.065; // (a media flexión: recto)
+    s.head.y = TOP; // (con los brazos estirados: recto)
     const G = mk(1, 'gate', 150, 0), C = mk(2, 'chest', 190, 0);
     G.u = u;
     G.h = h;
@@ -570,7 +570,7 @@ describe('el asistente de calibración del vuelo en plancha', () => {
       if (again) expect(s.of('set').some((e) => e.key === 'flyPractice' && e.val === 0)).toBe(true);
     }
     // desde la pausa: tras el próximo portal (la partida le da entonces un descanso); y, si la ronda se acaba antes, en la siguiente
-    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyWing: 3 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} });
     s.load(course([mk(1, 'chest', 300, 0)]));
@@ -678,7 +678,7 @@ describe('las marchas: el impulso, un empujón brusco adelante en el plano de la
 
 describe('las marchas en la Travesía volando', () => {
   it('cada empujón, una marcha más (con su aviso) y más velocidad; se van perdiendo despacio', () => {
-    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyWing: 3 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} });
     s.env.calibRef = s.head.y = 0.45;
@@ -708,7 +708,7 @@ describe('las marchas en la Travesía volando', () => {
 
 describe('de canto por la grieta, sin desviarte (corregido por el usuario)', () => {
   it('ladeando la cabeza, aunque se desplace a un lado, el vuelo sigue recto; enderezado, vuelves a deslizarte', () => {
-    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyWing: 3 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} });
     s.env.calibRef = s.head.y = 0.45;
@@ -735,7 +735,7 @@ describe('sin acelerones ni parones que no pidas (caja negra del usuario)', () =
     expect(Math.abs(L.lean)).toBeLessThan(0.01);
   });
   it('con media flexión, bajar el pecho no da un acelerón (el picado solo acelera con el aleteo)', () => {
-    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1 });
+    const s = new Sim({ trekAuto: 1, pushDepth: 13, trekFly: 1, flyWing: 3 });
     s.env.ex = 'pushup';
     s.env.mem.set('reparenaxr-movecal', { seen: { plank: true, stand: true }, plank: {}, stand: {} });
     s.env.calibRef = s.head.y = 0.45;

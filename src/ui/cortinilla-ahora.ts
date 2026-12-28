@@ -32,7 +32,7 @@ export function cortIn(): CortIn {
     barPara: paraWanted() ? str('barPara') : '', // (sin mapa ni clave, el remo de siempre)
     trekAuto: num('trekAuto') > 0,
     trekFly: num('trekFly') > 0,
-    flap: num('flyAlt') === 2 && !mapWanted(),
+    flap: num('flyWing') === 0 || (num('flyWing') === 2 && !mapWanted()),
     standFly: num('standFly') > 0 && mapWanted(), // (de pie solo se vuela sobre el mapa)
     comboBase: base,
     comboMoves: list(base === 'floor' ? 'comboFloor' : base === 'abs' ? 'comboAbs' : 'comboStand'),
