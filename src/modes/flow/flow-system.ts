@@ -11,10 +11,10 @@
  */
 import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, NormalBlending, Quaternion, ShaderMaterial, Sprite, SpriteMaterial, Vector3, VisibilityState, createSystem, type Object3D } from '@iwsdk/core';
 import { FD } from '../../ui/canvas-kit.js';
-import { SND } from '../../audio/sound.js';
+import { musicOn, SND } from '../../audio/sound.js';
 import { diagEvent } from '../../core/diag.js';
 import { rankIdx, store, waveReps } from '../../core/settings.js';
-import { BEAT, FLOW_BPM } from '../../core/beat-hub.js';
+import { BEAT, bpmNow, FLOW_BPM } from '../../core/beat-hub.js';
 import { GAME, HOOKS, VIEW } from '../../core/state.js';
 import { num, on, settings } from '../../core/values.js';
 import { fistFrame } from '../../input/controller-hand.js';
@@ -22,7 +22,7 @@ import { hands, head, SIDES, type Side } from '../../input/hand-model.js';
 import { haptic } from '../../input/hand-system.js';
 import { WEAPON_GRIP } from '../../input/skin-hand.js';
 import { warmKeep } from '../../style/warm.js';
-import { BAT, batChart, BatRun, type BatEv, type BatPose } from './bat.js';
+import { BAT, BAT_FOCUS, batChart, batPlan, BatRun, batStep, type BatEv, type BatFocus, type BatPose } from './bat.js';
 import { FLOW_COL, makeBat, makeFlash, makeOrb, makeTri, POWER_COL, Shards, type OrbLook } from './flow-look.js';
 import { fitFrom, fitOf, SpanCal, taiBuzz, TAI, TAI_MOVES, taiChart, TaiRun, type TaiEv } from './tai.js';
 
@@ -33,6 +33,12 @@ const SPAN_KEY = 'reparenaxr-taispan';
 const CALM = '#9fe8ff';
 import { RibbonLook } from './ribbon-look.js';
 import { BarsSystem } from '../bars/bars-system.js';
+
+/** Lo que se permite que los bastones se aparten de la música (s): hasta `slew`, se corrige sin que se note (`rate`, s por
+ * segundo); más (una pausa, otra canción), las que aún no han salido se vuelven a colocar en el compás. */
+const SYNC = { ok: 0.012, slew: 0.2, rate: 0.07 };
+/** Los colores de cada ejercicio, en el marcador. */
+const FOCUS_COL = '#ffd166';
 
 /** Cuántas dianas de cada clase se preparan (las que pueden estar a la vez en el aire). */
 const POOL = 14, POOL_POWER = 3, POOL_TRI = 3;
@@ -97,6 +103,14 @@ export class FlowSystem extends createSystem({}) {
   private taiSteps = 12;
   /** Los compases de la oleada de bastones (se hace al acabar la medida) y tu medio brazo en cruz (m; 0, sin medir). */
   private batBars = 12;
+  /** El orden de los ejercicios de la ronda, por qué frase va, la última dicha y a qué compás está enganchada la coreografía. */
+  private plan: BatFocus[] = [];
+  private phrase = 0;
+  private phraseSaid = -1;
+  private readonly grid = { t: 0, P: 0 };
+  private drumN = -1;
+  /** El latido del suelo: un aro a tus pies que se abre en cada paso (más, en el primero del compás). */
+  private pulseRing: Mesh | null = null;
   /** ¿Ya se midieron los brazos en esta sesión de gafas? (se mide una vez por sesión) */
   private spanSession = false;
   private spanSay = 0;
@@ -155,6 +169,12 @@ export class FlowSystem extends createSystem({}) {
       this.bats.push(B);
     }
     this.root.add(this.shards.mesh);
+    this.pulseRing = makeFlash();
+    this.pulseRing.rotation.x = -Math.PI / 2;
+    this.pulseRing.visible = false;
+    (this.pulseRing.material as MeshBasicMaterial).color.setHex(0x8ff7ff);
+    (this.pulseRing.material as MeshBasicMaterial).blending = NormalBlending; // (sumando luz, en la arena clara no se veía)
+    this.root.add(this.pulseRing);
     // las palabras de la fuerza (cada una, su dibujo; los letreros, reutilizados)
     this.forceTex = FORCE.map((F) => {
       const c = document.createElement('canvas');
@@ -202,6 +222,9 @@ export class FlowSystem extends createSystem({}) {
     this.told = { tri: 0, power: 0, low: 0, off: 0, dir: 0 };
     this.spanOn = false;
     this.lastMove = -1;
+    this.plan = batPlan(Math.random);
+    this.phrase = 0;
+    this.phraseSaid = -1;
     if (!this.spanSession) this.tai.fit = null; // (medido en esta sesión, se queda)
   }
 
@@ -214,8 +237,75 @@ export class FlowSystem extends createSystem({}) {
 
   /** El pulso (s): el de la canción o el puesto; si no hay, `FLOW_BPM`. */
   private beat(): number {
-    const b = num('bpm');
+    const b = bpmNow();
     return 60 / (b > 30 ? b : FLOW_BPM);
+  }
+
+  /** El primer compás de la canción (cuatro pasos de `P` s, contados desde su principio) que cae en `after` o después (en el reloj de
+   * la ronda), y cuál es de su frase de cuatro. */
+  private barAt(after: number, P: number): { t: number; phase: number } {
+    const now = performance.now() / 1000, b0 = BEAT.beat0 || now, L = 4 * P, k = Math.ceil((now + after - this.clk - b0) / L - 1e-6);
+    return { t: this.clk + b0 + k * L - now, phase: ((k % 4) + 4) % 4 };
+  }
+
+  /** La coreografía de una oleada: empieza en un compás de la canción, a partir de `after`, y sigue por la frase en que va la ronda. */
+  private loadBat(after: number): void {
+    const P = batStep(this.beat()), g = this.barAt(after, P);
+    // (sin canción —el ritmo, el de serie—, la frase empieza cuando empiezas tú)
+    const C = batChart(g.t, P, this.batBars, rankIdx(), this.body(), Math.random, { phase: this.freeBeat() ? 0 : g.phase, plan: this.plan, phrase: this.phrase });
+    this.bat.load(C);
+    this.phrase = (C[C.length - 1].f ?? 0) + 1;
+    this.grid.t = g.t;
+    this.grid.P = P;
+    this.drumN = -1;
+  }
+
+  /** ¿Sin música que seguir? (ni canción ni ritmo puesto) */
+  private freeBeat(): boolean {
+    return !musicOn() && num('bpm') <= 30;
+  }
+
+  /** Cada fotograma, la coreografía con la música: lo que se va apartando se corrige poco a poco; tras una pausa o con otra canción,
+   * las que aún no han salido vuelven a caer en el compás. */
+  private follow(dt: number): void {
+    const G = this.grid, P = batStep(this.beat());
+    if (!G.P) return;
+    const now = performance.now() / 1000, b0 = BEAT.beat0;
+    let d = b0 ? (now - b0) / P - (this.clk - G.t) / P : 0;
+    d = (d - 4 * Math.round(d / 4)) * P;
+    if (Math.abs(P / G.P - 1) < 0.004 && Math.abs(d) < SYNC.slew) {
+      if (Math.abs(d) > SYNC.ok) this.clk += Math.sign(d) * Math.min(Math.abs(d), dt * SYNC.rate);
+      return;
+    }
+    const n = this.bat.nextB;
+    if (n < 0) return;
+    const g = this.barAt(this.clk + BAT.lead + 0.1, P), bar = Math.floor(n / 4);
+    this.bat.retime(bar * 4, g.t, P);
+    G.P = P;
+    G.t = g.t - bar * 4 * P;
+    diagEvent(`Flow: la coreografía, otra vez en el compás (${(60 / P).toFixed(1)} por minuto, se había ido ${Math.round(d * 1000)} ms)`);
+  }
+
+  /** Lo que marca el compás: el aro del suelo, el nombre de cada ejercicio cuando le toca y, sin música, la percusión. */
+  private stepBeat(): void {
+    const G = this.grid, R = this.pulseRing;
+    if (!G.P || !R) return;
+    const c = (this.clk - G.t) / G.P, n = Math.floor(c), ph = c - n, q = ((n % 4) + 4) % 4;
+    R.visible = c > -4;
+    this.toRoom(0, 0.02, 0, R.position);
+    R.scale.setScalar((q ? 0.75 : 1) * (0.55 + 0.75 * Math.sqrt(ph)));
+    (R.material as MeshBasicMaterial).opacity = (q ? 0.28 : 0.6) * (1 - ph) * (1 - ph);
+    if (n !== this.drumN) {
+      this.drumN = n;
+      if (c > -8 && !this.bat.done && on('flowDrum') && this.freeBeat()) SND.drum(q);
+    }
+    // (el ejercicio, dicho en el marcador al llegar su primera diana)
+    const f = this.bat.focusAt(this.clk + 1);
+    if (f >= 0 && f !== this.phraseSaid) {
+      this.phraseSaid = f;
+      const F = BAT_FOCUS[this.plan[f % this.plan.length]];
+      HOOKS.say(`${F.name} · ${F.part}`, FOCUS_COL, 2.4, false);
+    }
   }
 
   /** Empieza la oleada i (`intro`: lo que dura su panel): su coreografía, la primera nota en un pulso de la música. */
@@ -223,12 +313,13 @@ export class FlowSystem extends createSystem({}) {
     this.build();
     const P = this.beat(), reps = Math.max(8, waveReps(i));
     // (la primera, en un pulso: con el compás de la canción si lo hay)
-    const lead = this.isBat ? BAT.lead : 0;
-    const now = performance.now() / 1000, want = now + intro + lead + 0.5;
+    const now = performance.now() / 1000, want = now + intro + 0.5;
     const b0 = BEAT.beat0 || now, tStart = b0 + Math.ceil((want - b0) / P) * P;
     const t0 = this.clk + (tStart - now);
-    const rnd = Math.random, rank = rankIdx();
-    // (una oleada, como una canción corta: un compás por cada repetición pedida, unas tres o cuatro dianas en cada uno)
+    const rnd = Math.random;
+    // (una oleada, como una canción corta: un compás por cada repetición pedida, en frases de cuatro)
+    this.grid.P = 0;
+    this.batBars = Math.max(12, reps);
     if (this.isBat) this.bat.powerV = num('flowPower') || BAT.powerV;
     else {
       this.tai.tol = (num('flowTol') || TAI.tol * 100) / 100;
@@ -239,11 +330,10 @@ export class FlowSystem extends createSystem({}) {
       // luego, «no será en cada ronda, sino en cada sesión»): las dianas, a tu alcance, y las cintas, abiertas a tu medida
       this.span.reset(true);
       this.spanOn = true;
-      this.batBars = Math.max(12, reps);
       this.bat.load([]);
       this.tai.load([]);
       this.spanSay = 0;
-    } else if (this.isBat) this.bat.load(batChart(t0, P, Math.max(12, reps), rank, this.body(), rnd));
+    } else if (this.isBat) this.loadBat(this.clk + intro + BAT.lead + 0.5);
     else this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), rnd));
     this.waveOn = true;
   }
@@ -259,9 +349,9 @@ export class FlowSystem extends createSystem({}) {
     this.arm = span ? span / 2 : 0;
     this.tai.fit = span ? fitFrom(span, this.ref + top) : fitOf(this.ref);
     // (la primera nota, en un pulso: las dianas salen ya, de lejos)
-    const P = this.beat(), now = performance.now() / 1000, b0 = BEAT.beat0 || now, lead = this.isBat ? BAT.lead : 0;
-    const tStart = b0 + Math.ceil((now + lead + 1 - b0) / P) * P, t0 = this.clk + (tStart - now);
-    if (this.isBat) this.bat.load(batChart(t0, P, this.batBars, rankIdx(), this.body(), Math.random));
+    const P = this.beat(), now = performance.now() / 1000, b0 = BEAT.beat0 || now;
+    const tStart = b0 + Math.ceil((now + 1 - b0) / P) * P, t0 = this.clk + (tStart - now);
+    if (this.isBat) this.loadBat(this.clk + BAT.lead + 1);
     else this.tai.load(taiChart(t0, P, this.taiSteps, on('flowLegs'), Math.random));
     HOOKS.say(!S.measured ? (this.isBat ? 'Golpea las dianas de tu color' : 'Sigue las cintas con las manos') : this.isBat ? '¡Listo! A golpear' : '¡Listo! Respira y sigue las cintas', '#9fe8ff', 3, false);
   }
@@ -312,7 +402,7 @@ export class FlowSystem extends createSystem({}) {
   hud(): { bat: boolean; combo: number; mult: number; hits: number; misses: number; move: string } {
     const B = this.bat, T = this.tai;
     return this.isBat
-      ? { bat: true, combo: B.combo, mult: B.mult, hits: B.hits, misses: B.misses, move: '' }
+      ? { bat: true, combo: B.combo, mult: B.mult, hits: B.hits, misses: B.misses, move: this.phraseSaid >= 0 ? BAT_FOCUS[this.plan[this.phraseSaid % this.plan.length]].name : '' }
       : { bat: false, combo: T.combo, mult: Math.min(4, 1 + Math.floor(T.combo / 8)), hits: T.good, misses: T.bad, move: TAI_MOVES[T.move]?.name ?? '' };
   }
 
@@ -321,6 +411,8 @@ export class FlowSystem extends createSystem({}) {
     this.bat.load([]);
     this.tai.load([]);
     this.waveOn = false;
+    this.grid.P = 0;
+    if (this.pulseRing) this.pulseRing.visible = false;
     for (const L of this.busy.values()) L.g.visible = false;
     this.busy.clear();
     for (const T of this.tris) {
@@ -442,6 +534,10 @@ export class FlowSystem extends createSystem({}) {
   // ---------------------------------------------------------------- bastones
 
   private stepBat(dt: number): void {
+    this.follow(dt);
+    this.stepBeat();
+    // (las dianas laten con el compás)
+    const G = this.grid, ph = G.P ? (((this.clk - G.t) / G.P) % 1 + 1) % 1 : 1, glow = 1 + 0.7 * (1 - ph) * (1 - ph);
     const hu = head.p.x - this.cx, B = this.body();
     const evs = this.bat.step(this.clk, dt, this.P[0], this.P[1], hu, head.p.y, B);
     for (const e of evs) this.batEvent(e);
@@ -475,7 +571,7 @@ export class FlowSystem extends createSystem({}) {
       // (el halo, de cara a ti; de lejos, más tenue: entra suave desde la bruma)
       L.halo.quaternion.copy(head.q);
       const far = Math.min(1, Math.max(0, (n.z - 2) / (BAT.lead * BAT.speed)));
-      (L.halo.material as MeshBasicMaterial).opacity = 0.35 * (1 - far * 0.6);
+      (L.halo.material as MeshBasicMaterial).opacity = 0.35 * (1 - far * 0.6) * glow;
     }
     for (const T of this.tris) if (T.id && !this.bat.live.some((n) => n.id === T.id)) {
       T.g.visible = false;

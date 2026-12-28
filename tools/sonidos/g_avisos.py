@@ -321,3 +321,21 @@ def _():
     g = orch([(0.1, 86, 0.8, 92), (0.18, 93, 0.8, 92)], 9, 1.6)
     y = mix((rmsn(w, .1), 0, -1), (rmsn(c, .1), 0, 0), (rmsn(g, .1), 0, -7))
     return room(y, 0.8, -13, seed='avisos')
+
+
+@snd('percu-bombo', L=-15)
+def _():
+    # el Flow sin música: un bombo redondo y cálido, de los de clase (sin chasquido que canse)
+    k = thump(52, 0.42, 0.11, 2.6)
+    b = lp(white(0.03, 'bombo'), 2600) * decay(0.03, 0.005)
+    y = mix((rmsn(k, .1), 0, 0), (rmsn(b, .02), 0, -20))
+    return room(y, 0.25, -24, seed='avisos', bright=0.5)
+
+
+@snd('percu-caja', L=-19)
+def _():
+    # y su palmada: madera y aire, corta
+    c = bp(white(0.16, 'caja'), 900, 5200) * decay(0.16, 0.035)
+    w = tone(curve([(0, 230), (0.03, 185), (0.14, 178)], 0.14, 'exp')) * decay(0.14, 0.035)
+    y = mix((rmsn(c, .06), 0, 0), (rmsn(w, .06), 0, -4))
+    return room(y, 0.3, -18, seed='avisos', bright=0.8)

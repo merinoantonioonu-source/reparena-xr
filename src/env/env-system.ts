@@ -32,7 +32,7 @@ import { COMIC } from '../style/comic.js';
 import { isBossWave } from '../combat/waves.js';
 import { nWaves } from '../core/settings.js';
 import { TrekSystem } from '../modes/trek/trek-system.js';
-import { BEAT, MOTES } from '../core/beat-hub.js';
+import { BEAT, bpmNow, MOTES } from '../core/beat-hub.js';
 import { moteBpm } from '../core/beat.js';
 import { bpm as bpmSvc, spotify } from '../services/hub.js';
 import { settings } from '../core/values.js';
@@ -731,7 +731,7 @@ export class EnvSystem extends createSystem({}) {
     const U = (this.motes.material as ShaderMaterial).uniforms, real = settings.look === 'real';
     const night = real || this.world.getSystem(BarsSystem)?.nightForest ? 1 : this.lightNow.night;
     // el baile al compás: el ritmo puesto o el de la canción de Spotify que suena (se engancha poco a poco, sin saltos)
-    if (live) MOTES.step(dt, moteBpm(num('bpm'), spotify().playing(), bpmSvc().songOn), performance.now() / 1000, BEAT.beat0);
+    if (live) MOTES.step(dt, moteBpm(bpmNow(), spotify().playing(), bpmSvc().songOn), performance.now() / 1000, BEAT.beat0);
     U.uTime.value = time;
     U.uFly.value = MOTES.fly;
     U.uBeat.value = MOTES.ph;

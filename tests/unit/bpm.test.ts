@@ -170,6 +170,50 @@ describe('el ritmo de cada canción', () => {
   });
 });
 
+describe('el pulso, con la canción', () => {
+  const live = async () => {
+    const o = setup({ dz: { 'track/isrc:I1': { bpm: 123.4 } } }), X = { start: 70 as number | null, exact: [] as number[], shift: [] as number[] };
+    o.W.progress = 30000; // (empezó en el segundo 70)
+    Object.assign(o.bpm.env, { songStart: () => X.start, exact: (v: number) => void X.exact.push(v), shift: (d: number) => void X.shift.push(d) });
+    o.W.track = tr('a', { external_ids: { isrc: 'I1' } });
+    await o.bpm.autoTempo();
+    return { ...o, X };
+  };
+  it('se guarda y se usa con sus decimales (redondeado, a los dos minutos iba desfasado); el que se enseña, redondo', async () => {
+    const { bpm, W, X } = await live();
+    expect(W.bpm).toBe(123);
+    expect(X.exact.at(-1)).toBeCloseTo(123.4);
+    expect(bpm.trackBpm('spotify:track:a')).toEqual({ b: 123, src: 'dz' });
+    expect(bpm.exactOf('spotify:track:a', 62)).toBeCloseTo(61.7); // (a la mitad, también)
+    expect(bpm.exactOf('spotify:track:a', 140)).toBe(140); // (el tuyo, si no casa, manda)
+  });
+  it('una de las guardadas antes, sin decimales, se vuelve a pedir', async () => {
+    const o = setup({ dz: { 'track/isrc:I1': { bpm: 123.4 } } }), ex: number[] = [];
+    o.bpm.env.exact = (v) => void ex.push(v);
+    o.W.cfg.bpmAuto = { 'spotify:track:a': [123, 'dz', 1e12] };
+    o.W.track = tr('a', { external_ids: { isrc: 'I1' } });
+    await o.bpm.autoTempo();
+    expect(o.W.bpm).toBe(123);
+    expect(ex.at(-1)).toBeCloseTo(123.4);
+  });
+  it('tras una pausa el pulso se corre lo que duró; el baile de la lectura, no lo mueve', async () => {
+    const { bpm, X } = await live();
+    for (const j of [0.08, -0.07, 0.05, -0.06, 0.02]) {
+      X.start = 70 + j;
+      bpm.follow();
+    }
+    expect(Math.abs(X.shift.reduce((a, b) => a + b, 0))).toBeLessThan(0.06);
+    X.shift.length = 0;
+    X.start = 75;
+    bpm.follow();
+    expect(X.shift[0]).toBeGreaterThan(4.9);
+    X.start = null; // (parada)
+    X.shift.length = 0;
+    bpm.follow();
+    expect(X.shift).toEqual([]);
+  });
+});
+
 describe('reloj de pulsos', () => {
   it('«Al compás»: cuatro toques dan el BPM redondeado; fuera de 0,25–1,6 s, nada', () => {
     const b = new Beat(() => 0, () => 0);

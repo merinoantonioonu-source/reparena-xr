@@ -428,6 +428,7 @@ export function soundState(): { running: boolean; played: Record<string, number>
 export function setMusicPlaying(on: boolean): void {
   SOUND.music = on;
 }
+export const musicOn = (): boolean => SOUND.music;
 
 // los tonos y volúmenes que cambian según el momento (cada nivel, cada monstruo, lo deprisa que va la hoja) valen para los de
 // serie; tu archivo suena tal cual
@@ -494,6 +495,8 @@ export const SND = {
   fruit: (at: At = null, big = false): void => playSound('fruta', at, big ? 1.25 : 1),
   /** La campana del muelle (Arcos): con más carga, más aguda y más fuerte. */
   bell: (at: Vector3, lv = 1): void => playSound('campana', at, 0.85 + 0.12 * lv, syn('campana', CHORD[lv] ?? 1)),
+  /** La percusión del Flow sin música: bombo en el primero y el tercero (más fuerte el primero), caja en los otros. */
+  drum: (q: number): void => (q % 2 ? playSound('percu-caja', null, 0.8) : playSound('percu-bombo', null, q ? 0.75 : 1)),
   hoop: (at: At = null): void => playSound('aro', at),
   /** Un portal que se abre, o que cruzas. */
   portal: (at: Vector3): void => playSound('portal', at),

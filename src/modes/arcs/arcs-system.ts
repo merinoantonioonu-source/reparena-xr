@@ -47,7 +47,7 @@ import { LAND, landFog, landLook, RISE, riseK, riseTilt } from './land.js';
 import { LandScene } from './land-look.js';
 import { PAL, vfx } from '../../style/vfx.js';
 import { ARX_JUMP_GAP, ArcNewKind, arcGap, arcSpawnPlan, arxBeatGap, buildArcsWave, type ArcSpec } from './patterns.js';
-import { BEAT } from '../../core/beat-hub.js';
+import { BEAT, bpmNow } from '../../core/beat-hub.js';
 import { MoveLog, paceK, type MoveNeed } from '../../core/adapt.js';
 import { pulse } from '../../services/hub.js';
 import { STORM, stormStart } from '../../env/storm.js';
@@ -295,7 +295,7 @@ export class ArcsSystem extends createSystem({}) {
         return self.jumpFast;
       },
       get beatP() {
-        return arxBeatP(true, on('arcBeat'), num('bpm')); // (con música y «Arcos al compás»: cada arco llega en un pulso)
+        return arxBeatP(true, on('arcBeat'), bpmNow()); // (con música y «Arcos al compás»: cada arco llega en un pulso)
       },
       get time() {
         return self.clock;

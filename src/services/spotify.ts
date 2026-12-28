@@ -322,12 +322,16 @@ export class Spotify {
 
   /* ---------- Mandos ---------- */
   /** Lee el estado del reproductor. */
+  /** Cuándo es lo último leído (ms, `env.now`). */
+  stAt = 0;
   async refresh(): Promise<void> {
     if (!this.connected()) return;
     this.lastRef = this.env.now();
     // sin reproductor (204) se mantiene el aviso de abrir Spotify: si no, se borraba medio segundo después de pulsar Play
     try {
+      const asked = this.env.now();
       this.st = await this.api<SpState>('GET', '/me/player');
+      this.stAt = (asked + this.env.now()) / 2; // (lo que dice es de mitad del viaje)
       this.oursLive = false; // (ya se sabe lo que suena: si es del juego, lo dicen sus canciones)
       if (this.st || this.err !== errText(new Error('NO_DEVICE'))) this.err = '';
     } catch (e) {

@@ -688,7 +688,21 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   de luz): al pasar por ti, **la cabeza dentro**: el derecho, **en sentadilla**; el ladeado, **en zancada a su lado**; detrás,
   dos dianas bajas. **La base del triángulo, siempre paralela al suelo y en el centro** (pedido del usuario): en el de
   zancada, lo que se aparta a su lado es **la punta**. **Menos dianas** (pedido del usuario: «no deberían llegar tantísimas,
-  son muy seguidas»): de dos a cuatro por compás según el rango, la fuerte y el triángulo como mucho uno cada tres compases.
+  son muy seguidas»): de dos a cuatro por compás según el rango, y la fuerte y el triángulo, de media, uno cada tres compases o más.
+  **La coreografía, con la música y con orden** (pedido del usuario el 28/12/2026: «el patrón de aparición y colocación no parece
+  seguir la música y un orden racional para ejercitar el cuerpo»; antes, todo era al azar compás a compás):
+  - **Por frases de cuatro compases, que empiezan con las de la canción** (se cuentan desde su principio). Lo que más pesa —el triángulo, la
+    fuerte, las dos a la vez— cae siempre en el **primer pulso** del compás; el cuarto compás es el **remate** (las dos manos a la vez, y a
+    respirar). Con canciones muy rápidas, un paso cada dos pulsos.
+  - **Cada frase es un ejercicio**, con el mismo gesto de ida y vuelta (donde acaba un golpe empieza el siguiente de esa mano), y siempre en
+    este orden: **brazos → tronco → piernas → brazos → tronco → piernas → fuerza**. Son «Abrir y cerrar», «De arriba abajo», «Cruzados»,
+    «Leñador», «Sentadillas», «Zancadas» y «Fuerza»; se empieza abriendo los brazos, que calienta, y la oleada siguiente sigue por donde iba.
+  - **Igual a un lado que al otro**: las manos se turnan, las zancadas van una a cada lado y cada frase la empieza la otra mano.
+  - **El marcador dice el ejercicio y lo que trabaja** al empezar cada frase («Leñador · oblicuos y espalda»). Un aro de luz en el suelo, a tus
+    pies, se abre en cada paso (más en el primero del compás) y las dianas laten con él.
+  - **No se desfasa**: el ritmo de cada canción se guarda con sus decimales y el pulso se corrige con lo que dice Spotify; tras una pausa o con
+    otra canción, las que aún no han salido vuelven a caer en el compás. Vale para todo el juego.
+  - **Sin música**, un bombo y una caja suaves marcan el compás («Flow: percusión sin música», de serie, sí).
   **Acertar sin ser exacto** (pedido del usuario: «solo se acierta si el usuario golpea exactamente la pelota como se pide…
   el requisito es que golpee cualquier parte de la pelota y que la trayectoria sea más o menos como indica el capirote»):
   vale darle con cualquier parte del bastón a cualquier parte de la diana (y unos centímetros más), y la dirección, más o

@@ -1,7 +1,7 @@
 // Flow con bastones (src/modes/flow/bat.ts): la coreografía al compás, el golpe con el bastón de cada mano, la diana fuerte
 // y el triángulo.
 import { describe, expect, it } from 'vitest';
-import { BAT, batChart, BatRun, type BatNote, type BatPose } from '../../src/modes/flow/bat';
+import { BAT, BAT_FOCUS, batChart, batPlan, BatRun, batStep, type BatFocus, type BatNote, type BatPose } from '../../src/modes/flow/bat';
 
 const DT = 1 / 72, B = { ref: 1.6, depth: 0.26 };
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -180,5 +180,78 @@ describe('Flow con bastones: acertar sin tener que ser exacto', () => {
     const big = batChart(0, 0.6, 12, 3, { ...B, arm: 1 }, rng(3)), small = batChart(0, 0.6, 12, 3, { ...B, arm: 0.7 }, rng(3));
     const w = (C: BatNote[]) => Math.max(...C.filter((n) => n.k !== 'tri').map((n) => Math.abs(n.u)));
     expect(w(big)).toBeGreaterThan(w(small));
+  });
+});
+
+describe('Flow con bastones: la coreografía, con la música y con orden', () => {
+  const plan: BatFocus[] = ['abre', 'cruza', 'pierna', 'baja', 'hacha', 'zancada', 'fuerza'];
+  const chart = (rank = 2, phase = 0, bars = 28): BatNote[] => batChart(10, 0.5, bars, rank, B, rng(9), { phase, plan, phrase: 0 });
+  it('por frases de cuatro compases que empiezan con las de la canción', () => {
+    for (const phase of [0, 1, 2, 3]) {
+      const C = chart(2, phase), entry = (4 - phase) % 4;
+      for (const n of C) if (n.f! >= 0) expect(Math.floor((n.b! / 4 - entry) / 4)).toBe(n.f);
+      const last = Math.max(...C.map((n) => Math.floor(n.b! / 4)));
+      expect((last + 1 - entry) % 4).toBe(0); // (acaba con una frase entera)
+      for (const n of C) expect(n.t).toBeCloseTo(10 + n.b! * 0.5, 9);
+    }
+  });
+  it('lo que más pesa (el triángulo, la fuerte y las dos a la vez) cae en el primer pulso del compás', () => {
+    for (const rank of [0, 2, 4, 6]) for (const n of chart(rank)) if (n.k !== 'orb') expect(n.b! % 4).toBe(0);
+    const C = chart(2), pairs = C.filter((n) => n.k === 'orb' && n.hand === 0 && C.some((m) => m.hand === 1 && m.k === 'orb' && m.t === n.t));
+    expect(pairs.length).toBeGreaterThan(3);
+    for (const n of pairs) expect(n.b! % 4).toBe(0);
+  });
+  it('igual a un lado que al otro, en cada frase y en toda la ronda', () => {
+    for (const rank of [0, 2, 3, 4, 6]) {
+      const C = chart(rank), of = (f: number, h: number) => C.filter((n) => n.f === f && n.k !== 'tri' && n.hand === h).length;
+      for (let f = 0; f < 7; f++) expect(Math.abs(of(f, 0) - of(f, 1)), `rango ${rank}, frase ${f}`).toBeLessThanOrEqual(2);
+      const T = C.filter((n) => n.k === 'tri');
+      expect(T.filter((n) => n.tri === 'lungeL').length).toBe(T.filter((n) => n.tri === 'lungeR').length);
+      // (y las del centro de una mano, en espejo de las de la otra)
+      const mid = (h: number) => { const L = C.filter((n) => n.k === 'orb' && n.hand === h); return L.reduce((a, n) => a + n.u, 0) / L.length; };
+      expect(Math.abs(mid(0) + mid(1))).toBeLessThan(0.15);
+    }
+  });
+  it('el orden: brazos, tronco y piernas, y la fuerza al final; siempre se empieza abriendo los brazos', () => {
+    const group: Record<BatFocus, string> = { abre: 'brazos', baja: 'brazos', cruza: 'tronco', hacha: 'tronco', pierna: 'piernas', zancada: 'piernas', fuerza: 'fuerza' };
+    for (let s = 1; s < 30; s++) {
+      const P = batPlan(rng(s * 7919));
+      expect(P[0]).toBe('abre');
+      expect(P.map((f) => group[f])).toEqual(['brazos', 'tronco', 'piernas', 'brazos', 'tronco', 'piernas', 'fuerza']);
+      expect(new Set(P).size).toBe(7);
+    }
+  });
+  it('los golpes seguidos de una mano se encadenan: donde acaba uno empieza el otro (nunca hacia el mismo lado dos veces)', () => {
+    for (const F of ['abre', 'baja', 'cruza', 'hacha'] as const) {
+      const { a, b } = BAT_FOCUS[F];
+      expect(a.dx * b.dx + a.dy * b.dy, F).toBeLessThan(0);
+      const C = batChart(0, 0.5, 4, 2, B, rng(3), { phase: 0, plan: [F], phrase: 0 }).filter((n) => n.hand === 1 && n.k === 'orb' && n.b! < 12);
+      for (let i = 1; i < C.length; i++) expect(C[i].dx * C[i - 1].dx + C[i].dy * C[i - 1].dy, F).toBeLessThan(0);
+    }
+  });
+  it('sin agobiar: ninguna mano repite antes de dos pasos en los rangos bajos ni antes de uno en los altos; y tras el remate se respira', () => {
+    for (const rank of [0, 2, 4, 6]) {
+      const C = chart(rank);
+      for (const h of [0, 1]) {
+        const L = C.filter((n) => n.hand === h && n.k !== 'tri');
+        for (let i = 1; i < L.length; i++) expect(L[i].b! - L[i - 1].b!, `rango ${rank}`).toBeGreaterThanOrEqual(rank < 3 ? 2 : 1);
+      }
+      if (rank < 5) for (const n of C) if (Math.floor(n.b! / 4) % 4 === 3) expect(n.b! % 4).toBe(0);
+    }
+  });
+  it('el paso: un pulso; con canciones muy rápidas, dos (el mismo esfuerzo, a compás)', () => {
+    expect(batStep(60 / 120)).toBeCloseTo(0.5);
+    expect(batStep(60 / 174)).toBeCloseTo(120 / 174);
+    expect(batStep(60 / 50)).toBeCloseTo(0.6);
+    for (let b = 45; b <= 200; b++) expect(batStep(60 / b)).toBeGreaterThanOrEqual(0.4);
+  });
+  it('si cambia la música, las que aún no han salido vuelven a caer en el compás; las que ya vienen, no se mueven', () => {
+    const R = new BatRun(), C = batChart(3, 0.5, 8, 2, B, rng(5), { phase: 0, plan, phrase: 0 });
+    R.load(C);
+    for (let t = 0; t < 4; t += DT) R.step(t, DT, off(), off(), 0, B.ref, B);
+    const live = R.live.map((n) => n.t), nb = R.nextB, bar = Math.floor(nb / 4);
+    R.retime(bar * 4, 7, 0.6);
+    expect(R.live.map((n) => n.t)).toEqual(live);
+    for (const n of C) if (n.b! >= nb) expect(n.t).toBeCloseTo(7 + (n.b! - bar * 4) * 0.6, 9);
   });
 });

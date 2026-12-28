@@ -3,7 +3,7 @@
  * (src/services/xfer.ts), con el navegador de verdad (`fetch`, `crypto`, el guardado, el reloj). La música, el tempo y el
  * pulso se suman aquí cuando llegan. Se crean la primera vez que se piden, para no gastar nada si no se usan.
  */
-import { BEAT } from '../core/beat-hub.js';
+import { BEAT, bpmExact } from '../core/beat-hub.js';
 import { setStoreHook, setSetting, store } from '../core/settings.js';
 import { HOOKS } from '../core/state.js';
 import { num } from '../core/values.js';
@@ -86,7 +86,11 @@ const spotifyEnv = (): SpotifyEnv => ({
     SPOTIFY_UI.changed();
     HOOKS.spChanged();
   },
-  onRefresh: () => void bpm().autoTempo(), // (cambia la canción: su compás)
+  onRefresh: () => {
+    // (cambia la canción: su compás; la misma: que el pulso siga con ella)
+    bpm().follow();
+    void bpm().autoTempo();
+  },
   onMusic: (on) => setMusicPlaying(on), // (mientras suena Spotify, el ambiente se calla, menos la lluvia)
   menuOpen: () => HOOKS.screenOn(),
 });
@@ -113,6 +117,14 @@ export function bpm(): Bpm {
       bpm: () => num('bpm'),
       setSetting: (k, v) => setSetting(k, v),
       beat0: (t) => BEAT.sync(t),
+      exact: bpmExact,
+      songStart: () => {
+        const st = sp.st as { progress_ms?: number; is_playing?: boolean } | null;
+        return st?.is_playing && sp.stAt ? performance.now() / 1000 - (Date.now() - sp.stAt) / 1000 - (Number(st.progress_ms) || 0) / 1000 : null;
+      },
+      shift: (d) => {
+        BEAT.beat0 += d;
+      },
       say: (t) => HOOKS.say(t, '#3cf0c6', 2, false),
       changed: () => HOOKS.spChanged(),
       found: () => HOOKS.spChanged(),
