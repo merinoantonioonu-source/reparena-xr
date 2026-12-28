@@ -26,6 +26,8 @@ export interface Put {
   z: number;
   s: number;
   ry: number;
+  /** Siempre lejos: con el modelo de lejos (muchos menos triángulos). */
+  far?: boolean;
 }
 export interface Gate {
   x: number;
@@ -54,6 +56,20 @@ export function hillH(x: number, z: number, seed: number): number {
   // (unas ondas suaves que no se repiten: dos escalas, desfasadas con la semilla; de −0,35 a 1 × el alto)
   const n = 0.55 * Math.sin(x * 0.11 + o) * Math.cos(z * 0.09 - o * 0.7) + 0.3 * Math.sin((x + z) * 0.21 + o * 1.9) + 0.15 * Math.cos((x - z) * 0.37 + o * 0.4);
   return HILL_MAX * ease * Math.min(1, Math.max(-0.35, n + 0.25));
+}
+
+/** El bosque de más allá (con los modelos de lejos), a corros: entre lo que se pisa y las colinas del fondo no había nada. */
+function farWoods(puts: Put[], count: number, rMin: number, rMax: number, M: Models, R: () => number, seed: number, D: number): void {
+  for (let i = 0, tries = 0; i < count && tries < count * 20; tries++) {
+    // (cada corro, de tres a siete árboles del mismo tipo casi siempre)
+    const a = R() * TAU, r = Math.max(rMin, D + 14) + R() * (rMax - Math.max(rMin, D + 14)), kin = R() < 0.55 ? ['Pine_2', 'Pine_4', 'Pine_5'] : ['CommonTree_3', 'CommonTree_4', 'CommonTree_5'];
+    for (let j = 3 + Math.floor(R() * 5); j > 0 && i < count; j--) {
+      const b = R() * TAU, o = 2 + R() * 5, x = Math.sin(a) * r + Math.sin(b) * o, z = -Math.cos(a) * r + Math.cos(b) * o, n = kin[Math.floor(R() * 3)];
+      if (!M.has(n) || puts.some((p) => p.far && Math.hypot(p.x - x, p.z - z) < 2.2) || Math.hypot(x, z) > rMax + 2) continue;
+      puts.push({ n, x, y: hillH(x, z, seed), z, s: 0.9 + R() * 0.7, ry: R() * TAU, far: true });
+      i++;
+    }
+  }
 }
 
 /** El claro del bosque (RepArena: natureBuild). `op`: con fondo realista, sin el bosque de detrás de las compuertas y con el abanico más abierto. */
@@ -111,6 +127,7 @@ export function natureLayout(D: number, op: boolean, gates: Gate[], M: Models, s
   scatter(170, 1.7, 15, small, (x, z) => add(['Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wispy_Tall'][Math.floor(R() * 5)], x, z, 0.2 + R() * 0.15));
   scatter(45, 2.2, 14, small, (x, z) => add('Flower_3_Group', x, z, 0.22 + R() * 0.12));
   scatter(45, 3, 16, (x, z, r) => small(x, z, r) && !front(x, z, 1), (x, z) => add(['Fern_1', 'Plant_1_Big', 'Plant_7_Big', 'Clover_1'][Math.floor(R() * 4)], x, z, 0.3 + R() * 0.2));
+  if (!op) farWoods(puts, 60, 35, 66, M, R, seed, D);
   return { puts, solids };
 }
 
@@ -313,6 +330,7 @@ export function villageLayout(D: number, gates: Gate[], M: Models, seed = 0): La
   scatter(30, 25, 42, (x, z, r) => !K.nearGate(x, z, 5) && K.free(x, z, 2.5), (x, z) => add(['Pine_2', 'Pine_4', 'Pine_5', 'CommonTree_3', 'CommonTree_4'][Math.floor(R() * 5)], x, z, 0.9 + R() * 0.5, R() * TAU, 2.5));
   scatter(10, 6, 14, (x, z, r) => side(x, z, r, 1.2), (x, z) => add(R() < 0.6 ? 'Bush_Common' : 'Bush_Common_Flowers', x, z, 0.45 + R() * 0.3, R() * TAU, 1.2));
   scatter(140, 1.8, 22, (x, z, r) => r > 1.7 && !K.nearGate(x, z, 2.2), (x, z) => add(['Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Flower_3_Group'][Math.floor(R() * 4)], x, z, 0.2 + R() * 0.15));
+  farWoods(K.puts, 55, 42, 66, M, R, seed, D);
   return { puts: K.puts, solids: K.solids };
 }
 

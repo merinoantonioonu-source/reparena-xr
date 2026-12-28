@@ -206,12 +206,12 @@ npm run build          # la versión publicable, en dist/
   - [x] Premios: una meta, un cofre que se abre tocándolo y una racha con dos descansos por semana — falta que el usuario lo vea en las gafas
   - [x] Arcos de sentadilla: el muelle, la prensa y las aspas — falta que el usuario lo vea en las gafas
   - [x] Oblicuos: rápidos en zigzag, la peña larga, los lados repartidos y el giro de verdad — falta que el usuario lo vea en las gafas
-- [ ] **Bastones con la música, enemigos y paisajes más reales, mapas y vuelo en flexiones** (encargo del usuario del 28/12/2026), en cinco entregas:
+- [x] **Bastones con la música, enemigos y paisajes más reales, mapas y vuelo en flexiones** (encargo del usuario del 28/12/2026), en cinco entregas:
   - [x] Flow con bastones: la coreografía, por frases con la música y con un orden de ejercicios — falta que el usuario lo vea en las gafas
   - [x] Los movimientos de los enemigos, sobre todo en Combate — falta que el usuario lo vea en las gafas
   - [x] Los mapas, que tardan en cargarse — falta que el usuario lo vea en las gafas
   - [x] La mecánica del vuelo en flexiones — falta que el usuario lo vea en las gafas
-  - [ ] Los paisajes, más reales e inmersivos
+  - [x] Los paisajes, más reales e inmersivos — falta que el usuario lo vea en las gafas
 
 ## Los PR
 
@@ -453,6 +453,16 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Los paisajes, con lejanía y con vida
+
+- `src/env/far-land.ts` (puro) y `far-land-look.ts`: las capas del horizonte (tangente del ángulo a la que llega cada una), una malla en el infinito que comparte los uniformes del
+  cielo (`FarLand`). `src/env/meadow.ts` (puro) y `meadow-look.ts`: la hierba (2000 matas de 15 triángulos como mucho) y `TrekMeadow`, que sigue las cuestas con 12 alturas (`hills`)
+  en las mismas filas de la rejilla del césped: si cambia `GROUND_CELL` o el tamaño del césped, cambian `HILL_Z0` y `HILL_STEP`. `src/env/low-air.ts`: aves y bruma.
+- `Put.far`: el bosque de más allá (`farWoods`, `placement.ts`) va con los modelos de lejos; son otras mallas que las de los árboles cercanos.
+- El cielo de día se pinta sin pasar por el lineal: el azul y el horizonte se aclaran en el sombreador (`pow(…, 0.62)`), no en `sky-plan.ts`; de noche, como estaba.
+- Coste, medido en el ordenador: el bosque, la aldea y el risco, entre 70 y 105 dibujos y de 215 000 a 430 000 triángulos por imagen. Falta verlo en las gafas.
+- La fortaleza no se ha tocado (ya tiene sus mesetas y sierras).
 
 ### El vuelo en flexiones, como un ave
 
