@@ -67,6 +67,8 @@ const LAND_HELP = 5, LAND_TOUCH = 0.7;
 /** Volando, las marchas: cuántas, lo que suma cada una a la máxima, lo que se pierde por segundo (y frenando del todo) y lo
  * deprisa que se gana su velocidad (de la máxima por segundo). */
 const FLY_GEARS = 5, GEAR_K = 0.15, GEAR_LOSS = 0.12, GEAR_BRAKE = 2, GEAR_ACC = 1.2;
+// (como un ave: lo que corre de más el recorrido a buen ritmo de flexiones, si viene solo, y en picado entero, × la máxima)
+const WING_FAST = 0.3, WING_DIVE = 0.25;
 /** Volando, de canto: desde cuánto ladeas la cabeza (rad) el lado se queda quieto, y lo que sigue quieto al enderezarte (s). */
 const ROLL_LOCK = 0.3, ROLL_HOLD = 0.4;
 /** Cada salto: cuánto baja el mundo en lo más alto (m: como si te elevara) y lo que dura en el aire si no hay hueco (s). */
@@ -579,7 +581,7 @@ export class Runner {
       } else {
         const G = this.glider, I = this.flyIn;
         if (Math.abs(G.vU) > 1) this.testMark('side');
-        if (I.down < I.depth * 0.25) this.testMark('up');
+        if (I.model === 'wing' ? G.wing.beat : I.down < I.depth * 0.25) this.testMark('up');
         if (I.down > I.depth * 0.75) this.testMark('down');
         if (this.moves.takeoff) this.testMark('pop');
         if (this.handLine.kick) this.testMark('gear');
@@ -587,6 +589,11 @@ export class Runner {
         this.calBrk = G.braking;
       }
     }
+  }
+
+  /** ¿Se vuela como un ave (de serie: cada flexión, un aletazo)? */
+  get wingOn(): boolean {
+    return flyModel(this.env.s('flyWing'), this.auto) === 'wing';
   }
 
   /** El vuelo de prueba: la lista de mandos por probar (en el panel, con «Ya está»). */
@@ -603,7 +610,7 @@ export class Runner {
       add('jump', 'Subida brusca (salto)');
     } else {
       add('side', 'De lado (escórate)');
-      add('up', 'Subir (brazos estirados)');
+      add('up', this.wingOn ? 'Subir (una flexión)' : 'Subir (brazos estirados)');
       add('down', 'Bajar (pecho abajo)');
       add('pop', 'Subida brusca (explosiva)');
       add('gear', 'Marcha (impulso adelante)');
@@ -720,8 +727,8 @@ export class Runner {
     return BOSS_FURY[Math.min(BOSS_FURY.length - 1, this.fight?.p.got ?? 0)];
   }
   /** ¿Estás con un reto —agachándote, cogiendo impulso, en el aire, peleando con el jefe— y no con una repetición? Entonces, bajar a
-   * medias es lo que toca: el juego no lo corrige («¡Baja más!» salía al esquivar bien). Volando, siempre: a media flexión se vuela
-   * recto. */
+   * medias es lo que toca: el juego no lo corrige («¡Baja más!» salía al esquivar bien). Volando, siempre: a medias se vuela
+   * también (y la altura la mandas tú). */
   get dodging(): boolean {
     if (this.fight || this.hop || this.stop || this.fly) return true;
     const d = this.tk.dist, hz = this.env.head.z, v = Math.max(1, this.tk.v);
@@ -884,7 +891,8 @@ export class Runner {
     }
     // la suave: el recorrido viene solo, a su paso (sin turbo: no hay repeticiones)
     if (this.auto && st === 'play' && !this.stop) {
-      tk.want = this.vmax * AUTO_K;
+      // (volando como un ave, las flexiones a buen ritmo corren más: planeando sin ellas, a su paso)
+      tk.want = this.vmax * AUTO_K * (this.fly && this.flyIn.model === 'wing' ? 1 + WING_FAST * this.glider.wing.power : 1);
       tk.push = 1;
       tk.idle = 0;
     }
@@ -923,7 +931,10 @@ export class Runner {
       // (con el aleteo, aguantar abajo quieto es picar y ganar marcha, poco a poco; con media flexión —de serie— bajar el pecho
       // es solo bajar: el picado ya no da un acelerón de golpe, que en la caja negra del usuario salía al ir a bajar y no
       // respondía a nada que quisiera)
-      if (this.glider.diving && this.flyIn.model === 'flap' && tk.v < this.vmax) tk.v = Math.min(this.vmax, tk.v + GEAR_ACC * this.vmax * dt);
+      // (como un ave, el picado —aguantar abajo— coge velocidad poco a poco, en proporción: una flexión seguida no lo es)
+      const wd = this.flyIn.model === 'wing' ? this.vmax * (1 + WING_DIVE * this.glider.wing.dive) : 0;
+      if (this.glider.diving && wd > tk.v) tk.v = Math.min(wd, tk.v + 0.5 * GEAR_ACC * this.glider.wing.dive * this.vmax * dt);
+      else if (this.glider.diving && this.flyIn.model === 'flap' && tk.v < this.vmax) tk.v = Math.min(this.vmax, tk.v + GEAR_ACC * this.vmax * dt);
       else if (this.glider.braking) tk.v *= Math.max(0, 1 - FLY.brake * this.glider.brakeK * dt);
       // las marchas (propuesto por el usuario: antes había que estar por delante de la línea de las manos, y retrasarse para
       // coger impulso se leía como frenar): cada empujón brusco de la cabeza hacia delante, en el plano de la flexión, es una
@@ -1633,7 +1644,7 @@ export class Runner {
     I.flap = live && M.takeoff;
     I.pair = I.flap && M.deepT < 1e-6;
     I.auto = this.auto;
-    I.model = flyModel(this.env.s('flyAlt'), this.auto);
+    I.model = flyModel(this.env.s('flyWing'), this.auto);
     I.sinceRep = this.auto ? 0 : this.sinceRep;
     I.updraft = false;
     for (const p of this.live) {
@@ -1688,14 +1699,18 @@ export class Runner {
     if (live && !this.mapMode && !G.rising) {
       const sd = this.eSide.step(G.vU / FLY.slideV, 0.3, 0.12, 'A la derecha ►', '◄ A la izquierda');
       if (sd) this.ev.push({ t: 'echo', text: sd, col: ECHO_COL.turn });
-      const al = this.eAlt.step(G.vAlt, 1, 0.35, '▲ Subes', '▼ Bajas', 'Recto');
-      if (al) this.ev.push({ t: 'echo', text: al, col: al === '▲ Subes' ? ECHO_COL.up : al === '▼ Bajas' ? ECHO_COL.down : '#ffffff' });
+      // (como un ave, con cada flexión subes y bajas: se dice cada aletazo y el picado, no cada vaivén)
+      const bird = I.model === 'wing', al = bird ? this.eAlt.step(-G.wing.dive, 0.25, 0.05, '', '▼ Picado', '') : this.eAlt.step(G.vAlt, 1, 0.35, '▲ Subes', '▼ Bajas', 'Recto');
+      if (bird && G.wing.beat && !I.flap) this.ev.push({ t: 'echo', text: '▲ Aletazo', col: ECHO_COL.up });
+      if (al && bird) this.ev.push({ t: 'echo', text: al, col: ECHO_COL.down });
+      else if (al) this.ev.push({ t: 'echo', text: al, col: al === '▲ Subes' ? ECHO_COL.up : al === '▼ Bajas' ? ECHO_COL.down : '#ffffff' });
       if (G.braking && !this.eBrk) this.ev.push({ t: 'echo', text: 'Frenada', col: ECHO_COL.brake });
       this.eBrk = G.braking;
       if (I.flap) this.ev.push({ t: 'echo', text: '¡Subida brusca!', col: ECHO_COL.jolt });
     }
     // la subida brusca (la explosiva, con media flexión) se nota: vibración fuerte y, las primeras veces, dicho
-    if (I.flap && I.model === 'mid' && !this.mapMode) {
+    if (live && !this.mapMode && G.wing.beat && I.model === 'wing') this.ev.push({ t: 'haptic', k: 0.35, ms: 60 });
+    if (I.flap && (I.model === 'wing' || I.model === 'mid') && !this.mapMode) {
       this.ev.push({ t: 'haptic', k: 0.85, ms: 180 });
       if (this.joltSaid++ < 4) this.cheer('¡Arriba!', COL_OK, 1);
       this.ev.push({ t: 'note', text: `vuelo: subida brusca (la cabeza subió a ${M.popPeak.toFixed(2)} m/s; pide ${M.popNeed.toFixed(2)})` });
@@ -1709,6 +1724,7 @@ export class Runner {
   /** Cómo se vuela con cada mando de altura (el aviso de al empezar y al acabar la práctica). */
   private flyHow(m: FlyIn['model']): string {
     // (sobre el mapa manda la flexión entera: lo de las marchas lo dice el mapa después)
+    if (m === 'wing') return this.mapMode ? 'Cada flexión, un aletazo: subes · Brazos estirados: planeas · Aguanta abajo: picado (estira despacio y te quedas)' : 'Cada flexión, un aletazo: subes · Brazos estirados: recto · Aguanta abajo: bajas (estira despacio y te quedas)';
     if (this.mapMode) return 'Brazos estirados: subes · Media flexión: recto · Al suelo: picado';
     const go = ' · Empujón adelante: una marcha más';
     return (m === 'mid' ? 'Brazos estirados: subes · Media flexión: recto · Más abajo: bajas' : m === 'pos' ? 'Escórate: a un lado · Pecho abajo: bajas · Cadera arriba: subes' : 'Escórate: a un lado · Cada flexión, un aletazo · Abajo quieto: picas') + go;

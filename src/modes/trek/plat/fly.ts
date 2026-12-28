@@ -14,7 +14,9 @@
  *     flexiones baja despacio.
  *   - **A, aleteo** («cada flexión, un aletazo»): cada flexión sube un poco (perfecta, más; explosiva, mucho); aguantar abajo
  *     es el picado, en proporción a lo hondo; la pica remonta y frena.
- *   De serie, P en la suave (el recorrido viene solo) y A en la dura (cada flexión te empuja): «Vuelo: mando de altura».
+ *   - **Media flexión**: aguantando a media flexión, recto; más arriba, subes; más abajo, bajas.
+ *   - **Como un ave** (de serie: wing.ts): brazos estirados, planeas recto; cada flexión, un aletazo; aguantar abajo, el
+ *     picado. Se elige en «Vuelo: cómo subes y bajas».
  *   **La pica manda sobre el picado** (en pica también baja la cabeza: no es picar).
  * - **De canto** (giro abierto): un giro, para pasar las grietas (lo juzga el corredor).
  * - **Con la tabla de equilibrio**: su inclinación (las muñecas) se suma a escorarse y echar el peso adelante, a bajar.
@@ -22,6 +24,7 @@
  * Nunca te caes (como poco, `FLY.altMin`). Al acercarte al cofre del tramo bajas solo hasta posarte en él y luego despegas.
  * Lógica pura, sin IWSDK (se prueba en tests/unit/plat-fly.test.ts; la caja negra del vuelo, src/core/flybox.ts).
  */
+import { Lift, Wing } from './wing.js';
 
 /** Los números del vuelo (m, m/s y s; de partida: se afinan con la caja negra del vuelo del usuario). */
 export const FLY = {
@@ -133,12 +136,12 @@ export const FLY = {
   tilt: 0.4,
 } as const;
 
-/** El mando de altura: P (posición) o A (aleteo). */
-export type FlyModel = 'mid' | 'pos' | 'flap';
+/** El mando de altura: como un ave (de serie: `wing.ts`), media flexión, P (posición) o A (aleteo). */
+export type FlyModel = 'wing' | 'mid' | 'pos' | 'flap';
 
-/** El mando de altura del ajuste «Vuelo: mando de altura» (0: media flexión, elegido por el usuario; 1: P; 2: A). */
+/** El mando de altura del ajuste «Vuelo: cómo subes y bajas» (0: como un ave; 1: P; 2: A; 3: media flexión, el de antes). */
 export function flyModel(setting: number, _auto: boolean): FlyModel {
-  return setting === 1 ? 'pos' : setting === 2 ? 'flap' : 'mid';
+  return setting === 1 ? 'pos' : setting === 2 ? 'flap' : setting === 3 ? 'mid' : 'wing';
 }
 
 /** El mando de media flexión (elegido por el usuario: «media flexión = recto»): la zona muerta alrededor de la mitad (× media
@@ -148,6 +151,11 @@ export function flyModel(setting: number, _auto: boolean): FlyModel {
 // (la mitad de inercia, pedido del usuario: «reducir al menos un 50 % la inercia… dificulta mucho el vuelo»)
 // (como sobre el mapa, pedido del usuario: subir y bajar, casi el doble de deprisa y con poco más de media inercia)
 export const MID = { dead: 0.12, up: 4, down: 5, tau: 0.2, fast: 1.3 } as const;
+
+/** Como un ave, sobre el recorrido (m y m/s): lo que sube un aletazo entero, lo que baja el picado entero, la parte de lo caído
+ * que devuelve el empujón (y su tope), la inercia (s) y el techo de los aletazos (por encima de la altura de salida, cada uno
+ * sube menos: a buen ritmo te mantienes, no te vas al techo; las explosivas, hasta la máxima). */
+export const BIRD = { beat: 1.9, sink: 5, store: 0.7, max: 4, tau: 0.2, ceil: 8.8 } as const;
 
 /** Lo que manda el cuerpo en este fotograma (de `FlyBody`, la marcha y las muñecas). */
 export interface FlyIn {
@@ -200,6 +208,10 @@ export function sideTarget(side: number, range: number): number {
 }
 
 export class Glider {
+  /** El aletazo (como un ave) y los metros que da. */
+  readonly wing = new Wing();
+  private readonly air = new Lift();
+  private readonly airK: { beat: number; sink: number; store: number; max: number; tau: number; can: number } = { ...BIRD, can: 1 };
   /** A tu derecha (m) y la altura (m sobre el sendero), con sus velocidades. */
   u = 0;
   alt: number = FLY.alt0;
@@ -254,6 +266,8 @@ export class Glider {
     this.brakeK = this.lowT = this.dip = this.vDown = this.pikeT = this.noPikeT = 0;
     this.joltAt = -1;
     this.lastDown = NaN;
+    this.wing.reset();
+    this.air.reset();
     this.rising = alt < FLY.alt0;
   }
 
@@ -329,7 +343,8 @@ export class Glider {
     }
     this.brakeK = b;
     this.diving = this.lowT > FLY.diveHold;
-    if (I.model === 'mid') this.stepMid(dt, I);
+    if (I.model === 'wing') this.stepWing(dt, I);
+    else if (I.model === 'mid') this.stepMid(dt, I);
     else if (I.model === 'pos') this.stepPos(dt, I, b);
     else this.stepFlap(dt, I, b);
     if (this.alt < FLY.altMin && !I.zone) {
@@ -342,23 +357,67 @@ export class Glider {
     }
   }
 
+  /** Despegando (al empezar y tras posarte en un cofre): sube solo hasta la altura de vuelo; luego mandas tú. ¿Aún sube? */
+  private takeOff(dt: number): boolean {
+    if (!this.rising) return false;
+    if (this.alt >= FLY.alt0) {
+      this.alt = FLY.alt0;
+      this.vAlt = 0;
+      this.rising = false;
+      return false;
+    }
+    this.vAlt = Math.max(this.vAlt, FLY.takeoff);
+    this.alt += this.vAlt * dt;
+    this.tgtAlt = FLY.alt0;
+    this.diving = false;
+    return true;
+  }
+
+  /** La explosiva: una subida brusca de verdad (unos metros, de golpe pero suave), desde donde estés de la flexión. */
+  private pop(I: FlyIn): void {
+    if (!I.flap) return;
+    this.joltD = FLY.jolt * (I.pair ? FLY.joltPair : 1) * I.flapK;
+    this.joltAt = 0;
+    this.flapped = true;
+  }
+
+  private popStep(dt: number): boolean {
+    if (this.joltAt < 0) return false;
+    const ease = (u: number): number => u * u * (3 - 2 * u), a = this.joltAt / FLY.joltT, b = Math.min(1, (this.joltAt + dt) / FLY.joltT);
+    this.alt = Math.min(FLY.altMax, this.alt + this.joltD * (ease(b) - ease(a)));
+    this.joltAt = b >= 1 ? -1 : this.joltAt + dt;
+    return true;
+  }
+
+  /** Como un ave (de serie: `wing.ts`): con los brazos estirados planeas recto; cada flexión, un aletazo que te sube a la vez
+   * que tu pecho; bajar el pecho y aguantar, el picado, que devuelve parte de lo caído al empujar. */
+  private stepWing(dt: number, I: FlyIn): void {
+    const W = this.wing, K = this.airK;
+    // (en la pica —la cabeza atrás, no arriba— ni se baja ni se aletea)
+    W.step(dt, this.pike ? 0 : I.down / Math.max(0.04, I.depth));
+    if (this.takeOff(dt)) {
+      this.air.reset();
+      return;
+    }
+    this.dip = Math.min(1, W.d);
+    this.diving = W.dive > 0;
+    K.beat = this.pike ? 0 : BIRD.beat * I.flapK * (this.alt <= FLY.alt0 ? 1 : clamp(1 - (this.alt - FLY.alt0) / (BIRD.ceil - FLY.alt0), 0, 1));
+    K.sink = BIRD.sink * I.rateK;
+    K.can = this.alt > FLY.altMin || I.zone ? 1 : 0;
+    this.pop(I);
+    if (W.beat) this.flapped = true;
+    const y0 = this.alt;
+    this.alt += this.air.step(dt, W, K) + (I.updraft ? FLY.lift * dt : 0);
+    this.popStep(dt);
+    this.vAlt = (this.alt - y0) / dt;
+    // (para la reglilla: dónde estarás dentro de un momento si sigues así)
+    this.tgtAlt = clamp(this.alt + this.vAlt, FLY.altMin, FLY.altMax);
+  }
+
   /** Media flexión: aguantar a media bajada, recto; más arriba (los brazos estirados), subes; más abajo, bajas; más deprisa
    * cuanto más lejos de la mitad. La pica frena (lo pone `brakeK`); la explosiva, un empujón hacia arriba. */
   private stepMid(dt: number, I: FlyIn): void {
-    // (al despegar —al empezar y tras posarte en un cofre— sube solo hasta la altura de vuelo; luego mandas tú)
-    if (this.rising) {
-      if (this.alt >= FLY.alt0) {
-        this.alt = FLY.alt0;
-        this.vAlt = 0;
-        this.rising = false;
-      } else {
-        this.vAlt = Math.max(this.vAlt, FLY.takeoff);
-        this.alt += this.vAlt * dt;
-        this.tgtAlt = FLY.alt0;
-        this.diving = false;
-        return;
-      }
-    }
+    if (this.takeOff(dt)) return;
     const half = Math.max(0.02, I.depth / 2);
     // (+1 arriba del todo, 0 en la mitad, −1 abajo del todo; en la pica no se sube ni se baja: la cabeza va atrás, no arriba)
     let e = this.pike ? 0 : clamp((half - I.down) / half, -1, 1);
@@ -367,22 +426,12 @@ export class Glider {
     this.diving = e < -0.3;
     let want = (e > 0 ? MID.up : MID.down) * e * I.rateK;
     if (I.updraft) want += FLY.lift;
-    if (I.flap) {
-      // la explosiva: una subida brusca de verdad (unos metros, de golpe pero suave), desde donde estés de la flexión
-      this.joltD = FLY.jolt * (I.pair ? FLY.joltPair : 1) * I.flapK;
-      this.joltAt = 0;
-      this.flapped = true;
-    }
+    this.pop(I);
     if (I.rep) this.flapped = true;
     // (bajar o subir la cabeza deprisa, el vuelo responde deprisa: como de lado)
     this.vAlt += (want - this.vAlt) * Math.min(1, (dt * Math.min(MID.fast, fastK(Math.abs(this.vDown)))) / MID.tau);
     this.alt += this.vAlt * dt;
-    if (this.joltAt >= 0) {
-      const ease = (u: number): number => u * u * (3 - 2 * u), a = this.joltAt / FLY.joltT, b = Math.min(1, (this.joltAt + dt) / FLY.joltT);
-      this.alt = Math.min(FLY.altMax, this.alt + this.joltD * (ease(b) - ease(a)));
-      if (this.vAlt < 0) this.vAlt = 0; // (subiendo de golpe no se baja a la vez)
-      this.joltAt = b >= 1 ? -1 : this.joltAt + dt;
-    }
+    if (this.popStep(dt) && this.vAlt < 0) this.vAlt = 0; // (subiendo de golpe no se baja a la vez)
     if (this.alt > FLY.altMax) this.vAlt = Math.min(0, this.vAlt);
     // (para la reglilla: dónde estarás en un segundo y medio si sigues así)
     this.tgtAlt = clamp(this.alt + this.vAlt * 1.5, FLY.altMin, FLY.altMax);

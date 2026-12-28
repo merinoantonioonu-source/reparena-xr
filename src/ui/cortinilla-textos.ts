@@ -155,7 +155,7 @@ export function cortOf(I: CortIn): Cort | null {
     return mk(own, { steps: [['Al suelo', sword ? 'Corta el diamante' : 'Toca el diamante'], ['A un lado', 'La cabeza, por el aro'], ['Salta', 'Hasta el aro alto']], links: ANY, tip });
   }
   if (mode === 'trek') {
-    if (ex === 'pushup' && I.trekFly) return mk('trek-pushup-vuelo', { steps: [['Ladéate', 'Vas a ese lado'], I.flap ? ['Haz una flexión', 'Un aletazo: subes'] : ['Estira', 'Brazos rectos: subes'], ['Baja el pecho', I.flap ? 'Quieto abajo: en picado' : 'Bajas']], links: ANY, tip: 'Empujón adelante: una marcha más' });
+    if (ex === 'pushup' && I.trekFly) return mk('trek-pushup-vuelo', { steps: [['Ladéate', 'Vas a ese lado'], I.flap ? ['Haz una flexión', 'Un aletazo: subes'] : ['Estira', 'Brazos rectos: subes'], ['Baja el pecho', I.flap ? 'Aguanta abajo: en picado' : 'Bajas']], links: ANY, tip: 'Empujón adelante: una marcha más' });
     if ((ex === 'squat' || ex === 'lunge') && I.standFly) return mk('trek-pie-vuelo', { steps: [['De pie', 'Subes'], ['Agáchate', 'Bajas'], [ex === 'lunge' ? 'Tronco a un lado' : 'Zancada al lado', 'Viras a ese lado']], links: ANY, tip: 'Aguanta agachado: en picado · Sacude la mano: rayo' });
     const links: CortLink[] = ['>', '+'], auto = I.trekAuto && (ex === 'lunge' || ex === 'pushup'), push = auto ? 'El camino viene solo' : 'Cada una te empuja', fast = 'Más honda y rápida: más deprisa';
     if (ex === 'pushup') return mk(own, { steps: [['Baja el pecho', 'Pasas por debajo'], ['Sube', push], ['Salta el hueco', 'Flexión explosiva']], links, tip: auto ? 'Ladéate para esquivar' : 'Sin flexiones, te paras' });

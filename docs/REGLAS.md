@@ -253,7 +253,14 @@ No las cambies sin preguntarle.
     como el que dejan los aviones»): volando sobre el recorrido, hilos blancos muy tenues pasan a tu alrededor (por delante,
     arriba, abajo y a los lados; nunca a menos de 1,6 m de la cabeza), nacen lejos y corren a la velocidad del vuelo, más
     visibles cuanto más deprisa vas. Sustituyen, volando, a las estelas verdes del turbo.
-    **La altura, con media flexión** (elegido por el usuario entre tres: la reglilla de altura no respondía a la cabeza con el
+    **La altura, como un ave** (de serie desde el 28/12/2026; pedido del usuario: «mira… la mecánica del vuelo en flexiones»; `wing.ts`). Con la media flexión,
+    descansar con los brazos estirados te subía sin fin, ir recto pedía aguantar una postura quieta y hacer flexiones solo te bajaba: el ejercicio no servía para
+    volar. Ahora **con los brazos estirados planeas recto**; **cada flexión es un aletazo**: subes a la vez que tu pecho, tanto como hayas bajado (la altura
+    responde a la cabeza, no solo al acabar la flexión), y a buen ritmo corres más; **bajar el pecho** desciende enseguida, pero el **picado** crece al
+    **aguantar abajo** (una flexión seguida, rápida o de tres segundos, siempre acaba más arriba); al empujar remontas buena parte de lo caído y, si **estiras los
+    brazos despacio, te quedas a esa altura**. A buen ritmo te mantienes arriba sin irte al techo. La explosiva sigue siendo la subida brusca y la pica, el freno.
+    Se elige en «Vuelo: cómo subes y bajas». Los otros mandos:
+    **Media flexión** (el de antes; elegido entonces por el usuario entre tres: la reglilla de altura no respondía a la cabeza con el
     aleteo): **aguantando a media flexión vuelas recto**; con los brazos estirados (la cabeza arriba), **subes**; con el pecho
     más abajo de la mitad, **bajas**, más deprisa cuanto más lejos (la mitad, la de «Vuelo: recorrido para bajar»). Al
     despegar subes solo hasta la altura de vuelo. **La pica frena** (y manda: en pica ni subes ni bajas). **Una explosiva,
@@ -261,7 +268,7 @@ No las cambies sin preguntarle.
     forma brusca y no subo»; antes era un empujón que se apagaba en menos de un metro): vale **desde la mitad de la flexión**
     y sin estirar del todo, y se compara con **lo deprisa que suben tus flexiones normales** (lo aprende el juego o lo mide
     el asistente); con vibración fuerte y «¡Arriba!» las primeras veces; de canto, un **giro** (se llamaba «tonel» y, con los barriles de los premios,
-    se entendía como un barril que no estaba). Los otros mandos, para comparar en «Vuelo: mando de altura»: **posición** (tu altura sale de tu pecho; la pica sube) y **aleteo** (cada flexión, un aletazo; abajo quieto,
+    se entendía como un barril que no estaba). Y, en el mismo ajuste, **posición** (tu altura sale de tu pecho; la pica sube) y **aleteo** (cada flexión, un aletazo; abajo quieto,
     el picado).
   - **Acelerar con marchas y frenar con la línea de las manos** (propuesto por el usuario: «las gafas detectan las manos que
     están en el suelo»): con las dos manos apoyadas y a la vista, **la cabeza por detrás de la línea que las une frena** (la
@@ -379,6 +386,10 @@ No las cambies sin preguntarle.
       del espacio.
     - **Sin techo** (pedido del usuario: «incluso a la estratosfera»): cuanto más alto vas, más deprisa subes y más deprisa
       avanzas (a ras de ciudad, como un ave; desde el espacio, países enteros).
+    - **La altura, como un ave** (de serie, igual que sobre el recorrido): cada flexión, un aletazo de unos 40 m (más cuanto más alto vas) que además te hace
+      correr hasta casi la mitad más si llevas buen ritmo; con los brazos estirados planeas, bajando muy despacio; **aguantar abajo es el picado**, que gana
+      velocidad y la gasta poco a poco al remontar; dejarte caer de golpe y quedarte abajo, el picado brusco. Una flexión seguida, por rápida que baje, no es un
+      picado. Con «Vuelo: cómo subes y bajas» en cualquier otra opción, lo de antes:
     - **La altura, con la flexión entera** (pedido del usuario: «elevarme al estirar los brazos… una caída en picado bajando al
       suelo en la flexión»): con **los brazos estirados, subes**; a **media flexión** (la cabeza de un palmo a un palmo y medio
       por debajo), **recto**; **más abajo, bajas**, más deprisa cuanto más bajo; y con **el pecho en el suelo, el picado**

@@ -3,7 +3,7 @@
  * «Flexiones» y «Volando», con una ciudad en «Volando: sobre el mapa» y la clave de Cesium ion del jugador (map-key.ts), en vez
  * del recorrido de la Travesía se pinta el mundo de verdad (los mapas 3D de Google por Cesium ion, con la librería
  * 3d-tiles-renderer: IWSDK no trae nada para mapas) y se vuela por él **libre** (map-route.ts: escorarte te ladea y viras, la
- * media flexión sube y baja sin techo, la marcha es el gas). Una ruta de aros pasa por encima de los monumentos de la ciudad.
+ * flexión —cada una, un aletazo— sube y baja sin techo, la marcha es el gas). Una ruta de aros pasa por encima de los monumentos de la ciudad.
  *
  * Como la Travesía, el mundo se mueve y tú no: el mapa entero cuelga de `root`, que se gira (y se ladea un poco al virar) y
  * se desplaza para que el punto donde vuelas quede en tu cabeza. Con rayos contra el mapa se mide lo que hay debajo (el suelo
@@ -416,6 +416,8 @@ export class MapSystem extends createSystem({}) {
         I.lean = L.lean;
         I.kick = L.kick;
         I.pop = R!.moves.takeoff;
+        I.wing = R!.wingOn;
+        I.flapK = Math.max(0.1, (num('flyFlap') || 100) / 100);
         I.brakeOn = R!.plankCal.brakeOn;
         I.brakeHold = R!.plankCal.brakeHold;
         F.step(dt, I);
@@ -424,8 +426,15 @@ export class MapSystem extends createSystem({}) {
         if (I.live) {
           const tn = this.eTurn.step(I.steer, 0.5, 0.25, 'Giro a la derecha ►', '◄ Giro a la izquierda');
           if (tn) echo(tn, ECHO_COL.turn);
-          const al = this.eAlt.step(F.climb, 0.3, 0.12, '▲ Subes', '▼ Bajas', 'Recto');
-          if (al) echo(al, al === '▲ Subes' ? ECHO_COL.up : al === '▼ Bajas' ? ECHO_COL.down : '#ffffff');
+          // (como un ave: cada aletazo y el picado, no cada vaivén de la flexión)
+          const bird = !!I.wing, al = bird ? this.eAlt.step(-F.dive, 0.25, 0.05, '', '▼ Picado', '') : this.eAlt.step(F.climb, 0.3, 0.12, '▲ Subes', '▼ Bajas', 'Recto');
+          if (bird && F.wing.beat) {
+            if (!F.jolted) echo('▲ Aletazo', ECHO_COL.up);
+            SND.flap(head.p);
+            haptic('left', 0.35, 60);
+            haptic('right', 0.35, 60);
+          }
+          if (al) echo(al, al === '▲ Subes' ? ECHO_COL.up : al === '▼ Bajas' || al === '▼ Picado' ? ECHO_COL.down : '#ffffff');
           if (F.braking && !this.eBrk) echo(`Frenada · marcha ${Math.floor(F.gear)}`, ECHO_COL.brake);
           this.eBrk = F.braking;
           if (I.kick) echo(`Acelerón · marcha ${Math.round(F.gear)}`, ECHO_COL.gear);

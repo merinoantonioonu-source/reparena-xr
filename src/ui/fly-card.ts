@@ -10,7 +10,7 @@ import { FB, FD, fitFont, rr } from './canvas-kit.js';
 export interface FlyCardIn {
   mode: string;
   exercise: string;
-  /** «Volando (en plancha)», «Volando: sobre el mapa», «Vuelo: mando de altura» (0 media flexión, 1 posición, 2 aleteo) y
+  /** «Volando (en plancha)», «Volando: sobre el mapa», «Vuelo: cómo subes y bajas» (0 como un ave, 1 posición, 2 aleteo, 3 media flexión) y
    * «Avance solo»; en Barras, «Remo invertido: parapente» ('' no, 'sky' el combate y lo demás, un mapa). */
   trekFly: boolean;
   flyMap: string;
@@ -48,8 +48,9 @@ export function flyCardOf(I: FlyCardIn): FlyCard | null {
         title: 'VOLAR SOBRE EL MAPA',
         rows: [
           ['Escórate a un lado', 'viras (como un ave)'],
-          ['Brazos estirados', 'subes · a media, recto'],
-          ['Más abajo', 'bajas · al suelo, picado'],
+          ...((I.flyAlt === 0
+            ? [['Cada flexión', 'un aletazo: subes y corres'], ['Brazos estirados', 'planeas · abajo, picado']]
+            : [['Brazos estirados', 'subes · a media, recto'], ['Más abajo', 'bajas · al suelo, picado']]) as [string, string][]),
           ['Flexión explosiva', 'subida brusca'],
           ['Impulso adelante', 'marcha más · atrás, frenas'],
           ['Pasa por frutas', 'energía · llena, turbo'],
@@ -61,7 +62,9 @@ export function flyCardOf(I: FlyCardIn): FlyCard | null {
         ? [['Brazos estirados', 'vuelas alto'], ['Baja el pecho', 'bajas (tanto como bajes)']]
         : I.flyAlt === 2
           ? [['Cada flexión', 'un aletazo: subes'], ['Abajo, quieto', 'picado']]
-          : [['Brazos estirados', 'subes · a media, recto'], ['Pecho abajo', 'bajas']];
+          : I.flyAlt === 3
+            ? [['Brazos estirados', 'subes · a media, recto'], ['Pecho abajo', 'bajas']]
+            : [['Cada flexión', 'un aletazo: subes'], ['Brazos estirados', 'recto · aguanta abajo, bajas']];
     return {
       title: 'VOLAR EN PLANCHA',
       rows: [
