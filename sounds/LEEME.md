@@ -60,6 +60,8 @@ Los que se repiten mucho tienen varias versiones que se turnan, para que no suen
 | `desenvainar` | El robot de Arcos se saca el arma de la espalda, justo antes de lanzarla. |
 | `arco-pasa` | Has pasado bien un obstáculo de Arcos: el toque de una copa de cristal, breve y flojo. |
 | `campana` | Le das a la campana del muelle, en Arcos de pie: cuanto más cargada (×2, ×3, ×4), más aguda. |
+| `percu-bombo` | Flow con bastones, sin música: el bombo del compás (el primero y el tercer pulso). |
+| `percu-caja` | Y la caja (el segundo y el cuarto). |
 | `onda-expansiva` | En el inchworm, al acabar la vuelta: la onda que lanza a los bichos a su trampilla. (Un golpe grave, un soplido que barre el suelo y un retumbar.) |
 | `siseo-avispa` | Un avispón carga antes de picar; en Barras, las avispas y la reina amenazan o te pican. |
 | `ameba` | Revientas una ameba de agua (Toques). |

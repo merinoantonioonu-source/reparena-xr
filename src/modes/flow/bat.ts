@@ -3,9 +3,8 @@
  * algunas dianas que requieren más fuerza en el golpe», como el Flow de Supernatural, al ritmo de la música; y los
  * triángulos por los que meter el cuerpo). La lógica, sin IWSDK (se prueba en tests/unit/flow-bat.test.ts):
  *
- * - **La coreografía** (`batChart`): compás a compás (4 pulsos), con figuras que encadenan los golpes en arcos amplios (los
- *   brazos barren, no pican): alternos, a la vez, la **diana fuerte** y el **triángulo** (sentadilla o zancada a un lado) con
- *   sus dianas bajas detrás. **Sin agobiar** (pedido del usuario: «no deberían llegar tantísimas bolas, que son muy seguidas»):
+ * - **La coreografía** (`batChart`): por frases de cuatro compases, como la música; cada una, un ejercicio (`BAT_FOCUS`: brazos,
+ *   tronco, piernas, fuerza, en ese orden) con su gesto de ida y vuelta, igual a un lado que al otro. **Sin agobiar** (pedido del usuario: «no deberían llegar tantísimas bolas, que son muy seguidas»):
  *   dos golpes por compás en los rangos bajos, tres en los medios y cuatro en los altos.
  * - **Cada diana, con su dirección** (pedido del usuario: «una bola con un capirote que indica la dirección del golpe»; elegido
  *   «golpear hacia la punta»): el capirote señala hacia dónde tiene que ir el golpe (`dx`, `dy`, en tu plano); a lo largo de su
@@ -34,6 +33,9 @@ export interface BatNote {
   /** Hacia dónde tiene que ir el golpe (unitario, en tu plano: a tu derecha y hacia arriba). */
   dx: number;
   dy: number;
+  /** En qué paso va, contado desde el principio de la oleada (cuatro, un compás), y de qué frase es (−1, la entrada). */
+  b?: number;
+  f?: number;
 }
 
 /** Los números (m, m/s, s). */
@@ -84,81 +86,126 @@ export interface BatBody {
 /** Lo que se abren las dianas a los lados con tu medida (× las de un brazo de 85 cm), entre esto. */
 const REACH = { arm: 0.85, min: 0.8, max: 1.2 };
 
-/** Las figuras de un compás. */
-type Fig = 'alt' | 'pair' | 'power' | 'tri';
+// ------------------------------------------------------------------------------------------- la coreografía
 
-/** El arco de cada mano: el ángulo (rad, 0 delante del hombro, + hacia fuera y arriba) da dónde va la diana y hacia dónde va
- * el golpe (la tangente del arco: los golpes seguidos de una mano barren, ida y vuelta). */
-function arcPoint(hand: 0 | 1, a: number, s: number, B: BatBody, low: boolean, out: { u: number; y: number; dx: number; dy: number }): void {
-  // (más abiertas y más bajas, pedido del usuario: «las esferas aparecen todas muy cerca del cuerpo, el ejercicio no exige
-  // estirarse a los lados… deberían aparecer algo más abajo, para que tuviera que agacharse un poco»: de unos 10 cm a algo
-  // más de un metro a cada lado, y desde encima de la cabeza hasta poco más de la cadera)
-  const sh = B.ref - 0.18, side = hand ? 1 : -1, R = low ? 0.5 : 0.7;
-  // (a tu alcance: con los brazos más largos, más abiertas; con los cortos, más cerradas)
-  const k = B.arm ? Math.max(REACH.min, Math.min(REACH.max, B.arm / REACH.arm)) : 1;
-  out.u = Math.max(-1.2 * k, Math.min(1.2 * k, side * (0.4 + R * Math.sin(a)) * k));
-  out.y = Math.max(0.55, Math.min(B.ref + 0.3, (low ? sh - B.depth * 0.9 : sh) + R * Math.cos(a) * 0.85 - 0.3));
-  const du = side * R * Math.cos(a) * s, dv = -R * 0.85 * Math.sin(a) * s, L = Math.hypot(du, dv) || 1;
-  out.dx = du / L;
-  out.dy = dv / L;
+/** Un trazo de la mano derecha (el de la izquierda, en espejo): dónde está la diana (m: `u`, hacia fuera; `y`, desde el hombro)
+ * y hacia dónde va el golpe (sin normalizar). */
+interface Stroke {
+  u: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+export type BatFocus = 'abre' | 'cruza' | 'baja' | 'hacha' | 'pierna' | 'zancada' | 'fuerza';
+/**
+ * Los ejercicios (pedido del usuario: el patrón «no parece seguir… un orden racional para ejercitar el cuerpo»): cada uno, su
+ * gesto de ida (`a`) y de vuelta (`b`), encadenados: donde acaba uno empieza el otro. `part`, lo que trabaja.
+ */
+export const BAT_FOCUS: Record<BatFocus, { name: string; part: string; a: Stroke; b: Stroke }> = {
+  abre: { name: 'Abrir y cerrar', part: 'pecho y hombros', a: { u: 1.05, y: -0.1, dx: 1, dy: 0.1 }, b: { u: 0.4, y: -0.15, dx: -1, dy: 0 } },
+  baja: { name: 'De arriba abajo', part: 'espalda y brazos', a: { u: 0.38, y: -0.12, dx: -0.05, dy: -1 }, b: { u: 0.5, y: 0.34, dx: 0.15, dy: 1 } },
+  cruza: { name: 'Cruzados', part: 'abdomen', a: { u: -0.22, y: -0.1, dx: -1, dy: -0.1 }, b: { u: 0.65, y: -0.02, dx: 1, dy: 0.2 } },
+  hacha: { name: 'Leñador', part: 'oblicuos y espalda', a: { u: -0.25, y: -0.55, dx: -0.7, dy: -0.7 }, b: { u: 0.8, y: 0.34, dx: 0.65, dy: 0.75 } },
+  pierna: { name: 'Sentadillas', part: 'piernas y glúteos', a: { u: 0.4, y: -0.52, dx: 0.1, dy: 1 }, b: { u: 0.45, y: 0.05, dx: 0.15, dy: 1 } },
+  zancada: { name: 'Zancadas', part: 'piernas y oblicuos', a: { u: 0.85, y: -0.45, dx: 0.5, dy: 0.85 }, b: { u: 0.1, y: -0.35, dx: -0.8, dy: -0.6 } },
+  fuerza: { name: 'Fuerza', part: 'todo el cuerpo', a: { u: 0.15, y: -0.2, dx: -0.7, dy: -0.7 }, b: { u: 0.65, y: 0.2, dx: 0.7, dy: 0.7 } },
+};
+
+/** El orden de los ejercicios de una ronda: siempre brazos, tronco y piernas, para que descanse uno mientras trabaja otro; la
+ * segunda vuelta, con los otros de cada grupo; y, al final de las dos, la fuerza. Se empieza abriendo los brazos, que calienta. */
+export function batPlan(rnd: () => number): BatFocus[] {
+  const c = rnd() < 0.5, l = rnd() < 0.5;
+  return ['abre', c ? 'cruza' : 'hacha', l ? 'pierna' : 'zancada', 'baja', c ? 'hacha' : 'cruza', l ? 'zancada' : 'pierna', 'fuerza'];
+}
+
+/** El paso de la coreografía (s) para un pulso de la música (s): un pulso; con canciones muy rápidas, dos, y con las muy lentas,
+ * medio (se sigue oyendo a compás, y el esfuerzo es parecido con todas). */
+export function batStep(beat: number): number {
+  while (beat < 0.4) beat *= 2;
+  while (beat > 1) beat /= 2;
+  return beat;
 }
 
 /** Los golpes de un compás (en pulsos) según el rango: dos, tres o cuatro. */
 const BEATS: number[][] = [[0, 2], [0, 2, 3], [0, 1, 2, 3]];
+/** Los compases de una frase. */
+export const PHRASE = 4;
+
+/** Dónde cae la coreografía en la canción y en la ronda: en qué compás de la frase de la canción empieza (0 a 3), el orden de los
+ * ejercicios y por cuál va. */
+export interface BatPlace {
+  phase: number;
+  plan: BatFocus[];
+  phrase: number;
+}
 
 /**
- * La coreografía de una oleada: `bars` compases a partir de `t0` (s), con el pulso `beat` (s). `rank` (0-6) la hace más
- * densa (más golpes por compás, más fuertes y triángulos). Determinista con el mismo azar.
+ * La coreografía de una oleada: `bars` compases (o los que falten para acabar la frase) a partir de `t0` (s), con el paso `beat`
+ * (s). Como en la música, por **frases de cuatro compases** que empiezan con las de la canción: cada una es un ejercicio, con su
+ * gesto repetido a un lado y al otro, y se remata en el cuarto compás (las dos manos a la vez, y a respirar). Lo que más pesa —el
+ * triángulo, la fuerte, las dos a la vez— cae siempre en el primer pulso del compás. `rank` (0-6), más golpes por compás.
  */
-export function batChart(t0: number, beat: number, bars: number, rank: number, B: BatBody, rnd: () => number): BatNote[] {
-  const out: BatNote[] = [], p = { u: 0, y: 0, dx: 0, dy: 0 };
-  const ang = [0.3, 0.3], sgn = [1, 1], beats = BEATS[rank < 3 ? 0 : rank < 5 ? 1 : 2];
-  let lastTri = -9, lastPow = -9, hand: 0 | 1 = rnd() < 0.5 ? 0 : 1;
-  const push = (t: number, k: BatKind, h: 0 | 1, low0: boolean): void => {
-    // (de vez en cuando, una baja también fuera de los triángulos: agacharse un poco)
-    const low = low0 || (k === 'orb' && rnd() < 0.15);
-    // (el arco: cada golpe de una mano va hacia la siguiente; al llegar al borde, se da la vuelta)
-    let a = ang[h] + sgn[h] * (0.7 + rnd() * 0.4);
-    if (a > 1.9 || a < -0.5) {
-      sgn[h] = -sgn[h];
-      a = ang[h] + sgn[h] * (0.7 + rnd() * 0.4);
-    }
-    arcPoint(h, a, sgn[h], B, low, p);
-    ang[h] = a;
-    out.push({ t, k, hand: h, u: p.u, y: p.y, tri: 'squat', dx: p.dx, dy: p.dy });
+export function batChart(t0: number, beat: number, bars: number, rank: number, B: BatBody, rnd: () => number, at?: BatPlace): BatNote[] {
+  const out: BatNote[] = [], P = at ?? { phase: 0, plan: batPlan(rnd), phrase: 0 }, beats = BEATS[rank < 3 ? 0 : rank < 5 ? 1 : 2];
+  const k = B.arm ? Math.max(REACH.min, Math.min(REACH.max, B.arm / REACH.arm)) : 1, sh = B.ref - 0.18;
+  const entry = (PHRASE - (P.phase % PHRASE)) % PHRASE, total = entry + Math.max(1, Math.ceil((bars - entry) / PHRASE)) * PHRASE;
+  // (por dónde va cada mano en su ida y vuelta, y qué mano empieza)
+  const go = [0, 0];
+  let lead: 0 | 1 = P.phrase % 2 ? 1 : 0, hand: 0 | 1 = lead, fi = -1;
+  const note = (bar: number, q: number, kind: BatKind, h: 0 | 1, S: Stroke): void => {
+    const side = h ? 1 : -1, L = Math.hypot(S.dx, S.dy), u = (S.u + (rnd() - 0.5) * 0.08) * k, y = sh + S.y + (rnd() - 0.5) * 0.06;
+    out.push({ t: t0 + (bar * 4 + q) * beat, b: bar * 4 + q, f: fi, k: kind, hand: h, u: side * Math.max(-1.2 * k, Math.min(1.2 * k, u)), y: Math.max(0.55, Math.min(B.ref + 0.3, y)), tri: 'squat', dx: (side * S.dx) / L, dy: S.dy / L });
   };
-  for (let b = 0; b < bars; b++) {
-    const tb = t0 + b * 4 * beat;
-    let f: Fig = 'alt';
-    const r = rnd();
-    if (b > 0) f = r < 0.18 ? 'tri' : r < 0.32 ? 'power' : r < 0.45 ? 'pair' : 'alt';
-    if (f === 'tri' && b - lastTri < 3) f = 'alt';
-    if (f === 'power' && (b - lastPow < 3 || (rank < 1 && rnd() < 0.5))) f = 'alt';
-    if (f === 'tri') {
-      lastTri = b;
-      const q = rnd(), shape: TriShape = q < 0.4 ? 'squat' : q < 0.7 ? 'lungeL' : 'lungeR';
-      // (la base, siempre en el centro y paralela al suelo: lo que cambia es la punta, que se aparta al lado de la zancada)
-      out.push({ t: tb, k: 'tri', hand, u: 0, y: B.ref - B.depth, tri: shape, dx: 0, dy: 0 });
-      // (abajo todavía: uno o dos golpes bajos)
-      push(tb + 2 * beat, 'orb', hand, true);
-      if (beats.length > 2) push(tb + 3 * beat, 'orb', (hand = hand ? 0 : 1), true);
-      hand = hand ? 0 : 1;
+  const tri = (bar: number, shape: TriShape): void => {
+    // (la base, siempre en el centro y paralela al suelo: lo que cambia es la punta, que se aparta al lado de la zancada)
+    out.push({ t: t0 + bar * 4 * beat, b: bar * 4, f: fi, k: 'tri', hand, u: 0, y: B.ref - B.depth, tri: shape, dx: 0, dy: 0 });
+  };
+  /** El siguiente trazo de una mano en este ejercicio: ida, vuelta, ida… */
+  const swing = (bar: number, q: number, h: 0 | 1, F: BatFocus, kind: BatKind = 'orb'): void => note(bar, q, kind, h, go[h]++ % 2 ? BAT_FOCUS[F].b : BAT_FOCUS[F].a);
+  for (let b = 0; b < total; b++) {
+    if (b < entry) {
+      // la entrada, hasta que la canción empieza frase: abrir y cerrar, uno a cada lado
+      swing(b, 0, lead, 'abre');
+      swing(b, 2, lead ? 0 : 1, 'abre');
       continue;
     }
-    if (f === 'power') lastPow = b;
-    beats.forEach((k, i) => {
-      const t = tb + k * beat;
-      if (f === 'pair' && i === 0) {
-        push(t, 'orb', 0, false);
-        push(t, 'orb', 1, false);
-        return;
-      }
-      push(t, f === 'power' && i === 0 ? 'power' : 'orb', hand, false);
+    const i = (b - entry) % PHRASE, n = P.phrase + (b - entry - i) / PHRASE, F = P.plan[n % P.plan.length];
+    if (!i) {
+      // (frase nueva: su ejercicio, y empieza la otra mano. El remate deja los brazos abiertos: abrir y cerrar empieza cerrando)
+      fi = n;
+      lead = n % 2 ? 1 : 0;
+      hand = lead;
+      go[0] = go[1] = F === 'abre' && b > 0 ? 1 : 0;
+    }
+    if (i === PHRASE - 1) {
+      // el remate: las dos a la vez, abriendo los brazos (en los rangos medios, tras el tronco, una fuerte), y a respirar
+      if ((F === 'cruza' || F === 'hacha') && rank >= 2) note(b, 0, 'power', lead, BAT_FOCUS.fuerza.a);
+      else for (const h of [0, 1] as const) note(b, 0, 'orb', h, BAT_FOCUS.abre.a);
+      if (beats.length > 3) for (const h of [0, 1] as const) note(b, 2, 'orb', h, BAT_FOCUS.abre.b);
+      continue;
+    }
+    if ((F === 'pierna' || F === 'zancada') && i !== 1) {
+      // las piernas: el triángulo en el primer pulso y, al subir, el golpe de abajo arriba; primero a un lado y luego al otro
+      const s: 0 | 1 = i ? (lead ? 0 : 1) : lead;
+      tri(b, F === 'pierna' ? 'squat' : s ? 'lungeR' : 'lungeL');
+      note(b, 2, 'orb', s, BAT_FOCUS[F].a);
+      if (beats.length > 2) note(b, 3, 'orb', s ? 0 : 1, F === 'pierna' ? BAT_FOCUS.pierna.a : BAT_FOCUS.zancada.b);
+      continue;
+    }
+    if (F === 'fuerza' && i !== 1) {
+      // la fuerza: un golpe de verdad en el primer pulso, una vez con cada mano, y la otra, suave
+      const s: 0 | 1 = i ? (lead ? 0 : 1) : lead;
+      note(b, 0, 'power', s, BAT_FOCUS.fuerza.a);
+      note(b, 2, 'orb', s ? 0 : 1, BAT_FOCUS.abre.a);
+      if (beats.length > 2) note(b, 3, 'orb', s, BAT_FOCUS.fuerza.b);
+      continue;
+    }
+    for (const q of beats) {
+      swing(b, q, hand, F);
       hand = hand ? 0 : 1;
-    });
+    }
   }
-  out.sort((a, b) => a.t - b.t);
-  return out;
+  return out.sort((a, b) => a.t - b.t);
 }
 
 /** Una nota en juego: la de la coreografía, dónde va (m por delante del plano), si ya se rompió, se agrietó o se perdió. */
@@ -223,6 +270,19 @@ export class BatRun {
     this.chart = chart;
     this.next = 0;
     this.live.length = 0;
+  }
+  /** El paso de la primera que aún no ha salido (−1: ya salieron todas). */
+  get nextB(): number {
+    return this.next < this.chart.length ? this.chart[this.next].b ?? 0 : -1;
+  }
+  /** La frase de la que llega en `t` (s) o antes, la última (−1: ninguna, o la entrada). */
+  focusAt(t: number): number {
+    for (let i = Math.min(this.next, this.chart.length) - 1; i >= 0; i--) if (this.chart[i].t <= t) return this.chart[i].f ?? -1;
+    return -1;
+  }
+  /** Vuelve a encajar en la música las que aún no han salido: el paso `b0` cae en `t0` (s), a `beat` (s) cada uno. */
+  retime(b0: number, t0: number, beat: number): void {
+    for (let i = this.next; i < this.chart.length; i++) this.chart[i].t = t0 + ((this.chart[i].b ?? 0) - b0) * beat;
   }
   /** ¿Se acabó? (todas pasadas) */
   get done(): boolean {

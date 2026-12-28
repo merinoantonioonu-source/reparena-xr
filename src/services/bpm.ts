@@ -22,8 +22,8 @@ export interface TrackInfo {
   artist: string;
   name: string;
 }
-/** bpmAuto: { uri: [bpm, fuente, cuándo] } (bpm 0: no se encontró). */
-export type AutoEntry = [number, string, number];
+/** bpmAuto: { uri: [bpm, fuente, cuándo, exacto] } (bpm 0: no se encontró; el exacto, con sus decimales, falta en las de antes). */
+export type AutoEntry = [number, string, number, number?];
 /** Los campos de la cfg de Spotify que usa el ritmo (el resto, de spotify.ts, no se toca). */
 export interface BpmCfg {
   bpms?: Record<string, number>;
@@ -65,6 +65,11 @@ export interface BpmEnv {
   setSetting(key: 'bpm', v: number): void;
   /** Un pulso nuevo en la hora real `t` (TCH.beat0 = t y BEAT.off = null): `Beat.sync`. */
   beat0(t: number): void;
+  /** El ritmo con sus decimales (0: no se sabe) y cuándo empezó la canción según la última lectura (hora real, s; null, parada o
+   * sin saberlo). `shift`: corre el pulso esos segundos. */
+  exact?(v: number): void;
+  songStart?(): number | null;
+  shift?(d: number): void;
   /** El aviso «Ritmo de esta canción…» (RepArena lo enseña en partida, en descanso o con la música del menú abierta). */
   say?(text: string): void;
   /** Ha cambiado el ritmo puesto (rehacer el menú, si se ve y no se está escribiendo un número). */
@@ -124,6 +129,8 @@ export interface TempoResult {
   beat0: number;
   id: string;
   src: string;
+  /** Cuándo suena el primer pulso, desde el principio de la canción (s), si se sabe. */
+  first?: number;
 }
 
 export class Bpm {
@@ -149,16 +156,16 @@ export class Bpm {
   /** Ritmo de la canción que suena (spTempo): Spotify y, si no, los de fuera. Sin el instante de los pulsos, se cuentan
    * desde el principio de la canción (casi siempre empieza en un pulso). null si nadie lo sabe. */
   async tempo(): Promise<TempoResult | null> {
-    const e = this.env, st = (await e.api('GET', '/me/player')) as { item?: SpTrack; progress_ms?: number } | null, it = st && st.item;
+    const e = this.env, asked = e.perfNow(), st = (await e.api('GET', '/me/player')) as { item?: SpTrack; progress_ms?: number } | null, it = st && st.item;
     if (!it || !it.id) throw new Error('NO_DEVICE');
-    const start = e.perfNow() - (st.progress_ms || 0) / 1000;
+    const start = (asked + e.perfNow()) / 2 - (st.progress_ms || 0) / 1000; // (la lectura es de mitad del viaje)
     const known = this.trackBpm(it.uri);
     if (known.b) return { bpm: known.b, beat0: start, id: it.id, src: known.src };
     try {
       const a = (await e.api('GET', '/audio-analysis/' + it.id)) as { track?: { tempo?: number }; beats?: { start: number }[] } | null;
       if (a && a.track && a.track.tempo) {
         this.cache(it.uri, a.track.tempo, 'sp');
-        return { bpm: a.track.tempo, beat0: a.beats && a.beats.length ? start + a.beats[0].start : start, id: it.id, src: 'sp' };
+        return { bpm: a.track.tempo, beat0: a.beats && a.beats.length ? start + a.beats[0].start : start, id: it.id, src: 'sp', first: a.beats?.[0]?.start || 0 };
       }
     } catch {
       /* sin permiso */
@@ -241,8 +248,9 @@ export class Bpm {
   cache(uri: string, bpm: number, src: string): void {
     const c = this.env.cfg(), A = c.bpmAuto || (c.bpmAuto = {});
     delete A[uri];
-    bpm = Math.round(+bpm || 0);
-    A[uri] = [bpm >= SP_BPM_MIN && bpm <= SP_BPM_TOP ? bpm : 0, src || '', this.env.now()];
+    const x = Math.round((+bpm || 0) * 1000) / 1000;
+    bpm = Math.round(x);
+    A[uri] = bpm >= SP_BPM_MIN && bpm <= SP_BPM_TOP ? [bpm, src || '', this.env.now(), x] : [0, src || '', this.env.now()];
     const ks = Object.keys(A);
     for (let i = 0; i < ks.length - SP_AUTO_MAX; i++) delete A[ks[i]];
     this.env.save();
@@ -357,6 +365,62 @@ export class Bpm {
     if (v) this.songBpmSet(uri, clamp(Math.round(v * k), SP_BPM_MIN, SP_BPM_TOP));
   }
 
+  /** El ritmo `b` de una canción con sus decimales: el de fuera, si casa con él (o su doble o su mitad); si no, tal cual. */
+  exactOf(uri: string, b: number): number {
+    const x = (this.env.cfg().bpmAuto || {})[uri]?.[3] || 0;
+    for (const k of [1, 2, 0.5]) if (x && Math.abs(x * k - b) < 0.75) return x * k;
+    return b;
+  }
+
+  // los decimales de una canción que ya se conocía redondeada (si no responde nadie, se queda como estaba)
+  private async refine(it: SpTrack): Promise<void> {
+    const t = spTrackInfo(it), old = this.autoBpm(t.uri);
+    let b = 0, src = 'dz';
+    try {
+      b = await this.src.dz(t);
+      if (!b) {
+        src = 'rb';
+        b = (await this.src.rb([t.uri]))[t.uri] || 0;
+      }
+    } catch {
+      return;
+    }
+    if (Math.round(b) !== old.b) return;
+    this.cache(t.uri, b, src);
+    if (this.songOn && this.env.track()?.uri === t.uri) this.env.exact?.(this.exactOf(t.uri, this.env.bpm()));
+  }
+
+  private starts: number[] = [];
+  private startAt: number | null = null;
+  /**
+   * Cada vez que Spotify dice por dónde va la canción: si el pulso se ha quedado atrás o adelantado, se corrige. Un salto (una
+   * pausa, adelantar la canción), de golpe; lo pequeño (la lectura baila unas décimas), con la mediana de las últimas. Mueve el
+   * pulso, no lo pone: si lo encajaste a mano, tu ajuste se conserva.
+   */
+  follow(): void {
+    const e = this.env, it = e.track(), s = this.songOn && !this.tempoBusy && it?.id === this.tempoId ? e.songStart?.() ?? null : null;
+    if (s === null) return;
+    if (this.startAt === null) {
+      this.startAt = s;
+      this.starts = [s];
+      return;
+    }
+    if (Math.abs(s - this.startAt) > 0.4) {
+      e.shift?.(s - this.startAt);
+      this.startAt = s;
+      this.starts = [s];
+      return;
+    }
+    this.starts.push(s);
+    if (this.starts.length > 7) this.starts.shift();
+    if (this.starts.length < 3) return;
+    const L = this.starts.slice().sort((a, b) => a - b), m = L[L.length >> 1];
+    if (Math.abs(m - this.startAt) > 0.015) {
+      e.shift?.(m - this.startAt);
+      this.startAt = m;
+    }
+  }
+
   /** «Ritmo de cada canción» (spAuto): activado si no lo quitaste. */
   auto(): boolean {
     return this.env.cfg().autoBpm !== false;
@@ -370,7 +434,11 @@ export class Bpm {
       this.baseBpm = e.bpm();
     }
     e.setSetting('bpm', b);
-    e.beat0(e.perfNow() - (e.progressMs() || 0) / 1000);
+    e.exact?.(this.exactOf(e.track()?.uri || '', b));
+    const s = e.songStart?.() ?? null;
+    this.startAt = s;
+    this.starts = s === null ? [] : [s];
+    e.beat0(s ?? e.perfNow() - (e.progressMs() || 0) / 1000);
     e.say?.(`Ritmo de esta canción: ${b} BPM (${src === 'own' ? 'el tuyo' : BPM_NAME[src] || 'encontrado'})`);
     e.changed?.();
   }
@@ -380,6 +448,7 @@ export class Bpm {
     if (this.songOn) {
       this.songOn = false;
       this.env.setSetting('bpm', this.baseBpm || 0);
+      this.env.exact?.(0);
       this.env.changed?.();
     }
   }
@@ -402,7 +471,8 @@ export class Bpm {
     const a = this.autoBpm(it.uri);
     if (a.b) {
       this.songTempoSet(a.b, a.src);
-      return Promise.resolve();
+      // (las guardadas de antes, sin sus decimales: se vuelven a pedir)
+      return this.env.cfg().bpmAuto?.[it.uri]?.[3] ? Promise.resolve() : this.refine(it);
     }
     if (a.tried) {
       this.songTempoOff();
@@ -417,6 +487,7 @@ export class Bpm {
         if (r) {
           this.songTempoSet(Math.round(r.bpm), r.src);
           this.env.beat0(r.beat0);
+          this.startAt = r.beat0 - (r.first || 0);
         } else this.songTempoOff();
       })
       .catch(() => {})
@@ -434,6 +505,7 @@ export class Bpm {
       this.tempoId = r.id;
       this.songTempoSet(Math.round(r.bpm), r.src);
       this.env.beat0(r.beat0);
+      this.startAt = r.beat0 - (r.first || 0);
       return `Ritmo de la canción: ${Math.round(r.bpm)} BPM${BPM_NAME[r.src] ? ` (${BPM_NAME[r.src]})` : ''}`;
     } catch (e) {
       return this.env.errText ? this.env.errText(e) : String((e as Error)?.message || e);

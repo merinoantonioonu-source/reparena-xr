@@ -827,7 +827,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         if (h) {
           // (en el taichí, sin racha ni multiplicador: la figura y los pasos que fluyen)
           lines[0] = h.bat ? `Racha ${h.combo} · ×${h.mult}` : h.move || 'Taichí';
-          lines[1] = h.bat ? `Rotas ${h.hits} · Perdidas ${h.misses}` : `Pasos ${h.hits}`;
+          lines[1] = h.bat ? h.move || `Rotas ${h.hits} · Perdidas ${h.misses}` : `Pasos ${h.hits}`;
         }
       } else if (settings.mode === 'touch') {
         // Toques: cuántos quedan y de dónde vienen (la ayuda de cada tipo la dan los avisos al fallar)

@@ -16,7 +16,7 @@ import { GateSystem } from '../../combat/gates.js';
 import { repPoints } from '../../combat/waves.js';
 import { hands, head } from '../../input/hand-model.js';
 import { haptic } from '../../input/hand-system.js';
-import { BEAT } from '../../core/beat-hub.js';
+import { BEAT, bpmNow } from '../../core/beat-hub.js';
 import type { TouchEnv } from './env.js';
 import { TCH_COL, TCH_GOLD, isFloor, isSupine, mkTouch, tchPeriod, type TouchState, type TouchTarget } from './targets.js';
 import { TouchLook } from './touch-look.js';
@@ -42,7 +42,7 @@ export class TouchSystem extends createSystem({}) {
     super(...a);
     const self = this;
     this.env = {
-      s: (k) => num(k),
+      s: (k) => (k === 'bpm' ? bpmNow() : num(k)),
       str: (k) => (k === 'sword' && SOON.cuts ? 'off' : str(k)), // (las espadas que tengas puestas para Combate, aquí no: dejaban la tanda sin series)
       dv: (k) => dv(k, GAME.ramp),
       rnd: Math.random,

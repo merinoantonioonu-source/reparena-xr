@@ -206,6 +206,12 @@ npm run build          # la versión publicable, en dist/
   - [x] Premios: una meta, un cofre que se abre tocándolo y una racha con dos descansos por semana — falta que el usuario lo vea en las gafas
   - [x] Arcos de sentadilla: el muelle, la prensa y las aspas — falta que el usuario lo vea en las gafas
   - [x] Oblicuos: rápidos en zigzag, la peña larga, los lados repartidos y el giro de verdad — falta que el usuario lo vea en las gafas
+- [ ] **Bastones con la música, enemigos y paisajes más reales, mapas y vuelo en flexiones** (encargo del usuario del 28/12/2026), en cinco entregas:
+  - [x] Flow con bastones: la coreografía, por frases con la música y con un orden de ejercicios — falta que el usuario lo vea en las gafas
+  - [ ] Los movimientos de los enemigos, sobre todo en Combate
+  - [ ] Los mapas, que tardan en cargarse
+  - [ ] La mecánica del vuelo en flexiones
+  - [ ] Los paisajes, más reales e inmersivos
 
 ## Los PR
 
@@ -447,6 +453,17 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Bastones: la coreografía, con la música y con orden
+
+- `batChart` (`src/modes/flow/bat.ts`) ya no tira dados: `BAT_FOCUS` (los siete gestos, de la mano derecha; la izquierda, en espejo) y `batPlan` (el
+  orden). `BatNote.b` es el paso desde el principio de la oleada y `f`, su frase; con ellos, `retime` vuelve a colocar las que no han salido.
+- `flow-system.ts`: `barAt` busca el compás de la canción, `follow` corrige el reloj poco a poco (`SYNC`) o recoloca, `stepBeat` pinta el aro y dice el
+  ejercicio. La ronda sigue de una oleada a otra en `phrase`.
+- **El ritmo, exacto**: `bpmNow()` (`beat-hub.ts`) da los decimales de la canción; el ajuste `bpm` sigue redondo. `Bpm.follow` corrige `beat0` en cada
+  lectura de Spotify (mediana de siete). Las canciones guardadas sin decimales se vuelven a pedir solas. Para algo a compás, `bpmNow`, no `num('bpm')`.
+- Spotify ya no dice dónde empieza cada compás a las apps nuevas: se cuenta desde el principio de la canción, y en las que tienen una entrada a
+  destiempo la frase puede ir corrida. **Pendiente con el usuario**: si pasa a menudo, y la altura de cada gesto (`BAT_FOCUS`).
 
 ### Oblicuos: el zigzag, la peña larga, los lados repartidos y el giro de verdad
 
