@@ -209,7 +209,7 @@ npm run build          # la versión publicable, en dist/
 - [ ] **Bastones con la música, enemigos y paisajes más reales, mapas y vuelo en flexiones** (encargo del usuario del 28/12/2026), en cinco entregas:
   - [x] Flow con bastones: la coreografía, por frases con la música y con un orden de ejercicios — falta que el usuario lo vea en las gafas
   - [x] Los movimientos de los enemigos, sobre todo en Combate — falta que el usuario lo vea en las gafas
-  - [ ] Los mapas, que tardan en cargarse
+  - [x] Los mapas, que tardan en cargarse — falta que el usuario lo vea en las gafas
   - [ ] La mecánica del vuelo en flexiones
   - [ ] Los paisajes, más reales e inmersivos
 
@@ -453,6 +453,17 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Los mapas, antes a la vista
+
+- Medido aquí con un «Google» de pega (un servidor con índices encadenados, 250 KB por trozo, 120 ms de retraso y 50 Mb/s): el suelo de debajo, de 14 a
+  3 s; sin huecos, de más de 14 a 3 s; todo a su nitidez, de 22 a 11 s; saliendo desde el menú, el suelo al momento y todo a los 7 s.
+- `map-load.ts` (puro): `Sketch` (el error ×6 hasta que no queda nada pendiente, luego de una vez; no es el `errK` que hacía cargar la ciudad tres veces: son
+  muy pocos trozos), `carpetError` (el mismo detalle en todas direcciones, al final de la cola menos lo de debajo de ti), `parseJobs` (con 6 fijos, los trozos
+  bajados esperaban turno), `WarmWish` y `Visit` (el pase de Google se reutiliza: con otro pase cambian las direcciones y el navegador no reconoce lo bajado).
+- `MapSystem.warm`: en el menú, con una cámara propia en el sitio de salida, hasta `LOAD.menuMB`. `end` ya no suelta los mapas: lo hace `release`.
+- **Pendiente con el usuario**: el registro del mapa («Volar sobre el mapa» en la página) dice ahora «listo en el menú a los N s» y «boceto a los N s»: con eso se
+  sabe si en su wifi lo que tarda es bajar o preparar. Si el menú va a saltos con un vuelo elegido, `LOAD.jobsMenu` y `LOAD.menuMB`.
 
 ### Enemigos: los pies que pisan, el acecho, la cojera y el cuerpo en el aire
 
