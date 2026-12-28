@@ -146,7 +146,8 @@ tabla de `README.md` dice qué hace cada archivo.
   (`node tests/retratos-xr.mjs [nombre…]`). El material se llama `piel:<especie>`: el cómic, al verlo, le pone la piel (`hideInto`,
   `src/style/hide.ts`) y el cuerpo vivo (`embody`, `src/style/flesh.ts`), que mueve `FleshSystem` detrás de todos los modos. A quien los saca
   le toca decirle qué hace (`Flesh.act`, `rage`, `wounds`, `roar()`, `hit()`) y preguntarle dónde tiene la boca o las manos (`muzzle()`, `hands()`),
-  no moverle los huesos. Al quitar uno para siempre, `freeBones`: su tabla de huesos ocupa sitio en la tarjeta gráfica.
+  no moverle los huesos. Sus piernas, `src/style/feet.ts` (`Feet`): clava el pie apoyado; si a uno lo lleva un suelo que se mueve, díselo en
+  `Flesh.ground` (si no, no pisa) y, en una voltereta, `grip = false`. Un esqueleto nuevo con piernas: sus nombres, en `LEGS`. Al quitar uno para siempre, `freeBones`: su tabla de huesos ocupa sitio en la tarjeta gráfica.
 - **Las frutas y la cabeza fantasma tienen también su taller**: `node tests/frutas-glb.mjs` (la forma, en `tests/frutas/frutas.mjs`; escribe
   `frutas.glb` y su textura) y `node tests/cabeza-glb.mjs <assets de ara3d-data>` (MakeHuman). Cada fruta es un nodo con su nombre, de una
   sola malla, con `lejos` colgando; `kitParts('food')` da las dos con el mismo material, `fruitSkin()` (`src/style/fruit-skin.ts`: la piel de
@@ -158,7 +159,8 @@ tabla de `README.md` dice qué hace cada archivo.
 - **Ni se te mete en la cara**: cuánto puede acercarse el cuerpo al pegar lo dice `EnemySystem.room()` (la cara y el hocico, `FACE`; las manos y los
   codos, `PALM`, con `Flesh.arms`); los voladores, `FlyerKind.jaws`; lo que pasa rozándote, `skim` y `standOff` (`src/combat/skim.ts`). El que se
   inclina para pegar lleva consigo su centro (`FoeTarget.lean`): los puños, los tajos y la diana van a donde se ve el cuerpo.
-- **El genio de los de tierra** (`src/combat/drama.ts`, puro): la furia (`Temper`), el amago (`Feint`), el golpe (`pickBlow`, `lungeAt`) y las pisadas.
+- **El genio de los de tierra** (`src/combat/drama.ts`, puro): la furia (`Temper`), el amago (`Feint`), el acecho (`Prowl`), la cojera (`limpAt`),
+  el golpe (`pickBlow`, `lungeAt`) y las pisadas. En el aire, `Poise` (`flight.ts`).
   «Tiempo llegada» es lo que tardan de verdad en llegar: `gaitPlan` descuenta el túnel (`TUNNEL`) y el rozamiento. Lo que se ve al derribar a un
   volador (la voltereta, el golpe contra el suelo y cómo queda tendido), `sprawl` en `flyers.ts`; la física solo dice dónde.
 - **Enemigos fuera de las compuertas**: con `Mob` (`src/combat/mob.ts`) y, si vuelan, `Winged` (`src/combat/winged.ts`): el modelo, sus gestos, su voz

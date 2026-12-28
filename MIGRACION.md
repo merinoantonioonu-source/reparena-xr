@@ -208,7 +208,7 @@ npm run build          # la versión publicable, en dist/
   - [x] Oblicuos: rápidos en zigzag, la peña larga, los lados repartidos y el giro de verdad — falta que el usuario lo vea en las gafas
 - [ ] **Bastones con la música, enemigos y paisajes más reales, mapas y vuelo en flexiones** (encargo del usuario del 28/12/2026), en cinco entregas:
   - [x] Flow con bastones: la coreografía, por frases con la música y con un orden de ejercicios — falta que el usuario lo vea en las gafas
-  - [ ] Los movimientos de los enemigos, sobre todo en Combate
+  - [x] Los movimientos de los enemigos, sobre todo en Combate — falta que el usuario lo vea en las gafas
   - [ ] Los mapas, que tardan en cargarse
   - [ ] La mecánica del vuelo en flexiones
   - [ ] Los paisajes, más reales e inmersivos
@@ -453,6 +453,14 @@ cuándo estaba listo. Tamaño orientativo: S (pequeño), M (mediano), L
   triángulos por ojo (casi todo, los árboles y sus contornos); hay que mirarlo con el medidor en las gafas.
 
 ## Notas para el siguiente PR
+
+### Enemigos: los pies que pisan, el acecho, la cojera y el cuerpo en el aire
+
+- `src/style/feet.ts` (`Feet`, `reach`, `legsOf`): se engancha en `Flesh` y vale en todos los modos. Medido en partida, los pies resbalan de tres a
+  ocho veces menos. Solo clava el que en el mundo está casi quieto. Hasta 13 m; más lejos no se nota.
+- `drama.ts`: `Prowl` (fila de atrás, sin música) y `limpAt` (por debajo del 55 % de vida). En `enemies.ts`, `goal` es a dónde va: su puesto o su acecho.
+- `flight.ts`: `Poise`, el cabeceo y los tumbos de los de Combate. Los de fuera de las compuertas tienen lo suyo en `winged.ts`.
+- **Pendiente con el usuario**: lo que se apartan al acechar (`PROWL.reach`) y si la cojera se nota de más (`limpAt`).
 
 ### Bastones: la coreografía, con la música y con orden
 

@@ -47,7 +47,7 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   Barbarroja, Sharky y Mako) y los monstruitos (demonio, demonio verde, cíclope, yeti, calavera, alien y alien alto), de
   Quaternius, con su voz, y el diablillo y el puglin (de tres colores). Todos, **esculpidos sobre su modelo** (relieve, ojos
   con párpados que te siguen, colmillos, garras, escamas, tela y metal gastados) y con **el cuerpo vivo**: te miran a la cara,
-  respiran, pesan al arrancar y al frenar, tiemblan de rabia, encajan el disparo donde les da y ningún brazo se les mete en el
+  respiran, pesan al arrancar y al frenar, pisan sin resbalar, cojean malheridos, tiemblan de rabia, encajan el disparo donde les da y ningún brazo se les mete en el
   cuerpo. El **lanzador**, un diablillo, se queda lejos y te tira piedras en
   parábola: apártate («¡Esquivada!») o párala con la mano («¡Parada!»); si te da, pierdes una vida. Salen repartidos entre
   los elegidos; su resistencia (disparos que aguantan) y su fuerza (vidas que quitan), las de la tabla del desarrollador
@@ -189,11 +189,11 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/scene-assets/lib/wear.ts`, `src/scene-assets/lib/pieces.ts` | El desgaste y los dibujos de los materiales (tablas, vigas, piedra, hierro, chapa con franjas), hechos en el sombreador, y las piezas con su veta para montar con ellos una sola malla: las compuertas, los arcos y la pasarela |
 | `src/scene-assets/lib/site.ts` | Lo construido en cada sitio (las compuertas y las trampillas), junto: cada punto dice de qué parte es y de qué color es de serie, y todo se pinta con un solo material que viste lo del sitio |
 | `src/combat/foes.ts` | La tabla de los enemigos (modelo, tamaño, animaciones, golpe, voz), su resistencia y fuerza, el reparto y los puestos de ataque, sin IWSDK |
-| `src/combat/drama.ts` | El genio de los de tierra (puro, con pruebas): la furia, el amago a medio camino, con qué te pegan (un brazo, el otro o el mazazo), la embestida y las pisadas |
+| `src/combat/drama.ts` | El genio de los de tierra (puro, con pruebas): la furia, el amago a medio camino, el acecho de los que esperan, la cojera, con qué te pegan (un brazo, el otro o el mazazo), la embestida y las pisadas |
 | `src/combat/mob.ts`, `src/combat/winged.ts` | Un enemigo del catálogo fuera de las compuertas (la cuerda, el parapente, la Travesía, el río, las abejas de Barras): su modelo, sus gestos y su cuerpo vivo; y, si vuela, cómo se ladea, se encabrita, pica y cae |
 | `src/combat/skim.ts` | Que nada se te meta en la cara: lo que se lanza a por ti pasa rozándote o se planta delante de los ojos (puro, con pruebas) |
 | `src/style/fruit-skin.ts` | La piel de las frutas (el sombreador: estrías, hoyuelos, pepitas, ojos de la piña, rayas de la sandía, hojas…) |
-| `src/style/hide.ts`, `src/style/flesh.ts`, `src/style/flesh-system.ts` | La piel de los enemigos esculpidos (el sombreador: poros, escamas, tela, chapa, ojos) y su cuerpo vivo (la mirada, el peso, la respiración, lo que cuelga, cómo encajan) |
+| `src/style/hide.ts`, `src/style/flesh.ts`, `src/style/flesh-system.ts` | La piel de los enemigos esculpidos (el sombreador: poros, escamas, tela, chapa, ojos) y su cuerpo vivo (los pies que pisan sin resbalar —`src/style/feet.ts`—, la mirada, el peso, la respiración, lo que cuelga, cómo encajan) |
 | `tests/enemigos-glb.mjs`, `tests/enemigos/` | El taller de los enemigos: los esculpe a partir de los modelos originales, les hornea la piel, los gestos y la versión de lejos, y escribe los archivos de `public/models/`. `node tests/enemigos/roce.mjs` dice si alguno se atraviesa a sí mismo |
 | `tests/frutas-glb.mjs`, `tests/frutas/` | El taller de las frutas: las esculpe (la de cerca y la de lejos), les hornea la piel y escribe `public/models/frutas.glb` y `tex/fruta.webp` |
 | `tests/cabeza-glb.mjs` | La cabeza fantasma de los abdominales, a partir del cuerpo de MakeHuman (`npm pack ara3d-data`; CC0) |

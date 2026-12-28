@@ -87,6 +87,9 @@ export class Mob {
     this.loop = a;
     if (this.once) return; // (en pleno gesto: entra al acabarlo)
     a.reset().setLoop(LoopRepeat, Infinity).play();
+    // (cada uno, a su paso: si no, los que salen juntos iban como soldados; de andar a correr, sin cambiar de pie)
+    const n = a.getClip(), f = from?.getClip(), legs = /Walk|Run|Jog/;
+    a.time = from && f && legs.test(n.name) && legs.test(f.name) ? ((((from.time / f.duration) % 1) + 1) % 1) * n.duration : Math.random() * n.duration;
     if (from) a.crossFadeFrom(from, fade, false);
   }
   /** El gesto de fondo de los que vuelan: aletear, siempre a su ritmo. */

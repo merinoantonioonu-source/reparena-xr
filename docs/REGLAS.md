@@ -1552,13 +1552,19 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     detrás, los pies pisan y levantan polvo, y el disparo los sacude y los quema donde les da.
   - **El genio**: al salir te ven y rugen; se encorvan y aprietan el paso; a media distancia algunos amagan; se enfurecen (ojos
     encendidos, temblor, grietas de brasa) cuando los hieres, cuando cae uno a su lado o cuando es el último; pegan con un brazo, con el
-    otro o con los dos, echándose encima. **Llegan cuando dice «Tiempo llegada»** (antes, de 1,4 a 2,5 veces más tarde).
+    otro o con los dos, echándose encima. **Pisan de verdad** (pedido del usuario el 28/12/2026: «aún más realismo en los movimientos de
+    los enemigos, sobre todo en Combate»): el pie apoyado se queda donde pisó, sin resbalar, al arrancar, frenar, girar o echársete encima;
+    si el cuerpo se va lejos, dan un paso, un pie y luego el otro. **Cada uno lleva su paso** (antes salían todos con el mismo pie, como
+    soldados) y, para cambiar de rumbo, primero se giran, los pesados más despacio. **Los que esperan detrás acechan**: van y vienen delante de ti, de medio
+    lado y sin quitarte ojo, y se paran a mirarte (con música, bailan como siempre). **Malheridos, cojean** (las máquinas, no). **Llegan cuando dice «Tiempo llegada»** (antes, de 1,4 a 2,5 veces más tarde).
   - **Nada atraviesa su propio cuerpo** (pedido del usuario: «en una captura veo que el brazo sale de la boca (como si atravesara su
     cuerpo), lo cual es antinatural»; «ten cuidado con… todos los bichos y enemigos en general»): ni un brazo, ni una pata, ni un ala, ni
     un arma; una prueba lo mide en cada gesto (`tests/unit/foe-selfhit.test.ts`).
   - **Ni se te mete en la cara**: ninguna boca, mano ni arma pasa por dentro de tu cabeza al golpear; se quedan delante de los ojos (los
     más grandes, un palmo y medio), y los voladores muerden ahí mismo y se apartan volando.
-  - **Caen de verdad**: con peso, golpe y polvo; los voladores, dando una voltereta y estrellándose contra el suelo; los robots, a
+  - **Los voladores llevan el cuerpo como al volar**: se tumban al avanzar, levantan el morro al subir y al frenar, se encabritan al coger impulso
+    y se tiran de cabeza al picar; cada aletazo los sube un poco; un disparo los descompone y dan tumbos hasta que se recuperan.
+  - **Caen de verdad**: con peso, golpe, un giro y un rebote corto, y polvo; los voladores, dando una voltereta y estrellándose contra el suelo; los robots, a
     chispazos y echando humo negro. Lo que muere se queda tendido en el suelo y se deshace.
   - Igual en todos los modos: Combate, las trampillas, la Travesía a pie y volando, el río, la cuerda, el parapente y las abejas de
     Barras (que te miran, vienen de donde miras colgado y pican delante de los ojos).

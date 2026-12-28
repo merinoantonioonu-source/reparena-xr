@@ -1,8 +1,9 @@
 // El genio de los de tierra (src/combat/drama.ts): se enfurecen deprisa y se les pasa despacio (menos cuanto más heridos), el amago no
 // los adelanta ni los retrasa, el golpe se echa atrás antes de lanzarse y nunca se mete en tu cara, y dos pisadas por vuelta.
 import { describe, expect, it } from 'vitest';
-import { FEINT, Feint, Footfall, lungeAt, pickBlow, Temper } from '../../src/combat/drama.js';
+import { FEINT, Feint, Footfall, limpAt, lungeAt, pickBlow, Prowl, PROWL, Temper } from '../../src/combat/drama.js';
 
+const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 const calm = { life: 1, charging: false, blow: false, last: false };
 const run = (t: Temper, s: number, m = calm): number => {
   for (let i = 0; i < s * 72; i++) t.step(1 / 72, m);
@@ -89,5 +90,40 @@ describe('las pisadas', () => {
     expect(n).toBe(5);
     f.stop();
     expect(f.step(0.9)).toBe(false);
+  });
+});
+
+describe('acechar y cojear', () => {
+  it('el que espera va y viene a los lados de su puesto, y se para a mirarte', () => {
+    const P = new Prowl(rng(4));
+    let still = 0, n = 0, left = false, right = false;
+    let x = 0;
+    for (let t = 0; t < 40; t += 0.02) {
+      x += Math.max(-0.01, Math.min(0.01, P.at - x));
+      P.step(0.02, Math.abs(P.at - x) < 0.05);
+      expect(Math.abs(P.at)).toBeLessThanOrEqual(PROWL.reach);
+      if (P.still) still++;
+      n++;
+      left ||= x < -0.4;
+      right ||= x > 0.4;
+    }
+    expect(left && right).toBe(true);
+    expect(still / n).toBeGreaterThan(0.2);
+    expect(still / n).toBeLessThan(0.8);
+  });
+  it('entero, no cojea; malherido, se vence siempre a la misma pierna y de media va a su paso', () => {
+    const o = { k: 1, lean: 0 };
+    limpAt(1, 0.25, 1, o);
+    expect(o).toEqual({ k: 1, lean: 0 });
+    for (const side of [1, -1]) {
+      let k = 0;
+      for (let i = 0; i < 100; i++) {
+        limpAt(0.15, i / 100, side, o);
+        k += o.k / 100;
+        expect(o.lean * side).toBeGreaterThanOrEqual(0);
+        expect(o.k).toBeGreaterThan(0.5);
+      }
+      expect(k).toBeCloseTo(1, 5);
+    }
   });
 });
