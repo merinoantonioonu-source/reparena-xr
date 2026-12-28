@@ -3,6 +3,7 @@
  * parecen todos muñecos articulados muy simples»). Encima de sus animaciones, cada fotograma:
  *  - te miran: la cabeza (y el tronco) se giran hacia tus ojos, con su límite, y los ojos hacen el resto, a saltitos, como los de verdad;
  *  - pesan: se inclinan al arrancar, al frenar y al girar; lo que cuelga (orejas, antenas, rabo, tentáculos) va detrás, con su muelle;
+ *  - pisan: el pie que toca el suelo se queda donde pisó (src/style/feet.ts), y los heridos cojean;
  *  - respiran, más deprisa cuanto más furiosos; parpadean; y, con rabia, tiemblan y entornan los ojos, que se encienden;
  *  - encajan: el disparo les echa el cuerpo hacia donde iba, les cierra los ojos y les deja la carne quemada justo donde les dio;
  *  - los robots, en vez de respirar, vibran con su motor; giran la cabeza a velocidad fija y se paran en seco; y sus luces, que se avivan
@@ -16,6 +17,7 @@
  */
 import { AdditiveBlending, Bone, MathUtils, Matrix4, Quaternion, Skeleton, Vector3 } from 'three';
 import type { Material, Mesh, Object3D, SkinnedMesh } from 'three';
+import { Feet, legsOf } from './feet.js';
 import { HIDES, hideBones } from './hide.js';
 
 const clamp = MathUtils.clamp, TAU = Math.PI * 2;
@@ -122,6 +124,11 @@ export class Flesh {
   /** Lo que le brillan los ojos (0,35 de serie; más de 1, encendidos en la oscuridad). */
   glow = 0.35;
   readonly ground = new Vector3();
+  /** Puede clavar los pies en el suelo (no, en plena voltereta); y lo que cojea ahora (se vence a un lado: + a su izquierda). */
+  grip = true;
+  limp = 0;
+  /** Sus piernas (null, si no tiene). */
+  readonly feet: Feet | null = null;
   /** No mira a nadie (muerto, o si quien lo mueve lo lleva a su aire). */
   blind = false;
   /** Acaba de plantar un pie: hacia dónde estaba (para el polvo y el golpe en el suelo). */
@@ -271,6 +278,11 @@ export class Flesh {
       chain([`Ant${s}1`, `Ant${s}2`], 1.3, SWAY.ant);
     }
     for (let i = 1; i <= 10; i++) chain([1, 2, 3].map((q) => `Ten${i}_${q}`), 1.1, SWAY.ten, 0.5);
+    const legs = legsOf(big.skeleton.bones);
+    if (legs) {
+      this.feet = new Feet(root, legs);
+      for (const l of legs) for (const b of [l.up, l.low, l.foot]) if (b) J(b.name);
+    }
     // (a qué altura tiene los ojos, para saber cuánto levantar la cabeza)
     root.updateMatrixWorld(true);
     this.eyeY = this.headJ ? root.worldToLocal(this.headJ.b.getWorldPosition(new Vector3())).y + (this.mob ? 0.35 : 0) : 1;
@@ -365,6 +377,7 @@ export class Flesh {
     _w.set(0, 0, this.fz).applyQuaternion(_q);
     const face = Math.atan2(_w.x, _w.z);
     if (Number.isNaN(this.pos.x) || _v.distanceToSquared(this.pos) > 2) {
+      this.feet?.reset();
       this.vel.set(0, 0, 0);
       this.acc.set(0, 0, 0);
       this.head0 = face;
@@ -421,7 +434,7 @@ export class Flesh {
     // (la máquina no respira: el motor la hace vibrar, y herida, a tirones)
     const sh = iron ? (dead ? 0 : (0.0022 + 0.004 * this.rage_ + 0.012 * ro + 0.01 * this.wounds_ * Math.max(0, Math.sin(t * 5.3 + this.id * 20) - 0.6)) * Math.sin(t * 118 + this.id * 9)) : this.rage_ * this.rage_ * (0.006 + 0.014 * ro) * Math.sin(t * 67 + this.id * 9);
     for (const j of this.joints) j.begin();
-    const rx = this.leanX.x + this.hitX.x + br + sh, rz = this.leanZ.x + this.hitZ.x + sh * 0.7, ry = this.hitY.x;
+    const rx = this.leanX.x + this.hitX.x + br + sh + 0.12 * Math.abs(this.limp), rz = this.leanZ.x + this.hitZ.x + sh * 0.7 - 0.24 * this.limp, ry = this.hitY.x;
     for (const { j, k } of this.bend) this.spin(j.b, rx * k * 0.8 + this.pitch.x * k, ry * k + this.yaw.x * k, rz * k * 0.8);
     if (this.chest) this.spin(this.chest.b, rx * 0.3, 0, rz * 0.3);
     if (this.mouth && !dead) {
@@ -450,6 +463,8 @@ export class Flesh {
     this.blink = this.hurt > 0 ? 1 : Math.max(0, this.blink - dt * 7);
     const shut = dead ? 0.62 : dz ? 0.35 + 0.15 * Math.sin(t * 1.9) : clamp(this.blink * 1.15 + 0.16 * this.rage_ - 0.1 * ro - (this.act === 'strike' ? 0.2 : 0), -0.15, 1); // (al lanzarse, los ojos de par en par)
     for (const { j } of this.lids) this.spin(j.b, shut * 0.95, 0, 0);
+    // los pies, donde pisan (de cerca y de media distancia, que es donde se nota)
+    if (this.feet && !dead && this.dist < 13) this.feet.step(dt, this.ground, Math.hypot(this.vel.x, this.vel.z), this.grip && Math.abs(this.vel.y) < 0.6);
     for (const j of this.joints) j.end();
     // los ojos: lo que a la cabeza le falta por girar, y pequeños saltos de aquí allá
     this.gazeT -= dt;
@@ -499,6 +514,8 @@ export class Flesh {
     this.act = '';
     this.glow = 0.35;
     this.blind = false;
+    this.grip = true;
+    this.limp = 0;
     this.pos.x = NaN;
     this.scar.set(0, -9, 0);
     for (const s of [this.yaw, this.pitch, this.leanX, this.leanZ, this.hitX, this.hitZ, this.hitY, this.lagX, this.lagY]) s.x = s.v = 0;

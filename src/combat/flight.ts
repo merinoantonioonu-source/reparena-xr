@@ -103,6 +103,40 @@ export function skySpawn(head: Vector3, rnd: () => number, start: Vector3, hover
   hover.set(head.x + r(-SKY.hoverX, SKY.hoverX), head.y + r(SKY.hover[0], SKY.hover[1]), head.z + r(SKY.hoverZ[0], SKY.hoverZ[1]));
 }
 
+/** Cómo lleva el cuerpo en el aire (pedido del usuario: más realismo en sus movimientos): se tumba hacia donde vuela, levanta el morro al
+ * frenar y al subir, se encabrita al coger impulso y se tira de cabeza al picar; un disparo lo descompone y da tumbos hasta que se recupera.
+ * Y cada aletazo lo sube un poco, y entre uno y otro, cae. Los ángulos, en rad (`pitch`, + morro abajo). */
+export class Poise {
+  pitch = 0;
+  roll = 0;
+  lift = 0;
+  private pv = 0;
+  private rv = 0;
+  private vf = 0;
+  private vy = 0;
+  /** Un golpe: `k`, su fuerza (1 a 4); `s`, hacia qué lado (−1 a 1). */
+  knock(k: number, s: number): void {
+    this.rv += (s || 1) * (3.5 + 1.8 * k);
+    this.pv -= 1.6 + 0.9 * k;
+  }
+  /** `fwd`, `up`: lo que avanza hacia donde mira y lo que sube (m/s); `wind`, lo que lleva lanzándose (s; 0, no); `beat`, por dónde va el
+   * aletazo (0 a 1). */
+  step(dt: number, fwd: number, up: number, wind: number, beat: number): void {
+    const k = Math.min(1, dt * 7), f0 = this.vf;
+    this.vf += (fwd - this.vf) * k;
+    this.vy += (up - this.vy) * k;
+    const acc = clamp((this.vf - f0) / Math.max(dt, 1e-3), -4, 4);
+    const want = wind > 0 ? (wind < 0.45 ? -0.55 * smooth(wind / 0.45) : 0.35) : clamp(0.13 * this.vf - 0.32 * this.vy + 0.07 * acc, -0.5, 0.5);
+    // (muelles algo sueltos: se pasa un poco y vuelve)
+    const w = wind > 0 ? 14 : 8;
+    this.pv += (w * w * (want - this.pitch) - 1.3 * w * this.pv) * dt;
+    this.pitch = clamp(this.pitch + this.pv * dt, -1, 1);
+    this.rv += (-60 * this.roll - 5 * this.rv) * dt;
+    this.roll = clamp(this.roll + this.rv * dt, -1.3, 1.3);
+    this.lift = Math.sin(beat * TAU);
+  }
+}
+
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3(), _f = new Vector3();
 
 /** Un volador en vuelo (RepArena: Flyer, sin su modelo: eso lo pone el sistema). */

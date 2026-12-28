@@ -3,7 +3,7 @@
 // se van por detrás ni muy a un lado.
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { Flight, FLYER_KIND, type FlyEnv, type FlyGate } from '../../src/combat/flight';
+import { Flight, FLYER_KIND, Poise, type FlyEnv, type FlyGate } from '../../src/combat/flight';
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 const GATES: FlyGate[] = [{ x: 0, z: -11, ry: 0, scale: 1 }, { x: -4.62, z: -11, ry: 0.4, scale: 1 }, { x: 4.62, z: -11, ry: -0.4, scale: 1 }];
@@ -46,5 +46,37 @@ describe('el vuelo suave', () => {
           expect(r.jolt, msg).toBeLessThan(1.2);
           expect(r.side, msg).toBeLessThan(40); // (de cerca, a la altura de la cara: lo que da la compuerta lateral más el desvío)
         }
+  });
+});
+
+describe('cómo lleva el cuerpo en el aire', () => {
+  const fly = (fwd: number, up: number, wind = 0, s = 2): Poise => {
+    const P = new Poise();
+    for (let t = 0; t < s; t += 1 / 72) P.step(1 / 72, fwd, up, wind, (t * 3) % 1);
+    return P;
+  };
+  it('avanzando, se tumba; subiendo, levanta el morro; bajando, lo baja', () => {
+    expect(fly(2, 0).pitch).toBeGreaterThan(0.15);
+    expect(fly(0.5, 1).pitch).toBeLessThan(-0.15);
+    expect(fly(0.5, -1).pitch).toBeGreaterThan(0.25);
+  });
+  it('se encabrita al coger impulso y se tira de cabeza al lanzarse', () => {
+    expect(fly(0, 0, 0.44, 0.5).pitch).toBeLessThan(-0.35);
+    expect(fly(0, 0, 0.6, 0.5).pitch).toBeGreaterThan(0.2);
+  });
+  it('un disparo lo descompone (más, cuanto más fuerte) y en un par de segundos vuela derecho', () => {
+    const top = [1, 4].map((k) => {
+      const P = new Poise();
+      P.knock(k, 1);
+      let m = 0;
+      for (let t = 0; t < 2.5; t += 1 / 72) {
+        P.step(1 / 72, 0, 0, 0, 0);
+        m = Math.max(m, Math.abs(P.roll));
+      }
+      expect(Math.abs(P.roll) + Math.abs(P.pitch)).toBeLessThan(0.05);
+      return m;
+    });
+    expect(top[0]).toBeGreaterThan(0.3);
+    expect(top[1]).toBeGreaterThan(top[0] * 1.3);
   });
 });

@@ -13,7 +13,7 @@ import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { PAL, vfx } from '../style/vfx.js';
 import { AnimationAction, AnimationMixer, AssetManager, createSystem, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, Quaternion, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState } from './components.js';
-import { FLAP_HZ, Flight, type FlyEnv, type FlyGate } from './flight.js';
+import { FLAP_HZ, Flight, Poise, type FlyEnv, type FlyGate } from './flight.js';
 import { devFoe, FOE_DEF } from './foes.js';
 import { EnemySystem, FoeTarget } from './enemies.js';
 import { num } from '../core/values.js';
@@ -43,11 +43,16 @@ interface FlyRt {
   /** Su cuerpo vivo (src/style/flesh.ts) y el humo que va dejando al caer (s). */
   flesh: Flesh | null;
   smoke: number;
+  /** Cómo lleva el cuerpo en el aire. */
+  poise: Poise;
 }
 
 const TURN = 2 * Math.PI;
 /** Lo que se levanta tendido para que la espalda se apoye en el suelo y no se hunda (m, a tamaño 1): al dragón le asoman las púas. */
 const LIE: Record<string, number> = { bee: 0.02, dragon: 0.04 };
+/** Lo que sube con cada aletazo (m, a tamaño 1): el dragón, con sus alas grandes, más; la abeja, que casi zumba, apenas. */
+const LIFT: Record<string, number> = { bee: 0.008, bat: 0.03, cthulhu: 0.03, dragon: 0.045 };
+const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const ICHOR = 0x525c0f; // (la baba de los bichos de RepArena: fx.ichor)
 
 export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe] } }, {}) {
@@ -119,7 +124,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     const e = this.world.createTransformEntity(root);
     const str = devFoe('f:' + kind).str;
     const target = new FoeTarget(e, root, flight.radius, 0, hp, (0.34 * flight.K.scale + 0.12) * (tiny ? 0.42 : 1), true);
-    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound(FLY_LOOP[kind], tiny ? 0.6 : 1, tiny ? 1.2 : 1), target, launch: null, fade: null, fall: null, flesh: fleshOf(model), smoke: 0 };
+    const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound(FLY_LOOP[kind], tiny ? 0.6 : 1, tiny ? 1.2 : 1), target, launch: null, fade: null, fall: null, flesh: fleshOf(model), smoke: 0, poise: new Poise() };
     root.userData.fly = rt;
     this.enemies.targets.push(target);
     e.addComponent(Flyer, { kind });
@@ -138,6 +143,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     // (la quemadura, donde da el rayo: del lado de donde viene)
     const f = rt.flight, at = this.wound.set(f.pos.x - dir.x * f.radius * 0.8, f.pos.y + (Math.random() - 0.5) * f.radius, f.pos.z - dir.z * f.radius * 0.8);
     rt.flesh?.hit(dir, pow, at);
+    rt.poise.knock(Math.max(1, Math.min(4, pow)), Math.random() < 0.5 ? -1 : 1);
     if (rt.flesh) vfx().puffs(at, 2, 0.06, 0.9, PAL.smoke, 0.12, 0.3, 3.2, 0.4);
     if (alive) return;
     this.kill(e, rt, dir, pow);
@@ -268,8 +274,10 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
         this.look.set(GAME.head.x, f.pos.y + (GAME.head.y - f.pos.y) * 0.3, GAME.head.z);
         o.lookAt(this.look);
       }
-      rt.body.rotation.z = f.bank;
-      rt.body.position.y = Math.sin(f.t * 3) * 0.01;
+      const s = Math.max(dt * sl, 1e-3), vx = (f.pos.x - f.last.x) / s, vy = (f.pos.y - f.last.y) / s, vz = (f.pos.z - f.last.z) / s, fw = this.az.set(0, 0, 1).applyQuaternion(o.quaternion), D = rt.fly?.getClip().duration || 1;
+      rt.poise.step(dt * sl, clamp(vx * fw.x + vz * fw.z, -4, 4), clamp(f.sky ? 0 : vy, -4, 4), f.windT, rt.fly ? (rt.fly.time / D) % 1 : 0);
+      rt.body.rotation.set(rt.poise.pitch, 0, f.bank + rt.poise.roll);
+      rt.body.position.y = rt.poise.lift * (LIFT[rt.kind] ?? 0.02);
       // al lanzarse, muerde; si no, vuela
       const bite = f.windT > 0.3;
       if (bite !== rt.biting) {

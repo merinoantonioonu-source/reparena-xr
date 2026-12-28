@@ -11,7 +11,7 @@ import { modelTexture } from '../style/tex-upload.js';
 import { bodyShadow, foeShadow } from '../style/foot-shadow.js';
 import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { PAL, vfx } from '../style/vfx.js';
-import { Feint, Footfall, lungeAt, pickBlow, Temper, type Mood } from './drama.js';
+import { Feint, Footfall, limpAt, lungeAt, pickBlow, Prowl, PROWL, Temper, type Mood } from './drama.js';
 import { ELITE_COL, ELITES, SHIELD_HITS, SHIELD_POW, type Elite } from './elite.js';
 import {
   AdditiveBlending,
@@ -152,6 +152,9 @@ interface FoeRuntime {
   temper: Temper;
   feint: Feint;
   foot: Footfall;
+  /** Cómo acecha mientras espera su turno y, malherido, la pierna que arrastra. */
+  prowl: Prowl;
+  lame: 1 | -1;
   blow: 'attack' | 'attack2' | 'smash';
   /** Una máquina herida: lo que le falta para la siguiente bocanada de humo (s). */
   smoke: number;
@@ -183,6 +186,8 @@ interface Corpse {
   /** Una máquina: cae como un montón de chatarra. */
   scrap: boolean;
   landed: boolean;
+  /** Lo que gira al caer (rad/s: el golpe nunca da justo en el centro). */
+  spin: number;
   t: number;
   fade: Material[] | null;
 }
@@ -267,6 +272,8 @@ export class EnemySystem extends createSystem(
   private lastWas = false;
   private readonly mood: Mood = { life: 1, charging: false, blow: false, last: false };
   private readonly wound = new Vector3();
+  private readonly limp = { k: 1, lean: 0 };
+  private readonly goal = new Vector3();
 
   init(): void {
     this.eliteRing = new RingGeometry(0.78, 1, 40, 1);
@@ -301,7 +308,7 @@ export class EnemySystem extends createSystem(
       const g = new Group();
       g.name = 'caido';
       this.world.createTransformEntity(g);
-      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, r: 0.4, bones: [], scrap: false, landed: false, t: 0, fade: null });
+      this.corpses.push({ g, model: null, mixer: null, anim: false, vel: new Vector3(), yaw: 0, tilt: 0, tiltTo: 0, lift: 0, r: 0.4, bones: [], scrap: false, landed: false, spin: 0, t: 0, fade: null });
     }
   }
 
@@ -428,7 +435,7 @@ export class EnemySystem extends createSystem(
     const plan = gaitPlan(Math.hypot(sf.slot.x - x, sf.slot.z - z), dv('walkTime', GAME.ramp), d.speedF, d.heavy, travel, d.walk * STRIDE);
     const gait = new Gait(Gait.pick(str('move_' + d.grp)), plan, pace);
     if (import.meta.env.DEV) console.info(`rxdbg marcha ${kind}: ${gait.style}, ${plan.vWalk.toFixed(2)} m/s andando, ${plan.vMove.toFixed(2)} desplazándose, gestos ×${pace.toFixed(2)}`); // (para probar en el emulador)
-    const rt: FoeRuntime = { kind, def: d, leanTo: 0, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), blow: 'attack', smoke: 0 };
+    const rt: FoeRuntime = { kind, def: d, leanTo: 0, mass: massOf(d), maxHp: hp, str: strength, model, mixer, actions, current: '', yaw, charged: false, attackT: 0, throwCD: 0, struck: false, kick: false, stun: STAGGER, fade: null, target, sf, slotT: 0.6, slotAt: GAME.head.clone(), gait, pace, from: new Vector3(x, 0, z), out: false, hitNow: false, elite, shield: elite === 'shield' ? SHIELD_HITS : 0, bubble: null, blinkT: 2.5 + Math.random() * 1.5, blinkOn: 0, mini, riseT: 0, riseAct: null, body: fleshOf(model), temper: new Temper(), feint: new Feint(plan.chargeD, Math.hypot(sf.slot.x - x, sf.slot.z - z)), foot: new Footfall(), prowl: new Prowl(), lame: Math.random() < 0.5 ? 1 : -1, blow: 'attack', smoke: 0 };
     if (elite) {
       // su aro de color a los pies (y el escudo, su burbuja)
       const ring = new Mesh(this.eliteRing, this.eliteMat.get(elite)!);
@@ -559,6 +566,11 @@ export class EnemySystem extends createSystem(
     a.clampWhenFinished = once;
     a.enabled = true;
     a.setEffectiveWeight(1);
+    if (!once && (name === 'walk' || name === 'run' || name === 'idle')) {
+      // (cada uno lleva su paso: antes salían todos con el mismo pie; y de andar a correr, sin cambiar de pie)
+      const D = a.getClip().duration, step = prev && name !== 'idle' && (rt.current === 'walk' || rt.current === 'run');
+      a.time = step ? (((prev.time / prev.getClip().duration) % 1) + 1) % 1 * D : Math.random() * D;
+    }
     if (prev && prev !== a && fade > 0) a.crossFadeFrom(prev, fade, false);
     else if (prev && prev !== a) prev.stop();
     a.play();
@@ -706,6 +718,7 @@ export class EnemySystem extends createSystem(
     C.t = 0;
     C.tilt = 0;
     C.landed = false;
+    C.spin = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 1.1) * Math.sqrt(power) / Math.sqrt(mass);
     C.fade = null;
     const death = rt.actions.get('death');
     C.anim = !!death;
@@ -719,7 +732,7 @@ export class EnemySystem extends createSystem(
       death.reset();
       death.setLoop(LoopOnce, 1);
       death.clampWhenFinished = true;
-      death.timeScale = 1.2;
+      death.timeScale = 1.1 + 0.3 * Math.random();
       death.enabled = true;
       death.setEffectiveWeight(1);
       if (prev && prev !== death) death.crossFadeFrom(prev, 0.12, false);
@@ -753,15 +766,21 @@ export class EnemySystem extends createSystem(
       if (!C.model) continue;
       C.t += dt;
       const g = C.g;
+      C.yaw += C.spin * dt;
+      if (C.landed) C.spin *= Math.max(0, 1 - dt * 6); // (el suelo lo frena)
       if (!C.landed) {
         C.vel.y -= 9.8 * dt;
         g.position.addScaledVector(C.vel, dt);
         if (g.position.y <= 0 && C.vel.y < 0) {
           g.position.y = 0;
-          C.landed = true;
-          C.vel.y = 0;
-          vfx().puffs(this.wound.copy(g.position).setY(0.06), 6, 0.16 * C.r * 2, 0.9, PAL.dust, 0.5, 0.12, 3, 0.4); // (el golpe del cuerpo contra el suelo)
-          if (C.scrap) SND.scrap(g.position);
+          // (el primer golpe lo rebota un poco, menos cuanto más pesa; y ahí se queda)
+          const drop = -C.vel.y;
+          C.vel.y = drop > 2.2 ? 0.2 * drop * Math.min(1, 0.4 / C.r) : 0;
+          C.landed = !C.vel.y;
+          if (drop > 1) vfx().puffs(this.wound.copy(g.position).setY(0.06), 6, 0.16 * C.r * 2, 0.9, PAL.dust, 0.5, 0.12, 3, 0.4); // (el golpe del cuerpo contra el suelo)
+          if (drop <= 1) {
+            /* (el rebotito, sin ruido) */
+          } else if (C.scrap) SND.scrap(g.position);
           else SND.thud(g.position, C.r / 0.4);
         }
       } else {
@@ -979,8 +998,12 @@ export class EnemySystem extends createSystem(
       const rt = o?.userData.rt as FoeRuntime | undefined;
       if (!o || !rt) continue;
       const sl = this.slowOf(rt.target); // (escarcha y calma: sus gestos, su paso y sus animaciones)
-      rt.mixer.update(dt * sl);
       const state: string = e.getValue(Foe, 'state') ?? FoeState.Walk;
+      // malherido, cojea: pasa deprisa por la pierna mala y se vence hacia ella (las máquinas, no)
+      const L = this.limp, gaitA = !rt.def.machine && (rt.current === 'walk' || rt.current === 'run') ? rt.actions.get(rt.current) : undefined;
+      if (gaitA) limpAt(state === FoeState.Dead ? 1 : (e.getValue(Foe, 'hp') ?? 1) / rt.maxHp, gaitA.time / gaitA.getClip().duration, rt.lame, L);
+      else L.k = 1, (L.lean = 0);
+      rt.mixer.update(dt * sl * L.k);
       const B = rt.body;
       if (state !== FoeState.Dead) {
         // su genio: cuánto rabia (se le ve en los ojos, en el resuello y en cómo tiembla) y lo herido que va
@@ -992,6 +1015,8 @@ export class EnemySystem extends createSystem(
         const rage = rt.temper.step(dt, m);
         if (B) {
           B.rage = rage;
+          B.limp += (L.lean - B.limp) * Math.min(1, dt * 14);
+          B.grip = rt.current !== 'roll';
           B.wounds = 1 - life;
           B.glow = rt.out || rt.riseT > 0 ? 0.35 : 1.6; // (en lo oscuro de la compuerta solo se le ven los ojos, encendidos)
           B.act = state === FoeState.Attack ? ((e.getValue(Foe, 'timer') ?? 0) < WINDUP ? 'windup' : 'strike') : state === FoeState.Taunt ? 'roar' : state === FoeState.Stagger ? 'stagger' : m.charging ? 'run' : '';
@@ -1091,7 +1116,15 @@ export class EnemySystem extends createSystem(
           rt.slotAt.copy(GAME.head);
           rt.slotT = 0.6;
         }
-        const sd = Math.hypot(sf.slot.x - p.x, sf.slot.z - p.z);
+        // (en la fila de atrás, sin música: acecha, va y viene despacio delante de su puesto sin quitarte ojo)
+        const goal = this.goal.copy(sf.slot), prowls = sf.row > 0 && !P && !GAME.between && Math.hypot(sf.slot.x - p.x, sf.slot.z - p.z) < PROWL.reach + 0.5;
+        if (prowls) {
+          const gx = GAME.head.x - goal.x, gz = GAME.head.z - goal.z, gl = Math.hypot(gx, gz) || 1, W = rt.prowl;
+          W.step(dt * sl, Math.hypot(goal.x - (gz / gl) * W.at - p.x, goal.z + (gx / gl) * W.at - p.z) < 0.3);
+          goal.x -= (gz / gl) * W.at;
+          goal.z += (gx / gl) * W.at;
+        }
+        const sd = Math.hypot(goal.x - p.x, goal.z - p.z);
         if (sd < 0.3 && !(g.dodge > 0)) {
           // en su puesto: quieto, de cara a ti; en la primera fila, golpea (con ritmo, en el pulso); detrás, espera su turno
           // (con ritmo, bailando a su compás: una vuelta de su baile cada dos pulsos)
@@ -1118,9 +1151,9 @@ export class EnemySystem extends createSystem(
           vx = vel[0];
           vz = vel[2];
         } else {
-          this.steer(e, p, r, e.getValue(Foe, 'side') ?? 1, sf.slot);
+          this.steer(e, p, r, e.getValue(Foe, 'side') ?? 1, goal);
           // los últimos metros, corriendo y rugiendo (RepArena: la carga)
-          if (!rt.charged && sd < g.plan.chargeD + 0.3) {
+          if (!rt.charged && !prowls && sd < g.plan.chargeD + 0.3) {
             rt.charged = true;
             this.roarOut(p, rt, d.heavy ? 0.7 : 1.2, 0.6);
             if (sd > 1.2) this.dust(p, d, 1.4);
@@ -1129,13 +1162,19 @@ export class EnemySystem extends createSystem(
           g.march(dt, sd, rt.out, rt.charged);
           let v = g.wantV;
           if (v > 0) v = Math.max(v, 0.25); // (nunca a paso de caracol: o anda, o se para)
+          if (prowls) {
+            v = d.walk * PROWL.speed;
+            g.lat = 0;
+          }
+          // (para cambiar de rumbo, primero se gira: con el cuerpo de lado o de espaldas, casi no avanza)
+          if (rt.out && !(g.dodge > 0) && !prowls) v *= Math.max(0.3, 0.35 + 0.65 * Math.cos(wrap(Math.atan2(this.des.x, this.des.z) - rt.yaw)));
           // el amago: un arranque hacia ti y se clava en seco, enseñando los dientes
           v *= sl * rt.feint.step(dt, sd, rt.out && !rt.charged && !(g.dodge > 0) && playing && !GAME.between);
           if (rt.feint.bark) {
             this.roarOut(p, rt, 1.25, 0.45);
             this.dust(p, d, 1.2);
           }
-          const tl = sd || 1, tx = (sf.slot.x - p.x) / tl, tz = (sf.slot.z - p.z) / tl;
+          const tl = sd || 1, tx = (goal.x - p.x) / tl, tz = (goal.z - p.z) / tl;
           let ax = this.des.x * v + tz * g.lat, az = this.des.z * v - tx * g.lat;
           // la esquiva: se aparta de golpe de lado (respecto a ti), con voltereta si la tiene
           const was = g.dodge > 0, side = g.dodgeStep(dt, rt.out && !rt.charged && playing && !GAME.between, rt.hitNow, !!rt.actions.get('roll'));
@@ -1159,7 +1198,7 @@ export class EnemySystem extends createSystem(
           }
           const sp = Math.hypot(vx, vz);
           if (g.dodge > 0) wantYaw = g.roll ? faceP + (side > 0 ? -1 : 1) * Math.PI / 2 : faceP;
-          else if (sp > 0.15) wantYaw = Math.atan2(vx, vz);
+          else if (sp > 0.15) wantYaw = prowls ? faceP + Math.max(-0.95, Math.min(0.95, wrap(Math.atan2(vx, vz) - faceP))) : Math.atan2(vx, vz); // (acechando, de medio lado: no te da la espalda)
           if (g.dodge > 0 && g.roll) {
             /* (la voltereta sigue su animación) */
           } else if (sp < 0.12) this.anim(rt, 'idle', 0.3); // (parado en guardia, a rachas)
@@ -1234,8 +1273,9 @@ export class EnemySystem extends createSystem(
       this.up.set(0, 1, 0).applyQuaternion(this.q);
       this.w.crossVectors(this.up, this.tmp.set(0, 1, 0)).multiplyScalar(12); // (endereza)
       this.fwd.set(0, 0, 1).applyQuaternion(this.q);
-      const yawErr = wrap(wantYaw - Math.atan2(this.fwd.x, this.fwd.z));
-      this.w.y += Math.max(-5, Math.min(5, yawErr * 7)) + 1e-5; // (nunca todo a cero: sería «no cambies»)
+      rt.yaw = Math.atan2(this.fwd.x, this.fwd.z);
+      const yawErr = wrap(wantYaw - rt.yaw), tw = Math.max(2.6, 5 / Math.sqrt(rt.mass)); // (los pesados, más despacio)
+      this.w.y += Math.max(-tw, Math.min(tw, yawErr * 7)) + 1e-5; // (nunca todo a cero: sería «no cambies»)
       this.setVel(e, vx, vel[1], vz, this.w);
     }
     this.rocks.update(dt);
