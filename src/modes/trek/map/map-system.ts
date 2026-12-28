@@ -11,14 +11,12 @@
  * (el aro va por encima). Los mapas, sin el estilo cómic ni niebla (son fotos de verdad), con solo el cielo alrededor
  * (`MAPVIEW`: lo pone EnvSystem, más oscuro cuanto más alto) y con sus créditos de Google a la vista (lo exigen).
  */
-import { AdditiveBlending, Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Raycaster, Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
-import type { Material, PerspectiveCamera, WebGLRenderer } from '@iwsdk/core';
-// (el descompresor de los modelos de Google: el mismo paquete de Three que reexporta IWSDK —IWSDK lo importa igual—)
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { AdditiveBlending, Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, createSystem, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3 } from '@iwsdk/core';
+import type { Material, WebGLRenderer } from '@iwsdk/core';
 import { Scheduler } from '3d-tiles-renderer/core';
 import { jsHeap } from '../../../core/mem-info.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
-import { CesiumIonAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin, TilesFadePlugin } from '3d-tiles-renderer/plugins';
+import { GLTFExtensionsPlugin, ReorientationPlugin, TilesFadePlugin } from '3d-tiles-renderer/plugins';
 import { SND } from '../../../audio/sound.js';
 import { diagEvent } from '../../../core/diag.js';
 import { GAME, HOOKS, MAPPILOT, MAPVIEW } from '../../../core/state.js';
@@ -32,7 +30,9 @@ import { thermalTexture } from '../thermal-tex.js';
 import { kitParts } from '../../../env/scenery.js';
 import { roundGlowTex } from '../../../scene-assets/arc-extras.scene-asset.js';
 import { ROOF, RoofStop, type RoofEv } from './roof-stop.js';
-import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, setMapLast } from './map-key.js';
+import { GOOGLE_3D_ASSET, mapKey, mapLog, mapStart, mapWanted, paraSky, paraWanted, setMapLast } from './map-key.js';
+import { carpetRadius, LOAD, parseJobs, Sketch, WarmWish } from './map-load.js';
+import { CarpetPlugin, forgetVisit, ionPlugin, NapDraco, RootKeepPlugin } from './map-plugins.js';
 import { headingTo, MAP, MapFlight, type MapIn } from './map-route.js';
 import type { StandOut } from './stand-pilot.js';
 import { echo, ECHO_COL, EchoTrack } from '../../../core/ctrl-echo.js';
@@ -57,9 +57,8 @@ const FAR_MAX = 40000;
  * segundo hacía que los trozos cambiaran de detalle una y otra vez (los edificios parpadeaban, vídeo del usuario). */
 const DETAIL_STEP = 1.3;
 /** La nitidez (`map-detail.ts`): lo de cerca, la del ajuste desde el primer momento; lo lejano, con menos detalle. Lo que
- * tardan en asentarse sus cambios (s) y los trabajos de procesar trozos a la vez (la cola arranca como mucho estos en cada
- * imagen: con 4 y a 22 imágenes por segundo, había siempre más de 200 trozos ya bajados esperando su turno). */
-const DETAIL_TAU = 2.5, PARSE_JOBS = 6;
+ * tardan en asentarse sus cambios (s). Los trozos que se preparan a la vez, `parseJobs` (map-load.ts). */
+const DETAIL_TAU = 2.5;
 /** El filtro de las fotos vistas de lado: como mucho este (con el máximo de las gafas, 16, cada píxel costaba mucho más). */
 const ANISO = 4;
 /** Los créditos del mapa en el parapente: a cuánto por delante de ti (m). */
@@ -221,7 +220,18 @@ export class MapSystem extends createSystem({}) {
   private readonly w = new Vector3();
   private readonly q = new Quaternion();
   private readonly attr: { type: string; value: unknown }[] = [];
-  private draco: DRACOLoader | null = null;
+  private draco: NapDraco | null = null;
+  /** Que se vea antes (map-load.ts): el boceto, la alfombra y lo que se baja en el menú (con su cámara, en el sitio de salida). */
+  private readonly sketch = new Sketch();
+  private carpet: CarpetPlugin | null = null;
+  private carpetT = 0;
+  private readonly wish = new WarmWish();
+  private warmCam: PerspectiveCamera | null = null;
+  private warmFlight: MapFlight | null = null;
+  private warmDone = false;
+  private warmBad = false;
+  private warmT = 0;
+  private holdSaid = 0;
   /** Lo que manda el cuerpo (sin crear nada en cada fotograma). */
   /** Las veces que se ha dicho la subida brusca o el picado (solo las primeras). */
   private toldJolt = 0;
@@ -294,12 +304,19 @@ export class MapSystem extends createSystem({}) {
     const para = !trekOn && MAPPILOT.on && settings.mode === 'bars' && GAME.phase === 'playing';
     if (!trekOn && !para) {
       if (this.active) this.end();
+      this.warm(dt);
       return;
     }
     if (this.active && para !== this.para) this.end(); // (de un mando al otro: se empieza de nuevo)
     this.para = para;
     if (!this.active && !this.start()) return;
     const F = this.flight!, tiles = this.tiles!;
+    // (sin ver aún lo que hay debajo, no se echa a volar: unos segundos como mucho)
+    const hold = !F.placed && this.waitT < LOAD.holdMax;
+    if (hold && this.waitT > this.holdSaid) {
+      this.holdSaid = this.waitT + 4;
+      HOOKS.say('Cargando el mapa…', '#3cf0c6', 3, false);
+    }
     // (sin nada del mapa en un rato: la clave mal pegada, sin permiso para esta dirección o sin wifi)
     this.waitT += dt;
     this.frames++;
@@ -325,7 +342,7 @@ export class MapSystem extends createSystem({}) {
       const I = this.inp, g0 = Math.floor(F.gear + 1e-6);
       if (para) {
         // el parapente: lo que vira, sube y corre ya viene decidido (para.ts); en el descanso planea solo
-        I.live = true;
+        I.live = !hold;
         I.steer = MAPPILOT.steer;
         I.head = I.ref = I.lean = 0;
         I.kick = false;
@@ -346,7 +363,7 @@ export class MapSystem extends createSystem({}) {
         // brusca, la sentadilla honda aguantada, el picado, la zancada adelante, una marcha y el burpee, el cohete
         // (y las paradas en azoteas: posado, el vuelo se para y toca la tanda)
         // (con el asistente de calibración: midiendo, quieto en el aire; en su vuelo de prueba, se vuela aunque no haya empezado la ronda)
-        const live = (T!.playing() || R!.calTesting) && !R!.calHold, H = R!.env.head, RS = this.roof, rev = RS.step(dt, live, F, H.y, T!.calibRef, R!.standDeep), up = !RS.grounded;
+        const live = (T!.playing() || R!.calTesting) && !R!.calHold && !hold, H = R!.env.head, RS = this.roof, rev = RS.step(dt, live, F, H.y, T!.calibRef, R!.standDeep), up = !RS.grounded;
         R!.stand.power = RS.power;
         if (rev.takeoff) {
           R!.stand.quiet();
@@ -392,7 +409,7 @@ export class MapSystem extends createSystem({}) {
       } else {
         const G = R!.glider, L = R!.handLine;
         I.ctl = null;
-        I.live = (T!.playing() || R!.calTesting) && !R!.calHold;
+        I.live = (T!.playing() || R!.calTesting) && !R!.calHold && !hold;
         I.steer = G.tgtU / FLY.uMax;
         I.head = R!.env.head.y;
         I.ref = T!.calibRef;
@@ -626,6 +643,11 @@ export class MapSystem extends createSystem({}) {
     // la nitidez: cerca, la del ajuste (algo menos solo volando muy deprisa para tu altura); lejos, menos detalle (y, con
     // mucha cola, menos todavía). Antes se aflojaba todo el mapa mientras hubiera cola: la ciudad se cargaba tres veces y
     // lo de cerca se veía «fundido» un par de minutos
+    const S0 = (tiles as unknown as { stats: Record<string, number> }).stats;
+    if (this.sketch.step(dt, !!tiles.root, tiles.visibleTiles.size, S0.parsing + S0.queued + S0.downloading)) {
+      this.log(`boceto a los ${this.waitT.toFixed(1)} s (${S0.loaded} trozos)`);
+      this.applyDetail(tiles, F.agl, true);
+    }
     this.errT -= dt;
     if (this.errT <= 0 && tiles.root) {
       const step = 0.5 - this.errT, k = 1 - Math.exp(-step / DETAIL_TAU);
@@ -637,6 +659,7 @@ export class MapSystem extends createSystem({}) {
       for (const it of C.usedSet) used += C.bytesMap.get(it) ?? 0;
       this.usedMB = used / MB;
       const fps = this.sqT > 1 ? this.sqN / this.sqT : 0;
+      tiles.parseQueue.maxJobs = parseJobs(!hold && !this.sketch.on && (para || T!.playing()), fps);
       if (this.sqT > 2) this.sqN = this.sqT = 0;
       this.squeeze = squeezeStep(this.squeeze, this.usedMB, fps, wait > 8, step, this.mem.budget);
       if (C.isFull()) {
@@ -661,10 +684,165 @@ export class MapSystem extends createSystem({}) {
       this.cam = cam;
     }
     tiles.setResolutionFromRenderer(cam, r);
-    // las colas de descarga de la librería van con el reloj de la página, que en las gafas se para dentro de la VR: con el
-    // de la sesión de VR (si no, el índice llegaba y los trozos se quedaban en cola para siempre)
-    Scheduler.setXRSession((r.xr.isPresenting ? r.xr.getSession() : null) as XRSession);
+    this.layCarpet(dt, cam, F.agl);
+    this.clockOf(r);
     tiles.update();
+  }
+
+  /** Las colas de descarga de la librería van con el reloj de la página, que en las gafas se para dentro de la VR: con el de la
+   * sesión de VR (si no, el índice llegaba y los trozos se quedaban en cola para siempre). */
+  private clockOf(r: WebGLRenderer): void {
+    Scheduler.setXRSession((r.xr.isPresenting ? r.xr.getSession() : null) as XRSession);
+  }
+
+  /** La alfombra (map-load.ts): dónde estás y hasta dónde llega, cada medio segundo (en cuanto está el boceto). */
+  private layCarpet(dt: number, cam: PerspectiveCamera, agl: number): void {
+    const C = this.carpet;
+    if (!C || this.sketch.on) return;
+    this.carpetT -= dt;
+    if (C.on && this.carpetT > 0) return;
+    this.carpetT = 0.5;
+    C.on = true;
+    (this.world.renderer as WebGLRenderer).getSize(this.size);
+    C.aim(this.v.setFromMatrixPosition(cam.matrixWorld), this.tiles!.group, carpetRadius(agl), (this.size.y * Math.abs(cam.projectionMatrix.elements[5])) / 2, agl);
+  }
+
+  /** En el menú (y entre ronda y ronda), con el vuelo sobre el mapa elegido: el sitio de salida se va bajando, sin verse. */
+  private warm(dt: number): void {
+    const r = this.world.renderer as WebGLRenderer, inGame = r.xr.isPresenting || document.documentElement.classList.contains('stage');
+    const para = paraWanted() && !paraSky(), wanted = para || mapWanted(), other = GAME.phase === 'playing' && !wanted;
+    const from = inGame && wanted ? mapStart(para ? str('barPara') : undefined) : null, key = from ? mapKey() : '';
+    const want = from && key ? `${from.city.id}:${from.city.lat},${from.city.lon}` : '';
+    const what = this.wish.step(dt, want, this.cityId, other);
+    if (what === 'drop') this.release();
+    else if (what === 'open') this.open(from!.city, key);
+    const tiles = this.tiles;
+    if (!tiles || !from || (what !== 'keep' && what !== 'open')) return;
+    if (!this.warmFlight) {
+      // (el sitio de salida: donde empezará el vuelo, mirando adelante y un poco abajo, con un campo tan ancho como el de las gafas)
+      this.warmFlight = new MapFlight(from.city);
+      this.warmDone = false;
+      this.warmT = 0;
+      this.reorient?.transformLatLonHeightToOrigin(from.city.lat * DEG, from.city.lon * DEG);
+      if (!this.warmCam) this.warmCam = new PerspectiveCamera(100, 1.1, 1, FAR_MIN * 1.2);
+      const F = this.warmFlight, C = this.warmCam;
+      if (from.heading !== undefined) F.heading = from.heading;
+      if (this.cam && this.cam !== C) tiles.deleteCamera(this.cam);
+      this.cam = C;
+      tiles.setCamera(C);
+      this.root.position.set(0, 0, 0);
+      this.root.quaternion.identity();
+      this.root.updateMatrixWorld(true);
+      C.rotation.set(-0.3, F.heading, 0, 'YXZ');
+      C.position.set(F.x, F.city.h + (from.agl ?? MAP.alt0), F.z);
+      C.updateMatrixWorld(true);
+      if (this.carpet) this.carpet.on = false;
+      this.carpetT = 0;
+      tiles.parseQueue.maxJobs = LOAD.jobsMenu;
+      this.setNear = 0;
+      this.errK = LOAD.menuK;
+      this.farK = DETAIL.far;
+      this.squeeze = 0;
+      tiles.lruCache.minBytesSize = LOAD.menuMB * MB;
+    }
+    if (this.warmDone) return;
+    this.warmT += dt;
+    const S = (tiles as unknown as { stats: Record<string, number> }).stats, C = tiles.lruCache as unknown as { cachedBytes: number }, wait = S.parsing + S.queued + S.downloading;
+    if (this.sketch.step(dt, !!tiles.root, tiles.visibleTiles.size, wait)) {
+      this.setNear = 0;
+      this.carpetT = 0;
+    }
+    if (tiles.root) this.applyDetail(tiles, from.agl ?? MAP.alt0);
+    tiles.setResolutionFromRenderer(this.warmCam!, r);
+    this.layCarpet(dt, this.warmCam!, from.agl ?? MAP.alt0);
+    this.clockOf(r);
+    tiles.update();
+    // listo (o lo que cabe): se deja como está hasta que empiece la ronda, y los descompresores se echan a dormir
+    if (this.sketch.on || this.warmT < 3 || (wait > 0 && (C.cachedBytes < LOAD.menuMB * MB || this.warmT < 20))) return;
+    if (wait === 0) this.draco?.nap();
+    this.warmDone = true;
+    this.log(`listo en el menú a los ${this.warmT.toFixed(1)} s · ${S.loaded} trozos · ${Math.round(C.cachedBytes / MB)} MB`);
+  }
+
+  /** Abre los mapas de un sitio (con la clave del jugador). */
+  private open(city: { lat: number; lon: number; id: string }, key: string): void {
+    this.disposeTiles();
+    const tiles = new TilesRenderer();
+    tiles.registerPlugin(new RootKeepPlugin() as never);
+    tiles.registerPlugin(ionPlugin(key, GOOGLE_3D_ASSET));
+    if (!this.draco) this.draco = new NapDraco().setDecoderPath(`${import.meta.env.BASE_URL}draco/`) as NapDraco;
+    this.draco.preload(); // (el descompresor, mientras llega el índice)
+    tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: this.draco }));
+    this.reorient = new ReorientationPlugin({ lat: city.lat * DEG, lon: city.lon * DEG, height: 0, recenter: true });
+    tiles.registerPlugin(this.reorient);
+    this.carpet = new CarpetPlugin();
+    tiles.registerPlugin(this.carpet as never);
+    // los cambios de detalle, fundidos (sin el salto de un trozo borroso a uno nítido)
+    tiles.registerPlugin(new TilesFadePlugin({ maximumFadeOutTiles: 30 }));
+    // (la memoria de los mapas: con poca, se llenaba y la ciudad se quedaba borrosa)
+    tiles.lruCache.maxBytesSize = this.mem.hard * MB;
+    tiles.lruCache.minBytesSize = this.mem.keep * MB;
+    // solo lo que se va a ver y lo más cercano primero (lo de serie carga además todos los trozos de menos detalle de
+    // cada sitio, de lejos a cerca: lo de debajo de ti llegaba lo último)
+    (tiles as unknown as { loadAncestors: boolean }).loadAncestors = false;
+    tiles.addEventListener('load-root-tileset', () => {
+      // la nitidez: la que elijas (lo de Google pone la suya al recibir el índice)
+      this.applyDetail(tiles, this.flight?.agl ?? MAP.alt0, true);
+      this.log('índice del mapa recibido');
+    });
+    tiles.addEventListener('tile-download-start', () => {
+      if (!this.asked) {
+        this.asked = true;
+        this.log('pidiendo trozos del mapa');
+      }
+    });
+    tiles.addEventListener('load-model', (e: { scene: Object3D }) => {
+      // (fotos de verdad: sin cómic, sin contorno de tinta y sin la niebla de la Travesía)
+      if (!this.loaded) this.log('primer trozo del mapa cargado');
+      this.loaded = true;
+      this.got++;
+      e.scene.traverse((o) => {
+        o.userData.noInk = true;
+        const ms = (o as Mesh).material;
+        if (ms)
+          for (const m of Array.isArray(ms) ? ms : [ms]) {
+            (m as Material & { fog?: boolean }).fog = true; // (la calima del fondo)
+            // (las fotos de los tejados y las calles, nítidas también de lado: se miran desde arriba y de lejos)
+            const map = (m as MeshBasicMaterial).map;
+            if (map) map.anisotropy = this.aniso;
+          }
+      });
+    });
+    tiles.addEventListener('load-error', (e: { error: Error; url: string | URL }) => {
+      let host = '';
+      try {
+        host = new URL(String(e.url)).host;
+      } catch {
+        /* (sin dirección) */
+      }
+      this.fail(`${String(e.error?.message ?? e.error).slice(0, 90)}${host ? ` · ${host}` : ''}`);
+    });
+    tiles.group.userData.noComic = true;
+    this.root.add(tiles.group);
+    this.tiles = tiles;
+    this.cityId = `${city.id}:${city.lat},${city.lon}`;
+    this.loaded = this.asked = this.warmBad = false;
+    this.warmFlight = null;
+    this.sketch.reset();
+    this.setNear = 0;
+    this.aniso = Math.min(ANISO, (this.world.renderer as WebGLRenderer).capabilities.getMaxAnisotropy());
+  }
+
+  /** Suelta los mapas (otra cosa elegida) y sus descompresores: ocupan mucha memoria. */
+  private release(): void {
+    const info = (this.world.renderer as WebGLRenderer).info.memory, g0 = info.geometries, t0 = info.textures;
+    this.disposeTiles();
+    this.draco?.dispose();
+    this.draco = null;
+    this.reorient = null;
+    this.carpet = null;
+    this.log(`se sueltan los mapas · en la gráfica, ${g0}→${info.geometries} geometrías y ${t0}→${info.textures} texturas${jsHeap()}`);
+    Scheduler.setXRSession(null as unknown as XRSession); // (vuelve al reloj de la página)
   }
 
   /** Empieza el vuelo sobre el mapa: la ciudad, sus mapas (con la clave del jugador) y lo lejos que se ve. */
@@ -674,66 +852,15 @@ export class MapSystem extends createSystem({}) {
     const city = from.city, cid = `${city.id}:${city.lat},${city.lon}`;
     this.active = true;
     this.errSaid = false;
-    if (!this.tiles || this.cityId !== cid) {
-      this.disposeTiles();
-      const tiles = new TilesRenderer();
-      tiles.registerPlugin(new CesiumIonAuthPlugin({ apiToken: key, assetId: GOOGLE_3D_ASSET, autoRefreshToken: true }));
-      if (!this.draco) this.draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
-      tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: this.draco }));
-      this.reorient = new ReorientationPlugin({ lat: city.lat * DEG, lon: city.lon * DEG, height: 0, recenter: true });
-      tiles.registerPlugin(this.reorient);
-      // los cambios de detalle, fundidos (sin el salto de un trozo borroso a uno nítido)
-      tiles.registerPlugin(new TilesFadePlugin({ maximumFadeOutTiles: 30 }));
-      // (la memoria de los mapas: con poca, se llenaba y la ciudad se quedaba borrosa)
-      tiles.lruCache.maxBytesSize = this.mem.hard * MB;
-      tiles.lruCache.minBytesSize = this.mem.keep * MB;
-      // solo lo que se va a ver y lo más cercano primero (lo de serie carga además todos los trozos de menos detalle de
-      // cada sitio, de lejos a cerca: lo de debajo de ti llegaba lo último)
-      (tiles as unknown as { loadAncestors: boolean }).loadAncestors = false;
-      tiles.parseQueue.maxJobs = PARSE_JOBS;
-      tiles.addEventListener('load-root-tileset', () => {
-        // la nitidez: la que elijas (lo de Google pone la suya al recibir el índice)
-        this.applyDetail(tiles, this.flight?.agl ?? MAP.alt0, true);
-        this.log('índice del mapa recibido');
-      });
-      tiles.addEventListener('tile-download-start', () => {
-        if (!this.asked) {
-          this.asked = true;
-          this.log('pidiendo trozos del mapa');
-        }
-      });
-      tiles.addEventListener('load-model', (e: { scene: Object3D }) => {
-        // (fotos de verdad: sin cómic, sin contorno de tinta y sin la niebla de la Travesía)
-        if (!this.loaded) this.log('primer trozo del mapa cargado');
-        this.loaded = true;
-        this.got++;
-        e.scene.traverse((o) => {
-          o.userData.noInk = true;
-          const ms = (o as Mesh).material;
-          if (ms)
-            for (const m of Array.isArray(ms) ? ms : [ms]) {
-              (m as Material & { fog?: boolean }).fog = true; // (la calima del fondo)
-              // (las fotos de los tejados y las calles, nítidas también de lado: se miran desde arriba y de lejos)
-              const map = (m as MeshBasicMaterial).map;
-              if (map) map.anisotropy = this.aniso;
-            }
-        });
-      });
-      tiles.addEventListener('load-error', (e: { error: Error; url: string | URL }) => {
-        let host = '';
-        try {
-          host = new URL(String(e.url)).host;
-        } catch {
-          /* (sin dirección) */
-        }
-        this.fail(`${String(e.error?.message ?? e.error).slice(0, 90)}${host ? ` · ${host}` : ''}`);
-      });
-      tiles.group.userData.noComic = true;
-      this.root.add(tiles.group);
-      this.tiles = tiles;
-      this.cityId = cid;
-      this.loaded = this.asked = false;
-    }
+    if (!this.tiles || this.cityId !== cid || (this.warmBad && !this.loaded)) this.open(city, key);
+    const tiles = this.tiles!;
+    this.warmFlight = null; // (al acabar, el menú vuelve a poner su cámara)
+    tiles.lruCache.maxBytesSize = this.mem.hard * MB;
+    tiles.lruCache.minBytesSize = this.mem.keep * MB;
+    tiles.parseQueue.maxJobs = LOAD.jobsWait;
+    if (this.carpet) this.carpet.on = false;
+    this.carpetT = 0;
+    this.holdSaid = 2.5;
     this.errK = 1;
     this.setNear = this.setFar = this.setFall = 0;
     this.farK = DETAIL.far;
@@ -758,7 +885,6 @@ export class MapSystem extends createSystem({}) {
     this.ringPt = 0;
     this.ringFor = -1;
     this.gearSaid = false;
-    this.aniso = Math.min(ANISO, (this.world.renderer as WebGLRenderer).capabilities.getMaxAnisotropy());
     this.root.visible = true;
     // (solo el cielo y el mapa: sin la plataforma de debajo de los pies)
     this.pad = this.world.getSceneEntity('player-pad')?.object3D ?? null;
@@ -770,7 +896,7 @@ export class MapSystem extends createSystem({}) {
     this.farWas = cam.far;
     this.farNow = 0;
     HOOKS.say(this.flight.rings.length ? `${city.name} · vuelo libre · sigue los aros` : `${city.name} · vuelo libre`, '#3cf0c6', 4, false);
-    this.log(`${city.name}: empieza (clave …${key.slice(-4)})`);
+    this.log(`${city.name}: empieza (clave …${key.slice(-4)})${this.loaded ? ' · ya bajado en el menú' : ''}`);
     return true;
   }
 
@@ -880,16 +1006,11 @@ export class MapSystem extends createSystem({}) {
       cam.far = this.farWas;
       cam.updateProjectionMatrix();
     }
-    // (al acabar la partida se sueltan los mapas, que ocupan mucha memoria, y se cierran sus descompresores: cada uno se
-    // quedaba con la memoria del edificio más grande que había abierto; con el diagnóstico del usuario, todo iba a saltos
-    // después de volar sobre Nueva York hasta salir de la VR)
-    const info = (this.world.renderer as WebGLRenderer).info.memory, g0 = info.geometries, t0 = info.textures;
-    this.disposeTiles();
-    this.draco?.dispose();
-    this.draco = null;
-    this.reorient = null;
-    this.log(`fin: se sueltan los mapas · en la gráfica, ${g0}→${info.geometries} geometrías y ${t0}→${info.textures} texturas${jsHeap()}`);
-    Scheduler.setXRSession(null as unknown as XRSession); // (vuelve al reloj de la página)
+    // (al acabar la partida, los mapas se quedan solo con lo del sitio de salida, por si hay «Otra ronda»: `warm` pide menos y suelta
+    // lo demás; y sus descompresores se cierran. Al elegir otra cosa o empezar otra partida, se sueltan del todo (`release`): con
+    // el diagnóstico del usuario, con todo guardado, después de volar sobre Nueva York el juego iba a saltos)
+    this.warmFlight = null;
+    this.log('fin del vuelo');
   }
 
   private disposeTiles(): void {
@@ -899,11 +1020,17 @@ export class MapSystem extends createSystem({}) {
     this.root.remove(this.tiles.group);
     this.tiles.dispose();
     this.tiles = null;
+    this.warmFlight = null;
     this.cityId = '';
   }
 
   private fail(why: string): void {
     this.log(`no carga: ${why}`);
+    if (!this.loaded) forgetVisit(); // (la próxima, a entrar desde el principio)
+    if (!this.active) {
+      this.warmBad = true; // (en el menú, sin avisos: al empezar se prueba otra vez)
+      return;
+    }
     if (this.errSaid) return;
     this.errSaid = true;
     HOOKS.say('Mapa: no carga · mira la página', '#ff8a3d', 4, true);
@@ -911,7 +1038,7 @@ export class MapSystem extends createSystem({}) {
 
   /** Pone en la librería la nitidez de cerca (el ajuste) y la de lejos (su `errorFalloff`: menos detalle con la distancia). */
   private applyDetail(tiles: TilesRenderer, agl: number, force = false): void {
-    const near = (num('flyMapSharp') || 8) * DETAIL.errK * this.errK * squeezeNear(this.squeeze), T = tiles as unknown as { errorFalloff: number; errorFalloffDensity: number };
+    const near = (num('flyMapSharp') || 8) * DETAIL.errK * this.errK * this.sketch.k * squeezeNear(this.squeeze), T = tiles as unknown as { errorFalloff: number; errorFalloffDensity: number };
     const far = near * (this.farK - 1), fall = fallDist(agl);
     // (a saltos y con margen: lo que se pide se mueve un poco todo el rato —la velocidad, la altura, la cola— y cada retoque
     // cambiaba el detalle de los trozos del borde, que parpadeaban)

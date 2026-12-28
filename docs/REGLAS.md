@@ -430,8 +430,14 @@ No las cambies sin preguntarle.
       un poco cada medio segundo, que hacía que los trozos del borde cambiaran de detalle una y otra vez), y se ve y se pide
       mapa como mucho a 40 km (muy alto se pedía hasta 186 km y el juego iba a 4-8 imágenes por segundo). **Al acabar,
       todo suelto** (con el diagnóstico del usuario: tras volar de pie sobre Nueva York, el parapente y hasta los menús
-      iban a saltos hasta salir de la VR): el mapa guarda menos «por si vuelves» y, al acabar la partida, suelta sus trozos
-      y cierra lo que abría los edificios; el diagnóstico apunta lo que se ha soltado y lo que ocupa la memoria.
+      iban a saltos hasta salir de la VR): el mapa guarda menos «por si vuelves»; al acabar la partida se queda solo con el
+      sitio de salida (por si hay «Otra ronda») y, al elegir otro modo o empezar otra cosa, lo suelta todo y cierra lo que
+      abría los edificios; el diagnóstico apunta lo que se ha soltado y lo que ocupa la memoria.
+      **Se ve antes** (pedido del usuario el 28/12/2026: «mira los mapas, que siguen tardando bastante en cargarse»):
+      **primero, el boceto** (la ciudad entera con poco detalle, en un par de segundos) y encima, de cerca a lejos, la nitidez
+      elegida: ya no hay huecos de cielo mientras llega; lo mismo a los lados y detrás, para cuando giras la cabeza; **desde
+      el menú**, con el vuelo elegido, el sitio de salida se va bajando solo; «Otra ronda» no lo baja todo otra vez; y,
+      hasta que se ve el suelo, no se echa a volar (unos segundos como mucho, con «Cargando el mapa…»).
     - **Desde cualquier lugar del mundo** (elegido por el usuario: «1 y 2»; «¿por qué hay que limitar a ciudades concretas?»):
       en «Volando: sobre el mapa», además de las cuatro ciudades, **«Tu lugar»** (unas coordenadas o un enlace largo de Google
       Maps pegados en la página, en «Volar sobre el mapa» → «Tu lugar»; viaja con la sincronización) y **«Donde lo dejaste»**
