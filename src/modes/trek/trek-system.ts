@@ -37,6 +37,8 @@ import { BOSS_H, FOE_LOOK, lookOf, TrekFoes } from './trek-foes.js';
 import { thermalTexture } from './thermal-tex.js';
 import { CloudSea } from './cloud-sea.js';
 import { Sea } from './sea.js';
+import { HILL_N, HILL_STEP, HILL_Z0, REACH, TILE, TrekMeadow } from '../../env/meadow-look.js';
+import { tiledPuts } from '../../env/meadow.js';
 import { groundTexture, kitParts, type Part } from '../../env/scenery.js';
 import { asLand, matte } from '../../style/daylight.js';
 import { GUST } from '../../style/wind.js';
@@ -185,6 +187,7 @@ export class TrekSystem extends createSystem({}) {
   private groundTex!: CanvasTexture;
   /** El horizonte de la foto del tramo (el césped se funde con él a lo lejos) y la neblina que se puso (ground-look.ts). */
   private groundHaze = new Vector3();
+  private meadow!: TrekMeadow;
   private fogHex = 0xc4dcea;
   /** Las sombras de contacto bajo los árboles, arbustos y rocas del paisaje (una sola malla). */
   private blobs!: InstancedMesh;
@@ -422,6 +425,9 @@ export class TrekSystem extends createSystem({}) {
     this.ground.receiveShadow = true;
     this.ground.userData.noInk = true;
     this.root.add(this.ground);
+    // la hierba del prado (va con el césped: gira, corre y sube las cuestas con él)
+    this.meadow = new TrekMeadow(tiledPuts(TILE, REACH, 100));
+    this.ground.add(this.meadow.mesh);
     // las sombras de contacto: un disco suave bajo cada árbol, arbusto y roca (no tienen sombra propia: pediría demasiado)
     const bg = new PlaneGeometry(1, 1);
     bg.rotateX(-Math.PI / 2);
@@ -1353,6 +1359,7 @@ export class TrekSystem extends createSystem({}) {
     const pos = this.ground.geometry.attributes.position as BufferAttribute;
     for (let i = 0; i < pos.count; i++) pos.setY(i, on ? R.heightAt(d - pos.getZ(i)) - this.hNow : 0);
     pos.needsUpdate = true;
+    for (let i = 0; i < HILL_N; i++) this.meadow.hills.value[i] = on ? R.heightAt(d - (HILL_Z0 + i * HILL_STEP)) - this.hNow : 0;
     this.groundD = on ? d : NaN;
   }
 
@@ -1563,6 +1570,8 @@ export class TrekSystem extends createSystem({}) {
     this.ground.rotation.y = F.th;
     this.ground.position.x = -R.uShift; // (en una bifurcación, el césped también se desplaza: no patina bajo lo apoyado)
     this.groundTex.offset.set(F.x / GROUND_CELL, -F.z / GROUND_CELL);
+    this.meadow.mesh.visible = !LITE.on;
+    this.meadow.move(F.x, F.z);
     ROCK_AT.value.set(F.x + F.c * R.uShift, F.z + F.s * R.uShift, F.th, 1); // (y el grano de la roca, pegado al sendero)
     const B = tramoBiome(this.biome, R.worldLen);
     this.ocean.update(!LITE.on && !R.mapMode && this.floorAt(d) === 'coast', this.clock, F.x, F.z, F.th, -R.uShift, this.fogHex, B.dens, B.dusk);

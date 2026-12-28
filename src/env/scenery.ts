@@ -6,11 +6,15 @@
  */
 import {
   AssetManager, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FogExp2, FrontSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Object3D, Quaternion, RepeatWrapping,
-  RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, Vector4,
+  RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4,
 } from '@iwsdk/core';
 import type { Material, Texture } from '@iwsdk/core';
 import { cemeteryLayout, CLIFF_EDGE, cliffLayout, hillH, ISL_SHORE, islandLayout, natureLayout, rng, SKY_EDGE, skyLayout, villageLayout, type Gate, type Models, type Put } from './placement.js';
 import { FAR_MODELS } from './far-models.js';
+import { LowAir } from './low-air.js';
+import { FarLand } from './far-land-look.js';
+import { grassMaterial, meadowMesh } from './meadow-look.js';
+import { MEADOW, meadowPuts } from './meadow.js';
 import { CloudSea } from '../modes/trek/cloud-sea.js';
 import { ShoreSea } from './shore-sea.js';
 import { warmKeep } from '../style/warm.js';
@@ -86,18 +90,27 @@ function daySky(): ShaderMaterial {
 ${SKY_NIGHT_GLSL}
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x), f.y); }
-float fbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*vnoise(p); p*=2.03; a*=0.5; } return v; }
+float fbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*vnoise(p); p=mat2(1.62,1.22,-1.22,1.62)*p; a*=0.5; } return v; }
+float fbm2(vec2 p){ vec2 q = mat2(1.62,1.22,-1.22,1.62)*p; return 0.5*vnoise(p) + 0.25*vnoise(q) + 0.125*vnoise(mat2(1.62,1.22,-1.22,1.62)*q) + 0.03; }
 void main(){
-  vec3 d = normalize(vP); float h = d.y;
+  vec3 d = normalize(vP); float h = d.y, nt = clamp(uStars, 0.0, 1.0);
   if (uSea > 0.5 && h < -0.06) discard; // (el mar de nubes, debajo; en la franja del horizonte, el cielo: sin él, asomaba el de la fortaleza)
-  vec3 c = mix(uHor, uTop, smoothstep(-0.02, 0.6, h));
-  vec2 uv = d.xz / (max(h, 0.0) + 0.25) * 1.2 + vec2(time*0.006, time*0.002);
-  float cl = smoothstep(0.75 - 0.45 * uCloud, 0.95 - 0.3 * uCloud, fbm(uv)) * smoothstep(0.0, 0.15, h);
-  float s = max(dot(d, uSun), 0.0), veil = 1.0 - 0.8 * smoothstep(0.7, 1.0, uCloud), nt = clamp(uStars, 0.0, 1.0);
+  // (se pinta sin pasar por el lineal: de día salía un azul de tinta; aclarado, el de un día claro)
+  vec3 top = mix(pow(uTop, vec3(0.62)), uTop, nt), hor = mix(pow(uHor, vec3(0.62)), uHor, nt);
+  vec3 c = mix(hor, top, 1.0 - pow(1.0 - clamp(h * 1.35 + 0.02, 0.0, 1.0), 2.2));
+  // (hacia el horizonte, cada vez más pequeñas y juntas, como las de verdad; el borde, a borbotones)
+  vec2 uv = d.xz / (max(h, 0.0) + 0.16) * 1.75 + vec2(time*0.008, time*0.003);
+  float cn = fbm(uv) + 0.11 * (abs(2.0 * vnoise(uv * 4.3 + 3.0) - 1.0) - 0.42) + 0.06 * (abs(2.0 * vnoise(uv * 9.7) - 1.0) - 0.42), ca = 0.72 - 0.42 * uCloud, cl = smoothstep(ca, ca + 0.07 + 0.16 * uCloud * uCloud, cn) * smoothstep(0.015, 0.1, h);
+  float s = max(dot(d, uSun), 0.0), veil = 1.0 - 0.8 * smoothstep(0.7, 1.0, uCloud);
   // (las nubes, del color del cielo que las rodea; de noche, oscuras y azuladas; hacia el sol, encendidas)
-  vec3 cloudCol = mix(vec3(1.0), uHor, 0.35) * (0.55 + 0.45 * dot(uTop + uHor, vec3(0.3))) * mix(vec3(1.0), vec3(0.34, 0.4, 0.56), nt);
+  vec3 cloudCol = mix(vec3(1.0), hor, 0.35) * min(1.04, 0.55 + 0.45 * dot(top + hor, vec3(0.3))) * mix(vec3(1.0), vec3(0.34, 0.4, 0.56), nt);
+  if (cl > 0.01) {
+    // (su volumen: el lado del sol, blanco; la panza y el otro lado, gris azulado)
+    float body = clamp(0.62 + (cn - fbm2(uv + normalize(uSun.xz + 1e-4) * 0.16)) * 3.2, 0.0, 1.0), thick = smoothstep(ca + 0.1, ca + 0.42, cn);
+    cloudCol *= mix(mix(vec3(0.68, 0.74, 0.85), vec3(1.0), body), vec3(0.8, 0.84, 0.9), thick * 0.45);
+  }
   cloudCol += uSunCol * pow(s, 5.0) * 0.3 * veil * (1.0 - nt);
-  c = mix(c, cloudCol, cl * (0.55 + 0.35 * uCloud));
+  c = mix(c, cloudCol, cl * (0.74 + 0.2 * uCloud));
   c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18) * veil * (1.0 - nt);
   // de noche, las estrellas y la luna (donde no hay nubes; la luna las enciende por el borde)
   if (nt > 0.01) {
@@ -273,6 +286,11 @@ const ROCKY = /^(Cliff|Rock_)/;
 /** Lo de madera de ese kit: cada tabla, con su veta (src/style/wood-grain.ts). */
 const WOODEN = /^(Dock|Barrel|Bucket|Chest|Ship|House|Sawmill)/;
 
+/** Los senderos pisados: de cada compuerta (como mucho cinco; de sobra, en el centro) a donde estás tú. */
+function trailsOf(gates: readonly Gate[]): Vector2[] {
+  return Array.from({ length: 5 }, (_, i) => new Vector2(gates[i]?.x ?? 0, gates[i]?.z ?? 0));
+}
+
 /** Un entorno ya montado: sus árboles y rocas (instancias), su suelo, su mar y lo que no se puede atravesar. */
 interface Built {
   kind: SceneKind;
@@ -281,6 +299,7 @@ interface Built {
   sea: Mesh | null;
   solids: { x: number; z: number; r: number }[];
   sunYaw: number;
+  seed: number;
   /** Lo que se ha quitado de en medio de la pasarela de Arcos (`lane`) y de cuál. */
   lane?: number;
   cut?: { im: InstancedMesh; i: number; m: Matrix4 }[];
@@ -298,6 +317,11 @@ export class Scenery {
   private readonly sea = new ShoreSea(ISL_SHORE);
   private readonly blobTex = blobTexture();
   private skyMesh: Mesh;
+  private readonly far = new FarLand(this.sky.uniforms);
+  private readonly air = new LowAir();
+  private red = 0;
+  /** Las sombras de las nubes en el suelo: por dónde van (m) y cuánto oscurecen. */
+  private readonly shade = { value: new Vector3(0, 0, 0) };
   /** Los montados (por su clave: sitio, compuertas, foto y semilla) y el que se ve. */
   private readonly built = new Map<string, Built>();
   private cur: Built | null = null;
@@ -312,7 +336,7 @@ export class Scenery {
     this.skyMesh = new Mesh(new SphereGeometry(85, 32, 16), this.sky);
     this.skyMesh.renderOrder = -10;
     this.skyMesh.userData.noInk = true;
-    this.root.add(this.skyMesh, this.clouds.mesh);
+    this.root.add(this.skyMesh, this.far.mesh, this.clouds.mesh, this.air.root);
     this.root.visible = false;
     // (compilados en el menú: con el viaje por portales, la isla o el risco pueden salir por primera vez en plena ronda)
     warmKeep(this.sea.mesh());
@@ -411,12 +435,13 @@ export class Scenery {
     const plants = new Group();
     // (junto a cada compuerta, adornos del kit del sitio: src/env/gate-look.ts)
     this.place(P, [...L.puts, ...gateDecoPuts(kind, gates, M.has)], plants, kind, D);
-    const [ground, sea] = this.makeGround(kind, seed);
+    this.meadow(kind, gates, seed, plants);
+    const [ground, sea] = this.makeGround(kind, seed, gates);
     plants.visible = ground.visible = false;
     if (sea) sea.visible = false;
     this.root.add(plants, ground);
     if (sea) this.root.add(sea);
-    const b: Built = { kind, plants, ground, sea, solids: L.solids, sunYaw: seed ? ((seed % 360) * Math.PI) / 180 : 0 };
+    const b: Built = { kind, plants, ground, sea, solids: L.solids, sunYaw: seed ? ((seed % 360) * Math.PI) / 180 : 0, seed };
     this.built.set(key, b);
     return b;
   }
@@ -436,6 +461,7 @@ export class Scenery {
       this.cur = null;
     }
     this.bare = this.skyMesh.visible = true;
+    this.far.mesh.visible = this.air.root.visible = false;
     this.kind = 'nature';
     this.solids = [];
     this.sunYaw = yaw;
@@ -467,6 +493,11 @@ export class Scenery {
       b.ground.visible = true;
       if (b.sea) b.sea.visible = true;
       b.plants.visible = !this.liteOn;
+    }
+    this.far.mesh.visible = this.air.root.visible = !op;
+    if (!op) {
+      this.far.set(kind, seed);
+      this.air.set(kind, seed);
     }
     SHADE.edge = kind === 'cliff' ? CLIFF_EDGE : kind === 'sky' ? SKY_EDGE : Infinity; // (más allá, el vacío: sin sombras)
     this.bare = false;
@@ -510,6 +541,8 @@ export class Scenery {
       u.uStars.value = 0;
       u.uFlash.value = 0;
       (u.uHaze.value as Vector4).w = 0;
+      this.far.thick.value = this.far.day.value = 1;
+      this.shade.value.z = 0.2;
       return;
     }
     (u.uTop.value as Color).setHex(L.top);
@@ -522,6 +555,11 @@ export class Scenery {
     u.uCloud.value = L.cloud;
     u.uStars.value = L.stars;
     u.uFlash.value = flash;
+    this.far.thick.value = L.fogK;
+    this.far.day.value = 1 - L.stars;
+    this.air.look(L.fog, Math.max(0, 1 - Math.abs(L.sunY - 0.12) / 0.12) * (1 - L.stars), L.fogK, L.stars, L.rain + L.snow);
+    // (con el sol alto y nubes sueltas, las sombras se ven; cubierto o de noche, no)
+    this.shade.value.z = 0.26 * (1 - L.stars) * Math.min(1, L.sunY * 3) * Math.max(0, 1 - Math.max(0, L.cloud - 0.5) * 2.5);
     if (sc.fog && this.root.visible) {
       sc.fog.color.setHex(L.fog);
       sc.fog.density = this.fogBase() * L.fogK;
@@ -533,14 +571,15 @@ export class Scenery {
     const by = new Map<string, Matrix4[]>(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
     for (const u of puts) {
       const m = new Matrix4().compose(p.set(u.x, u.y, u.z), q.setFromAxisAngle(UP, u.ry), s.setScalar(u.s));
-      const l = by.get(u.n);
+      const k = u.far ? `${u.n}|` : u.n, l = by.get(k);
       if (l) l.push(m);
-      else by.set(u.n, [m]);
+      else by.set(k, [m]);
     }
     // (las piezas de pocas copias, juntas por su material en una sola malla: menos dibujos; las que Arcos quita de la pasarela, no)
     const loose = new Map<Material, Piece[]>(), lane = trackSize(D, 400);
-    for (const [n, all] of by)
-      for (const part of P[n]) {
+    for (const [k, all] of by)
+      for (const src of P[k.replace('|', '')]) {
+        const part = k.endsWith('|') && src.far ? { ...src, geo: src.far } : src;
         let list = all;
         if (all.length <= JOIN_MAX && !part.mat.userData.sway) {
           if (part.mat.side === FrontSide) outN(part.geo); // (su contorno, calculado una vez por modelo)
@@ -565,7 +604,7 @@ export class Scenery {
     }
     // las sombras de contacto (como en la Travesía): una suave bajo cada árbol, arbusto y roca, que las sombras de verdad solo
     // llegan a lo de cerca y, sin ellas, lo de alrededor parecía flotar sobre la hierba
-    const sh = puts.filter((u) => shadeR(u.n) > 0);
+    const sh = puts.filter((u) => shadeR(u.n) > 0 && !u.far);
     if (sh.length) {
       const bg = new PlaneGeometry(1, 1);
       bg.rotateX(-Math.PI / 2);
@@ -588,7 +627,7 @@ export class Scenery {
 
   /** El suelo de cada sitio (hierba, arena o roca; en el risco y la isla del cielo, hasta el borde, y más allá el vacío) y, en
    * la isla, el mar. */
-  private makeGround(kind: SceneKind, seed = 0): [Mesh, Mesh | null] {
+  private makeGround(kind: SceneKind, seed = 0, gates: readonly Gate[] = []): [Mesh, Mesh | null] {
     const hilly = (kind === 'nature' || kind === 'village') && seed !== 0;
     const tex = kind === 'island' ? 'island' : kind === 'cliff' ? 'cliff' : kind === 'cemetery' ? 'cemetery' : 'nature', rad = kind === 'nature' || kind === 'village' || kind === 'cemetery' ? 70 : kind === 'cliff' ? CLIFF_EDGE : kind === 'sky' ? SKY_EDGE : 30;
     // (con desniveles: un anillo con muchas vueltas, cada punto a la altura del terreno; llano donde se juega)
@@ -601,7 +640,7 @@ export class Scenery {
     }
     const gm = matte(asLand(new MeshStandardMaterial({ map: groundTexture(tex), roughness: 1, metalness: 0 })));
     // (la hierba, como la de la Travesía: menos chillona y con manchas grandes más verdes y más secas, que no se repiten)
-    if (tex === 'nature') groundLook(gm, false);
+    if (tex === 'nature') groundLook(gm, false, undefined, 0, { shade: this.shade, trails: trailsOf(gates), plaza: kind === 'village' ? 5.4 : 1.5 });
     const ground = new Mesh(geo, gm);
     if (kind === 'cliff' || kind === 'sky') (ground.material as MeshStandardMaterial).map!.repeat.set((2 * rad) / 3.5, (2 * rad) / 3.5); // (cada baldosa, unos 3,5 m)
     ground.rotation.x = -Math.PI / 2;
@@ -612,6 +651,15 @@ export class Scenery {
     if (kind === 'island') sea = this.sea.mesh();
     return [ground, sea];
   }
+
+  /** La hierba de alrededor: miles de briznas en una sola malla (src/env/meadow.ts). */
+  private meadow(kind: SceneKind, gates: readonly Gate[], seed: number, plants: Group): void {
+    const K = MEADOW[kind], P = meadowPuts(kind, gates, seed);
+    if (!K || !P.length) return;
+    this.grassMat ??= grassMaterial();
+    plants.add(meadowMesh(P, K.h, K.foot, K.tip, this.grassMat));
+  }
+  private grassMat: MeshStandardMaterial | null = null;
 
   /** En Arcos (`on`), la hierba, las flores y los adornos que caen en la pasarela (con las compuertas a `D` m y los inclinados de
    * `tiltW` cm) se quitan de en medio: la cinta los atravesaba. Sin rehacer el entorno: cada copia de más se encoge a nada, y se
@@ -656,6 +704,8 @@ export class Scenery {
   storm(k: number, fog: { r: number; g: number; b: number }): void {
     (this.sea.mat.uniforms.uStorm.value as Vector4).set(fog.r, fog.g, fog.b, k);
     this.clouds.storm(fog, k);
+    this.far.storm.set(fog.r, fog.g, fog.b, k);
+    this.red = k;
     this.skyMesh.visible = k < 0.995;
   }
   /** Con un menú abierto en las gafas: sin árboles, rocas ni plantas (el suelo y el cielo se quedan). */
@@ -683,5 +733,8 @@ export class Scenery {
     this.sky.uniforms.uSea.value = cloudy ? 1 : 0;
     this.clouds.update(cloudy, t, (this.scene as { fog: FogExp2 | null }).fog?.color.getHex() ?? 0xc8d6e4);
     this.skyMesh.position.set(head.x, 0, head.z);
+    this.air.update(t, this.red);
+    this.shade.value.x = (t * 1.1) % 3000;
+    this.shade.value.y = (t * 0.55) % 3000;
   }
 }

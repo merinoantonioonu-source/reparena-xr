@@ -582,6 +582,14 @@ No las cambies sin preguntarle.
   árboles, rocas, casas e islas, otros desniveles a lo lejos (colinas y hondonadas pasadas las compuertas; donde se juega,
   siempre llano), el sol por otro lado y otra hora para empezar. Se prepara al acabar la partida anterior (en el menú), no al
   empezar.
+- **Paisajes con lejanía y con vida** (pedido del usuario: «aún más realismo… en los paisajes, que querría que fueran más
+  inmersivos»): el campo acababa en una raya contra el cielo. Ahora, en todos los entornos de día y en el cementerio, **el horizonte
+  nunca está vacío**: montañas nevadas, colinas y bosque, cada capa más azulada que la de delante; en el risco y las islas del
+  cielo, cordilleras que salen del mar de nubes; en la isla pirata, costas al fondo; en el cementerio, colinas oscuras. **Hierba** a
+  corros por todo el prado, que se mueve con el viento, y **tierra pisada** de cada compuerta a donde estás; en la Travesía, la misma
+  hierba corre con el sendero. **Nubes con volumen** (blancas al sol, grises por debajo), que dejan pasar su sombra por el campo; un
+  azul de cielo más claro. **Bandadas de aves** a lo lejos (gaviotas en la isla; de noche o con lluvia, ninguna), siempre altas y
+  nunca encima de ti, y **bruma baja** entre las tumbas, al alba y con niebla. Todo cambia con la hora, el tiempo y la tormenta roja.
 - **La fortaleza, un desierto de verdad** (pedido del usuario: «Mejora el realismo de los escenarios de Arcos»; es también el
   sitio de serie de Combate y Toques): antes, un suelo liso de un color, conos de colores apilados y rocas flotando en el aire.
   Ahora, **barro seco partido en placas** y, donde el viento la ha traído, **arena peinada en ondas**, con piedrecitas y el

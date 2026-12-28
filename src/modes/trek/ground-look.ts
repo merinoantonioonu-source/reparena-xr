@@ -11,7 +11,7 @@
  * - **Las sombras de contacto** (`blobTexture`): una sombra suave bajo cada árbol, arbusto y roca del paisaje, que no tienen
  *   sombra propia (las sombras de verdad, para todo el paisaje, pedían demasiado a las gafas).
  */
-import { CanvasTexture, SRGBColorSpace, Vector3, Vector4, type MeshStandardMaterial } from '@iwsdk/core';
+import { CanvasTexture, SRGBColorSpace, Vector3, Vector4, type MeshStandardMaterial, type Vector2 } from '@iwsdk/core';
 import { NOISE_GLSL } from '../../style/rock-grain.js';
 import { GRASS_SAT, GROUND_FADE, PANO_HAZE } from './haze.js';
 
@@ -39,6 +39,33 @@ export interface GroundExtra {
   tint: { value: Vector4 };
 }
 
+/** Lo de los entornos de Combate (src/env/scenery.ts): las sombras de las nubes que corren por el campo (`shade`: por dónde van, x y z,
+ * y cuánto oscurecen), la tierra pisada de cada compuerta a donde estás (`trails`, m) y el claro de tierra del medio (`plaza`, m). */
+export interface GroundScene {
+  shade: { value: Vector3 };
+  trails: Vector2[];
+  plaza: number;
+}
+const SCENE_PARS = /* glsl */ `
+uniform vec3 uShade;
+uniform vec2 uTrail[5];
+uniform float uPlaza;
+varying vec2 vWq;
+`;
+const SCENE_MAP = /* glsl */ `
+    // (la tierra pisada: el claro del medio y el sendero de cada compuerta, de borde irregular)
+    float r0 = length(vWq), td = r0 - uPlaza;
+    if (r0 < 24.0) {
+      for (int i = 0; i < 5; i++) { vec2 g = uTrail[i]; float l = dot(g, g); vec2 w = vWq - g * clamp(dot(vWq, g) / max(l, 0.01), 0.0, 1.0); td = min(td, l > 0.5 ? length(w) - 0.35 : 99.0); }
+      if (td < 1.6) { // (solo ahí: lo demás del campo no lo paga)
+      float jag = gNoise(vWq * 1.3) * 0.62 + gNoise(vWq * 4.7) * 0.38, soil = smoothstep(0.55, -0.35, td + (jag - 0.5) * 1.9) * (0.62 + 0.3 * gNoise(vWq * 9.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.235, 0.158, 0.082) * (0.72 + 0.56 * gNoise(vWq * vec2(17.0, 15.0)) * jag + 0.18 * jag), soil * 0.82);
+      }
+    }
+    // (las sombras de las nubes, que corren con el viento)
+    float cs = gNoise((vWq + uShade.xy) * 0.045) * 0.68 + gNoise((vWq + uShade.xy) * 0.13) * 0.32;
+    diffuseColor.rgb *= 1.0 - uShade.z * smoothstep(0.5, 0.66, cs) * vec3(1.1, 1.0, 0.75);`;
+
 /**
  * Prepara el material del césped: manchas grandes que corren con su dibujo (las coordenadas de su textura, que ya llevan el
  * desplazamiento del mundo) y, a lo lejos, fundido con el horizonte de la foto (`haze`, en sRGB 0-1: se mezcla ya en el color
@@ -46,14 +73,14 @@ export interface GroundExtra {
  * horizonte para cambiarlo al cambiar de tramo. `bank`: para una orilla que se repite a lo largo cada tantas celdas del dibujo (el río de
  * los abdominales): las manchas también se repiten —sin costura— y, junto al agua, barro (`aBank` en cada vértice: 0, barro; 1, hierba).
  */
-export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: GroundExtra, bank = 0): Vector3 {
-  const haze = new Vector3(0.45, 0.49, 0.25), U = { uHaze: { value: haze }, uMacro: { value: 1 }, ...(extra ? { uSoil: extra.soil, uSoilTint: extra.tint, uLane: extra.lane } : {}) };
+export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: GroundExtra, bank = 0, scene?: GroundScene): Vector3 {
+  const haze = new Vector3(0.45, 0.49, 0.25), U = { uHaze: { value: haze }, uMacro: { value: 1 }, ...(extra ? { uSoil: extra.soil, uSoilTint: extra.tint, uLane: extra.lane } : {}), ...(scene ? { uShade: scene.shade, uTrail: { value: scene.trails }, uPlaza: { value: scene.plaza } } : {}) };
   // (sin fundido —la hierba de los entornos de Combate—: lo lejano, con la neblina de la escena, como lo demás)
   if (fade) mat.fog = false;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = (extra ? 'varying vec3 vGn;\n' : '') + (bank ? 'attribute float aBank;\nvarying float vBank;\n' : '') + 'varying vec2 vGq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGq = ' + (extra ? '(modelMatrix * vec4(position, 1.0)).xz; vGn = normal;' : 'position.xz;') + (bank ? '\n  vBank = aBank;' : ''));
-    sh.fragmentShader = (extra ? '#define GROUND_LAND\n' : '') + (bank ? 'varying float vBank;\n' : '') + GLSL_NOISE + sh.fragmentShader
+    sh.vertexShader = (extra ? 'varying vec3 vGn;\n' : '') + (bank ? 'attribute float aBank;\nvarying float vBank;\n' : '') + (scene ? 'varying vec2 vWq;\n' : '') + 'varying vec2 vGq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGq = ' + (extra ? '(modelMatrix * vec4(position, 1.0)).xz; vGn = normal;' : 'position.xz;') + (bank ? '\n  vBank = aBank;' : '') + (scene ? '\n  vWq = (modelMatrix * vec4(position, 1.0)).xz;' : ''));
+    sh.fragmentShader = (extra ? '#define GROUND_LAND\n' : '') + (bank ? 'varying float vBank;\n' : '') + GLSL_NOISE + (scene ? SCENE_PARS : '') + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
   {
@@ -66,6 +93,7 @@ export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: Groun
     #ifdef GROUND_LAND
     gLush = lush;
     #endif
+    ${scene ? SCENE_MAP : ''}
     ${bank ? `// (el barro de la orilla: de borde irregular, con su grano y más oscuro junto al agua)
     float bk = smoothstep(0.3, 0.7, vBank + 0.7 * (gLoop(vMapUv * 5.0, ${(5 * bank).toFixed(1)}) - 0.5) * step(0.02, vBank) * step(vBank, 0.98));
     vec3 mud = vec3(0.128, 0.076, 0.035) * (0.7 + 0.35 * gLoop(vMapUv * 6.0, ${(6 * bank).toFixed(1)}) + 0.3 * gLoop(vMapUv * 26.0, ${(26 * bank).toFixed(1)})) * (0.62 + 0.38 * smoothstep(0.0, 0.3, vBank));
@@ -90,7 +118,7 @@ export function groundLook(mat: MeshStandardMaterial, fade = true, extra?: Groun
     gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, gk * (0.55 + 0.45 * gk));
   }`);
   };
-  mat.customProgramCacheKey = () => (fade ? 'trek-ground' : 'scene-grass') + (extra ? '-land' : '') + (bank ? `-orilla${bank}` : '');
+  mat.customProgramCacheKey = () => (fade ? 'trek-ground' : 'scene-grass') + (extra ? '-land' : '') + (scene ? '-sitio' : '') + (bank ? `-orilla${bank}` : '');
   return haze;
 }
 
