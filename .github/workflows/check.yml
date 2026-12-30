@@ -1,8 +1,9 @@
-# Comprueba cada PR: tipos, pruebas de la lógica y la partida simulada (sin publicar).
+# Comprueba una rama: tipos, pruebas de la lógica y la partida simulada (sin publicar).
+# Solo a mano (pedido del usuario): en GitHub, Actions → Comprobar → Run workflow, y se elige la rama.
 name: Comprobar
 
 on:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

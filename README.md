@@ -156,7 +156,7 @@ npm run build        # la versión publicable, en dist/
 Más detalles (el emulador, el Chromium de Playwright…) en [`MIGRACION.md` › Cómo probar](MIGRACION.md#cómo-probar).
 
 Al fusionar en `main`, GitHub Actions construye el juego y lo publica en GitHub Pages (`.github/workflows/pages.yml`).
-En cada PR, otra acción comprueba los tipos, pasa las pruebas y juega la partida simulada (`check.yml`). La primera vez hay que activar Pages: Settings → Pages →
+Otra acción comprueba los tipos, pasa las pruebas y juega la partida simulada (`check.yml`): solo a mano, en Actions → Comprobar → Run workflow, eligiendo la rama. La primera vez hay que activar Pages: Settings → Pages →
 Build and deployment → Source: **GitHub Actions**.
 
 ## Estructura

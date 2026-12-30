@@ -42,14 +42,15 @@ vez, nunca a la vez) y cada PR lo deja al día.
 
 ## Qué deja cada PR
 
-- `npm run typecheck`, `npm test` y `npm run test:e2e` en verde (la comprobación de cada PR en GitHub los pasa).
+- `npm run typecheck`, `npm test` y `npm run test:e2e` en verde, pasados por quien hace el PR antes de enviarlo: en GitHub
+  la comprobación ya no se lanza sola (pedido del usuario); a mano, en Actions → Comprobar → Run workflow.
 - La lógica nueva, con pruebas en `tests/unit`; si cambia la partida, la partida simulada (`tests/e2e/run.mjs`) al día.
 - Lo nuevo probado en la VR simulada (emulador de IWSDK) y en el ordenador; capturas si cambia algo visual.
 - Al día: `README.md` (qué hay y dónde), `AGENTS.md` (convenciones nuevas) y este archivo (marcar el PR en Estado,
   dejar las notas para el siguiente y los fallos conocidos).
 - El PR, en español: qué cambia (lo que se ve en las gafas), cómo se ha probado, **qué mirar en las gafas** (lista corta
   para el usuario) y fallos conocidos.
-- Lo fusiona quien lo hizo, con la comprobación en verde: el usuario lo ha pedido para siempre («Fusiona siempre tú mismo»).
+- Lo fusiona quien lo hizo, con esas pruebas en verde y sin conflictos: el usuario lo ha pedido para siempre («Fusiona siempre tú mismo»).
 
 ## Cómo probar
 
