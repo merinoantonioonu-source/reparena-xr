@@ -586,8 +586,9 @@ export function stepFlesh(dt: number, head: Vector3): void {
     }
     f.root.getWorldPosition(_v);
     // (lo cerca que se ve: un jefe de 4 m a 7, como uno corriente a 3,5; y con margen, que no vaya y venga)
-    const e = f.root.matrixWorld.elements;
-    f.dist = _v.distanceTo(head) / clamp((f.span * Math.hypot(e[4], e[5], e[6])) / 2.2, 1, 3) - (f.near ? NEAR_OUT - NEAR_IN : 0);
+    // (y los bichos de las trampillas, de un palmo: a partir de un metro se ven como uno corriente a catorce)
+    const e = f.root.matrixWorld.elements, big = (f.span * Math.hypot(e[4], e[5], e[6])) / 2.2;
+    f.dist = _v.distanceTo(head) / (big < 0.35 ? 0.27 : clamp(big, 1, 3)) - (f.near ? NEAR_OUT - NEAR_IN : 0);
     order.push(f);
   }
   order.sort(nearest);

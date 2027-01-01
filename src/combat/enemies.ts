@@ -69,6 +69,9 @@ const roar = (at: Vector3, who: string, k = 1): void => SND.roar(at, (VOICE_PITC
 /** Lo que ven de cada zombi la sacudida, la mirada, el puñetazo y la diana: si sigue en pie, su radio y su centro. */
 export class FoeTarget implements LockTarget, PunchTarget {
   removed = false;
+  /** Lo grande que es su diana (1, la de siempre), y si aún no se le pone (asomado bajo su reja). */
+  lockScale = 1;
+  hidden = false;
   constructor(
     readonly entity: Entity,
     readonly root: Object3D,

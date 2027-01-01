@@ -129,10 +129,10 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   sale solo al más cercano). Antes de empezar, el marcador dice cómo colocarte y, quieto dos segundos en la postura, la
   toma. Tumbado, los **voladores vienen bajos**, a la altura de tu cabeza; en el superman esperan a la vista y no pican
   mientras aguantas arriba.
-- **La batalla diminuta** (flexiones y plancha con un brazo), como en RepArena: bajo tu cara, cuatro **trampillas** en el
-  suelo de las que salen **cangrejos, setas y calaveras** de unos 20 cm (y abejas y murciélagos pequeños) que corretean
-  hacia tus manos, amenazan dando un saltito y saltan a morderte; el **marcador, tumbado en el suelo** delante de tus
-  manos, y lo rodean. En la plancha con un brazo salen a los lados y cada brazo dispara a su lado; una flexión aguantada
+- **La batalla diminuta** (flexiones y plancha con un brazo): eres un gigante. Bajo tu cara, cuatro **trampillas** en el
+  suelo de las que asoman y saltan **cangrejos, setas y calaveras** de unos 20 cm (y abejas y murciélagos pequeños) que
+  corretean de lado, a saltos o deslizándose hacia tus manos y atacan por turnos, con aviso; **cada flexión sacude su suelo**
+  y tira patas arriba a los que tienes cerca; el **marcador, en el suelo como un atril** delante de tus manos, y lo rodean. En la plancha con un brazo salen a los lados y cada brazo dispara a su lado; una flexión aguantada
   abajo carga ×2-×4 para el brazo que levantes. **Inchworm**: de pie, te doblas y caminas con las manos
   hasta que la cabeza llega a la **línea luminosa** del suelo (carga; una barra enseña lo que avanzas); cada flexión allí
   da más fuerza (×2-×4); vuelve andando hasta la salida y ponte de pie: dispara y sale la **onda expansiva**, que lanza a
@@ -201,7 +201,9 @@ Build and deployment → Source: **GitHub Actions**.
 | `tests/cortinillas-xr.mjs`, `tests/cortinillas/` | El taller de las cortinillas y de las fichas de los ejercicios (`public/cortinillas/`): la figura (`atleta.bin`, `atleta.mjs`), cómo se dobla (`pose.mjs`), las posturas de cada ejercicio, los aparatos, los sitios y los enemigos del juego. `VISTA=carpeta/` las deja ahí con sus textos, para mirarlas |
 | `src/combat/rocks.ts`, `src/combat/rock-path.ts` | Las piedras del lanzador: la parábola, la parada con la mano y lo que pasa al llegar |
 | `src/combat/recenter.ts` | Recolocarte en la arena al calibrar (de pie, hacia donde miras; en el suelo, hacia donde apunta el cuerpo) y el centro de la batalla diminuta, sin IWSDK |
-| `src/combat/hatch.ts`, `src/combat/hatch-foes.ts` | La batalla diminuta: los bichos de las trampillas (de RepArena, sin IWSDK) y en la partida, con las trampillas |
+| `src/combat/hatch.ts`, `src/combat/hatch-gait.ts`, `src/combat/hatch-foes.ts` | La batalla diminuta: lo que piensan los bichos de las trampillas y sus turnos para atacar, cómo anda cada uno (sin IWSDK las dos) y la partida, con las trampillas y el temblor de cada flexión |
+| `src/combat/hatch-look.ts` | Lo que se ve del golpe de cada flexión en el suelo (la onda y las grietas) y las estrellitas de los mareados |
+| `src/combat/tiny-floor.ts`, `src/combat/tiny-puts.ts` | El suelo de cerca de la batalla diminuta (la arenilla, las piedrecitas que saltan y lo que crece en cada sitio) y dónde va cada cosa (sin IWSDK) |
 | `src/scene-assets/hatch.scene-asset.ts` | La trampilla del suelo (hecha en código) |
 | `src/combat/inch-look.ts` | Lo que se ve del inchworm en el suelo: el carril de luz con su regla, la línea adonde llega la cabeza y la onda expansiva |
 | `src/combat/waves.ts` | Las oleadas (de RepArena): quién sale en cada una, la escalera, los jefes, cada cuánto salen, la dificultad creciente y los puntos, sin IWSDK |
