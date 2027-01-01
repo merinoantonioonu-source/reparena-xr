@@ -256,7 +256,12 @@ tabla de `README.md` dice qué hace cada archivo.
   (`hold`), y el polvo, el sonido y la sombra de lo que ha pasado en ese paso (los `ev…`). El golpe de cada flexión, `tremor()` (lo llama
   `GameSystem.tremor` al cargar), no quita vida. Lo que se ve de él y las estrellitas, `hatch-look.ts`; el suelo de cerca, `tiny-floor.ts` y,
   dónde va cada cosa, `tiny-puts.ts` (puro). **Todo lo de un enemigo diminuto va a su tamaño**: su diana y su halo, `FoeTarget.lockScale`; los
-  voladores, `TINY_K`.
+  voladores, `TINY_K`. **La flexión, al milímetro**: `src/exercise/tempo.ts` (puro) saca de la altura de la cabeza cuánto has bajado, cuánto
+  llevas y qué ha faltado (`tempo`, que llena `FloorDetector.readPush`; no cuenta nada, solo lo enseña), y lo pinta `TempoRing`
+  (`tempo-ring.ts`). **Los retos** (`tiny-dares.ts`, puro: `darePlan`, cuándo sale cada uno; `Bomb`, `Cubs`, `Surge`; `bossWave` y `bucketWave`,
+  que retocan la cola sin cambiar lo que pide) los lleva `HatchSystem` (`dare`, `daresOff`) y cuentan a la partida lo que pasa (`told` →
+  `GameSystem.onDare`: los puntos, `DARE_PTS`, y los avisos). Lo que se ve, `DareLook` (`tiny-dares-look.ts`), hecho en el menú. Un reto nuevo:
+  que se lea de la altura de la cabeza, que no cuente para la oleada (`aliveCount`) y que `daresOff` lo quite.
 - **Lo construido en cada sitio** (las compuertas, `gate.scene-asset.ts`, y las trampillas, `hatch.scene-asset.ts`): las piezas se
   funden en una malla por material (`fuse`, `src/scene-assets/lib/site.ts`) y se pintan con uno solo, `siteMaterial()`, que mira en
   cada punto su parte (`aPart`, vestida por `GATE_SKIN`) y su color de serie (`aBase`): `sitePaint(geometría, {part, color})`. Pieza a

@@ -33,6 +33,8 @@ export interface CortIn {
   absMoves: string[];
   /** Flow taichí con las piernas. */
   flowLegs: boolean;
+  /** Flexiones: el aro de la perfecta en el suelo. */
+  perfRing: boolean;
 }
 
 /** Cómo se reparten las viñetas: dos (la segunda, ancha: con el enemigo), dos iguales o tres. */
@@ -98,7 +100,7 @@ function combat(ex: string, I: CortIn): Omit<Cort, 'art' | 'kind'> | null {
     case 'dips': return { steps: [['Baja', 'Codos a 90°: cargas'], ['Estira', B]], hold: DOWN, kit: 'Silla estable' };
     case 'splank': return { steps: [['Cadera arriba', 'De lado, cuerpo recto'], ['Aguanta', `Cada ${sec(I.splHold)}, un disparo`]], tip: 'Si cae la cadera, vuelve a empezar' };
     case 'superman': return { steps: [['Sube y aguanta', `${sec(I.supHold)}: la bola se llena`], ['Baja', 'El rayo sale solo']], hold: UP };
-    case 'pushup': return { steps: [['Baja el pecho', 'Cargas la bola'], ['Sube', B]], hold: DOWN };
+    case 'pushup': return { steps: [['Baja el pecho', 'Cargas, y el suelo tiembla'], ['Sube', 'El rayo busca al que te ataca']], hold: DOWN, tip: I.perfRing ? 'Con el aro del suelo dorado, sube: es perfecta' : 'Baja cuando te salten a la cara: los esquivas' };
     case 'plank1': return { steps: [['Levanta un brazo', 'Disparas a ese lado'], ['Haz una flexión', 'Cargas el siguiente']], hold: DOWN };
     case 'fpress': return { steps: [['Baja las pesas', 'Hasta el pecho: cargas'], ['Empuja', 'Disparas al cielo']], hold: DOWN, kit: 'Mancuernas' };
     case 'inchworm': return { steps: [['Camina', 'Con las manos, a la línea'], ['Vuelve y levántate', 'Sale la onda']], hold: 'Flexión en la línea' };

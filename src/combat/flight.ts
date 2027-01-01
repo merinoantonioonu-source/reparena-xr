@@ -64,6 +64,9 @@ export interface FlyEnv {
   /** La batalla diminuta: ¿le toca atacar? (un turno para todos, también para los bichos del suelo: src/combat/hatch.ts). Sin él, ataca en
    * cuanto llega. */
   turn?: (() => boolean) | null;
+  /** La batalla diminuta, en las flexiones: lo que llevas bajado (0, arriba; 1, lo que se pide), a qué altura va tu cara arriba (m) y lo que
+   * dura su aviso (s). Se lanzan cuando estás arriba y a donde tienes la cara arriba: si has bajado cuando llegan, pasan por encima. */
+  dip?: { down: number; top: number; warn: number } | null;
 }
 /** En la batalla diminuta: a cuánto de tu cara esperan su turno (m) y por cuánto va su aviso (más largo que el de los grandes: los tienes
  * encima). */
@@ -183,6 +186,10 @@ export class Flight {
   evRoar = false;
   evWhoosh = false;
   evBite = false;
+  /** Se ha lanzado a por ti y no estabas: has bajado a tiempo. */
+  evMiss = false;
+  /** Adónde se lanza (la batalla diminuta). */
+  private readonly aim = new Vector3();
 
   /** kind: bee, bat…; gate: la compuerta por la que sale (ya elegida); flySpeed: «Velocidad de vuelo» (km/h, con la
    * dificultad creciente); erratic: «Vuelo errático» (%). Devuelve también cuánto tiene que estar abierta la compuerta. */
@@ -233,14 +240,14 @@ export class Flight {
 
   /** Un paso del vuelo (RepArena: Flyer.update, de pie y a tamaño normal). */
   step(dt: number, env: FlyEnv): void {
-    this.evRoar = this.evWhoosh = this.evBite = false;
+    this.evRoar = this.evWhoosh = this.evBite = this.evMiss = false;
     this.t += dt;
     if (this.sky) {
       this.skyStep(dt, env);
       return;
     }
     const HL = env.head;
-    const low = env.low > 0, push = this.tiny;
+    const low = env.low > 0, push = this.tiny, dip = push && env.turn ? env.dip ?? null : null;
     if (env.active) {
       // (en la batalla diminuta, por debajo de la cara: es donde miras en plancha)
       const tgt = _a.set(HL.x * 0.6, push ? clamp(HL.y * 0.6, 0.2, 0.42) : low ? env.low : Math.max(1.0, HL.y - 0.12), HL.z * 0.6);
@@ -254,7 +261,7 @@ export class Flight {
       else if (S && !this.windT && (S.rest !== undefined ? S.up || S.rest < (S.restMax ?? 5) || S.time < S.next.t : this.waitT < S.hold + 3 || S.up || S.time < S.next.t)) {
         /* (en el superman, esperando: a la vista, sin picar mientras aguantas arriba; con el aguante que protege, solo
            pican si llevas tumbado más del descanso sin subir) */
-      } else if (env.play && !this.windT && (!push || !env.turn || env.turn())) {
+      } else if (env.play && !this.windT && (!dip || dip.down < 0.3) && (!push || !env.turn || env.turn())) {
         this.windT = 1e-3; // (se echa atrás antes de lanzarse: te da un momento para dispararle), con su voz
         this.evRoar = true;
       }
@@ -274,10 +281,15 @@ export class Flight {
       if (this.windT > 0) {
         // carga 0,45 s echándose atrás, se lanza 0,25 s y muerde
         const was = this.windT;
-        this.windT += dt * (push && env.turn && was < 0.45 ? TINY_WARN : 1);
-        if (was < 0.45 && this.windT >= 0.45) this.evWhoosh = true;
+        this.windT += dt * (push && env.turn && was < 0.45 ? (dip ? 0.45 / dip.warn : TINY_WARN) : 1);
+        if (was < 0.45 && this.windT >= 0.45) {
+          this.evWhoosh = true;
+          this.aim.set(HL.x, dip ? Math.max(HL.y, dip.top) : HL.y, HL.z);
+        }
         if (this.windT >= 0.7) {
-          this.evBite = true;
+          // (en las flexiones: si has bajado, o te has apartado, pasa por encima)
+          this.evMiss = !!dip && (dip.down >= 0.5 || Math.hypot(HL.x - this.aim.x, HL.z - this.aim.z) > 0.1);
+          this.evBite = !this.evMiss;
           this.retreat = (push ? 1.4 : 2.5) + this.parryT; // (parado, huye más lejos)
           this.parryT = 0;
           this.windT = 0;
@@ -301,7 +313,7 @@ export class Flight {
     if (low) this.pos.y = Math.min(this.pos.y, 1.0);
     if (this.windT > 0) {
       // echarse atrás y lanzarse hacia tu cara
-      const to = _a.subVectors(HL, this.pos), d = to.length(), w = this.windT, s = push ? 0.42 : 1;
+      const to = _a.subVectors(dip && this.windT >= 0.45 ? this.aim : HL, this.pos), d = to.length(), w = this.windT, s = push ? 0.42 : 1;
       const k = w < 0.45 ? -0.1 * s * smooth(w / 0.45) : -0.1 * s + (Math.max(0, d - this.biteAt) + 0.1 * s) * smooth(Math.min(1, (w - 0.45) / 0.25));
       if (d > 1e-3) this.pos.add(this.lunge.copy(to).multiplyScalar(k / d));
     } else this.unlunge(dt);

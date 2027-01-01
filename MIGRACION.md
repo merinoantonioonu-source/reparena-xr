@@ -216,7 +216,8 @@ npm run build          # la versión publicable, en dist/
 - [ ] **Flexiones que enganchan y superarse a uno mismo** (encargo del usuario del 1/1/2027: «que la app envicie y el usuario quiera volver una
   y otra vez para superarse a sí mismo», en toda la app), en tres entregas:
   - [x] Flexiones: los bichos, el temblor de cada flexión, los turnos para atacar y el suelo de cerca — falta que el usuario lo vea en las gafas
-  - [ ] Flexiones: el aro que enseña a clavar la perfecta, retos que piden cada uno su forma de hacer la flexión y la pelea con el jefe
+  - [x] Flexiones: el aro que enseña a clavar la perfecta, retos que piden cada uno su forma de hacer la flexión y la pelea con el jefe — falta
+    que el usuario lo vea en las gafas
   - [ ] Tu marca en toda la app: con quién compites es contigo, oleada a oleada
 
 ## Los PR

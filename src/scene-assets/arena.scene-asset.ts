@@ -220,10 +220,11 @@ export function createArenaFloor(radius = 70): Group {
 export function createPlayerPad(): Group {
   const g = new Group();
   const pad = new Mesh(new CircleGeometry(0.62, 48), new ShaderMaterial({
-    uniforms: { uCol: { value: new Color(0x35e0ff) }, uSun: COMIC.land.sun },
+    uniforms: { uCol: { value: new Color(0x35e0ff) }, uSun: COMIC.land.sun, uK: { value: 1 } }, // (uK: lo que se ve; lo apaga quien lo necesite)
     vertexShader: `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
 uniform vec3 uCol, uSun;
+uniform float uK;
 varying vec2 vP;
 ${NOISE_GLSL}
 float stroke(float d, float w) { float e = fwidth(d) * 0.8; return 1.0 - smoothstep(w - e, w + e, abs(d)); }
@@ -242,7 +243,7 @@ void main() {
   float w = nz(vP * 31.0) * 0.6 + nz(vP * 97.0 + 7.0) * 0.4;
   ink *= smoothstep(0.25, 0.4, w) * (0.82 + 0.18 * nz(vP * 210.0));
   float glow = exp(-abs(r - 0.485) * 34.0) * 0.16 + smoothstep(0.5, 0.0, r) * 0.03;
-  float a = max(ink * 0.92, glow);
+  float a = max(ink * 0.92, glow) * uK;
   if (a < 0.004) discard;
   gl_FragColor = vec4(uCol * mix(vec3(1.0), uSun, 0.55) * (0.85 + 0.35 * ink), a);
   #include <colorspace_fragment>

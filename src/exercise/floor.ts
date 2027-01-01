@@ -18,6 +18,7 @@
 import { Vector3 } from 'three';
 import type { Side } from '../input/hand-model.js';
 import { powLevel, VertDetector, type VertConfig, type VertEvent } from './vertical.js';
+import { readTempo, type Lack, type Tempo } from './tempo.js';
 import type { StandEvent, StandInput } from './standing.js';
 import { WARN_COL } from './standing.js';
 
@@ -94,6 +95,20 @@ export class FloorDetector {
   get supK(): number {
     return this.su.state === 'up' ? this.su.k : 0;
   }
+  /** Lo que enseña el aro de la perfecta en las flexiones (src/exercise/tempo.ts): la cabeza a la altura `y`, a la hora `t`. */
+  readPush(y: number, t: number, out: Tempo): Tempo {
+    return readTempo(this.pu, this.v, y, t, out);
+  }
+  /** Lo que llevas bajado en la flexión, con la cabeza a la altura `y` (0, arriba; 1, lo que se pide), y a qué altura va tu cara arriba: los
+   * voladores diminutos se lanzan ahí, y bajando a tiempo pasan por encima (también en las flexiones de la plancha con un brazo). Devuelve
+   * false si el ejercicio no es de bajar y subir en plancha. */
+  dipAt(y: number, c: FloorCfg, out: { down: number; top: number }): boolean {
+    const d = c.ex === 'pushup' ? this.pu : c.ex === 'plank1' ? this.plp : null;
+    if (!d) return false;
+    out.top = Math.max(d.ref, y);
+    out.down = clamp((d.ref - y) / Math.max(0.04, c.pushDepth / 100), 0, 2);
+    return true;
+  }
   private out: StandEvent[] = [];
   private vEv: VertEvent[] = [];
   private v: VertConfig = { req: 0.13, start: 0.05, back: 0.035, partial: 0.06, perfectDur: 1.2, power: true, powHold: 1.5, powHoldInc: 0.5, deepDrop: 0 };
@@ -159,9 +174,9 @@ export class FloorDetector {
     this.charged = true;
     this.out.push({ type: 'charge' });
   }
-  private rep(perfect: boolean, fast: boolean, pow: number, side: Side | null = null): void {
+  private rep(perfect: boolean, fast: boolean, pow: number, side: Side | null = null, lack?: Lack): void {
     this.charged = false;
-    this.out.push({ type: 'rep', perfect, fast, pow, side });
+    this.out.push({ type: 'rep', perfect, fast, pow, side, lack });
   }
   private partial(msg: string): void {
     this.charged = false;
@@ -183,7 +198,7 @@ export class FloorDetector {
       else if (defer) {
         this.charged = false;
         defer(e.pow);
-      } else this.rep(e.perfect, e.fast, e.pow);
+      } else this.rep(e.perfect, e.fast, e.pow, null, e.lack);
     }
   }
 

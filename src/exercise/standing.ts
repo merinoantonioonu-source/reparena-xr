@@ -19,6 +19,7 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Hand, Side } from '../input/hand-model.js';
 import { powLevel, VertDetector, type VertConfig, type VertEvent } from './vertical.js';
+import type { Lack } from './tempo.js';
 import { handFilter, mkHF } from '../input/hand-filter.js';
 
 /** Los ejercicios de pie de Combate (los de MODE_EX.combat que no van en el suelo ni sentados). */
@@ -80,7 +81,8 @@ export interface StandInput {
 export type StandEvent =
   | { type: 'charge' }
   | { type: 'power'; level: number; deep: boolean }
-  | { type: 'rep'; perfect: boolean; fast: boolean; pow: number; side: Side | null }
+  /** lack: lo que le ha faltado para ser perfecta (src/exercise/tempo.ts), si se sabe. */
+  | { type: 'rep'; perfect: boolean; fast: boolean; pow: number; side: Side | null; lack?: Lack }
   | { type: 'partial'; msg: string }
   | { type: 'top'; side: Side | null }
   | { type: 'say'; msg: string; color: string }
@@ -94,6 +96,7 @@ interface RepOpts {
   perfect: boolean;
   fast: boolean;
   pow?: number;
+  lack?: Lack;
 }
 
 // Los gestos de los ejercicios en dos tiempos (RepArena: CHAIN). r: la muñeca respecto a los ojos (m); f: cuánto está por
@@ -180,6 +183,7 @@ const OVER = 0.03;
 const grade = (d: { max: number; bot0: number; t0: number }, o: RepOpts, range: number, t: number, pt: number): RepOpts => ({
   perfect: o.perfect && t - d.t0 >= pt * 0.5 && d.max - d.bot0 >= range + OVER,
   fast: o.perfect && t - d.t0 < pt * 0.25,
+  lack: o.perfect ? { cm: Math.max(0, range + OVER - (d.max - d.bot0)) * 100, s: Math.max(0, pt * 0.5 - (t - d.t0)) } : undefined,
 });
 const wrapAng = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -311,7 +315,7 @@ export class StandingDetector {
   }
   private rep(o: RepOpts, side: Side | null = null): void {
     this.charged = false;
-    this.out.push({ type: 'rep', perfect: o.perfect, fast: o.fast, pow: o.pow || 1, side });
+    this.out.push({ type: 'rep', perfect: o.perfect, fast: o.fast, pow: o.pow || 1, side, lack: o.lack });
   }
   private partial(msg: string): void {
     this.charged = false;

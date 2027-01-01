@@ -229,7 +229,7 @@ export function demoTips(ex: string, mode: string, o: DemoOpts): { perfect: stri
   const perfect = ex === 'hang' ? 'Perfecta: quieto y colgado, sin balancearte.' : `Perfecta: ${DEMO_RANGE[ex] || 'recorrido completo'}${mode === 'touch' || mode === 'flow' || (mode === 'arcs' && ex === 'abs') ? '' : pt}.`;
   let extra = '';
   if (mode === 'combat') extra = ex === 'inchworm' ? 'Extra: al volver, una onda aleja a los bichos.' : ex === 'superman' ? 'Extra: aguanta de más, ×2, ×3, ×4; dispara al bajar.'
-    : DEEP_EX.includes(ex) || ex === 'pushup' || ex === 'pike' ? 'Extra: aguanta abajo y el disparo carga ×2, ×3, ×4.' : o.perks ? 'Extra: entre oleadas eliges una mejora.' : '';
+    : ex === 'pushup' ? 'Extra: tres perfectas seguidas, y un terremoto.' : DEEP_EX.includes(ex) || ex === 'pike' ? 'Extra: aguanta abajo y el disparo carga ×2, ×3, ×4.' : o.perks ? 'Extra: entre oleadas eliges una mejora.' : '';
   else if (mode === 'arcs') extra = ex === 'abs' ? 'Extra: sube de golpe y sale una onda.' : 'Extra: 10 seguidos sin fallo, fiebre (puntos ×2).';
   else if (mode === 'bars') extra = ex === 'hang' ? 'Extra: aguanta para cerrar el remolino.' : 'Extra: revienta pompas para más puntos.';
   else if (mode === 'touch') extra = 'Extra: vuelve a la postura entre toque y toque.';
