@@ -265,6 +265,10 @@ export class Rewards {
   onSpawn(t: FoeTarget | null, boss: boolean): void {
     if (!t || !this.surpriseOn() || !goldRoll(this.goldN, boss)) return;
     this.goldN++;
+    this.gild(t);
+  }
+  /** Este, dorado: su halo y, al caer, sus puntos ×3 (sin sorteo: el ladrón de la batalla diminuta). */
+  gild(t: FoeTarget): void {
     const s = glowSprite(0xffc23a, 1.7 * t.lockScale, 0.55); // (en los bichos diminutos, a su tamaño: cubría media vista)
     s.material.depthTest = false;
     s.renderOrder = 5;

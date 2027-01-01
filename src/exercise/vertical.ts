@@ -11,6 +11,8 @@
  *    pedido pero bajaste algo, el aviso de que bajes más (`partial`).
  */
 
+import type { Lack } from './tempo.js';
+
 /** Lo que pide el ejercicio (en metros y segundos). */
 export interface VertConfig {
   /** Cuánto tiene que bajar la cabeza para que cuente (la «Profundidad de la sentadilla»). */
@@ -42,7 +44,8 @@ export interface VertConfig {
 export type VertEvent =
   | { type: 'charge' }
   | { type: 'power'; level: number; deep: boolean }
-  | { type: 'rep'; perfect: boolean; fast: boolean; pow: number }
+  /** lack: lo que le ha faltado para ser perfecta (cm de hondo y segundos; 0 y 0, si lo es). */
+  | { type: 'rep'; perfect: boolean; fast: boolean; pow: number; lack: Lack }
   | { type: 'partial' };
 
 /** Los valores de serie de RepArena para la sentadilla (26 cm, PERFECTA de 1,2 s, ×2 a los 1,5 s y medio segundo más
@@ -79,6 +82,21 @@ export class VertDetector {
   private holdT = 0;
   /** El nivel de carga de la bajada de ahora (1 a 4). */
   pow = 1;
+
+  /** La bajada de ahora: lo más abajo que has llegado (m), cuándo empezó (s) y lo que llevas aguantando abajo (s). */
+  get low(): number {
+    return this.min;
+  }
+  get since(): number {
+    return this.t0;
+  }
+  get held(): number {
+    return this.holdT;
+  }
+  /** A qué altura se da por vuelta arriba: al recuperar la mayor parte del recorrido, aunque no llegues a la referencia. */
+  upAt(cfg: VertConfig): number {
+    return Math.min(this.ref - cfg.back, this.min + Math.max(cfg.req * (cfg.rise ?? 0.9), (this.ref - this.min) * 0.6));
+  }
 
   /** Empieza de pie a la altura y (al calibrar o empezar la ronda). */
   reset(y: number): void {
@@ -134,8 +152,7 @@ export class VertDetector {
       out.push({ type: 'power', level: 4, deep: true });
     }
     this.stillT = still ? this.stillT + dt : 0;
-    // vuelve arriba al recuperar la mayor parte del recorrido, aunque no llegues a la referencia
-    const upAt = Math.min(this.ref - cfg.back, this.min + Math.max(cfg.req * (cfg.rise ?? 0.9), drop * 0.6));
+    const upAt = this.upAt(cfg);
     // ya arriba y quieto, pero por debajo de la referencia: la referencia era alta y se corrige
     const stuck = this.charged && this.stillT > 0.8 && y - this.min >= cfg.req * 0.7;
     if (y > upAt || stuck) {
@@ -146,6 +163,7 @@ export class VertDetector {
           perfect: dur >= cfg.perfectDur && dur < 12 && drop >= cfg.req + 0.03,
           fast: cfg.perfectDur > 0 && dur < cfg.perfectDur * 0.5,
           pow: cfg.power ? this.pow : 1,
+          lack: { cm: Math.max(0, cfg.req + 0.03 - drop) * 100, s: Math.max(0, cfg.perfectDur - dur) },
         });
       } else if (drop > cfg.partial) out.push({ type: 'partial' });
       if (stuck) this.ref = Math.max(floor, y);

@@ -239,6 +239,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     env.board = B.on && B.r >= 1.2 && !GAME.lowFly ? B : null;
     const hs = this.enemies?.hatches;
     env.turn = hs?.on ? (this.turn ??= () => hs.turns.take(hs.aliveCount() + 1)) : null; // (en la batalla diminuta, por turnos con los del suelo)
+    env.dip = hs?.on && hs.dipOn ? hs.dip : null; // (en las flexiones, bajando a tiempo pasan por encima)
     for (const e of this.queries.flyers.entities) {
       const o = e.object3D, rt = o?.userData.fly as FlyRt | undefined;
       if (!o || !rt) continue;
@@ -265,7 +266,13 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
       }
       if (rt.fly) rt.fly.timeScale = (FLAP_HZ[rt.kind] ?? 3) * (rt.fly.getClip().duration || 1.125) * (f.windT > 0 ? 1.5 : 1);
       if (f.evWhoosh) SND.whoosh(f.pos);
-      if (f.evBite) HOOKS.playerHit(rt.str);
+      if (f.evBite) {
+        // (los diminutos: el aviso dice cómo se esquiva)
+        const tell = f.tiny && hs?.dipOn ? hs.told : null;
+        HOOKS.playerHit(rt.str, !!tell);
+        tell?.('bite', f.pos, 1);
+      }
+      if (f.evMiss) hs?.told?.('dodge', f.pos, 0);
       // de cara a ti (a medias en altura), alabeado al virar y balanceándose un poco
       o.position.copy(f.pos);
       if (f.sky) {

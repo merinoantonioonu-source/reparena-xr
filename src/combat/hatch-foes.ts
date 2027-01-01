@@ -5,12 +5,16 @@
  * (tiny-floor.ts). El que sale **asoma primero los ojos bajo la reja** y luego la abre de un golpe y salta. **Cada flexión, al llegar
  * abajo, sacude su suelo** (`tremor`): corre una onda con sus grietas, saltan las piedrecitas y las rejas, y los bichos de cerca, por los
  * aires; los tumbados, con sus estrellitas (hatch-look.ts).
+ * Los **retos** (tiny-dares.ts; lo que se ve, tiny-dares-look.ts): los pide la partida (`dare`, el casco al salir) y aquí se mueven; lo que
+ * pasa con ellos se lo cuentan a ella (`told`), que pone los puntos y los avisos.
  * Sin cuerpo de física: se mueven solos por el suelo. En el inchworm, además, la línea luminosa del suelo (donde queda tu cabeza en la
  * plancha), el carril que se llena con lo que avanzas y la onda expansiva al volver (inch-look.ts).
  */
 import { AnimationAction, AnimationMixer, AssetManager, createSystem, Entity, Group, LoopOnce, LoopRepeat, Material, Mesh, Object3D, ShaderMaterial, SkinnedMesh, Vector3 } from '@iwsdk/core';
 import { Foe, FoeState } from './components.js';
-import { HatchFoe, HATCH_POS, HATCH_SIDE, TINY, Turns, type Beast, type HatchEnv } from './hatch.js';
+import { HatchFoe, HATCH_POS, HATCH_SIDE, HELM, SPIT, TINY, Turns, type Beast, type HatchEnv } from './hatch.js';
+import { Bomb, BOMB, Cubs, Surge, SURGE, type Dare, type DareTold } from './tiny-dares.js';
+import { DareLook } from './tiny-dares-look.js';
 import { StunStars, TremorRing } from './hatch-look.js';
 import { TinyFloor } from './tiny-floor.js';
 import { TINY_LOOK } from './tiny-puts.js';
@@ -68,6 +72,8 @@ interface HatchRt {
   /** Su trampilla, y con qué te provoca esta vez (rugiendo o a golpes contra el suelo). */
   trap: number;
   slam: boolean;
+  /** Su casco (cuál de los de DareLook; −1, sin él). */
+  helm: number;
 }
 
 interface Trap {
@@ -111,6 +117,10 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   on = false;
   /** La carga de la bola (0, sin bola; 1 a 4): los asusta. La pone la partida. */
   pow = 0;
+  /** En las flexiones: lo que llevas bajado (0 a 1, lo que se pide), a qué altura va tu cara arriba (m) y lo que dura el aviso de los
+   * voladores (s). También lo pone la partida; `dipOn`, si el ejercicio es de bajar y subir. */
+  readonly dip = { down: 0, top: 0.6, warn: 1 };
+  dipOn = false;
   /** Los turnos para atacarte: uno cada vez, también los voladores (src/combat/flyers.ts). */
   readonly turns = new Turns();
   private headY = NaN;
@@ -123,6 +133,15 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   private stars!: StunStars;
   private floor!: TinyFloor;
   private seed = 1;
+  /** Los retos: la bomba, el corro de setitas y la onda del jefe; el ladrón dorado, si corre por ahí; y a quién contarle lo que pasa. */
+  readonly bomb = new Bomb();
+  readonly cubs = new Cubs();
+  readonly surge = new Surge();
+  private look!: DareLook;
+  private thiefT: FoeTarget | null = null;
+  private bossT: HatchRt | null = null;
+  told: ((what: DareTold, at: Vector3, n: number) => void) | null = null;
+  private readonly at2 = new Vector3();
 
   init(): void {
     this.enemies = this.world.getSystem(EnemySystem) ?? null;
@@ -139,7 +158,8 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     this.ring = new TremorRing();
     this.stars = new StunStars();
     this.floor = new TinyFloor();
-    for (const o of [this.lane.mesh, this.wave.grp, this.ring.mesh, this.stars.mesh, this.floor.grp]) this.world.createTransformEntity(o);
+    this.look = new DareLook();
+    for (const o of [this.lane.mesh, this.wave.grp, this.ring.mesh, this.stars.mesh, this.floor.grp, this.look.grp]) this.world.createTransformEntity(o);
   }
 
   /** El suelo del inchworm: la línea (donde queda tu cabeza en la plancha, en el origen) y el carril desde la salida (reach: lo que se
@@ -170,8 +190,9 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   }
 
   /** El golpe de tu flexión al llegar abajo: su suelo tiembla desde debajo de tu cara. Más fuerte cuanto más deprisa bajas (`k`: de más,
-   * el terremoto de una racha). Los de cerca salen por los aires; al que iba a atacarte, se le va el ataque. */
-  tremor(k = 1): Tremor {
+   * el terremoto de tres perfectas seguidas, `quake`, que los tumba a todos). Los de cerca salen por los aires; al que iba a atacarte, se le
+   * va el ataque; y la bomba que tengas en las manos vuelve por donde vino. */
+  tremor(k = 1, quake = false): Tremor {
     const J = this.jolt;
     J.stun = 0;
     J.stop = false;
@@ -191,13 +212,20 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     for (const e of this.queries.hatched.entities) {
       const rt = e.object3D?.userData.hatch as HatchRt | undefined;
       if (!rt) continue;
-      const r = rt.foe.tremor(x, z, reach, hard * k);
+      const r = rt.foe.tremor(x, z, reach, hard * k, quake);
+      this.helmed(rt, rt.target.center(this.p), rt.foe.pos.x - x, rt.foe.pos.z - z);
       if (!r || r === 'hop') continue;
       J.stun++;
       if (r === 'stop') J.stop = true;
       SND.hiss(rt.target.center(this.p), rt.foe.s * 0.72, HATCH_BEAST[rt.beast].voice); // (un chillido, más agudo que su voz)
     }
-    diagEvent(`temblor${J.stun ? `: ${J.stun} tumbados` : ''}${J.stop ? ', ataque parado' : ''}`);
+    // (la bomba, de vuelta: al jefe, si es suya; si no, al corro de bichos más cercano)
+    if (this.bomb.tremor(x, z, reach, this.bombTo())) {
+      SND.metalHit(this.at2.copy(this.bomb.pos).add(this.origin));
+      SND.whoosh(this.at2);
+      this.told?.('back', this.at2, this.bomb.boss ? 1 : 0);
+    }
+    diagEvent(`temblor${quake ? ' (terremoto)' : ''}${J.stun ? `: ${J.stun} tumbados` : ''}${J.stop ? ', ataque parado' : ''}`);
     return J;
   }
 
@@ -218,7 +246,11 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     this.pow = 0;
     this.headY = NaN;
     this.turns.hard = rankIdx() / 6;
+    this.dip.warn = TINY.rear[0] + (TINY.rear[1] - TINY.rear[0]) * this.turns.hard;
+    this.dip.down = 0;
+    this.dipOn = false;
     this.turns.reset();
+    this.daresOff();
     if (on) this.seed = (this.seed * 7 + 3) % 97;
     this.dress();
   }
@@ -228,6 +260,208 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   private dress(): void {
     this.place0 = PLACE.now;
     this.floor.set(this.on, PLACE.now, this.env.hatches, this.origin, this.seed);
+  }
+
+  // El círculo de «tu sitio» se cruzaba en plena oleada con el aro de la perfecta (y su flecha, con la bola): en las flexiones se apaga
+  // mientras dura y vuelve en los descansos, que es cuando hay que colocarse
+  private padU: { value: number } | null = null;
+  private padStep(dt: number): void {
+    const want = this.on && this.env.play && this.dipOn ? 0 : 1;
+    if (!this.padU) {
+      if (want) return;
+      this.world.getSceneEntity('player-pad')?.object3D?.traverse((o) => {
+        this.padU ??= ((o as Mesh).material as ShaderMaterial | undefined)?.uniforms?.uK ?? null;
+      });
+      if (!this.padU) return;
+    }
+    this.padU.value += clamp(want - this.padU.value, -dt * 2.5, dt * 2.5);
+  }
+
+  // ---------------------------------------------------------------- los retos
+
+  /** ¿Hay alguno en marcha? */
+  get daring(): boolean {
+    return this.bomb.on || this.cubs.on || this.surge.on || !!this.thief;
+  }
+  /** El ladrón dorado, si anda por ahí y se le puede dar. */
+  get thief(): FoeTarget | null {
+    return this.thiefT?.alive && !this.thiefT.removed ? this.thiefT : null;
+  }
+  /** El que va a atacarte ahora (o te está atacando). */
+  get striker(): FoeTarget | null {
+    const f = this.turns.who;
+    if (!f?.busy) return null;
+    for (const e of this.queries.hatched.entities) {
+      const rt = e.object3D?.userData.hatch as HatchRt | undefined;
+      if (rt?.foe === f) return rt.target.alive ? rt.target : null;
+    }
+    return null;
+  }
+
+  /** Empieza un reto: el corro de setitas, la bomba o el ladrón dorado (`beasts`, de los que puede ser). Devuelve si ha salido y, el ladrón,
+   * su blanco (para ponerle su halo). */
+  dare(kind: Dare, beasts: readonly string[] = []): FoeTarget | boolean {
+    if (!this.on || !this.look.ready || this.daring) return false;
+    const hard = this.turns.hard;
+    if (kind === 'thief') {
+      const ok = beasts.filter((b) => this.ready(b)), b = ok[Math.floor(Math.random() * ok.length)];
+      if (!b) return false;
+      const at = this.nextTrap(this.at2, false), i = this.lastTrap, pos = this.env.hatches, to = pos[i < 2 ? (i ? 2 : 3) : i === 2 ? 3 : 2];
+      this.thiefT = this.spawn(b, false, at, 1, { exit: { x: to[0], z: to[1] } });
+      return this.thiefT ?? false;
+    }
+    const at = this.nextTrap(this.at2, true);
+    if (kind === 'cubs') {
+      this.traps[this.lastTrap].openT = 1.9;
+      this.cubs.start(at.x - this.origin.x, at.z - this.origin.z, hard);
+      SND.hiss(at, 0.5, 'mushroom');
+      return true;
+    }
+    this.localHead();
+    this.bomb.start(this.p.copy(at).sub(this.origin).setY(0.05), this.HL, Math.sign(at.x - this.origin.x) || 1, hard);
+    SND.whoosh(at);
+    SND.fire(at);
+    this.turns.hold(1.6);
+    return true;
+  }
+  private daresOff(): void {
+    this.bomb.off();
+    this.cubs.off();
+    this.surge.off();
+    this.look?.clear();
+    this.thiefT = this.bossT = null;
+  }
+  /** Has bajado hondo (hasta el aro dorado): las setitas que tengas debajo, chafadas. Devuelve cuántas. */
+  squash(): number {
+    return this.cubs.squash();
+  }
+
+  // Adónde vuelve la bomba: al jefe que la ha tirado o al bicho más cercano que no esté debajo de tu cara; si no hay nadie, a lo lejos
+  private bombTo(): { x: number; y?: number; z: number } {
+    if (this.bomb.boss && this.bossT?.foe.alive) return this.p.copy(this.bossT.foe.pos).setY(0.1 * this.bossT.foe.s); // (en toda la cara)
+    let best: HatchFoe | null = null, bd = 1e9;
+    for (const f of this.others) {
+      const d = Math.hypot(f.pos.x - this.bomb.pos.x, f.pos.z - this.bomb.pos.z);
+      if (d > 0.22 && d < bd && f.mode !== 'peek' && !f.exit) {
+        bd = d;
+        best = f;
+      }
+    }
+    return best?.pos ?? this.p.set((Math.random() < 0.5 ? -1 : 1) * 0.55, 0, -1.3);
+  }
+
+  // Lo que le ha pasado al casco de uno en el último disparo o golpe (en `at`, su centro; `dx`, `dz`, hacia dónde sale)
+  private helmed(rt: HatchRt, at: Vector3, dx: number, dz: number): void {
+    const ev = rt.foe.evHelm;
+    rt.foe.evHelm = '';
+    if (!ev) return;
+    this.at2.copy(at);
+    if (ev === 'dent') {
+      this.look.dent(rt.helm, this.at2);
+      SND.clank(this.at2, 0.9);
+      this.told?.('dent', this.at2, rt.foe.helm);
+      return;
+    }
+    const l = Math.hypot(dx, dz) || 1;
+    this.look.pop(rt.helm, dx / l, dz / l);
+    rt.helm = -1;
+    SND.metalHit(this.at2);
+    HOOKS.sparks(this.at2, 14, 0xffd98a);
+    this.told?.('helm', this.at2, 0);
+  }
+
+  // Un paso de la bomba, el corro y la onda, con su ruido y lo que te hacen
+  private stepDares(dt: number, time: number): void {
+    const { bomb: B, cubs: C, surge: W, env, origin: O } = this, at = this.at2;
+    // (se acaba la oleada: las setitas se vuelven a su trampilla y la mecha se apaga)
+    if (!env.play) {
+      C.flee();
+      if (B.on) {
+        vfx().puffs(at.copy(B.pos).add(O), 4, 0.05, 0.7, PAL.smoke, 0.1, 0.2, 2.6, 0.5);
+        B.off();
+      }
+      W.off();
+    }
+    if (B.on) {
+      B.step(dt);
+      at.copy(B.pos).add(O);
+      if (B.evBump) SND.clank(at, 0.35 * B.evBump);
+      if (B.evBoom) {
+        const back = B.evBoom === 'back';
+        if (!back) at.y = 0.07;
+        vfx().explode(at, back ? (B.boss ? 0.42 : 0.34) : 0.2);
+        vfx().bits(at, 12, 0.012, 2.2, 0.7, PAL.debris, 1, 0.9);
+        this.floor.jolt(B.pos.x, B.pos.z, 0.6, 1.3);
+        SND.explosion(at, back);
+        if (back) {
+          for (const f of this.others) if (Math.hypot(f.pos.x - B.pos.x, f.pos.z - B.pos.z) < BOMB.blast * (f.boss ? 1.2 : 1)) {
+            f.daze(f.boss ? 2.2 : 1.9);
+          }
+          this.told?.('boom', at, B.boss ? 1 : 0);
+        } else {
+          HOOKS.playerHit(1, true);
+          this.told?.('hands', at, 0);
+        }
+        this.turns.hold(1);
+      } else if (B.state !== 'back') this.turns.hold(0.9);
+    }
+    if (C.on) {
+      const was = C.state;
+      C.step(dt, env);
+      if (C.evHop >= 0) {
+        at.copy(C.list[C.evHop].pos).add(O);
+        SND.thud(at, 0.1);
+        if (Math.random() < 0.3) SND.hiss(at, 0.42, 'mushroom');
+      }
+      if (C.evPop >= 0) {
+        at.copy(C.list[C.evPop].pos).add(O).setY(0.02);
+        SND.squish(at);
+        HOOKS.sparks(at, 9, 0xff6b5a);
+        vfx().puffs(at, 3, 0.03, 0.45, PAL.dust, 0.2, 0.05, 2.4, 0.5);
+      }
+      if (C.evBite) {
+        HOOKS.playerHit(1, true);
+        this.told?.('cubsBite', at.copy(C.list[0].pos).add(O), 0);
+      }
+      if (was === 'go' && !C.on) SND.grate(at.copy(this.traps[0].root.position), 0.2);
+      else if (C.state === 'go') this.openNear(C.list[0].pos);
+    }
+    if (W.on) {
+      W.step(dt, this.HL);
+      this.turns.hold(0.6);
+      if (W.evReach) {
+        at.set(GAME.head.x, 0.05, GAME.head.z);
+        if (this.dip.down >= SURGE.low) {
+          HOOKS.playerHit(this.bossT?.str ?? 1, true);
+          this.told?.('surgeHit', at, 0);
+        } else this.told?.('surge', at, 0);
+      }
+    }
+    this.look.step(dt, time, O, B, C, W, TINY_LOOK[PLACE.now].colors[0]);
+  }
+  // El hueco de la boca abierta de uno, entre los dientes (en el mundo)
+  private mawOf(rt: HatchRt, out: Vector3): void {
+    const s = rt.foe.s;
+    if (!rt.flesh?.muzzle(out)) {
+      out.copy(rt.target.root.position).setY(0.11 * s);
+      return;
+    }
+    const e = rt.model.matrixWorld.elements, l = s / Math.hypot(e[0], e[1], e[2]), up = 0.052 * l, back = -0.055 * l;
+    out.set(out.x + e[4] * up + e[8] * back, out.y + e[5] * up + e[9] * back, out.z + e[6] * up + e[10] * back);
+  }
+  // (la trampilla por la que alguien se mete, abierta)
+  private openNear(p: Vector3): void {
+    let best = this.traps[0], bd = 1e9;
+    for (const t of this.traps) {
+      const d = Math.hypot(t.root.position.x - this.origin.x - p.x, t.root.position.z - this.origin.z - p.z);
+      if (d < bd) {
+        bd = d;
+        best = t;
+      }
+    }
+    if (bd > 0.6) return;
+    if (best.openT <= 0) SND.grate(this.p.copy(best.root.position), 0.6);
+    best.openT = Math.max(best.openT, 0.5);
   }
 
   /** Una trampilla para el siguiente (en la plancha con un brazo, una a cada lado por turnos), en el mundo. `bang`: se abre ya de golpe (los
@@ -275,18 +509,23 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     return !!B && !!AssetManager.getGLTF(B.asset);
   }
 
+  /** Los que quedan en pie (el ladrón no cuenta: la oleada no lo espera). */
   aliveCount(): number {
     let n = 0;
-    for (const e of this.queries.hatched.entities) if (e.object3D?.userData.hatch && e.getValue(Foe, 'state') !== FoeState.Dead) n++;
+    for (const e of this.queries.hatched.entities) {
+      const rt = e.object3D?.userData.hatch as HatchRt | undefined;
+      if (rt && !rt.foe.exit && e.getValue(Foe, 'state') !== FoeState.Dead) n++;
+    }
     return n;
   }
 
-  /** Saca uno (beast: crab, mushroom, skull) por una trampilla (at, en el mundo), con hp de vida. */
-  spawn(beast: string, boss: boolean, at: Vector3, hp: number): FoeTarget | null {
+  /** Saca uno (beast: crab, mushroom, skull) por una trampilla (at, en el mundo), con hp de vida. `helm`: con casco; `exit`: el ladrón, y por
+   * dónde se escapa; `tricks`: el jefe, con sus bombas y sus pisotones. */
+  spawn(beast: string, boss: boolean, at: Vector3, hp: number, o: { helm?: boolean; exit?: { x: number; z: number }; tricks?: boolean } = {}): FoeTarget | null {
     const B = HATCH_BEAST[beast], gltf = B && AssetManager.getGLTF(B.asset);
     if (!B || !gltf || !this.enemies) return null;
     const s = boss ? 2.4 : 1, walkT = Math.max(1, dv('walkTime', GAME.ramp)) * (this.inch ? IW_SLOW : 1);
-    const foe = new HatchFoe({ beast: beast as Beast, s, boss, hatch: { x: at.x - this.origin.x, z: at.z - this.origin.z }, oneArm: this.oneArm, walkT, hp, hard: this.turns.hard });
+    const foe = new HatchFoe({ beast: beast as Beast, s, boss, hatch: { x: at.x - this.origin.x, z: at.z - this.origin.z }, oneArm: this.oneArm, walkT, hp, hard: this.turns.hard, exit: o.exit, tricks: o.tricks });
     const root = new Group(), flip = new Group(), body = new Group(), model = gltf.scene;
     root.name = `trampilla-${beast}`;
     model.scale.setScalar(TALL / B.nat);
@@ -308,7 +547,12 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     const target = new FoeTarget(e, root, foe.radius, 0.1 * s, hp, 0.27 * s);
     target.lockScale = 0.37 * Math.sqrt(s);
     const trap = this.traps.reduce((b, t, i) => (t.root.position.distanceToSquared(at) < this.traps[b].root.position.distanceToSquared(at) ? i : b), 0);
-    const rt: HatchRt = { beast, foe, maxHp: hp, str: devFoe('h:' + beast).str, model, flip, body, mixer, acts, cur: '', target, fade: null, flesh: fleshOf(model), trap, slam: false };
+    const rt: HatchRt = { beast, foe, maxHp: hp, str: devFoe('h:' + beast).str, model, flip, body, mixer, acts, cur: '', target, fade: null, flesh: fleshOf(model), trap, slam: false, helm: -1 };
+    if (o.helm && this.look.ready) {
+      rt.helm = this.look.wear(model, beast as Beast, PLACE.now === 'cemetery' ? 'pumpkin' : 'bucket');
+      if (rt.helm >= 0) foe.helm = HELM.hits;
+    }
+    if (boss) this.bossT = rt;
     root.userData.hatch = rt;
     this.enemies.targets.push(target);
     e.addComponent(Foe, { hp, speed: 0.2, state: FoeState.Walk, timer: 0, side: 1, radius: foe.radius });
@@ -322,13 +566,22 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     if (!rt || e.getValue(Foe, 'state') === FoeState.Dead) return;
     this.localHead();
     const knock = (num('knockback') >= 0 ? num('knockback') : 100) / 100;
-    const at = rt.target.center(this.p);
+    const at = rt.target.center(this.p), was = rt.foe.hp;
+    const alive = rt.foe.hit(dmg, perfect, Math.max(1, Math.min(4, pow)), this.HL, dir, knock);
+    this.helmed(rt, at, dir.x, dir.z);
+    if (rt.foe.hp === was) return; // (ha rebotado en el casco)
     HOOKS.sparks(at, 8, ICHOR);
     SND.squish(at);
-    const alive = rt.foe.hit(dmg, perfect, Math.max(1, Math.min(4, pow)), this.HL, dir, knock);
     e.setValue(Foe, 'hp', Math.max(0, rt.foe.hp));
     rt.flesh?.hit(dir, pow, at);
+    if (rt.foe.evCall) {
+      // (el jefe, a media vida: ruge y salen las setitas a ayudarle)
+      rt.foe.evCall = false;
+      rt.flesh?.roar(1.2);
+      this.told?.('call', this.at2.copy(at), 0);
+    }
     if (alive) return;
+    this.look.lose(rt.helm);
     e.setValue(Foe, 'state', FoeState.Dead);
     e.setValue(Foe, 'timer', 0);
     if (rt.flesh) rt.flesh.act = 'dead';
@@ -348,6 +601,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   }
 
   vanishAll(): void {
+    this.daresOff();
     for (const e of this.queries.hatched.entities) {
       if (!e.object3D?.userData.hatch || e.getValue(Foe, 'state') === FoeState.Dead) continue;
       e.setValue(Foe, 'state', FoeState.Dead);
@@ -356,6 +610,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
   }
 
   clear(): void {
+    this.daresOff();
     for (const e of [...this.queries.hatched.entities]) if (e.object3D?.userData.hatch) this.remove(e);
   }
 
@@ -364,8 +619,10 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     if (rt) {
       rt.mixer.stopAllAction();
       if (rt.fade) for (const m of rt.fade) m.dispose();
+      this.look.lose(rt.helm);
       freeBones(e.object3D!);
       rt.target.removed = true;
+      if (this.bossT === rt) this.bossT = null;
       const ts = this.enemies?.targets, i = ts ? ts.indexOf(rt.target) : -1;
       if (ts && i >= 0) ts.splice(i, 1);
     }
@@ -465,8 +722,16 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
         return this.hold(rt, 'Attack', 0.6 + 0.34 * u);
       case 'flung':
         return this.hold(rt, 'HitRecieve', 0.18);
-      case 'stun':
-        return this.hold(rt, 'Dizzy', 1.39 * u, 0.05);
+      case 'stun': // (mareado más rato, da más vueltas)
+        return this.hold(rt, 'Dizzy', f.dur > 1.7 ? (st * 0.95) % 1.39 : 1.39 * u, 0.05);
+      case 'dive':
+        return this.hold(rt, rt.beast === 'mushroom' ? 'Hop' : 'Attack', rt.beast === 'mushroom' ? 0.3 + 0.4 * u : 0.42);
+      case 'throw': // (abre la boca de par en par, con la bomba dentro, y la escupe)
+        return this.hold(rt, 'Attack', u < 0.25 ? 0.4 * (u / 0.25) : u < 0.74 ? 0.4 + 0.014 * Math.sin(st * 48) : 0.4 + 0.54 * clamp((u - 0.74) / 0.24, 0, 1));
+      case 'crouch':
+        return this.hold(rt, 'Smash', 0.3 * u);
+      case 'slam':
+        return this.hold(rt, 'Smash', 0.3 + 0.28 * u);
       case 'hurt':
         return this.hold(rt, 'HitRecieve', 0.5 * u, 0.04);
       case 'flinch':
@@ -505,6 +770,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     if (GAME.paused) return; // (en pausa, quietos)
     const dt = Math.min(delta, 0.05), env = this.env;
     if (!this.on && isTiny() && GAME.phase !== 'playing') this.floor.prepare(); // (en el menú: el dibujo del suelo de cerca)
+    if (!this.look.ready && isTiny() && GAME.phase !== 'playing') this.look.prepare(); // (y los cascos, la bomba y las setitas)
     if (this.on && PLACE.now !== this.place0) this.dress();
     this.wave.step(dt);
     this.ring.step(dt);
@@ -514,6 +780,7 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
     env.play = env.active && !GAME.between;
     env.board = this.on;
     env.pow = this.pow;
+    this.padStep(dt);
     const y = GAME.head.y, drop = Number.isNaN(this.headY) || dt <= 0 ? 0 : (this.headY - y) / dt;
     this.headY = y;
     env.drop += (clamp(drop, -2, 2) - env.drop) * Math.min(1, dt * 14);
@@ -525,7 +792,11 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
       if (rt && rt.foe.alive) this.others.push(rt.foe);
     }
     env.others = this.others;
-    if (env.play) this.turns.step(dt, this.others);
+    this.stepDares(dt, time);
+    if (env.play) {
+      if (this.bossT) this.bossT.foe.bombOk = !this.bomb.on;
+      this.turns.step(dt, this.others);
+    }
     const last = this.others.length === 1 && (this.enemies?.targets.length ?? 0) <= 1;
     for (const e of this.queries.hatched.entities) {
       const o = e.object3D, rt = o?.userData.hatch as HatchRt | undefined;
@@ -550,6 +821,12 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
         continue;
       }
       f.step(h, env);
+      if (f.gone) {
+        // (el ladrón se ha metido en su trampilla)
+        this.told?.('gone', this.at2.copy(o.position).setY(0.1), 0);
+        this.remove(e);
+        continue;
+      }
       // el manotazo (en la plancha con un brazo): la mano que se ve de verdad, si le da a golpe, lo aparta
       if (this.oneArm && env.play) for (const sd of SIDES) if (this.palmOn[sd] && f.slap(this.palm[sd], this.palmV[sd], this.HL, time)) {
         SND.hiss(rt.target.center(this.p), f.s * 1.3, HATCH_BEAST[rt.beast].voice);
@@ -562,14 +839,38 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
       if (m === 'peek' && !f.boss) T.peek = true;
       if (f.evKnock) this.knock(rt.trap, f.evKnock);
       if (f.evPop) this.bang(rt.trap, 0.75, f.boss);
+      if (f.evDive) this.openNear(f.pos);
+      if (f.evThrow) {
+        // (la escupe hacia el lado en el que no está él, que la taparía)
+        if (!rt.flesh?.muzzle(this.at2)) this.mawOf(rt, this.at2);
+        SND.whoosh(this.at2);
+        SND.fire(this.at2);
+        this.bomb.start(this.at2.sub(this.origin), this.HL, f.pos.x > 0 ? -1 : 1, this.turns.hard, true);
+      } else if (m === 'throw' && !this.bomb.on && f.st < f.dur * SPIT) {
+        // (y antes se le ve dentro, con la mecha encendida)
+        const H = this.look.held;
+        this.mawOf(rt, H.at);
+        H.k = clamp((f.st / f.dur - 0.16) / 0.2, 0, 1);
+        H.yaw = f.yaw;
+      }
+      if (f.evSlam) {
+        this.surge.start(f.pos.x, f.pos.z);
+        this.at2.copy(o.position).setY(0.03);
+        this.floor.jolt(f.pos.x, f.pos.z, 1.1, 1.5);
+        vfx().puffs(this.at2, 9, 0.07, 0.8, PAL.dust, 0.5, 0.1, 3, 0.5);
+        SND.shock(this.at2);
+        SND.stomp(this.at2);
+        for (const sd of SIDES) haptic(sd, 0.7, 120);
+        for (const t of this.traps) t.v += 4;
+      }
       this.fell(rt);
       if (rt.flesh) {
         const hurt = 1 - Math.max(0, f.hp) / rt.maxHp, L = rt.flesh;
         L.wounds = hurt;
-        L.rage = f.temper.step(h, { life: 1 - hurt, charging: m === 'charge' || m === 'taunt', blow: m === 'rear' || m === 'lunge', last });
-        L.act = m === 'rear' ? 'windup' : m === 'lunge' ? 'strike' : m === 'stun' ? 'dizzy' : '';
+        L.rage = f.temper.step(h, { life: 1 - hurt, charging: m === 'charge' || m === 'taunt', blow: m === 'rear' || m === 'lunge' || m === 'throw' || m === 'crouch', last });
+        L.act = m === 'rear' || m === 'throw' || m === 'crouch' ? 'windup' : m === 'lunge' || m === 'slam' ? 'strike' : m === 'stun' ? 'dizzy' : '';
         L.glow = m === 'peek' ? 2 : m === 'emerge' || m === 'rear' ? 1.3 : 0.35; // (en lo hondo del pozo, solo los ojos)
-        L.grip = f.pos.y < 0.01 && !f.gait.air && m !== 'stun' && m !== 'emerge' && m !== 'flung';
+        L.grip = f.pos.y < 0.01 && !f.gait.air && m !== 'stun' && m !== 'emerge' && m !== 'flung' && m !== 'dive';
         L.blind = m === 'flung' || m === 'stun';
       }
       const at = rt.target.center(this.p);
@@ -587,7 +888,11 @@ export class HatchSystem extends createSystem({ hatched: { required: [Foe] } }, 
       }
       if (f.evSkitter) SND.skitter(at, f.s);
       if (f.evWhoosh) SND.whoosh(at, 'spider');
-      if (f.evBite) HOOKS.playerHit(rt.str);
+      if (f.evBite) {
+        const tell = this.dipOn ? this.told : null; // (en el inchworm no se esquiva bajando)
+        HOOKS.playerHit(rt.str, !!tell);
+        tell?.('bite', at, 0);
+      }
       if (m === 'stun' && f.pos.y < 0.03) this.stars.put(o.position.x, (rt.beast === 'mushroom' ? 0.19 : 0.215) * f.s, o.position.z, f.s, time, clamp(Math.min(f.st / 0.25, (f.dur - f.st) / 0.25), 0, 1));
       this.anim(rt);
       this.place(rt, o);

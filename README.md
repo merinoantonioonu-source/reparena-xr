@@ -131,8 +131,10 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   mientras aguantas arriba.
 - **La batalla diminuta** (flexiones y plancha con un brazo): eres un gigante. Bajo tu cara, cuatro **trampillas** en el
   suelo de las que asoman y saltan **cangrejos, setas y calaveras** de unos 20 cm (y abejas y murciélagos pequeños) que
-  corretean de lado, a saltos o deslizándose hacia tus manos y atacan por turnos, con aviso; **cada flexión sacude su suelo**
-  y tira patas arriba a los que tienes cerca; el **marcador, en el suelo como un atril** delante de tus manos, y lo rodean. En la plancha con un brazo salen a los lados y cada brazo dispara a su lado; una flexión aguantada
+  corretean de lado, a saltos o deslizándose hacia tus manos y atacan por turnos, con aviso (bajando a tiempo los esquivas); **cada flexión sacude su suelo**
+  y tira patas arriba a los que tienes cerca. Un **aro en el suelo** enseña a clavar la perfecta (tres seguidas, terremoto) y hay **retos**
+  que piden cada uno su flexión: cascos que reventar aguantando abajo, setitas que chafar bajando hondo, bombas que devolver y un ladrón
+  dorado; el **jefe** escupe bombas y da pisotones. El **marcador, en el suelo como un atril** delante de tus manos, y lo rodean. En la plancha con un brazo salen a los lados y cada brazo dispara a su lado; una flexión aguantada
   abajo carga ×2-×4 para el brazo que levantes. **Inchworm**: de pie, te doblas y caminas con las manos
   hasta que la cabeza llega a la **línea luminosa** del suelo (carga; una barra enseña lo que avanzas); cada flexión allí
   da más fuerza (×2-×4); vuelve andando hasta la salida y ponte de pie: dispara y sale la **onda expansiva**, que lanza a
@@ -203,6 +205,8 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/combat/recenter.ts` | Recolocarte en la arena al calibrar (de pie, hacia donde miras; en el suelo, hacia donde apunta el cuerpo) y el centro de la batalla diminuta, sin IWSDK |
 | `src/combat/hatch.ts`, `src/combat/hatch-gait.ts`, `src/combat/hatch-foes.ts` | La batalla diminuta: lo que piensan los bichos de las trampillas y sus turnos para atacar, cómo anda cada uno (sin IWSDK las dos) y la partida, con las trampillas y el temblor de cada flexión |
 | `src/combat/hatch-look.ts` | Lo que se ve del golpe de cada flexión en el suelo (la onda y las grietas) y las estrellitas de los mareados |
+| `src/exercise/tempo.ts`, `src/combat/tempo-ring.ts` | Cómo va la flexión (cuánto has bajado, cuánto llevas, qué ha faltado para la perfecta; sin IWSDK) y el aro del suelo que lo enseña |
+| `src/combat/tiny-dares.ts`, `src/combat/tiny-dares-look.ts` | Los retos de la batalla diminuta: los cascos, el corro de setitas, la bomba, el ladrón, la onda del jefe y cuándo sale cada uno (sin IWSDK), y lo que se ve |
 | `src/combat/tiny-floor.ts`, `src/combat/tiny-puts.ts` | El suelo de cerca de la batalla diminuta (la arenilla, las piedrecitas que saltan y lo que crece en cada sitio) y dónde va cada cosa (sin IWSDK) |
 | `src/scene-assets/hatch.scene-asset.ts` | La trampilla del suelo (hecha en código) |
 | `src/combat/inch-look.ts` | Lo que se ve del inchworm en el suelo: el carril de luz con su regla, la línea adonde llega la cabeza y la onda expansiva |

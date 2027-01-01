@@ -327,8 +327,9 @@ export class EnemySystem extends createSystem(
    * los de sus dos pequeños. */
   shotsLeft(e: Entity, dmg: number): number {
     if (e.getValue(Foe, 'state') === FoeState.Dead) return 0;
-    const rt = e.object3D?.userData.rt as FoeRuntime | undefined;
-    return Math.max(1, (e.getValue(Foe, 'hp') ?? 1) / dmg) + (rt?.shield ?? 0) + (rt?.elite === 'split' && !rt.mini ? eliteShots('split') : 0);
+    const rt = e.object3D?.userData.rt as FoeRuntime | undefined, h = e.object3D?.userData.hatch as { foe: { exit: unknown; helm: number } } | undefined;
+    if (h?.foe.exit) return 0; // (el ladrón de la batalla diminuta: de más)
+    return (h?.foe.helm ?? 0) + Math.max(1, (e.getValue(Foe, 'hp') ?? 1) / dmg) + (rt?.shield ?? 0) + (rt?.elite === 'split' && !rt.mini ? eliteShots('split') : 0);
   }
 
   /** ¿Está ya cargado su modelo? (los que no son los de siempre, IWSDK los carga después de arrancar) */

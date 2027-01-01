@@ -9,6 +9,8 @@
  *  - y te tienen miedo: se encogen cuando bajas, **el golpe de cada flexión los hace saltar del suelo** y a los de cerca los tumba un
  *    momento —al que iba a atacarte, le quita el ataque— (`tremor`); el que ve caer a otro a su lado, recula;
  *  - un disparo los echa atrás de un brinco y, si es el último, salen volando dando vueltas.
+ * Con los retos (src/combat/tiny-dares.ts): el que lleva **casco** (los disparos sueltos rebotan), el **ladrón dorado**, que cruza corriendo
+ * bajo tu cara de una trampilla a otra, y las mañas del **jefe**, que además de saltarte a la cara tira bombas y da pisotones.
  * Rodean el marcador tumbado en el suelo y los brocales, y no se pisan. En coordenadas de la arena (delante es −Z; tu cabeza, HL). Lógica
  * pura, sin IWSDK (tests/unit/hatch-foe.test.ts y hatch-slap.test.ts).
  */
@@ -50,6 +52,15 @@ export const TINY = {
 export const POSTS: [number, number][] = [[-0.19, -0.48], [0.19, -0.48], [-0.43, -0.53], [0.43, -0.53], [-0.64, -0.42], [0.64, -0.42], [-0.62, -0.78], [0.62, -0.78], [-0.88, -0.6], [0.88, -0.6]];
 export const POSTS_SIDE: [number, number][] = [[-0.4, -0.1], [0.4, -0.1], [-0.46, -0.36], [0.46, -0.36], [-0.62, 0.02], [0.62, 0.02], [-0.66, -0.56], [0.66, -0.56], [-0.84, -0.3], [0.84, -0.3]];
 export const LEAP_FROM = 0.4;
+/** El casco: los disparos que aguanta y la carga que se lo arranca de golpe (y además le da). */
+export const HELM = { hits: 3, pow: 2 };
+/** El ladrón dorado: lo deprisa que corre (m/s, de Recluta a General), por dónde pasa (delante de tu cara, m) y lo que se para a burlarse (s). */
+export const THIEF = { v: [0.4, 0.58] as const, by: 0.5, mock: 0.95 };
+/** Las mañas del jefe: lo que tarda en tirar la bomba (s, de Recluta a General), lo que se agacha antes del pisotón y lo que dura el salto. */
+export const TRICKS = { aim: [1.25, 0.95] as const, crouch: [0.85, 0.6] as const, jump: 0.62, up: 0.34 };
+
+/** En qué momento del gesto escupe la bomba (de 0 a 1). */
+export const SPIT = 0.72;
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -111,8 +122,9 @@ const KNOCK = 0.42;
 const PEEK_Y: Record<Beast, number> = { crab: -0.115, mushroom: -0.05, skull: -0.07 };
 /** peek, asomado bajo la reja; emerge, saltando fuera; go, de camino a su puesto; hold, esperando en él; taunt, provocándote; feint, un
  * amago; charge, tomando carrerilla; rear, alzado, a punto de saltar; lunge, saltándote a la cara; recoil, rebotado; flung, lanzado hasta su
- * trampilla (la onda del inchworm); stun, tumbado por tu golpe; hurt, encajando un disparo; flinch, encogido; dying, muerto. */
-export type HatchMode = 'peek' | 'emerge' | 'go' | 'hold' | 'taunt' | 'feint' | 'charge' | 'rear' | 'lunge' | 'recoil' | 'flung' | 'stun' | 'hurt' | 'flinch' | 'dying';
+ * trampilla (la onda del inchworm); stun, tumbado por tu golpe; hurt, encajando un disparo; flinch, encogido; dying, muerto. El ladrón: run,
+ * corriendo; dive, de cabeza a la otra trampilla. El jefe: throw, tirándote una bomba; crouch y slam, el pisotón. */
+export type HatchMode = 'peek' | 'emerge' | 'go' | 'hold' | 'taunt' | 'feint' | 'charge' | 'rear' | 'lunge' | 'recoil' | 'flung' | 'stun' | 'hurt' | 'flinch' | 'dying' | 'run' | 'dive' | 'throw' | 'crouch' | 'slam';
 /** Lo que le ha hecho el golpe de tu flexión: nada, un brinco, tumbado, o tumbado justo cuando iba a atacarte. */
 export type Jolt = '' | 'hop' | 'stun' | 'stop';
 
@@ -130,6 +142,12 @@ export interface HatchSpec {
   hp: number;
   /** De 0 (Recluta) a 1 (General). */
   hard?: number;
+  /** Los disparos que aguanta su casco (0, sin casco). */
+  helm?: number;
+  /** El ladrón dorado: por qué trampilla se escapa. */
+  exit?: { x: number; z: number } | null;
+  /** El jefe: ¿sabe tirar bombas y dar pisotones? */
+  tricks?: boolean;
 }
 
 /** Un bicho de las trampillas. */
@@ -178,6 +196,24 @@ export class HatchFoe implements Mover {
   evLand = 0;
   evWhoosh = false;
   evBite = false;
+  /** Los retos: el ladrón se tira a su trampilla (`evDive`) y ya se ha ido (`gone`); el jefe suelta la bomba (`evThrow`), cae del salto
+   * (`evSlam`) y, a media vida, llama a las setitas (`evCall`); y lo que le ha pasado al casco: abollado o fuera (`evHelm`). Los de un
+   * disparo o un golpe los lee y los borra quien lo da. */
+  evDive = false;
+  evThrow = false;
+  evSlam = false;
+  evCall = false;
+  evHelm: '' | 'dent' | 'off' = '';
+  gone = false;
+  helm: number;
+  readonly exit: { x: number; z: number } | null;
+  /** ¿Puede tirar otra bomba? (una cada vez: lo dice quien las lleva) */
+  bombOk = true;
+  private readonly tricks: boolean;
+  private trick = 0;
+  private play = false;
+  private called = false;
+  private leg = 0;
   private readonly walkT: number;
   private readonly hard: number;
   private readonly oneArm: boolean;
@@ -211,6 +247,9 @@ export class HatchFoe implements Mover {
     this.walkT = S.walkT;
     this.hard = S.hard ?? 0.35;
     this.hp = this.hp0 = S.hp;
+    this.helm = S.helm ?? 0;
+    this.exit = S.exit ?? null;
+    this.tricks = !!S.tricks;
     this.radius = 0.075 * s;
     this.pos = new Vector3(hatch.x, -0.26 * s, hatch.z);
     this.home = new Vector3(hatch.x, 0, hatch.z);
@@ -221,6 +260,7 @@ export class HatchFoe implements Mover {
     this.nextT = this.rand(0.5, 1.4);
     this.gait = gaitOf(S.beast, this);
     if (this.boss) this.thin = 0.6;
+    if (this.exit) this.dur = 0.5; // (el ladrón: un vistazo y sale disparado)
   }
 
   private rand(a: number, b: number): number {
@@ -229,14 +269,14 @@ export class HatchFoe implements Mover {
 
   /** ¿Está atacando? (de la carrerilla al mordisco) y ¿puede empezar? */
   get busy(): boolean {
-    return this.alive && (this.mode === 'charge' || this.mode === 'rear' || this.mode === 'lunge');
+    return this.alive && (this.mode === 'charge' || this.mode === 'rear' || this.mode === 'lunge' || this.mode === 'throw' || this.mode === 'crouch' || this.mode === 'slam');
   }
   get ready(): boolean {
-    return this.alive && (this.mode === 'hold' || this.mode === 'taunt') && this.age >= this.walkT * 0.95;
+    return this.alive && !this.exit && (this.mode === 'hold' || this.mode === 'taunt') && (this.tricks || this.age >= this.walkT * 0.95);
   }
   /** ¿Lo tiene el suelo? (el que está en el aire no nota el golpe) */
   private get grounded(): boolean {
-    return !this.gait.air && this.pos.y < 0.05 * this.s && this.mode !== 'lunge' && this.mode !== 'emerge' && this.mode !== 'peek' && this.mode !== 'flung';
+    return !this.gait.air && this.pos.y < 0.05 * this.s && this.mode !== 'lunge' && this.mode !== 'emerge' && this.mode !== 'peek' && this.mode !== 'flung' && this.mode !== 'dive';
   }
 
   private set(m: HatchMode, dur = 0): void {
@@ -245,24 +285,39 @@ export class HatchFoe implements Mover {
     this.dur = dur;
   }
 
-  /** Le toca: coge carrerilla y ataca. */
+  /** Le toca: coge carrerilla y ataca. El jefe, por turnos: una bomba (la primera, recién salido), un pisotón y un salto a la cara. */
   strike(): void {
     this.waitT = 0;
+    if (this.tricks) {
+      const k = this.trick++ % 3;
+      if (k === 0 && this.bombOk) {
+        this.gait.reset();
+        this.evHiss = this.s;
+        return this.set('throw', lerp(TRICKS.aim[0], TRICKS.aim[1], this.hard));
+      }
+      if (k === 1) {
+        this.gait.reset();
+        this.evHiss = this.s;
+        return this.set('crouch', lerp(TRICKS.crouch[0], TRICKS.crouch[1], this.hard));
+      }
+    }
     this.set('charge', 1.6);
   }
 
   /** Un paso. */
   step(dt: number, env: HatchEnv): void {
     this.evHiss = this.evLand = 0;
-    this.evSkitter = this.evPop = this.evWhoosh = this.evBite = false;
+    this.evSkitter = this.evPop = this.evWhoosh = this.evBite = this.evDive = this.evThrow = this.evSlam = false;
     this.evKnock = 0;
     this.st += dt;
+    if (this.gone) return;
     if (!this.alive) {
       this.fall(dt, env);
       this.body(dt);
       return;
     }
     if (env.active) this.age += dt;
+    this.play = env.play;
     this.calmT -= dt;
     const { s, pos } = this, HL = env.HL;
     let look = true;
@@ -284,7 +339,7 @@ export class HatchFoe implements Mover {
         this.kTo = u > 0.75 ? -0.22 : 0;
         if (this.st < this.dur) break;
         // fuera de un salto, hacia ti, por encima del brocal
-        this.pick(env);
+        if (!this.exit) this.pick(env);
         const a = Math.atan2(HL.x - pos.x, HL.z - pos.z) + this.rand(-0.35, 0.35), d = RIM + this.radius + this.rand(0.05, 0.1) * s;
         this.leap(this.home.x + Math.sin(a) * d, this.home.z + Math.cos(a) * d, 0.13 + 0.05 * s);
         this.set('emerge', TINY.leap * Math.sqrt(s));
@@ -299,7 +354,75 @@ export class HatchFoe implements Mover {
         if (u < 1) break;
         this.thin = 1;
         this.land(0.7);
-        this.set(this.boss || this.rnd() < 0.4 ? 'taunt' : 'go', this.boss ? 1.1 : 0.75);
+        if (this.exit) this.set('run');
+        else this.set(this.boss || this.rnd() < 0.4 ? 'taunt' : 'go', this.boss ? 1.1 : 0.75);
+        break;
+      }
+      case 'run': {
+        // el ladrón: corre por delante del marcador, bajo tu cara, hacia la otra trampilla; a medio camino se para a burlarse
+        if (!env.active) {
+          this.gait.step(dt, pos.x, pos.z, 0, 0, 0);
+          break;
+        }
+        const E = this.exit!, mid = this.leg === 0;
+        if (mid) this.target.set(HL.x * 0.5 - Math.sign(E.x - this.home.x || 1) * 0.06, 0, Math.max(FLOORB.z1 + this.radius + 0.03, HL.z - THIEF.by));
+        else this.target.set(E.x, 0, E.z);
+        const w = mid ? floorDetour(env.board, pos, this.target, this.radius) : this.target, d = Math.hypot(w.x - pos.x, w.z - pos.z), v = lerp(THIEF.v[0], THIEF.v[1], this.hard);
+        this.gait.step(dt, w.x, w.z, d, v, 1);
+        this.shuffle();
+        if (this.gait.air) break;
+        if (mid && w === this.target && d < 0.05) {
+          this.leg = 1;
+          this.taunt(THIEF.mock);
+        } else if (!mid && d < RIM + this.radius + 0.06) {
+          this.leap(E.x, E.z, 0.2, -0.32);
+          this.set('dive', 0.42);
+          this.evDive = this.evWhoosh = true;
+        }
+        break;
+      }
+      case 'dive': {
+        look = false;
+        const u = this.fly(this.st / this.dur);
+        this.pitch = 0.9 * u;
+        if (u >= 1) this.gone = true; // (se escapó)
+        break;
+      }
+      case 'throw': {
+        // el jefe abre la boca con la bomba dentro, apunta y te la escupe
+        const u = this.st / this.dur;
+        this.kTo = u < 0.25 ? -0.28 : u < SPIT ? 0.2 : -0.1;
+        this.swell = smooth((u - 0.2) / 0.3) * (u < SPIT ? 1 : 0);
+        if (!env.play) this.back();
+        else if (u >= SPIT && (this.st - dt) / this.dur < SPIT) {
+          this.evThrow = true;
+          this.k = -0.2;
+        } else if (u >= 1) this.back();
+        break;
+      }
+      case 'crouch': {
+        // el pisotón: se agacha del todo, temblando, y salta
+        const u = this.st / this.dur;
+        this.kTo = -0.38 * smooth(u * 2.5);
+        this.swell = 0.6 * smooth(u * 1.4);
+        if (!env.play) this.back();
+        else if (u >= 1) {
+          this.leap(pos.x, pos.z, TRICKS.up);
+          this.set('slam', TRICKS.jump);
+          this.k = 0.36;
+          this.evWhoosh = true;
+        }
+        break;
+      }
+      case 'slam': {
+        // (sube despacio y cae a plomo)
+        const u = clamp(this.st / this.dur, 0, 1);
+        this.fly(u < 0.62 ? 0.5 * Math.sin((u / 0.62) * 1.5708) : 0.5 + 0.5 * ((u - 0.62) / 0.38) ** 2);
+        this.kTo = u > 0.6 ? 0.2 : 0;
+        if (u < 1) break;
+        this.land(1.25);
+        this.evSlam = env.play;
+        this.taunt(1);
         break;
       }
       case 'go': {
@@ -418,15 +541,15 @@ export class HatchFoe implements Mover {
         if (this.st >= this.dur && pos.y <= 0) this.back();
         break;
     }
-    if (this.mode !== 'flinch' && this.mode !== 'rear' && this.mode !== 'peek') this.kTo = 0;
-    if (this.mode !== 'rear' && this.mode !== 'lunge') this.swell = Math.max(0, this.swell - dt * 5);
+    if (this.mode !== 'flinch' && this.mode !== 'rear' && this.mode !== 'peek' && this.mode !== 'throw' && this.mode !== 'crouch' && this.mode !== 'slam') this.kTo = 0;
+    if (this.mode !== 'rear' && this.mode !== 'lunge' && this.mode !== 'throw' && this.mode !== 'crouch') this.swell = Math.max(0, this.swell - dt * 5);
     // le asusta ver bajar tu pecho: se encoge y da un pasito atrás
     if (env.play && env.drop > 0.28 && this.calmT <= 0 && this.grounded && (this.mode === 'hold' || this.mode === 'taunt' || this.mode === 'go') && Math.hypot(pos.x - HL.x, pos.z - HL.z) < 0.75) {
       this.calmT = 1.6;
-      if (this.rnd() < 0.7 && !this.boss) this.flinch(0.05, HL);
+      if (this.rnd() < 0.7 && !this.boss && !this.exit) this.flinch(0.05, HL);
     }
     if (this.pushV.lengthSq() > 1e-6) {
-      if (this.mode !== 'lunge' && this.mode !== 'emerge' && this.mode !== 'peek' && this.mode !== 'recoil' && this.mode !== 'flung') {
+      if (this.mode !== 'lunge' && this.mode !== 'emerge' && this.mode !== 'peek' && this.mode !== 'recoil' && this.mode !== 'flung' && this.mode !== 'slam' && this.mode !== 'dive') {
         pos.addScaledVector(this.pushV, dt);
         if (this.mode === 'feint') this.from.addScaledVector(this.pushV, dt);
       }
@@ -473,9 +596,9 @@ export class HatchFoe implements Mover {
     this.shuffle();
   }
 
-  private taunt(): void {
+  private taunt(secs = this.rand(0.8, 1.15)): void {
     this.gait.reset();
-    this.set('taunt', this.rand(0.8, 1.15));
+    this.set('taunt', secs);
     this.evHiss = this.s * 0.9;
   }
 
@@ -483,6 +606,8 @@ export class HatchFoe implements Mover {
   private back(): void {
     this.gait.reset();
     this.pos.y = this.beast === 'skull' ? this.pos.y : 0;
+    if (this.exit) return this.set('run'); // (el ladrón, a lo suyo: a escaparse)
+    if (this.tricks && !this.trick && this.bombOk && this.play) return this.strike(); // (el jefe se presenta con la primera bomba)
     this.set(Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) > 0.2 ? 'go' : 'hold');
     // (si vuelve a andar pasada su hora, sin prisas)
     if (this.mode === 'go' && this.age > this.walkT - 1.2) this.age = Math.max(0, this.walkT - 1.2);
@@ -508,7 +633,10 @@ export class HatchFoe implements Mover {
     }
     if (best < 0) best = this.post < 0 ? 0 : this.post;
     this.post = best;
-    if (best !== this.lastPost) this.target.set(P[best][0] * (this.boss ? 0.6 : 1), 0, P[best][1] * k);
+    if (best !== this.lastPost) {
+      this.target.set(P[best][0] * (this.boss ? 0.6 : 1), 0, P[best][1] * k);
+      floorBoardKeep(env.board, this.target, this.radius + 0.01); // (el del jefe, tan ancho, caía dentro del marcador: no llegaba nunca, ni atacaba)
+    }
     this.lastPost = best;
   }
 
@@ -568,9 +696,9 @@ export class HatchFoe implements Mover {
   // Ni se pisan, ni se meten en el marcador, ni en los brocales
   private apart(env: HatchEnv): void {
     const { pos } = this, m = this.mode;
-    if (m === 'peek' || m === 'emerge' || m === 'lunge' || m === 'flung' || m === 'recoil') return;
+    if (m === 'peek' || m === 'emerge' || m === 'lunge' || m === 'flung' || m === 'recoil' || m === 'dive' || m === 'slam') return;
     for (const o of env.others) {
-      if (o === this || !o.alive || o.mode === 'peek' || o.mode === 'lunge' || o.pos.y > 0.1) continue;
+      if (o === this || !o.alive || o.mode === 'peek' || o.mode === 'lunge' || o.mode === 'dive' || o.pos.y > 0.1) continue;
       const dx = pos.x - o.pos.x, dz = pos.z - o.pos.z, dd = dx * dx + dz * dz, min = (this.radius + o.radius) * 1.5; // (las pinzas y las patas asoman de su radio)
       if (dd >= min * min) continue;
       const d = Math.sqrt(dd), k = ((min - d) * 0.5) / Math.max(d, 1e-3);
@@ -585,7 +713,7 @@ export class HatchFoe implements Mover {
   private face(env: HatchEnv, dt: number): void {
     const { pos } = this, HL = env.HL;
     let to = Math.atan2(HL.x - pos.x, HL.z - pos.z), q = this.mode === 'rear' ? 9 : 7;
-    if (this.beast === 'mushroom' && this.gait.hop >= 0 && Math.hypot(this.gait.vx, this.gait.vz) > 0.05) {
+    if ((this.beast === 'mushroom' ? this.gait.hop >= 0 : !!this.exit && this.beast === 'skull' && this.mode === 'run') && Math.hypot(this.gait.vx, this.gait.vz) > 0.05) {
       to = Math.atan2(this.gait.vx, this.gait.vz);
       q = 9;
     }
@@ -625,8 +753,8 @@ export class HatchFoe implements Mover {
   }
 
   /** El golpe de tu flexión en el suelo, desde (x, z), con alcance `reach` (m): lo hace saltar; de cerca, lo tumba. Si estaba a punto de
-   * atacarte, se lo quita. */
-  tremor(x: number, z: number, reach: number, power = 1): Jolt {
+   * atacarte, se lo quita. El terremoto (`quake`) los tumba a todos, también al jefe, y les hace saltar el casco. */
+  tremor(x: number, z: number, reach: number, power = 1, quake = false): Jolt {
     if (!this.alive || !this.grounded) return '';
     const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz), k = 1 - d / Math.max(0.1, reach);
     if (k <= 0) return '';
@@ -636,7 +764,13 @@ export class HatchFoe implements Mover {
     this.pushV.x += (dx / l) * 0.07 * k * weight * SHOVE_K;
     this.pushV.z += (dz / l) * 0.07 * k * weight * SHOVE_K;
     this.gait.reset();
-    const stop = was === 'rear' || was === 'charge';
+    const stop = was === 'rear' || was === 'charge' || was === 'throw' || was === 'crouch';
+    if (quake) {
+      if (this.helm) this.evHelm = 'off';
+      this.helm = 0;
+      this.set('stun', this.rand(1.9, 2.3));
+      return stop ? 'stop' : 'stun';
+    }
     if (this.boss && !stop) {
       this.set('flinch', 0.3);
       return 'hop';
@@ -649,9 +783,18 @@ export class HatchFoe implements Mover {
     return 'hop';
   }
 
+  /** Un reventón a su lado (la bomba que le has devuelto): mareado `secs` s, con un brinco. */
+  daze(secs: number): void {
+    if (!this.alive || this.mode === 'peek' || this.mode === 'emerge' || this.mode === 'dive' || this.mode === 'flung') return;
+    this.gait.reset();
+    this.vy = this.boss ? 0.5 : 1;
+    this.pos.y = Math.max(this.pos.y, 2e-3);
+    this.set('stun', secs);
+  }
+
   /** Cae uno cerca, en (x, z): se aparta de un brinco, o se encara. */
   mourn(x: number, z: number): void {
-    if (!this.alive || !this.grounded || this.busy || this.mode === 'stun' || this.mode === 'hurt' || this.boss) return;
+    if (!this.alive || !this.grounded || this.busy || this.mode === 'stun' || this.mode === 'hurt' || this.boss || this.exit) return;
     const d = Math.hypot(this.pos.x - x, this.pos.z - z);
     if (d > 0.65) return;
     this.temper.provoke(0.5);
@@ -671,7 +814,7 @@ export class HatchFoe implements Mover {
   /** El manotazo: ¿la mano en `palm` (en la arena), que va a `vel` (m/s), le da de verdad? Si es así, sale despedido hacia donde iba la
    * mano y deja de atacar; devuelve si le ha dado. `now`: el reloj (s). */
   slap(palm: Vector3, vel: Vector3, HL: Vector3, now: number): boolean {
-    if (!this.alive || this.mode === 'emerge' || this.mode === 'peek' || now < this.slapAt) return false;
+    if (!this.alive || this.mode === 'emerge' || this.mode === 'peek' || this.mode === 'dive' || now < this.slapAt) return false;
     const c = _sc.set(this.pos.x, Math.max(0, this.pos.y) + this.radius, this.pos.z);
     const to = _sd.subVectors(c, palm), d = to.length(), v = vel.length();
     if (d > this.radius + SLAP_R || v < SLAP_V) return false;
@@ -706,8 +849,19 @@ export class HatchFoe implements Mover {
   }
 
   /** Un disparo le da: un brinco hacia atrás; alzado para atacar, uno fuerte o perfecto le quita el ataque y uno flojo se lo retrasa. Si se
-   * queda sin vida, sale volando. knock: «Retroceso». Devuelve si sigue vivo. */
+   * queda sin vida, sale volando. Con casco, el disparo suelto rebota (y se lo abolla; uno perfecto, el doble); cargado, se lo arranca y le
+   * da. knock: «Retroceso». Devuelve si sigue vivo. */
   hit(dmg: number, perfect: boolean, pow: number, HL: Vector3, dir: Vector3 | null, knock: number): boolean {
+    if (this.helm > 0) {
+      const big = pow >= HELM.pow;
+      this.helm = big ? 0 : Math.max(0, this.helm - (perfect ? 2 : 1));
+      this.evHelm = this.helm ? 'dent' : 'off';
+      if (!big) {
+        this.temper.provoke(0.35);
+        if (this.grounded && this.mode !== 'stun') this.flinch(0.05, HL);
+        return true;
+      }
+    }
     this.hp -= dmg;
     this.temper.provoke(0.6);
     const b = this.away(HL, dir), k = knock * (this.boss ? 0.3 : 1);
@@ -730,10 +884,20 @@ export class HatchFoe implements Mover {
       }
       return false;
     }
-    if (!k || this.mode === 'peek' || this.mode === 'emerge') return true;
+    // (el jefe, a media vida, pide ayuda y se enfurece)
+    if (this.tricks && !this.called && this.hp <= this.hp0 / 2 && this.mode !== 'lunge' && this.mode !== 'slam') {
+      this.called = this.evCall = true;
+      this.temper.provoke(1);
+      this.pushV.addScaledVector(b, 0.05 * k * SHOVE_K);
+      this.pos.y = this.beast === 'skull' ? this.pos.y : 0;
+      this.taunt(1.3);
+      return true;
+    }
+    if (!k || this.mode === 'peek' || this.mode === 'emerge' || this.mode === 'dive' || this.mode === 'slam') return true;
     const was = this.mode;
     this.pushV.addScaledVector(b, (0.06 + 0.03 * (pow - 1) + (perfect ? 0.02 : 0)) * k * SHOVE_K);
-    if (this.boss && was === 'rear') this.st = Math.max(0, this.st - 0.15 * k);
+    // (al jefe, un disparo lo retrasa, pero no le quita el ataque: eso, el golpe de tu flexión; la bomba ya escupida, escupida está)
+    if (this.boss && (was === 'rear' || was === 'crouch' || was === 'throw')) this.st = was === 'throw' && this.st / this.dur >= SPIT ? this.st : Math.max(0, this.st - 0.15 * k);
     else if (was === 'rear' && pow < 2 && !perfect) this.st = Math.max(0, this.st - 0.2 * k);
     else if (was !== 'lunge' && was !== 'recoil' && was !== 'flung' && was !== 'stun') {
       this.gait.reset();
@@ -758,7 +922,12 @@ export class Turns {
     this.who = null;
     this.t = 1;
   }
+  /** Que nadie empiece un ataque en `secs` s (con una bomba o una onda en camino, que ya tienes bastante). */
+  hold(secs: number): void {
+    this.t = Math.max(this.t, secs);
+  }
   step(dt: number, foes: readonly HatchFoe[]): void {
+    if (!this.who) for (const f of foes) if (f.busy) this.who = f; // (el jefe, al salir, no pide turno)
     if (this.who && !this.who.busy) {
       this.who = null;
       this.t = this.rest(foes.length);

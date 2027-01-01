@@ -39,6 +39,7 @@ export function cortIn(): CortIn {
     comboSeq: str('comboOrder') !== 'random',
     absMoves: list('absMoves'),
     flowLegs: num('flowLegs') > 0,
+    perfRing: num('perfRing') > 0,
   };
 }
 

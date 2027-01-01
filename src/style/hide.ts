@@ -298,6 +298,10 @@ const FRAG_COLOR = /* glsl */ `
 `;
 // (tras la normal: el relieve, con la inclinación de esa altura en la pantalla)
 const FRAG_BUMP = /* glsl */ `
+  #ifdef HIDE_K
+    hAmp *= HIDE_K; // (una copia más pequeña que su modelo: el relieve encoge con ella, o brilla como si tuviera arenilla)
+    hGloss *= 0.6;
+  #endif
   if (hT != 5) {
     vec3 hX = dFdx(-vViewPosition), hY = dFdy(-vViewPosition), r1 = cross(hY, normal), r2 = cross(normal, hX);
     float hD = dot(hX, r1);

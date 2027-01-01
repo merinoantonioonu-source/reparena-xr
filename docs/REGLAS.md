@@ -1152,6 +1152,22 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
     la cara, que es donde miras (tapaban el marcador y a los del suelo).
   - **El suelo de cerca, nítido** (en plancha se mira a dos palmos; era una mancha borrosa): arenilla y piedrecitas y, a los lados, lo que
     crece o queda en cada sitio, en pequeño (tréboles, setas, flores, huesecillos, calabazas…); nada donde corren ni bajo tus manos.
+  - **El aro de la perfecta** (RepArena XR, «Aro de la perfecta», de serie): un aro en el suelo, alrededor de la bola, enseña a clavarla sin
+    palabras: el de fuera se cierra según bajas, el fijo se llena con el tiempo y, con las dos cosas, todo se pone dorado: arriba. Si no lo ha
+    sido **por poco, lo que ha faltado se queda en ámbar** y el marcador lo dice en corto («2 cm más», «Un poco más despacio»). **Tres perfectas
+    seguidas, terremoto** (seis en la plancha con un brazo, que son más cortas): la flexión siguiente los tumba a todos y les arranca los
+    cascos (+250; no quita vida). Cómo se cuenta una
+    repetición o una perfecta no ha cambiado.
+  - **Cuando te vayan a atacar, ¡baja!**: si bajas mientras te saltan a la cara o pican, pasan por encima («¡ESQUIVADO! +100»).
+  - **Retos dentro de la oleada** («Retos con los bichos», de serie), y cada uno pide hacer la flexión de otra manera: **el del casco** (un cubo;
+    en el cementerio, una calabaza: los disparos sueltos lo abollan; **aguantando abajo**, con la carga ×2, sale volando), **el corro de setitas**
+    (se te meten debajo del pecho: **baja hondo** y las chafas todas), **la bomba** (rueda hasta tus manos con la mecha encendida: **baja a
+    tiempo** y el golpe la devuelve) y **el ladrón dorado** (cruza corriendo: **una flexión antes de que se escape**, y vale el triple). Uno en la
+    primera oleada, dos o tres después, nunca el mismo dos veces seguidas. **Dan puntos, nunca más daño**, y la oleada pide las mismas
+    repeticiones. No se anuncian; cómo se hacen se dice al fallar, dos veces por ronda como mucho.
+  - **El jefe pelea de verdad**: sale escupiéndote una bomba (se la devuelves y le estalla en la cara, +500), da pisotones que mandan una onda de
+    fuego por el suelo (**estate arriba** cuando pase), te salta a la cara y, a media vida, llama a las setitas. Se lleva casi la mitad de la
+    oleada (las mismas repeticiones, menos bichos antes). Tus disparos lo retrasan, pero lo que le quita el ataque es el golpe de la flexión.
 - **Con la vista en el suelo, el disparo no se pierde** (los ejercicios de manos ocupadas; encargo del usuario del 23/12/2026): si no
   miras a nadie, el rayo va al enemigo más cercano (antes salía «Fallo» y rompía el combo por hacer bien la flexión). Sin ningún
   enemigo a la vista, la repetición no se penaliza. En flexiones y en el inchworm, la bola, por delante de las manos, a la vista.

@@ -70,6 +70,9 @@ import { TROPHY, WAVE } from '../ui/view-slots.js';
 import { BOARD_AR, BOARD_W, floorBoard, type FloorBoard, type FloorScene } from '../ui/board-spot.js';
 import { blackOutHook, keepInBlack } from '../ui/black-out.js';
 import { HitEdge } from '../ui/hit-edge.js';
+import { lackText, PerfectRun, QUAKE_RUN, tempo, type Lack } from '../exercise/tempo.js';
+import { TempoRing } from './tempo-ring.js';
+import { bossWave, bucketWave, CUBS, DARE_PTS, darePlan, QUAKE_K, type Dare, type DareTold, type PlannedDare } from './tiny-dares.js';
 import { bodyDir } from '../input/body-dir.js';
 import { HIST_KEY, kcalOf, runRecord, summaryOf, type RunStats, type Summary } from '../core/run.js';
 import { FIT_KEY, fitAdd, type FitBook } from '../core/rankfit.js';
@@ -173,6 +176,9 @@ const GATE_MODES = ['combat', 'touch', 'arcs'];
 /** El radio de la esfera negra del final (m): de fondo, por detrás de todo lo que queda a la vista. */
 const BLACK_R = 25;
 
+/** Cómo se revienta un casco en cada ejercicio de la batalla diminuta: con una carga ×2. */
+const HELM_HOW: Record<string, string> = { pushup: 'Casco: aguanta abajo (×2)', plank1: 'Casco: flexión aguantada (×2)', inchworm: 'Casco: flexión en la línea (×2)' };
+
 export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) {
   private fx!: Effects;
   private enemies!: EnemySystem;
@@ -206,6 +212,16 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private chargeS = 1;
   private floorE = new Euler(0, 0, 0, 'YXZ');
   private chargePow = 0; // nivel de la carga de la bola (0: ninguna)
+  /** Las flexiones: el aro de la perfecta (lo que enseña y cómo se ve) y las perfectas seguidas, que arman el terremoto. */
+  private perfRing!: TempoRing;
+  private readonly tp = tempo();
+  private readonly perfects = new PerfectRun();
+  /** Los retos de la batalla diminuta (src/combat/tiny-dares.ts): los que le quedan a la oleada, el último que salió (también de la ronda
+   * anterior: no se repite), lo que falta para poder sacar otro (s) y lo que ya se ha dicho en la ronda. */
+  private dares: PlannedDare[] = [];
+  private lastDare: Dare | '' = '';
+  private dareT = 0;
+  private readonly taught = new Map<DareTold, number>();
   // el panel entre oleadas y el fundido leve detrás (una cortina oscura grande, por detrás del panel: la escena se ve)
   private waveP!: RaPanel;
   private veil!: Mesh;
@@ -372,6 +388,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.stIn = { hands, head, fwd: new Vector3(0, 0, -1), play: false }; // (delante, en la arena: hacia las compuertas)
     this.flIn = { ...this.stIn, headQ: head.q, wave: false, iwZ: 9, standY: 1.6 };
     this.world.createTransformEntity(this.edge.mesh);
+    this.perfRing = new TempoRing();
+    this.world.createTransformEntity(this.perfRing.mesh);
     // los paneles (los menús, en src/ui/ra/)
     // el marcador: un lienzo como en RepArena (src/ui/board-draw.ts), opaco y siempre visible; el de UIKit de la escena,
     // escondido (sus textos se salían)
@@ -1082,6 +1100,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.stReset(head.p.y); // (de pie: la referencia de la sentadilla; al calibrar, la de tu postura)
     this.st.altReset(); // (el curl con un brazo cada vez: empieza el izquierdo)
     this.chargePow = 0;
+    this.perfects.reset();
+    this.perfects.need = oneArm() ? 2 * QUAKE_RUN : QUAKE_RUN; // (levantar un brazo es más corto que una flexión: el doble de seguidas)
+    this.perfRing.reset();
+    this.dares.length = 0;
+    this.taught.clear();
     throwReset();
     gazeLockReset();
     punchReset();
@@ -1101,8 +1124,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.outT = -1;
     this.outTitle = false;
     this.summary = null;
-    this.world.getSystem(HatchSystem)?.layout(false, head.p, false);
-    this.world.getSystem(HatchSystem)?.inchLayout(false, 1);
+    const hatch = this.world.getSystem(HatchSystem);
+    if (hatch) hatch.told = this.onDare;
+    hatch?.layout(false, head.p, false);
+    hatch?.inchLayout(false, 1);
     this.placeBoard();
     // al fallo: la oleada más lejana a la que llegaste nunca con este ejercicio (para el trofeo al pasarla)
     const hist = store<{ ex?: string; mode?: string; fail?: number }[]>('reparena3-history') ?? [];
@@ -1149,6 +1174,16 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const w = arcsMode || touchMode || barsMode || trekMode || flowMode ? { list: [], fresh: [] as string[] } : buildWave(i, env, this.seen);
     // (RepArena XR: algunos de élite y, a veces, el jefe errante; la oleada pide las mismas repeticiones)
     if (!tiny && w.list.length && settings.mode === 'combat') spiceWave(w.list, { i, rank: rankIdx(), elites: on('cbElite'), roam: on('cbRoam'), bossWave: isBossWave(i, nWaves()), ground: env.foes === 'flyers' ? [] : ground, isGround: (k) => { const x = xrFoe(k); return !x.boss && !!FOE_DEF[x.k] && !FOE_DEF[x.k].fly; }, rnd: Math.random });
+    // (la batalla diminuta: alguno sale con casco y, repartidos por la oleada, sus retos, que no cuentan para ella)
+    this.dares.length = 0;
+    this.dareT = 0;
+    if (tiny && settings.mode === 'combat' && on('tinyDares')) {
+      const flies = (k: string): boolean => !!FOE_DEF[xrFoe(k, true).k]?.fly || xrFoe(k, true).boss;
+      const end = w.list[w.list.length - 1]?.kind ?? '';
+      if (isBossWave(i, nWaves()) && settings.exercise !== 'inchworm' && xrFoe(end, true).boss && !FOE_DEF[xrFoe(end, true).k]?.fly) bossWave(w.list); // (con mañas)
+      bucketWave(w.list, { i, rank: rankIdx(), ground: (k) => !flies(k), rnd: Math.random });
+      this.dares = darePlan({ i, rank: rankIdx(), bossWave: isBossWave(i, nWaves()), ex: settings.exercise, last: this.lastDare, rnd: Math.random });
+    }
     this.queue = w.list;
     this.waveTarget = barsMode && settings.exercise === 'hang' ? hangSecs(i) : env.reps; // (colgado, segundos)
     // (RepArena XR: a veces, un suceso en la oleada: eclipse, meteoritos, niebla cerrada o lluvia de oro)
@@ -1696,7 +1731,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       }
       let beast = who.k.startsWith('h') ? who.k.slice(1) : who.k;
       if (!hs.ready(beast)) beast = hs.ready('crab') ? 'crab' : beast;
-      this.rw.onSpawn(hs.spawn(beast, who.boss, at, spec.hp), who.boss);
+      const tricks = who.boss && on('tinyDares') && settings.exercise !== 'inchworm';
+      this.rw.onSpawn(hs.spawn(beast, who.boss, at, spec.hp, { helm: spec.elite === 'bucket', tricks }), who.boss);
       return true;
     }
     // boca arriba en el press de pecho, los voladores bajan del cielo, casi encima de ti (las compuertas no se ven)
@@ -1796,7 +1832,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       this.flIn.iwZ = hs ? head.p.z - hs.origin.z : 9;
       const was = this.fl.iw.pst;
       if (this.calibT < 0) this.fl.update(t, dt, this.flIn, this.flCfg, ev);
-      if (hs) hs.pow = this.chargePow; // (la bola cargada, a los bichos les impone)
+      if (hs) {
+        hs.pow = this.chargePow; // (la bola cargada, a los bichos les impone)
+        hs.dipOn = this.calibT < 0 && this.fl.dipAt(head.p.y, this.flCfg, hs.dip); // (y por dónde va tu cara: arriba te saltan; abajo, no)
+      }
       if (this.flCfg.ex === 'inchworm') {
         const W = this.fl.iw;
         if (W.phase === 'back' && W.pst === 'down' && was !== 'down') this.tremor(); // (sus flexiones, en la línea)
@@ -1819,7 +1858,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       else if (e.type === 'rep') {
         // (al diagnóstico: cada repetición, con su carga y su lado; así se ve si un brazo no disparó)
         diagEvent(`repetición${e.perfect ? ' perfecta' : ''}${e.pow > 1 ? ` ×${e.pow}` : ''}${e.side ? ` (${e.side === 'left' ? 'izquierda' : 'derecha'})` : ''}`);
-        this.onRep(e.perfect, e.fast, e.pow, e.side);
+        this.onRep(e.perfect, e.fast, e.pow, e.side, e.lack);
         if (this.flCfg.ex === 'inchworm' && FLOOR_EX.includes(this.flCfg.ex)) this.shockwave(e.pow);
         if (this.flCfg.ex === 'superman' && e.pow >= 4 && settings.mode === 'combat') this.supWave(this.obp);
       }
@@ -1837,6 +1876,89 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         if (e.color === WARN_COL) this.floorWarn(e.msg, e.color);
       }
     }
+    if (this.flCfg.ex === 'pushup' && FLOOR_EX.includes(this.flCfg.ex)) this.tempoStep(t); // (tras contar: la repetición aún lo necesita)
+  }
+
+  // El aro de la perfecta en las flexiones: al ponerse dorado (ya puedes subir, que es perfecta), un chasquido, como arriba del curl
+  private tempoStep(t: number): void {
+    const T = this.tp, was = T.ready, deep = T.deepest;
+    this.fl.readPush(head.p.y, t, T);
+    if (T.deepest >= 1 && deep < 1) this.squashCubs();
+    if (!T.ready || was || settings.mode !== 'combat' || !this.ringOn()) return;
+    SND.top();
+    for (const s of SIDES) haptic(s, 0.4, 35);
+  }
+  // ---------------------------------------------------------------- los retos de la batalla diminuta (src/combat/tiny-dares.ts)
+
+  // Toca un reto (por lo que llevas de la oleada) y no hay otro: sale
+  private dareStep(dt: number): void {
+    const d = this.dares[0], hs = this.world.getSystem(HatchSystem);
+    if (!d || !hs?.on) return;
+    if (hs.daring) this.dareT = 2.5;
+    else this.dareT -= dt;
+    if (this.dareT > 0 || this.waveDone < d.at * this.waveTarget) return;
+    const beasts = hatchFoes(groundList()).map((k) => xrFoe(k, true).k.replace(/^h/, '')), r = hs.dare(d.kind, beasts);
+    if (!r) return; // (sus modelos aún no están: al siguiente paso)
+    this.dares.shift();
+    this.lastDare = d.kind;
+    diagEvent(`reto: ${d.kind}`);
+    if (r !== true) this.rw.gild(r);
+  }
+  // Bajas hasta el aro dorado: las setitas que bailan debajo, chafadas
+  private squashCubs(): void {
+    const n = this.world.getSystem(HatchSystem)?.squash() ?? 0;
+    if (!n) return;
+    const all = n >= CUBS.n, pts = n * DARE_PTS.cub + (all ? DARE_PTS.cubsAll : 0);
+    GAME.score += pts;
+    this.message(all ? `¡CHOF! Las ${n} de golpe +${pts}` : `¡CHOF! ${n} +${pts}`, 1.6, '#ffd166');
+    SND.combo();
+    for (const s of SIDES) haptic(s, 0.8, 110);
+  }
+  /** Las veces que se dice en una ronda cómo se hace algo (la primera y la segunda que sale mal; luego, solo lo que ha pasado). */
+  private teach(what: DareTold, how: string, short: string): void {
+    const n = this.taught.get(what) ?? 0;
+    this.taught.set(what, n + 1);
+    if (n < 2) this.message(how, 2.2, WARN_COL, true);
+    else if (short) this.message(short, 1.2, '#ff3b5c');
+  }
+  /** Lo que ha pasado en un reto: sus puntos y, si ha salido mal, cómo se hace. */
+  private readonly onDare = (what: DareTold, at: Vector3, n: number): void => {
+    if (GAME.phase !== 'playing') return;
+    const P = DARE_PTS, win = (pts: number, text: string): void => {
+      GAME.score += pts;
+      this.message(`${text} +${pts}`, 1.5, '#3cf0c6');
+      SND.top();
+    };
+    if (what === 'dodge') win(P.dodge, '¡ESQUIVADO!');
+    else if (what === 'bite') this.teach(what, n ? '¡Baja cuando se lance!' : '¡Baja cuando se alce!', '¡Mordisco!');
+    else if (what === 'dent') this.teach(what, HELM_HOW[settings.exercise] ?? HELM_HOW.pushup, '');
+    else if (what === 'helm') win(P.bucket, '¡CASCO FUERA!');
+    else if (what === 'cubsBite') this.teach(what, '¡Baja hondo y chafa el corro!', '¡Mordisco!');
+    else if (what === 'hands') this.teach(what, '¡Bomba! Baja y devuélvela', '¡Te ha estallado!');
+    else if (what === 'surge') win(P.surge, '¡Y por debajo!');
+    else if (what === 'surgeHit') this.teach(what, '¡Arriba cuando llegue la onda!', '¡Te ha pillado la onda!');
+    else if (what === 'gone') this.message('¡Se te ha escapado!', 1.4, '#ffd166');
+    else if (what === 'back') n ? this.message('¡DEVUELTA!', 1.2, '#3cf0c6') : win(P.bomb, '¡DEVUELTA!');
+    else if (what === 'boom') {
+      if (n) win(P.bossBomb, '¡EN TODO EL JEFE!');
+      for (const s of SIDES) haptic(s, 0.6, 120);
+    } else if (what === 'call' && settings.exercise === 'pushup') this.world.getSystem(HatchSystem)?.dare('cubs');
+  };
+  /** El ladrón dorado, si corre por ahí: el rayo va a él aunque mires a otro (en la flexión no se apunta). */
+  private tinyThief(): FoeTarget | null {
+    return isTiny() && !handsFree() ? (this.world.getSystem(HatchSystem)?.thief ?? null) : null;
+  }
+  /** En la batalla diminuta no se apunta: el rayo va antes al ladrón dorado y, si no lo hay, al que está a punto de atacarte. */
+  private tinyFirst(side: Side | null = null): FoeTarget | null {
+    const hs = isTiny() && !handsFree() ? this.world.getSystem(HatchSystem) : null;
+    if (!hs?.on) return null;
+    if (hs.thief) return hs.thief;
+    const e = hs.striker;
+    return e && (!side || !oneArm() || (side === 'left' ? e.root.position.x - head.p.x <= 0.05 : e.root.position.x - head.p.x >= -0.05)) ? e : null;
+  }
+
+  private ringOn(): boolean {
+    return settings.exercise === 'pushup' && settings.mode === 'combat' && on('perfRing') && GAME.phase === 'playing' && !GAME.between && GAME.wave > 0;
   }
 
   // El curl con un brazo cada vez («Curl: un brazo cada vez»): toca el otro brazo. Que no haya duda (pedido del usuario: «que
@@ -1980,11 +2102,18 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   // La batalla diminuta: al llegar abajo en la flexión, el suelo de los bichos tiembla (src/combat/hatch-foes.ts): los de cerca, por los
   // aires, y al que iba a atacarte se le va el ataque (y eso vale puntos)
-  private tremor(k = 1): void {
+  // (con tres perfectas seguidas, el terremoto: los tumba a todos)
+  private tremor(): void {
     const hs = this.world.getSystem(HatchSystem);
     if (!hs?.on || GAME.between) return;
-    const r = hs.tremor(k);
-    for (const s of SIDES) haptic(s, r.stun ? 0.45 : 0.25, 60);
+    const quake = this.perfects.fire(), r = hs.tremor(quake ? QUAKE_K : 1, quake);
+    for (const s of SIDES) haptic(s, quake ? 1 : r.stun ? 0.45 : 0.25, quake ? 260 : 60);
+    if (quake) {
+      GAME.score += DARE_PTS.quake;
+      this.message(`¡TERREMOTO! +${DARE_PTS.quake}`, 1.6, '#ff8a2a');
+      SND.shock(this.tmpA.copy(head.p).setY(0));
+      return;
+    }
     if (!r.stop) return;
     GAME.score += 100;
     this.message('¡A TIEMPO! +100', 1.2, '#3cf0c6');
@@ -2015,7 +2144,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   // Al subir, la repetición: la bola estalla y de ella salen los rayos; lanzando con las manos, la carga pasa a ellas
   // (como en RepArena: onRep)
-  private onRep(perfect: boolean, fast: boolean, powIn: number, side: Side | null = null): void {
+  private onRep(perfect: boolean, fast: boolean, powIn: number, side: Side | null = null, lack?: Lack): void {
     if (settings.mode === 'trek') {
       this.trekRep(perfect);
       return;
@@ -2028,7 +2157,18 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       GAME.perfect++;
       SND.perfect();
       this.message('¡PERFECTA!', 1.0);
-    } else this.message(fast ? 'Más controlado' : '¡Bien!', fast ? 1.0 : 0.7, '#ffffff', fast);
+    } else {
+      // (por qué poco no ha sido perfecta: es lo que hay que arreglar en la siguiente)
+      const near = fast ? '' : lackText(lack);
+      this.message(fast ? 'Más controlado' : near ? `¡Bien! ${near}` : '¡Bien!', fast ? 1.0 : near ? 1.6 : 0.7, '#ffffff', fast);
+    }
+    this.perfRing.done(perfect, lack, { depth: this.tp.deepest, time: this.tp.time });
+    if (isTiny() && settings.exercise !== 'inchworm' && this.perfects.rep(perfect)) { // (en el inchworm, la onda es la suya)
+      this.message('¡TERREMOTO LISTO! Baja', 2.2, '#ff8a2a');
+      SND.turbo();
+    }
+    // (con el corro bailando debajo, esta se ha quedado corta)
+    if (isTiny() && this.world.getSystem(HatchSystem)?.cubs.reachable) this.message('¡Más hondo! Chafa el corro', 1.6, '#ffd166', true);
     const pow = Math.max(1, Math.min(4, powIn || 1)), dmg = (perfect ? 2 : 1) + POW_DMG[pow - 1];
     if (pow > 1) this.message(`¡DISPARO ×${pow}!`, 1.1);
     this.chargePow = 0;
@@ -2073,7 +2213,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   // Con la mirada: al que miras. En los ejercicios en que las manos están ocupadas no la eliges tú, y muchos se hacen mirando al suelo o a
   // la pesa: sin nadie bajo la mirada, el rayo va al más cercano (antes se perdía, «Fallo», y rompía el combo por hacer bien el ejercicio)
   private fireGaze(origin: Vector3, dmg: number, perfect: boolean, pow: number): void {
-    const d = headFwd(this.tmpC), e = (gazeLock() as FoeTarget | null) ?? this.findLock(head.p, d) ?? (handsFree() ? null : this.nearest());
+    const d = headFwd(this.tmpC), e = this.tinyThief() ?? (gazeLock() as FoeTarget | null) ?? this.findLock(head.p, d) ?? (handsFree() ? null : this.nearest());
     if (e) this.strike(origin, e, dmg, perfect, pow, true);
     else this.miss(origin, this.tmpB.copy(origin).addScaledVector(headFwd(this.tmpC), 9), perfect, pow, this.enemies.targets.some((t) => t.alive));
   }
@@ -2099,6 +2239,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
 
   /** El zombi en pie más cercano (la puntería automática). */
   private nearest(side: Side | null = null): FoeTarget | null {
+    const first = this.tinyFirst(side);
+    if (first) return first;
     let best: FoeTarget | null = null, bd = Infinity;
     for (const e of this.enemies.targets) {
       if (!e.alive) continue;
@@ -2414,6 +2556,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         this.stepPending(dt);
         let coming = 0;
         for (const p of this.pending) if (p.gate) coming++;
+        if (this.dares.length) this.dareStep(dt);
         const about = this.enemies.aliveCount() + coming;
         this.pace.step(dt, about > 0);
         // (sin nadie delante, el siguiente sale ya: nada de repeticiones al aire)
@@ -2455,7 +2598,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     throwStep(dt, time, env);
     if (playing && mode === 'gaze' && !this.swSides.length) { // (con espadas, la diana la pone la espada cargada)
       // (sin nadie bajo la mirada y con las manos ocupadas, la diana, en el más cercano: a ese irá el rayo)
-      const e = (gazeLockStep(time, head.p, this.gaze, this.enemies.targets, num('assist')) as FoeTarget | null) ?? (handsFree() ? null : this.nearest());
+      const g = gazeLockStep(time, head.p, this.gaze, this.enemies.targets, num('assist')) as FoeTarget | null, e = this.tinyThief() ?? g ?? (handsFree() ? null : this.nearest());
       if (e && !e.hidden) this.locks.show(e);
     }
     punchStep(dt, playing && (on('punch') || fists) && !this.swSides.length, this.enemies.targets, this.onPunch);
@@ -2485,6 +2628,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       const d = 1 + (this.ballD() - 1) * n, y = Math.max(0.22, GAME.head.y - 0.12 - 0.2 * k);
       this.ballTarget.set(GAME.head.x + GAME.fwd.x * d, y + (0.115 - y) * n + 0.012 * (1 - 0.6 * n) * Math.sin(time * 1.7), GAME.head.z + GAME.fwd.z * d);
     }
+    this.perfRing.step(dt, this.ringOn(), this.tp, this.ballTarget.x, this.ballTarget.z, this.perfects.n, this.perfects.armed);
     // (con espadas no hay bola: la carga va en la hoja)
     this.fx.ball.update(dt, this.ballTarget, playing && !this.swSides.length ? this.chargePow : 0, sup ? this.supBallK() : -1);
     if (this.fx.ball.visible !== GAME.ballOn && this.fx.ball.visible) {

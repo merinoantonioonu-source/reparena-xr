@@ -1,7 +1,7 @@
 // Los bichos de las trampillas: llegan a su hora con el paso de cada uno, atacan de uno en uno y el golpe de tu flexión los tumba.
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { FLOORB, HATCH_POS, HatchFoe, RIM, TINY, Turns, type Beast, type HatchEnv } from '../../src/combat/hatch.js';
+import { FLOORB, HATCH_POS, HatchFoe, HELM, RIM, TINY, Turns, type Beast, type HatchEnv } from '../../src/combat/hatch.js';
 
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const HL = new Vector3(0, 0.6, 0);
@@ -62,6 +62,11 @@ describe('los bichos de las trampillas', () => {
       });
       expect(t, `${b} ${walkT} ${h}`).toBeGreaterThan(walkT * 0.6);
       expect(t, `${b} ${walkT} ${h}`).toBeLessThan(walkT * 1.12 + 0.8);
+    }
+    // (también el jefe, tan ancho: su puesto no puede caer dentro del marcador; con su entrada y alguna bravata por el camino, 12,5 s)
+    for (const b of BEASTS) for (let h = 0; h < 4; h++) for (const board of [true, false]) {
+      const f = make(b, { hatch: h, boss: true, walkT: 8 }, 3 + h);
+      expect(run(f, env({ board }), 16, () => f.mode === 'hold'), `jefe ${b} ${h}`).toBeLessThan(12.5);
     }
   });
 
@@ -193,5 +198,148 @@ describe('los bichos de las trampillas', () => {
     const t = run(f, E, 20, () => f.mode === 'hold');
     expect(t).toBeGreaterThan(5);
     expect(t).toBeLessThan(11);
+  });
+});
+
+describe('los retos de la batalla diminuta', () => {
+  const spec = (beast: Beast, h: number, o: object = {}) => ({ beast, s: 1, boss: false, hatch: { x: HATCH_POS[h][0], z: HATCH_POS[h][1] }, oneArm: false, walkT: 8, hp: 1, ...o });
+  const dir = new Vector3(0, 0, -1);
+
+  it('el del casco: los disparos sueltos rebotan, tres se lo quitan y uno cargado se lo arranca y le da', () => {
+    const mk = () => {
+      const f = new HatchFoe(spec('crab', 0, { helm: HELM.hits }), rng(3));
+      run(f, env(), 12, () => f.mode === 'hold');
+      return f;
+    };
+    const a = mk();
+    for (let i = 0; i < HELM.hits; i++) {
+      expect(a.helm).toBe(HELM.hits - i);
+      expect(a.hit(1, false, 1, HL, dir, 1)).toBe(true);
+      expect(a.evHelm).toBe(i < HELM.hits - 1 ? 'dent' : 'off');
+      run(a, env(), 0.6);
+    }
+    expect(a.hp).toBe(1); // (todavía no le ha dolido)
+    expect(a.hit(1, false, 1, HL, dir, 1)).toBe(false);
+    const b = mk();
+    expect(b.hit(2, false, HELM.pow, HL, dir, 1)).toBe(false); // (aguantando abajo, uno basta)
+    expect(b.evHelm).toBe('off');
+    const c = mk();
+    c.hit(2, true, 1, HL, dir, 1);
+    expect(c.helm).toBe(HELM.hits - 2); // (la perfecta le abolla el doble)
+  });
+
+  it('el terremoto los tumba a todos, también al jefe, y les hace saltar el casco', () => {
+    for (const boss of [false, true]) {
+      const f = new HatchFoe({ ...spec('skull', 1, { helm: boss ? 0 : 3, hp: 9 }), boss, s: boss ? 2.4 : 1 }, rng(5));
+      run(f, env(), 14, () => f.mode === 'hold');
+      expect(f.tremor(HL.x, HL.z - 0.06, 1.25, 1.7, true)).toBe('stun');
+      expect(f.mode).toBe('stun');
+      expect(f.helm).toBe(0);
+      const t = run(f, env(), 4, () => f.mode !== 'stun');
+      expect(t).toBeGreaterThan(1.7);
+      expect(t).toBeLessThan(2.6);
+    }
+  });
+
+  it('el ladrón dorado cruza bajo tu cara, se burla a medio camino, nunca ataca y se tira a la otra trampilla', () => {
+    for (const b of BEASTS) for (const [h, to] of [[2, 3], [3, 2], [0, 3], [1, 2]]) for (const hard of [0, 1]) for (let seed = 1; seed < 5; seed++) {
+      const f = new HatchFoe(spec(b, h, { exit: { x: HATCH_POS[to][0], z: HATCH_POS[to][1] }, hard }), rng(seed * 71 + h)), E = env(), why = `${b} ${h}→${to} ${hard}`;
+      let near = 9, mocks = 0, was = '', dive = 0, close = 0;
+      const t = run(f, E, 30, () => {
+        expect(f.ready || f.busy, why).toBe(false);
+        const d = Math.hypot(f.pos.x - HL.x, f.pos.z - HL.z);
+        near = Math.min(near, d);
+        if (f.pos.y < 0.1 && d < TINY.reach * 0.85) close += DT;
+        if (f.mode === 'taunt' && was !== 'taunt') mocks++;
+        was = f.mode;
+        if (f.evDive) dive++;
+        if (f.mode === 'run') expect(Math.abs(f.pos.x) < FLOORB.hw && f.pos.z > FLOORB.z0 && f.pos.z < FLOORB.z1, `${why}: cruza el marcador`).toBe(false);
+        return f.gone;
+      });
+      expect(t, why).toBeGreaterThan(5); // (da tiempo a un par de flexiones)
+      expect(t, why).toBeLessThan(15);
+      expect(near, why).toBeLessThan(0.6);
+      expect(near, why).toBeGreaterThan(0.3);
+      expect(close, `${why}: a tiro de tu golpe`).toBeGreaterThan(1.2);
+      expect(mocks, why).toBe(1);
+      expect(dive, why).toBe(1);
+      expect(f.pos.y, why).toBeLessThan(-0.2);
+    }
+  });
+  it('el golpe de tu flexión lo tumba y luego sigue huyendo', () => {
+    const f = new HatchFoe(spec('crab', 2, { exit: { x: HATCH_POS[3][0], z: HATCH_POS[3][1] } }), rng(9)), E = env();
+    run(f, E, 20, () => f.mode === 'taunt');
+    expect(f.tremor(HL.x, HL.z - 0.06, 0.7)).toBe('stun');
+    run(f, E, 3, () => f.mode !== 'stun');
+    expect(f.mode).toBe('run');
+    expect(run(f, E, 20, () => f.gone)).toBeLessThan(12);
+  });
+
+  it('el jefe se presenta con una bomba, recién salido, antes de echar a andar', () => {
+    for (const beast of ['crab', 'mushroom', 'skull'] as const) for (let seed = 1; seed < 5; seed++) {
+      const f = new HatchFoe({ ...spec(beast, 1, { hp: 8, tricks: true, walkT: 6 }), boss: true, s: 2.4 }, rng(seed)), x = f.home.x, z = f.home.z;
+      const t = run(f, env(), 8, () => f.evThrow);
+      expect(t, beast).toBeLessThan(5);
+      expect(Math.hypot(f.pos.x - x, f.pos.z - z), beast).toBeLessThan(0.65); // (donde cae al saltar fuera)
+    }
+  });
+  it('el jefe: una bomba, un pisotón y un salto a la cara, por turnos y con aviso; y a media vida pide ayuda', () => {
+    const mk = (seed: number) => {
+      const f = new HatchFoe({ ...spec('mushroom', 0, { hp: 10, tricks: true, walkT: 6 }), boss: true, s: 2.4 }, rng(seed));
+      run(f, env(), 4, () => f.mode === 'taunt');
+      return f;
+    };
+    for (let seed = 1; seed < 6; seed++) {
+      const f = mk(seed), T = new Turns(0.35, rng(seed)), got: string[] = [];
+      let from = 0, high = 0;
+      run(f, env(), 40, (t) => {
+        const was = f.busy;
+        T.step(DT, [f]);
+        if (!was && f.busy) from = t;
+        high = Math.max(high, f.pos.y);
+        for (const [ev, name] of [[f.evThrow, 'bomba'], [f.evBite, 'mordisco'], [f.evSlam, 'pisotón']] as const) if (ev) {
+          got.push(name);
+          expect(t - from, name).toBeGreaterThan(0.75); // (con tiempo para verlo venir)
+        }
+        return got.length >= 6;
+      });
+      expect(got).toEqual(['bomba', 'pisotón', 'mordisco', 'bomba', 'pisotón', 'mordisco']);
+      expect(high).toBeGreaterThan(0.3);
+    }
+    // (mientras se prepara, el golpe de tu flexión se lo quita)
+    for (const trick of ['throw', 'crouch']) {
+      const f = mk(7);
+      for (let i = 0; i < 9 && f.mode !== trick; i++) {
+        run(f, env(), 6, () => f.ready && f.mode === 'hold');
+        f.strike();
+        if (f.mode !== trick) run(f, env(), 6, () => !f.busy);
+      }
+      expect(f.mode).toBe(trick);
+      run(f, env(), 0.3);
+      expect(f.tremor(HL.x, HL.z - 0.06, 1)).toBe('stop');
+      let thrown = false;
+      run(f, env(), 1.2, () => void (thrown ||= f.evThrow || f.evSlam));
+      expect(thrown).toBe(false);
+    }
+    // (y un disparo, no: lo retrasa un poco, pero la bomba sale)
+    for (let seed = 1; seed < 5; seed++) {
+      const g = mk(seed);
+      let bombs = 0;
+      run(g, env(), 6, (t) => {
+        if (Math.floor(t / 0.9) !== Math.floor((t - DT) / 0.9)) g.hit(0, false, 1, HL, dir, 1);
+        if (g.evThrow) bombs++;
+        return !g.busy && bombs > 0;
+      });
+      expect(bombs).toBe(1);
+    }
+    const f = mk(11);
+    let calls = 0;
+    for (let i = 0; i < 8; i++) {
+      f.hit(1, false, 1, HL, dir, 1);
+      if (f.evCall) calls++;
+      f.evCall = false;
+      run(f, env(), 1);
+    }
+    expect(calls).toBe(1);
   });
 });

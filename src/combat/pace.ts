@@ -14,6 +14,7 @@
  *    no pierde el ritmo no se ve rodeado. El margen que queda, más corto cuanto más alto el rango.
  */
 import { SHIELD_HITS } from './elite.js';
+import { HELM } from './hatch.js';
 
 
 /** Lo aprendido de cada ejercicio, en el navegador: { ejercicio: PaceRow }. */
@@ -140,8 +141,9 @@ export interface PlanEnv {
   rnd?: () => number;
 }
 
-/** Los disparos de más que pide un rasgo de élite: los que para el escudo y los de los dos pequeños del que se divide. */
-export const eliteShots = (elite: string | undefined): number => (elite === 'shield' ? SHIELD_HITS : elite === 'split' ? 2 : 0);
+/** Los disparos de más que pide un rasgo de élite: los que para el escudo, los de los dos pequeños del que se divide y, en la batalla
+ * diminuta, los que aguanta el casco. */
+export const eliteShots = (elite: string | undefined): number => (elite === 'shield' ? SHIELD_HITS : elite === 'split' ? 2 : elite === 'bucket' ? HELM.hits : 0);
 /** Los disparos que pide uno, si cada uno quita `dmg`. */
 export const shotsFor = (hp: number, dmg: number, elite?: string): number => Math.max(1, hp / dmg) + eliteShots(elite);
 

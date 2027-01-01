@@ -13,7 +13,7 @@ import { cortArt, cortIn, cortNow, cortRound } from '../../src/ui/cortinilla-aho
 import { CORT_KIND, cortOf, kindOf, TOUCH_MOVES, type Cort, type CortIn } from '../../src/ui/cortinilla-textos.js';
 import { Mem } from './mem.js';
 
-const BASE: CortIn = { mode: 'combat', exercise: 'squat', fire: 'hands', splHold: 3, supHold: 2, hangPit: 'pool', barRope: false, barPara: '', trekAuto: false, trekFly: false, flap: false, standFly: false, comboBase: 'stand', comboMoves: ['squat', 'jump'], comboSeq: true, absMoves: ['crunch', 'twist', 'knee'], flowLegs: true };
+const BASE: CortIn = { mode: 'combat', exercise: 'squat', fire: 'hands', splHold: 3, supHold: 2, hangPit: 'pool', barRope: false, barPara: '', trekAuto: false, trekFly: false, flap: false, standFly: false, comboBase: 'stand', comboMoves: ['squat', 'jump'], comboSeq: true, absMoves: ['crunch', 'twist', 'knee'], flowLegs: true, perfRing: true };
 const of = (o: Partial<CortIn>): Cort => cortOf({ ...BASE, ...o })!;
 /** Los que tienen la suya: los que se juegan y los cuatro de la Travesía que la tienen hecha y no se ofrecen (`EX_DRAWN`). */
 const DRAWN: Record<string, string[]> = Object.fromEntries(Object.entries(MODE_EX).map(([m, exs]) => [m, [...exs, ...(EX_DRAWN[m] ?? [])]]));
@@ -67,6 +67,10 @@ describe('cada ejercicio tiene la suya', () => {
 });
 
 describe('dice lo que hay puesto', () => {
+  it('en las flexiones, el aro del suelo si está puesto; si no, cómo se esquiva', () => {
+    expect(of({ exercise: 'pushup' }).tip).toContain('aro');
+    expect(of({ exercise: 'pushup', perfRing: false }).tip).not.toContain('aro');
+  });
   it('cómo sale el rayo: sacudiendo la mano, con la mirada, solo, con el gatillo, a puñetazos o con la espada', () => {
     const two = (fire: CortIn['fire'], exercise = 'squat'): string => of({ exercise, fire }).steps[1][1];
     expect(two('hands')).toBe('Sacude la mano: sale el rayo');

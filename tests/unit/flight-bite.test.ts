@@ -56,4 +56,41 @@ describe('el mordisco de los voladores', () => {
       expect(f.pos.distanceTo(head), `${kind} ${seed}: delante de los ojos`).toBeGreaterThan(0.1);
     }
   });
+
+  it('en las flexiones se lanzan cuando estás arriba; si bajas a tiempo, pasan por encima', () => {
+    for (const kind of ['bee', 'bat']) for (const warn of [1.2, 0.75]) for (let seed = 1; seed <= 6; seed++) for (const go of [true, false]) {
+      const head = new Vector3(0, 0.6, 0), dip = { down: 0, top: 0.6, warn }, why = `${kind} ${warn} ${seed}`;
+      let mine = true;
+      const env: FlyEnv = { head, play: true, active: true, low: 0, sup: null, turn: () => mine, dip };
+      const f = new Flight(kind, { x: 0.75, z: -1.85, ry: 0, scale: 1 }, 3.5, 60, 99, rng(seed * 7727), false, true);
+      let t = 0, from = -1, bit = -1, miss = -1, over = 9;
+      // (abajo del todo, ninguno empieza)
+      dip.down = 1;
+      head.y = 0.46;
+      for (; t < 16; t += DT) {
+        f.step(DT, env);
+        expect(f.windT, why).toBe(0);
+      }
+      dip.down = 0;
+      head.y = 0.6;
+      for (; t < 30 && bit < 0 && miss < 0; t += DT) {
+        if (from >= 0 && go) {
+          // (al verlo echarse atrás, bajas: 13 cm en siete décimas)
+          const u = Math.min(1, (t - from - 0.25) / 0.7);
+          dip.down = Math.max(0, u);
+          head.y = 0.6 - 0.13 * dip.down;
+        }
+        f.step(DT, env);
+        if (from < 0 && f.windT > 0) from = t;
+        if (f.windT >= 0.45) over = Math.min(over, f.pos.distanceTo(head));
+        if (f.evBite) bit = t;
+        if (f.evMiss) miss = t;
+      }
+      mine = false;
+      expect(go ? miss : bit, why).toBeGreaterThan(0);
+      expect(go ? bit : miss, why).toBe(-1);
+      expect((go ? miss : bit) - from, `${why}: el aviso`).toBeCloseTo(warn + 0.25, 1);
+      if (go) expect(over, `${why}: no te roza`).toBeGreaterThan(0.12);
+    }
+  });
 });
