@@ -61,7 +61,15 @@ export interface FlyEnv {
   /** El marcador grande de un lado (su centro y su medio ancho, m), si está: no se meten detrás de él (pedido del usuario: se
    * perdían de vista tras el de la izquierda). null o sin él: nada. */
   board?: { x: number; y: number; z: number; r: number } | null;
+  /** La batalla diminuta: ¿le toca atacar? (un turno para todos, también para los bichos del suelo: src/combat/hatch.ts). Sin él, ataca en
+   * cuanto llega. */
+  turn?: (() => boolean) | null;
 }
+/** En la batalla diminuta: a cuánto de tu cara esperan su turno (m) y por cuánto va su aviso (más largo que el de los grandes: los tienes
+ * encima). */
+const TINY_WAIT = 0.5, TINY_WARN = 0.55;
+/** Por cuánto va su tamaño en la batalla diminuta (los tienes a dos palmos de los ojos: más grandes tapaban el marcador y a los del suelo). */
+export const TINY_K = 0.32;
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -193,7 +201,7 @@ export class Flight {
     this.erratic = (K.erratic * erratic) / 100;
     this.ph1 = this.rand(0, TAU);
     this.ph2 = this.rand(0, TAU);
-    this.radius = 0.24 * K.scale * (tiny ? 0.42 : 1);
+    this.radius = 0.24 * K.scale * (tiny ? TINY_K : 1);
     this.hp = hp;
     this.errSet = Math.max(0, erratic / 100);
   }
@@ -211,7 +219,7 @@ export class Flight {
   /** Hasta dónde llega al morder (m, de tus ojos a su centro): te cierra las fauces delante de la cara, sin meterse nunca dentro de la vista
    * (se veía por dentro). */
   get biteAt(): number {
-    return this.K.scale * this.K.jaws * (this.tiny ? 0.42 : 1) + (this.tiny ? 0.05 : 0.09);
+    return this.K.scale * this.K.jaws * (this.tiny ? TINY_K : 1) + (this.tiny ? 0.05 : 0.09);
   }
 
   /** Lo que tarda la compuerta en dejarle salir (RepArena: openT). */
@@ -234,8 +242,9 @@ export class Flight {
     const HL = env.head;
     const low = env.low > 0, push = this.tiny;
     if (env.active) {
-      const tgt = _a.set(HL.x * 0.6, low ? env.low : Math.max(push ? 0.2 : 1.0, HL.y - (push ? 0.05 : 0.12)), HL.z * 0.6);
-      const S = env.sup, to = _b.subVectors(tgt, this.base), d = to.length(), reach = push ? 0.32 : S ? 2.0 : 0.85; // (el superman: a 1-1,5 m de las manos, en la mirada baja)
+      // (en la batalla diminuta, por debajo de la cara: es donde miras en plancha)
+      const tgt = _a.set(HL.x * 0.6, push ? clamp(HL.y * 0.6, 0.2, 0.42) : low ? env.low : Math.max(1.0, HL.y - 0.12), HL.z * 0.6);
+      const S = env.sup, to = _b.subVectors(tgt, this.base), d = to.length(), reach = push ? (env.turn ? TINY_WAIT : 0.32) : S ? 2.0 : 0.85; // (el superman: a 1-1,5 m de las manos, en la mirada baja)
       if (d > reach || this.retreat > 0) this.waitT = 0;
       else this.waitT += dt;
       if (this.retreat > 0) {
@@ -245,7 +254,7 @@ export class Flight {
       else if (S && !this.windT && (S.rest !== undefined ? S.up || S.rest < (S.restMax ?? 5) || S.time < S.next.t : this.waitT < S.hold + 3 || S.up || S.time < S.next.t)) {
         /* (en el superman, esperando: a la vista, sin picar mientras aguantas arriba; con el aguante que protege, solo
            pican si llevas tumbado más del descanso sin subir) */
-      } else if (env.play && !this.windT) {
+      } else if (env.play && !this.windT && (!push || !env.turn || env.turn())) {
         this.windT = 1e-3; // (se echa atrás antes de lanzarse: te da un momento para dispararle), con su voz
         this.evRoar = true;
       }
@@ -265,11 +274,11 @@ export class Flight {
       if (this.windT > 0) {
         // carga 0,45 s echándose atrás, se lanza 0,25 s y muerde
         const was = this.windT;
-        this.windT += dt;
+        this.windT += dt * (push && env.turn && was < 0.45 ? TINY_WARN : 1);
         if (was < 0.45 && this.windT >= 0.45) this.evWhoosh = true;
         if (this.windT >= 0.7) {
           this.evBite = true;
-          this.retreat = 2.5 + this.parryT; // (parado, huye más lejos)
+          this.retreat = (push ? 1.4 : 2.5) + this.parryT; // (parado, huye más lejos)
           this.parryT = 0;
           this.windT = 0;
         }

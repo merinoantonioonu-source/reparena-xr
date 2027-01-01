@@ -334,7 +334,7 @@ class Pose {
 /** Cómo es cada uno: lo que pesa (0 a 1), lo que tarda en dar dos pasos andando y corriendo, y lo que se balancea. */
 const STYLE = {
   demon: { w: 0.35, walk: 0.92, run: 0.56, roll: 0.08 }, greendemon: { w: 0.5, walk: 1.0, run: 0.6, roll: 0.09 }, cyclops: { w: 1, walk: 1.18, run: 0.7, roll: 0.13 }, yeti: { w: 0.9, walk: 1.12, run: 0.66, roll: 0.12 },
-  alien: { w: 0.1, walk: 0.8, run: 0.5, roll: 0.06 }, alien_tall: { w: 0.25, walk: 1.0, run: 0.58, roll: 0.07 }, mushroom: { w: 0.3, walk: 0.7, run: 0.46, roll: 0.15 }, crab: { w: 0.2, walk: 0.6, run: 0.4, roll: 0.04 }, skull: { w: 0.1, walk: 1.4, run: 0.8, roll: 0.05 },
+  alien: { w: 0.1, walk: 0.8, run: 0.5, roll: 0.06 }, alien_tall: { w: 0.25, walk: 1.0, run: 0.58, roll: 0.07 }, mushroom: { w: 0.3, walk: 0.7, run: 0.46, roll: 0.15, hop: true }, crab: { w: 0.2, walk: 0.6, run: 0.4, roll: 0.04 }, skull: { w: 0.1, walk: 1.4, run: 0.8, roll: 0.05 },
 };
 /** A qué velocidad van andando y corriendo (unidades del modelo por segundo; en src/combat/foes.ts, por su tamaño, los m/s). */
 export const PACE = { walk: 1.1, run: 3.4 };
@@ -514,6 +514,26 @@ function walkers(P, G) {
     });
     tail(t, 0.4, TAU);
   }];
+
+  // la seta de las trampillas (src/combat/hatch.ts), que va a saltos: se agacha (hasta 0,25), vuela con las patas detrás y luego por
+  // delante (hasta 0,75) y cae; lo que sube y lo que se aplasta lo pone el juego. Y tumbada por el golpe de una flexión: queda sentada,
+  // aplastada bajo el sombrero, da vueltas mareada, sacude la cabeza y se levanta
+  if (G.hop) {
+    C.Hop = [1, 24, (t) => {
+      const c = curve(t, 0, 0, 0.2, 1, 0.3, 0, 0.73, 0, 0.82, 1, 1, 0), air = curve(t, 0.24, 0, 0.36, 1, 0.62, 1, 0.76, 0), fw = curve(t, 0.25, 0, 0.4, -1, 0.68, 1, 0.8, 0.3, 1, 0);
+      P.whole({ y: -0.13 * c + 0.07 * air, rx: 0.07 * c, k: -0.05 * c });
+      P.bend(0.16 * c - 0.14 * air);
+      P.jaw(0.12 + 0.5 * air);
+      ['L', 'R'].forEach((sd) => P.foot(sd, big(sd, [F[0] * (1 + 0.14 * c - 0.1 * air), F[1] + 0.05 * air, F[2] + 0.3 * fw * air]), curve(t, 0.24, 0, 0.38, 0.9, 0.66, -0.5, 0.78, 0), sd === 'L' ? 0.2 * c : -0.2 * c));
+    }];
+    C.Dizzy = [1.4, 24, (t) => {
+      const sit = curve(t, 0, 0, 0.12, 1, 1.02, 1, 1.3, 0), a = t * 9, r = curve(t, 0.1, 0, 0.3, 1, 0.8, 0.7, 0.98, 0), sh = curve(t, 0.9, 0, 1.0, 1, 1.2, 0) * sin(t * 52);
+      P.whole({ x: 0.05 * r * sin(a), y: -0.24 * sit, z: -0.06 * sit, rx: -0.12 * sit + 0.16 * r * cos(a), rz: 0.16 * r * sin(a), ry: 0.4 * sh, k: -0.24 * curve(t, 0, 0, 0.1, 1, 0.3, 0.45, 1.0, 0.4, 1.3, 0) });
+      P.bend(0.2 * sit + 0.1 * r * cos(a + 1), 0.25 * sh, 0.16 * r * sin(a + 1));
+      P.jaw(0.1 + 0.55 * sit);
+      ['L', 'R'].forEach((sd, i) => P.foot(sd, big(sd, [F[0] * (1 + 0.55 * sit), F[1] + 0.06 * sit, F[2] + 0.34 * sit + (i ? -0.04 : 0.04) * sit]), -0.9 * sit + 0.12 * r * sin(t * 14 + i * 2), sd === 'L' ? 0.5 * sit : -0.5 * sit));
+    }];
+  }
   return C;
 }
 
@@ -569,6 +589,13 @@ function skulls(P, G) {
     P.whole({ x: 0.06 * sin(a), y: 0.42 * h - 0.02 - 0.05 * hit, rx: 0.12 - 0.24 * h, rz: 0.12 * sin(a), k: -0.05 * hit, py: 0.5 });
     jaw(0.12 + 0.85 * h);
     tail(t, TAU, 0.3, 0.2 + 0.4 * h);
+  }];
+  // (tumbada por el golpe de una flexión: se le va lo que la sostenía, cae de lado, bota, rueda castañeteando y vuelve a subir girando)
+  C.Dizzy = [1.4, 24, (t) => {
+    const f = curve(t, 0, 0, 0.14, 1, 1.0, 1, 1.32, 0), b = curve(t, 0.14, 0, 0.21, 1, 0.3, 0) * 0.14 + curve(t, 0.3, 0, 0.35, 1, 0.42, 0) * 0.05, w = curve(t, 0.14, 0, 0.3, 1, 1.0, 0.45, 1.1, 0) * sin(t * 8.5);
+    P.whole({ x: 0.16 * w, y: 0.3 * (1 - f) - 0.06 * f + b, rx: -0.3 * f, ry: TAU * curve(t, 0.98, 0, 1.4, 1), rz: -1.15 * f + 0.55 * w, py: 0.7 });
+    jaw(0.1 + 0.35 * f + 0.45 * f * Math.max(0, sin(t * 44)));
+    tail(t, 12, 0.35, 0.5 - 0.35 * f);
   }];
   return C;
 }
@@ -639,6 +666,30 @@ function crabs(P, G) {
     P.jaw(0.15 + 0.5 * Math.abs(sin(a)));
     scuttle(2 * a, 0.5);
     pinch(0.8 + 0.8 * sin(a), 0.8 - 0.8 * sin(a));
+  }];
+  // (en las trampillas, src/combat/hatch.ts) corretea de lado, hacia su izquierda (al revés, hacia la derecha): las patas de un lado tiran
+  // y las del otro empujan, tres y tres, con las pinzas en alto
+  C.Side = [0.4, 40, (t) => {
+    const a = (t / 0.4) * TAU;
+    P.whole({ y: 0.025 * Math.abs(sin(2 * a)), rx: -0.05, rz: 0.035 * sin(2 * a) });
+    P.jaw(0.3 + 0.12 * sin(a));
+    legs.forEach((n, i) => {
+      const L = n[3] === 'L', p = (2 * t) / 0.4 + i * 0.5 + (L ? 0 : 0.5), q = p - Math.floor(p), on = q < 0.58, x = on ? 1 - (2 * q) / 0.58 : -1 + 2 * ease((q - 0.58) / 0.42), up = on ? 0 : sin((Math.PI * (q - 0.58)) / 0.42);
+      P.move(n, 0.07 * x + (L ? 0.06 : -0.06), 0, 0);
+      P.turn(n, 0, 0, (L ? 1 : -1) * (0.06 + 0.2 * up + 0.12 * (L ? x : -x)));
+    });
+    pinch(1.1 + 0.25 * sin(a), 1.1 - 0.25 * sin(a));
+  }];
+  // (y tumbado por el golpe de una flexión: panza arriba, patalea, se balancea y se da la vuelta de un brinco)
+  C.Dizzy = [1.4, 30, (t) => {
+    const f = curve(t, 0, 0, 0.2, 1), g = curve(t, 1.06, 0, 1.3, 1), on = f - g, w = curve(t, 0.14, 0, 0.3, 1, 0.9, 0.8, 1.08, 0), rock = curve(t, 0.55, 0, 0.9, 1, 1.06, 0.3, 1.1, 0);
+    P.whole({ y: 0.1 * on + 0.5 * sin(Math.PI * clamp(f)) * (1 - g) + 0.55 * sin(Math.PI * g), rx: -0.16 * on, ry: 0.35 * w * sin(t * 5), rz: Math.PI * (0.96 * f + 1.04 * g) + (0.1 * w + 0.3 * rock) * sin(t * 15), py: 0.72 });
+    P.jaw(0.25 + 0.4 * on);
+    legs.forEach((n, i) => {
+      const L = n[3] === 'L' ? 1 : -1, a = t * 34 + i * 2.1 + (L > 0 ? 0 : 1.3);
+      P.turn(n, 0, 0.4 * w * sin(a) * L, L * (0.45 * on + 0.45 * w * cos(a)));
+    });
+    pinch(1.1 * on + 0.6 * w * sin(t * 21), 1.1 * on - 0.6 * w * sin(t * 21 + 1));
   }];
   return C;
 }
@@ -752,7 +803,7 @@ export function gestures(name, O, G0, joints, S) {
   }
   const C = name === 'skull' ? skulls(P, G) : name === 'crab' ? crabs(P, G) : walkers(P, G);
   if (name === 'skull' || name === 'crab') loose = C.Death[2];
-  for (const [clip, [dur, fps, f, flip]] of Object.entries(C)) put(clip, channels(dur, fps, f, flip, /^(Idle|Walk|Run|Jump)$/.test(clip)));
+  for (const [clip, [dur, fps, f, flip]] of Object.entries(C)) put(clip, channels(dur, fps, f, flip, /^(Idle|Walk|Run|Jump|Side)$/.test(clip)));
   // (el mordisco corto que usan los demás modos, a su medida: medio segundo)
   put('Bite_Front', channels(0.5, 30, (t) => C.Attack[2](curve(t, 0, 0.12, 0.16, 0.42, 0.26, 0.56, 0.5, 0.95))));
   O.j.animations = O.j.animations.filter((a) => a.channels.length);

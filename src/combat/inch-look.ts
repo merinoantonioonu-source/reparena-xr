@@ -11,7 +11,7 @@ import { PAL, vfx } from '../style/vfx.js';
 import { warmKeep } from '../style/warm.js';
 
 /** Luz que cubre un poco y suma otro poco (sobre la arena, solo sumando, todo acababa blanco): `c`, su color; `a`, cuánta; `k`, cuánto tapa. */
-const lightMat = (uniforms: ShaderMaterial['uniforms'], vertexShader: string, body: string, side: Side): ShaderMaterial =>
+export const lightMat = (uniforms: ShaderMaterial['uniforms'], vertexShader: string, body: string, side: Side): ShaderMaterial =>
   new ShaderMaterial({
     uniforms, side, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,

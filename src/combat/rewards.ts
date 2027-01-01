@@ -175,8 +175,8 @@ export class Rewards {
         continue;
       }
       g.t.center(g.s.position);
-      g.s.scale.setScalar(1.7 * (1 + 0.15 * Math.sin(t * 6)));
-      if (Math.random() < dt * 18) this.host.sparks(g.s.position, 2, 0xffd966, 1.2);
+      g.s.scale.setScalar(1.7 * g.t.lockScale * (1 + 0.15 * Math.sin(t * 6)));
+      if (Math.random() < dt * 18) this.host.sparks(g.s.position, 2, 0xffd966, 1.2 * g.t.lockScale);
     }
     for (const [e, ft] of this.frost) {
       if (ft - dt <= 0 || !e.alive) this.frost.delete(e);
@@ -265,7 +265,7 @@ export class Rewards {
   onSpawn(t: FoeTarget | null, boss: boolean): void {
     if (!t || !this.surpriseOn() || !goldRoll(this.goldN, boss)) return;
     this.goldN++;
-    const s = glowSprite(0xffc23a, 1.7, 0.55);
+    const s = glowSprite(0xffc23a, 1.7 * t.lockScale, 0.55); // (en los bichos diminutos, a su tamaño: cubría media vista)
     s.material.depthTest = false;
     s.renderOrder = 5;
     this.haloGroup.add(s);

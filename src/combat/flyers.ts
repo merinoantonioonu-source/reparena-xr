@@ -13,7 +13,7 @@ import { fleshOf, freeBones, type Flesh } from '../style/flesh.js';
 import { PAL, vfx } from '../style/vfx.js';
 import { AnimationAction, AnimationMixer, AssetManager, createSystem, Entity, Group, LoopOnce, LoopRepeat, Material, Matrix4, Mesh, Object3D, PhysicsBody, PhysicsManipulation, PhysicsShape, Quaternion, PhysicsShapeType, PhysicsState, SkinnedMesh, Vector3 } from '@iwsdk/core';
 import { Flyer, Foe, FoeState } from './components.js';
-import { FLAP_HZ, Flight, Poise, type FlyEnv, type FlyGate } from './flight.js';
+import { FLAP_HZ, Flight, Poise, type FlyEnv, type FlyGate, TINY_K } from './flight.js';
 import { devFoe, FOE_DEF } from './foes.js';
 import { EnemySystem, FoeTarget } from './enemies.js';
 import { num } from '../core/values.js';
@@ -102,7 +102,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     model.scale.setScalar(d.k);
     model.position.y = -d.h * d.ctr;
     body.add(model);
-    root.scale.setScalar(flight.K.scale * (tiny ? 0.42 : 1));
+    root.scale.setScalar(flight.K.scale * (tiny ? TINY_K : 1));
     root.position.copy(flight.pos);
     model.traverse((o) => {
       const m = o as Mesh;
@@ -123,7 +123,8 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     }
     const e = this.world.createTransformEntity(root);
     const str = devFoe('f:' + kind).str;
-    const target = new FoeTarget(e, root, flight.radius, 0, hp, (0.34 * flight.K.scale + 0.12) * (tiny ? 0.42 : 1), true);
+    const target = new FoeTarget(e, root, flight.radius, 0, hp, (0.34 * flight.K.scale + 0.12) * (tiny ? TINY_K : 1), true);
+    if (tiny) target.lockScale = 0.4;
     const rt: FlyRt = { kind, flight, maxHp: hp, str, body, mixer, fly, bite, death, biting: false, buzz: loopSound(FLY_LOOP[kind], tiny ? 0.6 : 1, tiny ? 1.2 : 1), target, launch: null, fade: null, fall: null, flesh: fleshOf(model), smoke: 0, poise: new Poise() };
     root.userData.fly = rt;
     this.enemies.targets.push(target);
@@ -224,6 +225,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     e.dispose({ disposeResources: false }); // (comparten mallas y materiales con los demás de su modelo)
   }
 
+  private turn: (() => boolean) | null = null;
   update(delta: number, time: number): void {
     if (GAME.paused) return; // (en pausa, quietos en el aire)
     const dt = Math.min(delta, 0.05);
@@ -235,6 +237,8 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
     // (el marcador grande de un lado: no se meten detrás; el de las compuertas o el del suelo, pequeños, no tapan)
     const B = VIEW.board;
     env.board = B.on && B.r >= 1.2 && !GAME.lowFly ? B : null;
+    const hs = this.enemies?.hatches;
+    env.turn = hs?.on ? (this.turn ??= () => hs.turns.take(hs.aliveCount() + 1)) : null; // (en la batalla diminuta, por turnos con los del suelo)
     for (const e of this.queries.flyers.entities) {
       const o = e.object3D, rt = o?.userData.fly as FlyRt | undefined;
       if (!o || !rt) continue;
@@ -293,7 +297,7 @@ export class FlyerSystem extends createSystem({ flyers: { required: [Flyer, Foe]
         }
       }
       rt.buzz?.set(f.pos);
-      if (!f.sky) foeShadow(f.pos.x, f.pos.z, 0.42 * o.scale.x, f.pos.y); // (su sombra en el suelo, a su tamaño: más tenue cuanto más alto; dice a qué distancia está)
+      if (!f.sky) foeShadow(f.pos.x, f.pos.z, 0.42 * o.scale.x, f.pos.y / (f.tiny ? TINY_K : 1)); // (su sombra en el suelo, a su tamaño: más tenue cuanto más alto; dice a qué distancia está)
       // si sale volando muy lejos (un empujón), se quita
       if (Math.abs(f.pos.x) > 40 || Math.abs(f.pos.z) > 40) this.remove(e);
     }

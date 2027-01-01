@@ -36,7 +36,7 @@ import {
 import { EnemySystem, type FoeTarget } from './enemies.js';
 import { GateSystem } from './gates.js';
 import { ComicFx } from '../style/comic-fx.js';
-import { LockLines } from './lockline.js';
+import { LockLines, warmLock } from './lockline.js';
 import { boltColor, Effects, POW_COL } from './fx.js';
 import { Foe } from './components.js';
 import { STAND_EX, standDefaults, StandingDetector, WARN_COL, type StandCfg, type StandEvent, type StandInput } from '../exercise/standing.js';
@@ -323,6 +323,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   init(): void {
     this.enemies = this.world.getSystem(EnemySystem)!;
     warmHook(this.world.renderer, this.scene); // (precompilar antes de cada ronda: src/style/warm.ts)
+    warmLock();
     this.gates = this.world.getSystem(GateSystem) ?? null;
     // los efectos (bola, rayos, chispas, la carga en las manos), la diana y el borde de la vista al recibir un golpe
     this.fx = new Effects();
@@ -1684,9 +1685,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const tiny = isTiny(), who = xrFoe(spec.kind, tiny);
     if (tiny) {
       // la batalla diminuta: sale de una trampilla del suelo (los voladores, pequeños; los demás, los de las trampillas)
-      const hs = this.world.getSystem(HatchSystem), at = hs?.nextTrap(this.tmpC);
+      const hs = this.world.getSystem(HatchSystem), flies = !!FOE_DEF[who.k]?.fly, at = hs?.nextTrap(this.tmpC, flies);
       if (!hs || !at) return false;
-      if (FOE_DEF[who.k]?.fly) {
+      if (flies) {
         const flyers = this.world.getSystem(FlyerSystem);
         if (!flyers?.ready(who.k)) return true; // (aún cargando: este no sale)
         Object.assign(this.fg, { x: at.x, z: at.z, ry: 0, scale: 1 });
@@ -1793,9 +1794,12 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       this.flIn.wave = !GAME.between && !this.resting;
       const hs = this.world.getSystem(HatchSystem);
       this.flIn.iwZ = hs ? head.p.z - hs.origin.z : 9;
+      const was = this.fl.iw.pst;
       if (this.calibT < 0) this.fl.update(t, dt, this.flIn, this.flCfg, ev);
+      if (hs) hs.pow = this.chargePow; // (la bola cargada, a los bichos les impone)
       if (this.flCfg.ex === 'inchworm') {
         const W = this.fl.iw;
+        if (W.phase === 'back' && W.pst === 'down' && was !== 'down') this.tremor(); // (sus flexiones, en la línea)
         W.flash = Math.max(0, W.flash - dt * 1.5);
         hs?.inchVisual(W.phase, W.g, W.flash, t);
       }
@@ -1971,6 +1975,20 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private onCharge(): void {
     this.chargePow = 1;
     SND.charge();
+    if (isTiny() && settings.exercise !== 'inchworm') this.tremor();
+  }
+
+  // La batalla diminuta: al llegar abajo en la flexión, el suelo de los bichos tiembla (src/combat/hatch-foes.ts): los de cerca, por los
+  // aires, y al que iba a atacarte se le va el ataque (y eso vale puntos)
+  private tremor(k = 1): void {
+    const hs = this.world.getSystem(HatchSystem);
+    if (!hs?.on || GAME.between) return;
+    const r = hs.tremor(k);
+    for (const s of SIDES) haptic(s, r.stun ? 0.45 : 0.25, 60);
+    if (!r.stop) return;
+    GAME.score += 100;
+    this.message('¡A TIEMPO! +100', 1.2, '#3cf0c6');
+    SND.top();
   }
 
   // aguantando: la carga sube un nivel (deep: la recarga profunda, al bajar mucho de golpe)
@@ -2438,7 +2456,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (playing && mode === 'gaze' && !this.swSides.length) { // (con espadas, la diana la pone la espada cargada)
       // (sin nadie bajo la mirada y con las manos ocupadas, la diana, en el más cercano: a ese irá el rayo)
       const e = (gazeLockStep(time, head.p, this.gaze, this.enemies.targets, num('assist')) as FoeTarget | null) ?? (handsFree() ? null : this.nearest());
-      if (e) this.locks.show(e);
+      if (e && !e.hidden) this.locks.show(e);
     }
     punchStep(dt, playing && (on('punch') || fists) && !this.swSides.length, this.enemies.targets, this.onPunch);
     // la carga en cada mano: un orbe en la muñeca, del color de la carga (con los puños, en el puño)

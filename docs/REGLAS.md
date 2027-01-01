@@ -1134,6 +1134,24 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
 - **Las trampillas de la batalla diminuta** (flexiones, plancha con un brazo e inchworm; encargo del usuario del 23/12/2026: parecían
   tapas de alcantarilla pintadas): un pozo de verdad con su brocal de piedra y su reja de hierro, vestido con lo de cada sitio como
   las compuertas; los bichos la abren de un golpe (rebota, chirría y levanta polvo) y dentro se ve hondo y con luz.
+- **Flexiones: tú eres el gigante** (encargo del usuario del 1/1/2027: «quiero que mejores Combate - Flexiones para que al usuario le
+  parezca aún más lúdico el ejercicio y le entren ganas de volver: … los retos, el realismo de los movimientos de los enemigos, la dinámica
+  del propio ejercicio»; vale también para la plancha con un brazo y el inchworm):
+  - **Cada flexión, al llegar abajo, sacude el suelo de los bichos**: una onda corre desde debajo de tu cara, el suelo se agrieta con la luz
+    dentro, saltan las piedrecitas y las rejas, y los que tienes cerca salen por los aires y caen patas arriba, mareados un momento, con sus
+    estrellitas. Más lejos y más fuerte cuanto más deprisa bajas. **No les quita vida** (eso es del rayo). Si pillas al que iba a atacarte, se
+    le va el ataque: «¡A TIEMPO! +100».
+  - **Salen con teatro**: primero asoman los ojos bajo la reja, mirando a un lado y a otro, y luego la abren de un golpe y saltan fuera; el
+    jefe la aporrea tres veces desde abajo, cada una más fuerte, y la revienta.
+  - **Cada uno anda a su manera**: el cangrejo corretea de lado, a rachas; la seta va a saltos, aplastándose al caer; la calavera se desliza
+    ladeándose en las curvas. Te provocan, amagan, se encogen al ver bajar tu pecho, les impone la bola cargada y, si cae uno a su lado, unos
+    reculan y otros se encaran.
+  - **Atacan de uno en uno, por turnos** (también las abejas y los murciélagos pequeños), más a menudo cuanto más alto el rango y siempre con
+    un aviso que se ve: se agazapan, se alzan hinchados y temblando, y saltan a tu cara (sin meterse nunca en los ojos).
+  - **Todo, a su tamaño**: la diana, el halo del dorado (tapaba media vista) y las sombras; los voladores, algo más pequeños y por debajo de
+    la cara, que es donde miras (tapaban el marcador y a los del suelo).
+  - **El suelo de cerca, nítido** (en plancha se mira a dos palmos; era una mancha borrosa): arenilla y piedrecitas y, a los lados, lo que
+    crece o queda en cada sitio, en pequeño (tréboles, setas, flores, huesecillos, calabazas…); nada donde corren ni bajo tus manos.
 - **Con la vista en el suelo, el disparo no se pierde** (los ejercicios de manos ocupadas; encargo del usuario del 23/12/2026): si no
   miras a nadie, el rayo va al enemigo más cercano (antes salía «Fallo» y rompía el combo por hacer bien la flexión). Sin ningún
   enemigo a la vista, la repetición no se penaliza. En flexiones y en el inchworm, la bola, por delante de las manos, a la vista.

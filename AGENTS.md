@@ -250,6 +250,13 @@ tabla de `README.md` dice qué hace cada archivo.
   `GateSystem.openCenter` abre la compuerta del centro (las armas no salen por ella: las lanzan los robots). La distancia de las
   compuertas, siempre con `gateDist()` y `gateSpot()`. Al repintar los materiales de un modelo, sáltate `userData.isOutline`: la tinta es
   un material para todo el juego.
+- **La batalla diminuta** (flexiones, plancha con un brazo e inchworm): lo que piensa cada bicho, `HatchFoe` (`src/combat/hatch.ts`, puro: sus
+  modos, de `peek`, asomado, a `dying`), cómo anda, `hatch-gait.ts`, y quién ataca ahora, `Turns` (uno cada vez; los voladores diminutos piden
+  el suyo con `FlyEnv.turn`). `HatchSystem` (`hatch-foes.ts`) les pone el gesto de lo que hacen, casi siempre llevando el reloj del gesto a mano
+  (`hold`), y el polvo, el sonido y la sombra de lo que ha pasado en ese paso (los `ev…`). El golpe de cada flexión, `tremor()` (lo llama
+  `GameSystem.tremor` al cargar), no quita vida. Lo que se ve de él y las estrellitas, `hatch-look.ts`; el suelo de cerca, `tiny-floor.ts` y,
+  dónde va cada cosa, `tiny-puts.ts` (puro). **Todo lo de un enemigo diminuto va a su tamaño**: su diana y su halo, `FoeTarget.lockScale`; los
+  voladores, `TINY_K`.
 - **Lo construido en cada sitio** (las compuertas, `gate.scene-asset.ts`, y las trampillas, `hatch.scene-asset.ts`): las piezas se
   funden en una malla por material (`fuse`, `src/scene-assets/lib/site.ts`) y se pintan con uno solo, `siteMaterial()`, que mira en
   cada punto su parte (`aPart`, vestida por `GATE_SKIN`) y su color de serie (`aBase`): `sitePaint(geometría, {part, color})`. Pieza a

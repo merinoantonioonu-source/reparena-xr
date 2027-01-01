@@ -509,7 +509,7 @@ export const SND = {
   /** La compuerta que se abre: de acero (la fortaleza), de madera o de hierro sobre piedra, como la de cada sitio. */
   door: (at: Vector3, of: 'acero' | 'madera' | 'hierro' = 'acero'): void => playSound(of === 'acero' ? 'compuerta' : `compuerta-${of}`, at),
   /** La reja de una trampilla, que el bicho abre de un golpe. */
-  grate: (at: Vector3): void => playSound('reja', at),
+  grate: (at: Vector3, k = 1): void => playSound('reja', at, k, k < 1 ? syn('reja', 0.84) : 1),
   /** Un puñetazo que da, y el aire que mueve el golpe de un enemigo. */
   punch: (at: Vector3, k = 1): void => playSound('punetazo', at, k),
   swing: (at: Vector3, k = 1): void => playSound('golpe-aire', at, k),
@@ -552,6 +552,11 @@ export const SND = {
     playSound('onda-expansiva', at, 0.55, syn('onda-expansiva', 0.9));
     if (metal) playSound('impacto-metal', at, 0.9, syn('impacto-metal', 0.72));
     else playSound('paso-pesado', at, 1.4, syn('paso-pesado', 0.8));
+  },
+  /** El golpe de cada flexión en el suelo de los bichos: sordo y hondo, con la tierra que salta (k: lo fuerte que ha sido). */
+  tremor: (at: Vector3, k = 1): void => {
+    playSound('paso-pesado', at, 0.95 * k, syn('paso-pesado', 0.82));
+    playSound('tierra', at, 0.5 * k, syn('tierra', 0.9));
   },
   /** Un cuerpo que se estampa contra el suelo: sordo y pesado (k: lo grande que es; 1, una persona). */
   thud: (at: Vector3, k = 1): void => playSound('cuerpo-cae', at, clamp(0.55 + 0.45 * k, 0.6, 1.4), syn('cuerpo-cae', clamp(1.1 / Math.sqrt(Math.max(0.2, k)), 0.7, 1.4))),

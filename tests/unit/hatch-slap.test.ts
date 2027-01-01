@@ -6,8 +6,8 @@ import { HatchFoe, SLAP_CD, SLAP_V } from '../../src/combat/hatch.js';
 
 const HL = new Vector3(0, 0.45, 0);
 function foe(): HatchFoe {
-  const f = new HatchFoe(1, false, { x: 0.95, z: -1.8 }, true, 4, 3, () => 0.5);
-  f.mode = 'run';
+  const f = new HatchFoe({ beast: 'crab', s: 1, boss: false, hatch: { x: 0.95, z: -1.8 }, oneArm: true, walkT: 4, hp: 3 }, () => 0.5);
+  f.mode = 'hold';
   f.pos.set(0.35, 0, -0.3);
   return f;
 }
@@ -20,7 +20,7 @@ describe('el manotazo', () => {
     f.mode = 'rear';
     const palm = C(f).add(new Vector3(-0.05, 0.02, 0)), vel = new Vector3(1.6, -0.3, 0);
     expect(f.slap(palm, vel, HL, 10)).toBe(true);
-    expect(f.mode).toBe('run');
+    expect(f.busy).toBe(false);
     expect(f.pushV.x).toBeGreaterThan(0); // (hacia donde iba la mano, lejos de ti)
   });
   it('de arriba abajo, encima: también', () => {
