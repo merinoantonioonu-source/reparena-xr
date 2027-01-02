@@ -725,16 +725,13 @@ describe('la Travesía de plataformas: el cofre, la medalla y el fantasma (PR D)
     expect(e.ghost!.dist).toBe(Math.round(s.r.dist));
     expect(e.ghost!.tl.length).toBeGreaterThan(2);
     expect(e.farther).toBe(false); // (no había fantasma: no es «más lejos que nunca»)
-    // con ese fantasma guardado, la ronda siguiente compara contigo
+    // con ese fantasma guardado, la ronda siguiente sabe hasta dónde llegaste
     s.env.mem.set(PLAT_GHOST, e.ghost);
     const t = new Sim();
     t.env.mem.set(PLAT_GHOST, e.ghost);
     t.load(course([piece(1, 'chest', 100, 0)]));
     expect(t.r.best?.dist).toBe(e.ghost!.dist);
     t.stand(5);
-    const g = t.r.ghostDiff();
-    expect(g).not.toBeNull();
-    expect(g!).toBeLessThan(0); // (parado, vas por detrás de tu mejor ronda)
     const e2 = t.r.end(10);
     expect(e2.ghost).toBeNull();
     expect(e2.farther).toBe(false);

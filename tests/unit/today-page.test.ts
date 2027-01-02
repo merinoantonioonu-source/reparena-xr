@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChestState } from '../../src/core/career.js';
 import { DAY_MS, noonOf, type HistRow } from '../../src/core/days.js';
+import type { Mark, MarksSum } from '../../src/core/marks.js';
 import { careerHTML, historyHTML, numTxt, todayHTML } from '../../src/page/today-html.js';
 
 const now = noonOf(new Date(2026, 10, 11).getTime()); // miércoles 11 de noviembre
@@ -67,6 +68,27 @@ describe('«Hoy» en la página', () => {
     expect(html).toContain('Faltan 8 min para tu cofre');
     expect(careerHTML(L, { ...B, state: 'ready' })).toContain('<p class="chest ready"><b>Tu cofre te espera</b>');
     expect(careerHTML(L, { ...B, state: 'open' })).toContain('Cofre de hoy, abierto');
+  });
+
+  it('tus marcas: lo cerca que te quedaste, si aún no has entrenado; en qué te has superado hoy, si ya lo has hecho', () => {
+    const M: Mark = { s: 33170, d: now - DAY_MS, t: [], n: 4, up: 2, h: [33170, 33030], ld: now - DAY_MS }, S: MarksSum = { up: 5, today: [], ex: 'pushup', last: M, secs: false };
+    const say = (h: HistRow[], marks: MarksSum): string => /class="todayMsg">(.*)<\/p>/.exec(todayHTML({ h, now, goalMin: 10, kg: 70, frozen: [], career: '', marks }).box)![1];
+    expect(say([row(1)], S)).toBe('Aún no has entrenado hoy: tu racha de 1 día te espera. La última vez te quedaste a 140 puntos de tu marca en flexiones. ¡A por ella!');
+    expect(say([], S)).toBe('Hoy es un buen día para empezar una racha. La última vez te quedaste a 140 puntos de tu marca en flexiones. ¿La superas?');
+    expect(say([], { ...S, ex: 'hang', secs: true, last: { ...M, s: 75, h: [75, 70] } })).toContain('a 5 segundos de tu marca en colgado');
+    // (lejos, o si la última la superaste, nada)
+    expect(say([row(1)], { ...S, last: { ...M, h: [33170, 9000] } })).toBe('Aún no has entrenado hoy: tu racha de 1 día te espera. ¡A por ella!');
+    expect(say([row(1)], { ...S, last: { ...M, h: [33170] } })).not.toContain('marca');
+    // ya entrenado: lo de tu meta y, si te has superado, en qué
+    expect(say([row(0)], S)).toBe('Te faltan 5 min para tu meta de 10 min.');
+    expect(say([row(0)], { ...S, today: ['pushup'] })).toBe('Te faltan 5 min para tu meta de 10 min. Hoy te has superado en flexiones.');
+    expect(say([row(0)], { ...S, today: ['pushup', '<i>'] })).toContain('Hoy te has superado en flexiones y &lt;i&gt;.');
+    expect(say([row(0)], { ...S, today: ['pushup', 'squat', 'curl'] })).toContain('Hoy te has superado en 3 ejercicios.');
+    // y en tu progreso, las veces que te has superado (ninguna: no se dice)
+    const prog = (up?: number): string => historyHTML({ h: [row(1)], now, kg: 70, frozen: [], up }).prog;
+    expect(prog(5)).toContain('<b>5 veces</b><span>te has superado</span>');
+    expect(prog(1)).toContain('<b>1 vez</b>');
+    expect(prog(0)).toBe(prog());
   });
 
   it('las cifras que suben, enteras', () => {

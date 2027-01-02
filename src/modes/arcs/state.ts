@@ -239,14 +239,6 @@ export function arxStep(st: ArxState, env: ArcsEnv, dt: number, f: ArxFrame): Ar
   return o;
 }
 
-/** El fantasma: tus puntos de ahora menos los de entonces en tu mejor ronda (RepArena: arxGhostDiff; null si no hay). */
-export function arxGhostDiff(st: ArxState, score: number): number | null {
-  const B = st.best;
-  if (!B || !B.tl || !B.tl.length) return null;
-  const i = Math.min(B.tl.length - 1, st.tl.length), g = i < 0 ? 0 : B.tl[i] || 0;
-  return score - g;
-}
-
 /** Lo que sale al acabar la ronda (RepArena: lo que devuelve arxEnd, más el fantasma que hay que guardar). */
 export interface ArxEnd {
   /** La medalla y su color, o null. */

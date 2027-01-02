@@ -76,7 +76,7 @@ export function startPage(): void {
   });
   onSettingsChange((k) => {
     updateSummary();
-    if (k === 'goalMin') renderToday(); // (tu meta cambia lo de hoy)
+    if (k === 'goalMin' || k === 'ghost') renderToday(); // (tu meta y tu marca cambian lo de hoy)
   });
 }
 

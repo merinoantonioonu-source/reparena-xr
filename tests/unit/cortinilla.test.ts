@@ -6,6 +6,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EX_DRAWN, EX_NAMES, exOk, MODE_EX } from '../../src/core/catalog.js';
 import { SOON } from '../../src/core/rules.js';
+import { markNow } from '../../src/core/mark-now.js';
+import { MARK_KEY } from '../../src/core/marks.js';
 import { initSettings, setSetting } from '../../src/core/settings.js';
 import { settings } from '../../src/core/values.js';
 import { CORT_H, CORT_W, cortCards, cortDraw, cortFacts, cortImage, cortSlot, cortTall, cortUrl, fichaUrl } from '../../src/ui/cortinilla.js';
@@ -202,6 +204,23 @@ describe('con los ajustes de verdad', () => {
         for (const f of T.facts) expect(texts).toEqual(expect.arrayContaining(f));
         expect(texts.join(' ')).not.toMatch(/undefined|NaN/);
       }
+  });
+  it('tu marca en esa ronda, la que hay que batir; sin ella, o con la carrera apagada, nada', () => {
+    put({ mode: 'combat', exercise: 'pushup' });
+    expect(cortNow()!.mark).toBe('');
+    const mark = (s: number): void => localStorage.setItem(MARK_KEY, JSON.stringify({ [markNow()!.id]: { s, d: 1, t: [], n: 1, up: 0, h: [s], ld: 1 } }));
+    mark(33170);
+    expect(cortNow()!.mark).toBe('33.170');
+    put({ ghost: 0 });
+    expect(cortNow()!.mark).toBe('');
+    put({ ghost: 1, mode: 'flow', exercise: 'flowtai' });
+    expect(cortNow()!.mark).toBe('');
+    // (colgado, los segundos; aguantada entera, ya no hay nada que batir)
+    put({ mode: 'bars', exercise: 'hang', waves: 3, hangTime: 20, hangInc: 5, toFail: 0 });
+    mark(60);
+    expect(cortNow()!.mark).toBe('60 s');
+    mark(75);
+    expect(cortNow()!.mark).toBe('');
   });
   it('la puntería y las armas', () => {
     put({ mode: 'combat', exercise: 'squat', aim: 'hands' });

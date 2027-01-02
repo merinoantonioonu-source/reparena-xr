@@ -6,6 +6,8 @@
  */
 import { EX_NAMES, exOk, MODE_NAMES } from '../core/catalog.js';
 import { autoAim, fistsOn, foes, foesHas, isCombat, swordSet } from '../core/rules.js';
+import { markNow } from '../core/mark-now.js';
+import { menuTxt } from '../core/marks.js';
 import { fmtNum, hangSecs, nWaves, waveReps } from '../core/settings.js';
 import { num, on, settings } from '../core/values.js';
 import { repTimeOf as repTimeOfAll } from '../combat/waves.js';
@@ -54,6 +56,12 @@ const flowBpm = (): number => (num('bpm') > 30 ? num('bpm') : 100), absEvery = (
 /** Lo que se cuenta en cada oleada: repeticiones, segundos colgado, objetivos o, con los bastones, compases (12 como poco). */
 const waveCount = (i: number): number => (settings.exercise === 'hang' ? hangSecs(i) : settings.exercise === 'flowbat' ? Math.max(12, waveReps(i)) : waveReps(i));
 
+/** Tu marca en la ronda que tienes puesta, como en el menú de las gafas ('' si en esto no hay, o con la carrera apagada). */
+function markText(): string {
+  const K = on('ghost') ? markNow() : null;
+  return K ? ` <b class="mark">${menuTxt(K.mark, K.secs, K.full)}.</b>` : '';
+}
+
 /** Cuánto suma y dura la ronda con lo ajustado (RepArena: updateSummary). */
 export function updateSummary(): void {
   const el = $('#estimate');
@@ -61,7 +69,7 @@ export function updateSummary(): void {
   const { mode, exercise: ex } = settings, name = `${MODE_NAMES[mode]} · ${EX_NAMES[ex]}`;
   // (sin oleadas: el taichí y el vuelo libre sobre el mapa siguen hasta que los acabas tú)
   if (ex === 'flowtai' || mapWanted()) {
-    el.innerHTML = `${name}: ${ex === 'flowtai' ? 'sin oleadas' : 'vuelo libre sobre el mapa'}; sigue hasta que lo acabes tú, desde la pausa.`;
+    el.innerHTML = `${name}: ${ex === 'flowtai' ? 'sin oleadas' : 'vuelo libre sobre el mapa'}; sigue hasta que lo acabes tú, desde la pausa.${markText()}`;
     return;
   }
   const n = nWaves() || 5, W = mode === 'trek' ? 'tramos' : 'oleadas';
@@ -71,7 +79,7 @@ export function updateSummary(): void {
   // (volando sobre el recorrido no hay descansos: el vuelo sigue tras cada portal)
   const fly = mode === 'trek' && ex === 'pushup' && num('trekFly') > 0, rest = fly ? 0 : num('rest') * Math.max(0, n - 1), mins = Math.round((rest + total * each) / 60);
   const unit = ex === 'hang' ? 'segundos colgado' : ex === 'flowbat' ? 'compases' : mode === 'touch' ? 'objetivos' : mode === 'arcs' ? 'retos' : 'repeticiones';
-  el.innerHTML = `${name}: ${nWaves() ? `${nWaves()} ${W}` : `${W} sin fin${num('toFail') ? ', al fallo' : ''} (cuento ${mode === 'trek' ? 'los 5 primeros' : 'las 5 primeras'})`} suman <strong>${total}</strong> ${unit}${ex === 'curl' && mode === 'combat' ? ' entre los dos brazos' : ''}, unos <strong>${Math.max(1, mins)} min</strong>${rest ? ' con descansos' : ''}. ${paceText()}`;
+  el.innerHTML = `${name}: ${nWaves() ? `${nWaves()} ${W}` : `${W} sin fin${num('toFail') ? ', al fallo' : ''} (cuento ${mode === 'trek' ? 'los 5 primeros' : 'las 5 primeras'})`} suman <strong>${total}</strong> ${unit}${ex === 'curl' && mode === 'combat' ? ' entre los dos brazos' : ''}, unos <strong>${Math.max(1, mins)} min</strong>${rest ? ' con descansos' : ''}. ${paceText()}${markText()}`;
 }
 
 /** La caricatura de la página: el monigote repite el ejercicio elegido mientras se ve (RepArena: demoPage). */

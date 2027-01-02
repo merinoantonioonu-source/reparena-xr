@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ArcsEnv } from '../../src/modes/arcs/env.js';
 import { ArcObsCore, ArcOrbCore, LASER_STILL, type ObsOutcome } from '../../src/modes/arcs/obstacles.js';
-import { arxClean, arxEnd, arxFeverStep, arxGhostDiff, arxHit, arxMul, arxReset, ArxState, arxStep, arxWait, ARX_GHOST, FEVER_ABS } from '../../src/modes/arcs/state.js';
+import { arxClean, arxEnd, arxFeverStep, arxHit, arxMul, arxReset, ArxState, arxStep, arxWait, ARX_GHOST, FEVER_ABS } from '../../src/modes/arcs/state.js';
 
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 const SET: Record<string, number> = { arcFever: 1, arcFeverUp: 10, arcFeverSecs: 30, arcLaser: 100, arcMaceDrop: 20, arcMaceRound: 0, arcWallTilt: 0, arcOrbHigh: 0, arcOrbLow: 0, arcOrbSwing: 0, arcSpeed: 10 };
@@ -119,16 +119,6 @@ describe('los metros, la línea de puntos y el fantasma', () => {
     for (let i = 0; i < 100; i++) if (arxStep(st, env, 0.1, f).spawnOrb) n++;
     expect(n).toBe(1);
     expect(st.orbT).toBe(-1);
-  });
-  it('la diferencia con el fantasma, en el mismo momento de la ronda', () => {
-    const st = new ArxState();
-    expect(arxGhostDiff(st, 100)).toBeNull();
-    arxReset(st, { score: 500, dist: 80, tl: [0, 40, 90] });
-    expect(arxGhostDiff(st, 10)).toBe(10);
-    st.tl.push(30);
-    expect(arxGhostDiff(st, 50)).toBe(10);
-    st.tl.push(60, 100, 150);
-    expect(arxGhostDiff(st, 200)).toBe(110); // (pasada su ronda, el último)
   });
 });
 

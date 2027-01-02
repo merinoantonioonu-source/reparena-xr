@@ -4,8 +4,8 @@
  *  - las cartas de mejora: en el descanso eliges 1 de 3, que duran el resto de la ronda; como mucho cada tres oleadas
  *    superadas y solo si en ese tramo no te han dado más de tres veces; la oleada siguiente espera a que elijas;
  *  - el enemigo dorado (×3 puntos), el relámpago (20 s en los que llegan seguidos y todo vale el doble) y, en algunos
- *    descansos, un cofre que se abre saltando (una mejora más, una vida o puntos);
- *  - la carrera contra tu récord: tus repeticiones de ahora frente a las de tu mejor ronda de ese ejercicio.
+ *    descansos, un cofre que se abre saltando (una mejora más, una vida o puntos).
+ * (La carrera contra tu marca, en `src/core/marks.ts`.)
  * Lógica pura, sin IWSDK (con pruebas en tests/unit).
  */
 
@@ -172,72 +172,3 @@ export const rushIn = (beat: number): number => RUSH_PHRASE - (((Math.floor(beat
 
 /** ¿Sale cofre en este descanso? (RepArena: chestMaybe, un 35 %) */
 export const chestRoll = (on: boolean, rnd: () => number = Math.random): boolean => on && rnd() <= 0.35;
-
-// ---------------------------------------------------------------- la carrera contra tu récord
-
-/** Dónde se guarda la mejor ronda de cada modo y ejercicio (la misma clave que RepArena: se comparte) y el historial. */
-export const GHOST_KEY = 'reparena3-ghosts', HIST_KEY = 'reparena3-history';
-interface GhostBest {
-  n: number;
-  tl: number[] | null;
-}
-
-/** Tus repeticiones de ahora frente a las de tu mejor ronda en el mismo momento (RepArena: ghostReset, ghostStep, ghostText
- * y ghostEnd): se apuntan cada 2 s. */
-export class Ghost {
-  key = '';
-  best: GhostBest | null = null;
-  tl: number[] = [];
-  tT = 0;
-  beat = false;
-
-  /** Al empezar la ronda: la carrera guardada o, si no hay, tu mejor ronda del historial. */
-  reset(mode: string, ex: string, on: boolean, ghosts: Record<string, GhostBest> | null, hist: { ex?: string; mode?: string; reps?: number }[] | null): void {
-    Object.assign(this, { key: `${mode}:${ex}`, best: null, tl: [], tT: 0, beat: false });
-    if (!on) return;
-    this.best = ghosts?.[this.key] ?? null;
-    if (!this.best) {
-      const n = (hist ?? []).filter((r) => r.ex === ex && r.mode === mode).reduce((a, r) => Math.max(a, r.reps || 0), 0);
-      if (n) this.best = { n, tl: null };
-    }
-  }
-
-  /** Cada fotograma de la partida: devuelve true al batir el récord (una vez, y desde diez repeticiones: superar una ronda que se dejó
-   * a la segunda no es para celebrarlo). */
-  step(dt: number, n: number, on: boolean): boolean {
-    if (!on) return false;
-    this.tT += dt;
-    if (this.tT >= 2) {
-      this.tT -= 2;
-      this.tl.push(n);
-    }
-    const B = this.best;
-    if (B && B.n > 0 && !this.beat && n > B.n && n >= 10) return (this.beat = true);
-    return false;
-  }
-
-  /** Para el rosco del marcador: dónde ibas en tu mejor ronda en este momento (g), lo que llevas (n) y tu récord (best)
-   * (RepArena: ghostAt). */
-  at(n: number, on: boolean): { g: number; n: number; best: number; beat: boolean } | null {
-    const B = this.best;
-    if (!on || !B || !B.n || !B.tl || !B.tl.length) return null;
-    return { g: B.tl[Math.min(B.tl.length - 1, this.tl.length)] || 0, n, best: B.n, beat: n > B.n };
-  }
-
-  /** Para el marcador: cuántas llevas de más o de menos que tu récord en este momento. */
-  text(n: number, on: boolean): PerkNote {
-    const B = this.best;
-    if (!on || !B || !B.n) return null;
-    if (n > B.n) return [`¡RÉCORD! +${n - B.n}`, '#ffd166'];
-    if (!B.tl || !B.tl.length) return [`RÉCORD ${B.n} · FALTAN ${B.n - n + 1}`, '#a49fc8'];
-    const g = B.tl[Math.min(B.tl.length - 1, this.tl.length)] || 0, d = n - g;
-    return [`RÉCORD ${d >= 0 ? '+' : '−'}${Math.abs(d)}`, d >= 0 ? '#3cf0c6' : '#ff8a3d'];
-  }
-
-  /** Al acabar: si es tu mejor ronda, se guarda (devuelve lo que hay que guardar, o null). */
-  end(n: number, on: boolean, ghosts: Record<string, GhostBest> | null): Record<string, GhostBest> | null {
-    const B = this.best;
-    if (!on || !(n > 0) || (B && n <= B.n)) return null;
-    return { ...(ghosts ?? {}), [this.key]: { n, tl: this.tl.concat(n).slice(0, 900) } };
-  }
-}

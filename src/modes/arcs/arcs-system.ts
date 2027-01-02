@@ -52,7 +52,7 @@ import { MoveLog, paceK, type MoveNeed } from '../../core/adapt.js';
 import { pulse } from '../../services/hub.js';
 import { STORM, stormStart } from '../../env/storm.js';
 import { arxBeatP } from '../../core/beat.js';
-import { ARX_GHOST, ArxState, arxBeatEta, arxBeatGlow, arxBeatTick, arxClean, arxEnd, arxFeverStep, arxGhostDiff, arxHit, arxPtsK, arxReset, arxStep, arxWait, FEVER_ABS, type ArxEnd, type ArxEvent, type ArxFrame, type ArxGhost } from './state.js';
+import { ARX_GHOST, ArxState, arxBeatEta, arxBeatGlow, arxBeatTick, arxClean, arxEnd, arxFeverStep, arxHit, arxPtsK, arxReset, arxStep, arxWait, FEVER_ABS, type ArxEnd, type ArxEvent, type ArxFrame, type ArxGhost } from './state.js';
 
 const rnd = Math.random;
 /** Para coger los orbes con los dedos: las puntas de los cinco dedos y el nudillo del corazón (src/input/hand-model.ts, HJ),
@@ -522,10 +522,22 @@ export class ArcsSystem extends createSystem({}) {
     return this.queue.length > 0 || this.absQueue.length > 0 || this.abs.some((e) => e.core.alive && !e.core.judged) || this.arcs.some((e) => e.arc.alive && !e.arc.judged) || this.obstacles.some((e) => e.obs.alive && !e.obs.judged) || this.blades.some((e) => e.blade.alive && !e.blade.judged) || this.stands.some((e) => e.core.alive && !e.core.judged);
   }
 
-  /** Lo que se enseña en el marcador: metros, racha y la fiebre (y lo que le queda: segundos y parte); y cómo vas frente a tu mejor ronda. */
-  hud(): { dist: number; streak: number; fever: boolean; feverT: number; feverK: number; got: number; ghost: number | null; bpm: number } {
+  /** Cuántos quedan de esta oleada, por salir o por pasar (el jefe, uno más): qué parte llevas hecha. */
+  left(): number {
+    let n = this.queue.length + this.absQueue.length + (this.absOn && (this.boss.on || !this.bossDone) ? 1 : 0);
+    for (const e of this.arcs) if (e.arc.alive && !e.arc.judged) n++;
+    for (const e of this.obstacles) if (e.obs.alive && !e.obs.judged) n++;
+    for (const e of this.blades) if (e.blade.alive && !e.blade.judged) n++;
+    for (const e of this.stands) if (e.core.alive && !e.core.judged) n++;
+    for (const e of this.abs) if (e.core.alive && !e.core.judged) n++;
+    for (const c of this.xs) if (c.alive && !c.judged) n++;
+    return n;
+  }
+
+  /** Lo que se enseña en el marcador: metros, racha y la fiebre (y lo que le queda: segundos y parte). */
+  hud(): { dist: number; streak: number; fever: boolean; feverT: number; feverK: number; got: number; bpm: number } {
     const A = this.arx;
-    return { dist: A.dist, streak: A.streak, fever: A.fever, feverT: A.feverT, feverK: A.feverOf > 0 ? A.feverT / A.feverOf : 0, got: A.got, ghost: arxGhostDiff(this.arx, GAME.score), bpm: this.env.beatP ? Math.round(60 / this.env.beatP) : 0 };
+    return { dist: A.dist, streak: A.streak, fever: A.fever, feverT: A.feverT, feverK: A.feverOf > 0 ? A.feverT / A.feverOf : 0, got: A.got, bpm: this.env.beatP ? Math.round(60 / this.env.beatP) : 0 };
   }
 
   /** Al acabar (RepArena: arxEnd): la medalla, los metros, los orbes y, si fue tu mejor ronda, el fantasma nuevo guardado. */

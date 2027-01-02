@@ -165,6 +165,17 @@ describe('juntar los dos aparatos', () => {
     expect(syncNews(L, R)).toEqual({ sets: 1, other: 1, games: 1 });
     expect(syncNews(R, R)).toBeNull();
   });
+  it('tus marcas: de cada una, la mejor de los dos, aunque sea la más antigua; y no cuentan como novedad (llegan con sus partidas)', () => {
+    const m = (s: number, d: number) => ({ s, d, t: [s], n: 1, up: 0, h: [s], ld: d }), K = 'reparenaxr-marks';
+    const L = { d: { [K]: { a: m(500, 1), b: m(10, 9) } }, kt: { [K]: { a: 1, b: 9 } } }, R = { d: { [K]: { a: m(300, 5), b: m(20, 2), c: m(7, 7) } }, kt: { [K]: { a: 5, b: 2, c: 7 } } };
+    for (const M of [syncMerge(L, R), syncMerge(R, L), syncMerge(L, R, true)]) {
+      const B = M.d[K] as Record<string, { s: number; h: number[] }>;
+      expect([B.a.s, B.b.s, B.c.s]).toEqual([500, 20, 7]);
+      expect(B.a.h).toEqual([300]); // (las últimas rondas, las del que jugó después)
+      expect(M.kt[K]).toEqual({ a: 5, b: 9, c: 7 });
+    }
+    expect(syncNews(L, R)).toBeNull();
+  });
 });
 
 describe('sincronización (Firebase)', () => {

@@ -5,6 +5,8 @@
  * tiempo y kcal), un solo logro (el más importante) y dos botones. Sin IWSDK.
  */
 
+import { thou, type MarkEnd } from './marks.js';
+
 /** El historial de rondas (RepArena: HIST_KEY; se guardan las 400 últimas). */
 export const HIST_KEY = 'reparena3-history';
 
@@ -82,10 +84,11 @@ export interface Summary {
   fit: { up: boolean; from: string; to: string; done: boolean } | null;
 }
 
-/** Los logros del resumen en su orden (RepArena: sumChips): la meta del día (con su cofre) y el nivel nuevo primero; luego el primer logro de la
- * ronda (récord…); luego el resto de lo ganado; y, al final, los demás
- * de la ronda. Solo se enseña el primero. */
-export function sumChips(chips: [string, string][], notes: [string, string][] | null): [string, string][] {
+/** Los logros del resumen en su orden: haberte superado (tu marca), antes que nada; la meta del día (que además tiene su botón) y el nivel
+ * nuevo (que ya ha salido en grande); luego el primer logro de la ronda (récord…); luego el resto de lo ganado; y, al final, los demás de
+ * la ronda. Solo se enseña el primero. */
+export function sumChips(chips: [string, string][], notes: [string, string][] | null, beat: [string, string] | null = null): [string, string][] {
+  if (beat) return [beat, ...sumChips(chips, notes)];
   if (!notes) return chips;
   const ch = notes.find(([t]) => /^¡Meta del día/.test(t)), lv = notes.find(([t]) => /^¡Nivel/.test(t)), top = [ch, lv].filter((n): n is [string, string] => !!n);
   return [...top, ...chips.slice(0, 1), ...notes.filter((n) => !top.includes(n)), ...chips.slice(1)];
@@ -99,6 +102,8 @@ export interface CareerBits {
   notes: [string, string][] | null;
   /** Arcos (y la Travesía): la medalla, si llegaste más lejos que nunca y los orbes cogidos (la Travesía, las frutas). */
   arcs?: { medal: [string, string] | null; farther: boolean; orbs: number; fruits?: number } | null;
+  /** Cómo ha quedado frente a tu marca (src/core/marks.ts; null: no cuenta). */
+  mark?: MarkEnd | null;
 }
 
 export function summaryOf(s: RunStats, manual: boolean, waveNow: number, nWaves: number, exName: string, hist: { ex?: string; mode?: string; reps?: number; fail?: number }[], career: CareerBits | null = null): Summary {
@@ -109,14 +114,14 @@ export function summaryOf(s: RunStats, manual: boolean, waveNow: number, nWaves:
   const stars = !got ? 0 : hang ? (s.win ? (s.falls ? 2 : 3) : 1) : 1 + (pr >= 0.5 ? 1 : 0) + (s.win && pr >= 0.75 ? 1 : 0);
   const sub = s.failWave !== null && got ? `Al fallo: oleada ${waveNow}${failBest ? ` · tu récord, ${failBest}` : ''}` : !s.win && !manual ? `Oleada ${waveNow}${nWaves ? ` de ${nWaves}` : ''}` : s.win ? 'Zona despejada' : 'Ronda terminada';
   // los logros, del más importante al menos: se enseña el primero
-  const chips: [string, string][] = [];
-  if (got > prevBest && prevBest > 0) chips.push(['¡Nuevo récord!', '#ffd166']);
+  const chips: [string, string][] = [], K = career?.mark;
+  if (got > prevBest && prevBest > 0) chips.push([hang ? '¡Récord de tiempo colgado!' : '¡Récord de repeticiones!', '#ffd166']);
   if (s.failWave !== null && got && waveNow > failBest && failBest) chips.push([`¡Récord al fallo: oleada ${waveNow}!`, '#ffd166']);
   if (career?.arcs?.farther) chips.push(['¡Más lejos que nunca!', '#3cf0c6']);
   if (career?.streakUp) chips.push([`${career.streakUp.n} días seguidos${career.streakUp.n >= career.streakUp.best ? ' · tu mejor racha' : ''}`, '#3cf0c6']);
   if (career?.arcs?.orbs) chips.push([`${career.arcs.orbs} orbes`, '#ffd166']);
   if (career?.arcs?.fruits) chips.push([`${career.arcs.fruits} ${career.arcs.fruits === 1 ? 'fruta' : 'frutas'}`, '#c8ff3a']);
-  const all = sumChips(chips, career?.notes ?? null);
+  const all = sumChips(chips, career?.notes ?? null, K?.beat ? [`¡Nueva marca! +${thou(K.got - K.old)}${K.secs ? ' s' : ' puntos'}`, '#ffd166'] : null);
   return {
     title: s.win ? '¡VICTORIA!' : manual ? 'RESUMEN' : 'DERROTA',
     where: exName,
@@ -126,7 +131,7 @@ export function summaryOf(s: RunStats, manual: boolean, waveNow: number, nWaves:
     pct: hang ? null : Math.round(pr * 100),
     stars,
     medal: career?.arcs ? (career.arcs.medal ? career.arcs.medal[0] : null) : ['', 'bronce', 'plata', 'oro'][stars] || null, // (en Arcos, por los que pasaste sin que te dieran)
-    tiles: [[String(s.score), 'puntos'], [`${mm}:${ss}`, 'tiempo'], [`${Math.round(kcalOf(s.ex, s.work, s.time - s.work, s.kg))}`, 'kcal (aprox.)']],
+    tiles: [[thou(s.score), 'puntos'], [`${mm}:${ss}`, 'tiempo'], [`${Math.round(kcalOf(s.ex, s.work, s.time - s.work, s.kg))}`, 'kcal (aprox.)']],
     chip: all[0] ?? null,
     camp: null,
     fit: null,

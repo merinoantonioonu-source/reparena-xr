@@ -50,7 +50,7 @@ describe('la carrera', () => {
     for (let n = 1; n < 10; n++) c.recLive(live(n));
     expect(said).toEqual([]);
     c.recLive(live(10));
-    expect(said).toEqual(['¡4 RÉCORDS A LA VEZ! 10 repeticiones, 1100 puntos, combo ×10 y 10 perfectas']);
+    expect(said).toEqual(['¡4 RÉCORDS A LA VEZ! 10 repeticiones, 1.100 puntos, combo ×10 y 10 perfectas']);
     for (let n = 11; n < 40; n++) c.recLive(live(n));
     expect(said).toHaveLength(1); // (una vez por ronda)
     // con una marca de verdad, en cuanto se bate cada una
@@ -58,6 +58,20 @@ describe('la carrera', () => {
     env.store(HIST_KEY, [row(clock.t - 864e5, { reps: 50, perfect: 30, score: 9e9, combo: 99, time: 200 })]);
     for (let n = 1; n < 60; n++) c.recLive({ ...live(n), run: 2 });
     expect(said).toEqual(['¡RÉCORD DE PERFECTAS! 31 perfectas · antes, 30 perfectas', '¡RÉCORD DE REPETICIONES! 51 repeticiones · antes, 50 repeticiones']);
+  });
+
+  it('si tu récord de puntos es tu marca en esta misma ronda, lo celebra su carrera: no sale dos veces', () => {
+    const said: string[] = [];
+    const { env, clock } = world({}, { trophy: (t, sub) => said.push(`${t} ${sub}`) });
+    env.store(HIST_KEY, [row(clock.t - 864e5, { reps: 500, perfect: 300, score: 5000, combo: 99, time: 200 })]);
+    const c = new Career(env), live = (run: number, score: number, mark: number): LiveStats => ({ run, playing: true, session: false, exercise: 'squat', mode: 'combat', toFail: false, reps: 1, hold: 0, time: 3, score, bestCombo: 1, perfect: 1, dist: 0, mark });
+    c.recLive(live(1, 100, 5000));
+    c.recLive(live(1, 6000, 5000));
+    expect(said).toEqual([]);
+    // (con otra marca, más baja —otro rango u otras oleadas—, el récord de siempre sigue siendo otra cosa)
+    c.recLive(live(2, 100, 3000));
+    c.recLive(live(2, 6000, 3000));
+    expect(said).toEqual(['¡RÉCORD DE PUNTOS! 6.000 puntos · antes, 5.000 puntos']);
   });
 
   it('la primera vez cuenta todo tu historial', () => {

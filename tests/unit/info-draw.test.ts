@@ -63,4 +63,27 @@ describe('los paneles informativos, como en RepArena', () => {
     drawBoard(fakeCtx(o3), 1024, 456, { ...v, playing: false, msg: 'PULSA EMPEZAR EN EL MENÚ DE LA MUÑECA', lines: ['Combate · Sentadillas con salto', LONG] });
     expect(inside(o3, 1024)).toEqual([]);
   });
+  it('cómo vas frente a tu marca: sola en su línea o detrás de la que diga otra cosa, pegada a ella y dentro', () => {
+    const race = { at: 1, text: '+33.170 sobre tu marca', col: '#3cf0c6' };
+    const v: BoardView = { playing: true, comic: true, waves: 5, wave: 2, resting: false, score: 33170, rush: false, rushLeft: 0, lives: 3, livesLeft: 2, train: '12:34', clock: '18:05', hr: null, ring: null, msg: '', msgCol: '#ffd166', lines: ['Quedan 12', '', ''], line0Gold: false, race, rank: 'CABO', rankIdx: 2 };
+    const o: Txt[] = [];
+    drawBoard(fakeCtx(o), 1024, 456, v);
+    expect(o.map((t) => t.t)).toEqual(expect.arrayContaining(['33.170', 'Quedan 12', '+33.170 sobre tu marca']));
+    for (const head of ['Energía 40 %', LONG]) {
+      const o2: Txt[] = [];
+      drawBoard(fakeCtx(o2), 1024, 456, { ...v, lines: ['', head, ''], race: { ...race, text: 'marca +180' } });
+      const a = o2.find((t) => t.t === `${head} · `)!, b = o2.find((t) => t.t === 'marca +180')!;
+      expect(a.x).toBeCloseTo(b.x - b.w, 6); // (las dos, alineadas a la derecha: una acaba donde empieza la otra)
+      expect(inside(o2, 1024)).toEqual([]);
+    }
+    const w: Txt[] = [];
+    drawWave(fakeCtx(w), 1024, 427, 'OLEADA 3 DE 5', '33.170 puntos', 'Entra en juego: Seta', '#ff8a3d', ['marca +1.180', '#3cf0c6']);
+    const p = w.find((t) => t.t === '33.170 puntos')!, q = w.find((t) => t.t === ' · marca +1.180')!;
+    expect(p.x + p.w / 2).toBeCloseTo(q.x - q.w / 2, 6);
+    expect(inside(w, 1024)).toEqual([]);
+    const c: Txt[] = [];
+    drawCenter(fakeCtx(c), 1024, 410, { kind: 'ready', title: 'Has superado todas las oleadas', lines: ['¡Nueva marca! 1.180 puntos más que tu mejor ronda de siempre'], note: null, status: null, count: '¡VICTORIA!', bar: 0 });
+    expect(c).toHaveLength(3);
+    expect(inside(c, 1024)).toEqual([]);
+  });
 });

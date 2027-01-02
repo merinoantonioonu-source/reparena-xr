@@ -73,7 +73,9 @@ npm run build          # la versión publicable, en dist/
   lanza, cuánto hace y cuándo llega) y no esperar un tiempo fijo, que solo vale en la máquina donde se midió. Lo que se
   mantiene pulsado vale a cualquier ritmo; un salto (Espacio) solo se ve a más de unas 4 imágenes por segundo: que lo que
   la prueba exige no dependa de saltar. `E2E_TREK_BOSS=1 npm run test:e2e` sigue la Travesía hasta derrotar al jefe del
-  tercer tramo (para probar su guion; no va en la comprobación de GitHub) y `E2E_TREK_SEED` cambia el recorrido.
+  tercer tramo (para probar su guion; no va en la comprobación de GitHub) y `E2E_TREK_SEED` cambia el recorrido. Va en tres
+  trozos que no dependen unos de otros: ya construido, `E2E_PART=1`, `2` y `3` a la vez (con 4 núcleos, poco más de un minuto
+  en lugar de tres). Lo que se añada, en el suyo, y sin contar con lo que haya dejado puesto otro.
 - **VR simulada** (unas Quest 3 emuladas, IWER): `npx @iwsdk/cli dev up --ai-mode agent` y luego, por ejemplo,
   `xr enter`, `xr look-at` y `xr select` (apuntar y apretar el gatillo), `xr animate-to` con `headset` (bajar la cabeza
   = sentadilla) o con una mano (sacudidas), `xr set-input-mode` (`hand`/`controller`), `ecs find`/`ecs query` (el
@@ -213,12 +215,12 @@ npm run build          # la versión publicable, en dist/
   - [x] Los mapas, que tardan en cargarse — falta que el usuario lo vea en las gafas
   - [x] La mecánica del vuelo en flexiones — falta que el usuario lo vea en las gafas
   - [x] Los paisajes, más reales e inmersivos — falta que el usuario lo vea en las gafas
-- [ ] **Flexiones que enganchan y superarse a uno mismo** (encargo del usuario del 1/1/2027: «que la app envicie y el usuario quiera volver una
+- [x] **Flexiones que enganchan y superarse a uno mismo** (encargo del usuario del 1/1/2027: «que la app envicie y el usuario quiera volver una
   y otra vez para superarse a sí mismo», en toda la app), en tres entregas:
   - [x] Flexiones: los bichos, el temblor de cada flexión, los turnos para atacar y el suelo de cerca — falta que el usuario lo vea en las gafas
   - [x] Flexiones: el aro que enseña a clavar la perfecta, retos que piden cada uno su forma de hacer la flexión y la pelea con el jefe — falta
     que el usuario lo vea en las gafas
-  - [ ] Tu marca en toda la app: con quién compites es contigo, oleada a oleada
+  - [x] Tu marca en toda la app: con quién compites es contigo, oleada a oleada — falta que el usuario lo vea en las gafas
 
 ## Los PR
 

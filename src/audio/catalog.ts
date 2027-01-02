@@ -53,7 +53,7 @@ export const SOUNDS: Record<string, SoundSpec> = {
   'arco-pasa': Q(), orbe: Q(1), moneda: Q(1), monedas: Q(1.5), gema: Q(1), cofre: Q(), fruta: Q(1), aro: Q(1), vida: Q(1), campana: Q(2), 'percu-bombo': Q(), 'percu-caja': Q(),
   // avisos del juego (suenan «en tu cabeza»)
   carga: Q(), 'carga-nivel': Q(), perfecta: Q(), 'a-medias': Q(), fallo: Q(), combo: Q(), pitido: Q(), oleada: Q(), victoria: Q(), derrota: Q(), clic: Q(), tic: Q(),
-  'menu-abre': Q(), 'menu-cierra': Q(), logro: Q(), listo: Q(), cambio: Q(), tope: Q(), aviso: Q(), jefe: Q(), turbo: Q(), mejora: Q(),
+  'menu-abre': Q(), 'menu-cierra': Q(), logro: Q(), listo: Q(), cambio: Q(), tope: Q(), aviso: Q(), jefe: Q(), turbo: Q(), mejora: Q(), 'marca-delante': Q(), 'marca-cerca': Q(),
   // ambiente
   trueno: S(), 'metal-lejano': FAR(6), buho: FAR(6), gaviota: FAR(5), pajaro: FAR(4),
   // en bucle
@@ -113,7 +113,7 @@ export const soundId = (n: string, k = 0): string => 'snd-' + n + (k ? `-${k + 1
 // ---------------------------------------------------------------- lo que se carga antes de que haga falta
 
 const VOICES = [...new Set([...Object.values(VOICE.roar), ...Object.values(VOICE.hiss)])];
-const ALL_MODES = ['clic', 'tic', 'menu-abre', 'menu-cierra', 'carga', 'carga-nivel', 'pitido', 'listo', 'tope', 'perfecta', 'a-medias', 'fallo', 'combo', 'oleada', 'golpe-recibido', 'victoria', 'derrota', 'logro', 'vida', 'cambio', 'aviso', 'jefe', 'turbo', 'chispazo', 'explosion', 'impacto', 'impacto-metal', 'orbe', 'escudo', 'fruta', 'gema', 'monedas', 'moneda', 'cofre'];
+const ALL_MODES = ['clic', 'tic', 'menu-abre', 'menu-cierra', 'carga', 'carga-nivel', 'pitido', 'listo', 'tope', 'perfecta', 'a-medias', 'fallo', 'combo', 'oleada', 'golpe-recibido', 'victoria', 'derrota', 'logro', 'marca-delante', 'marca-cerca', 'vida', 'cambio', 'aviso', 'jefe', 'turbo', 'chispazo', 'explosion', 'impacto', 'impacto-metal', 'orbe', 'escudo', 'fruta', 'gema', 'monedas', 'moneda', 'cofre'];
 const SWORD = ['aire', 'choque', 'golpe', 'bloqueo', 'corte'].flatMap((k) => [`espada-${k}`, `espada-${k}-laser`]);
 const BY_MODE: Record<string, string[]> = {
   combat: ['rayo', 'rayo-cargado', 'compuerta', 'compuerta-madera', 'compuerta-hierro', ...VOICES, 'aplastar', 'punetazo', 'golpe-aire', 'cuerpo-cae', 'chatarra', 'paso-pesado', 'paso-robot', 'reja', 'tierra', 'escudo-roto', 'zumba', 'golpe-piedra', 'lanzamiento', 'ataque-volador', 'ataque-arana', 'patas-arana', 'servo', 'mejora', 'cofre', 'moneda', 'portal', 'onda-expansiva', ...Object.values(FLY_LOOP), ...SWORD, 'espada-cargada', 'espada-laser-zumbido'],

@@ -186,6 +186,31 @@ def _():
     return room(y, 1.1, -12, seed='avisos')
 
 
+@snd('marca-delante', L=-15)
+def _():
+    # te pones por delante de tu mejor ronda: el aire del adelantamiento, que pasa, y tres notas que suben (re mayor: llega a casa)
+    g = [(0, 74, 0.14, 100), (0.085, 78, 0.14, 106), (0.17, 81, 0.5, 116)]
+    v = orch(g, 11, 1.0)
+    m = orch([(a, n_, L, v_ + 6) for a, n_, L, v_ in g], 12, 0.8)
+    c = orch([(0.17, 93, 0.5, 84)], 8, 1.0)
+    w = swish(0.42, [(0, 500), (0.5, 3800), (1, 900)], q=0.9, peak=0.42, a=1.8, b=2.0, seed='delante')
+    b = soft(M(62), 0.6, 0.17, 0.008)
+    y = mix((rmsn(v, .1), 0.03, 0), (rmsn(m, .1), 0.03, -4), (rmsn(c, .1), 0.03, -9), (rmsn(w, .1), 0, -7), (rmsn(b, .1), 0.2, -7))
+    return room(y, 0.6, -15, seed='avisos')
+
+
+@snd('marca-cerca', L=-14)
+def _():
+    # la tienes a tiro: dos latidos y un acorde que pide resolverse (la mayor, el que lleva a re: el del logro, si la superas)
+    d = 1.15
+    lub = lambda: tone(curve([(0, 104), (0.05, 62), (0.22, 52)], 0.22, 'exp'), None, ((1, 1), (2, 0.35), (3, 0.12))) * decay(0.22, 0.06, 0.004)
+    s = orch([(0.0, 57, 1.0, 92), (0.0, 64, 1.0, 92), (0.0, 69, 1.0, 96), (0.0, 73, 1.0, 92)], 44, d) * curve([(0, 0.12), (0.34, 0.5), (0.62, 1), (0.8, 0.6), (d, 0)], d)
+    v = orch([(0, 69, 0.2, 96), (0.17, 73, 0.2, 102), (0.34, 76, 0.7, 114)], 11, d)
+    c = orch([(0.34, 88, 0.6, 90)], 9, d)
+    y = mix((rmsn(lub(), .1), 0, 0), (rmsn(lub(), .1), 0.17, -2), (rmsn(s, .1), 0, -5), (rmsn(v, .1), 0, -1), (rmsn(c, .1), 0, -10))
+    return room(y, 0.8, -14, seed='avisos')
+
+
 @snd('vida', L=-13)
 def _():
     # una vida más: dos latidos cálidos y la nota que se abre

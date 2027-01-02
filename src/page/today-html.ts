@@ -7,6 +7,7 @@
 import { titleOf, type ChestState } from '../core/career.js';
 import { EX_NAMES } from '../core/catalog.js';
 import { MONTH, WDAY, dayKey, dayStats, daysTxt, fmtDur, progress, restsTxt, runKcal, type HistRow } from '../core/days.js';
+import { markAmount, NEAR, type MarksSum } from '../core/marks.js';
 import { escHTML } from './dom.js';
 
 /** Las cifras que suben (data-to): enteras. (En RepArena, con decimales iba por fmtNum con 0,1, que también redondea a
@@ -24,6 +25,18 @@ export interface TodayData {
   frozen: string[];
   /** El bloque del cofre y el nivel (careerHTML), o '' si no hay carrera. */
   career: string;
+  /** Tus marcas (marksSum), si las hay. */
+  marks?: MarksSum;
+}
+
+/** El nombre de un ejercicio en mitad de una frase (uno que no conocemos viene de lo guardado: se escapa). */
+const low = (x: string): string => escHTML((EX_NAMES[x] || x).toLowerCase());
+/** Lo que dicen tus marcas: en qué te has superado hoy; si aún no has entrenado, lo cerca que te quedaste la última vez. */
+function marksTxt(S: MarksSum | undefined, trained: boolean): string {
+  if (!S) return '';
+  const n = S.today.length, M = S.last, l = M?.h[M.h.length - 1] ?? 0;
+  if (trained) return n ? ` Hoy te has superado en ${n > 2 ? `${n} ejercicios` : S.today.map(low).join(' y ')}.` : '';
+  return M && l < M.s && l >= NEAR * M.s ? ` La última vez te quedaste a ${markAmount(M.s - l, S.secs)} de tu marca en ${low(S.ex)}.` : '';
 }
 
 /** El cofre del día y el nivel, dentro del panel de Hoy. El cofre se abre en las gafas: aquí solo dice cómo está. */
@@ -44,9 +57,10 @@ export function todayHTML(o: TodayData): { box: string; mini: string } {
   const maxW = Math.max(goal, ...D.week.map((w) => w.v.time)) || 1;
   // (el nombre de un ejercicio que no conocemos viene tal cual del historial guardado: se escapa)
   const exs = Object.entries(T.ex).sort((a, b) => b[1] - a[1]).map(([x, n]) => `<span class="chip">${escHTML(EX_NAMES[x] || x)} · ${n}</span>`).join('');
-  const msg = !T.time ? (P.streak ? `Aún no has entrenado hoy: tu racha de ${daysTxt(P.streak)} te espera. ¡A por ella!` : 'Hoy es un buen día para empezar una racha.')
-    : k >= 1 ? `¡Meta cumplida! ${D.best.time && T.time > D.best.time ? 'Y es tu mejor día. 🏆' : `Tu mejor día: ${fmtDur(D.best.time)}. ¿Lo superas?`}`
-    : `Te ${goal - T.time > 90 ? `faltan ${Math.ceil((goal - T.time) / 60)} min` : 'falta muy poco'} para tu meta de ${goalMin} min.`;
+  const near = marksTxt(o.marks, false);
+  const msg = !T.time ? (P.streak ? `Aún no has entrenado hoy: tu racha de ${daysTxt(P.streak)} te espera.${near} ¡A por ella!` : `Hoy es un buen día para empezar una racha.${near && `${near} ¿La superas?`}`)
+    : (k >= 1 ? `¡Meta cumplida! ${D.best.time && T.time > D.best.time ? 'Y es tu mejor día. 🏆' : `Tu mejor día: ${fmtDur(D.best.time)}. ¿Lo superas?`}`
+    : `Te ${goal - T.time > 90 ? `faltan ${Math.ceil((goal - T.time) / 60)} min` : 'falta muy poco'} para tu meta de ${goalMin} min.`) + marksTxt(o.marks, true);
   const box = `
     <div class="todayHead"><h2>Hoy</h2><span>${WDAY[d.getDay()]} ${d.getDate()} de ${MONTH[d.getMonth()]}</span></div>
     <div class="todayGrid">
@@ -77,9 +91,11 @@ export interface HistData {
   kg: number;
   /** Los días que salvó un escudo de los de antes. */
   frozen: string[];
+  /** Las veces que te has superado (marksSum). */
+  up?: number;
 }
 
-/** Tu progreso (#progBox: racha, mejor racha, semana y total) y la tabla por ejercicio (#histBody). */
+/** Tu progreso (#progBox: racha, mejor racha, semana, total y las veces que te has superado) y la tabla por ejercicio (#histBody). */
 export function historyHTML(o: HistData): { prog: string; body: string } {
   const { h, kg } = o, P = progress(h, o.now, o.frozen, kg);
   const box = (big: string, small: string) => `<div class="stat"><b>${big}</b><span>${small}</span></div>`;
@@ -89,6 +105,7 @@ export function historyHTML(o: HistData): { prog: string; body: string } {
         box(daysTxt(P.best), 'mejor racha'),
         box(fmtDur(P.week.time), `esta semana · ${daysTxt(P.week.days)} · ≈ ${Math.round(P.week.kcal)} kcal`),
         box(fmtDur(P.total.time), `en total · ${daysTxt(P.total.days)} · ≈ ${Math.round(P.total.kcal)} kcal`),
+        ...(o.up ? [box(o.up === 1 ? '1 vez' : `${o.up} veces`, 'te has superado')] : []),
       ].join('')
     : '<p class="muted">Aún no hay partidas: tu racha de días, el tiempo entrenado y las calorías aparecerán aquí.</p>';
   // (como RepArena, sin «|| 0» en las repeticiones y perfectas: una fila rota da NaN en la suma y «–» en la mejor)

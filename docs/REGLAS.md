@@ -1250,6 +1250,23 @@ nuevo, «Flow», con sus dos modalidades, al ritmo de la música)
   - **Quitado de la vista**: las tres misiones del día, los escudos de racha, la lámina «Metas de hoy» que tapaba la vista al entrar y la
     campaña (escondida: `CAMPAIGN`; lo que tuvieras sigue guardado). No añadas otra moneda, otra lista de tareas ni otro sitio donde mirar premios.
   - Siguen igual los récords, la medalla del resumen y lo de dentro de la partida (cartas, cofre del descanso, llaves de la Travesía).
+- **Tu marca: compites contigo, en todos los modos** (encargo del usuario del 1/1/2027: «Quiero que la app envicie y el usuario quiera volver una
+  y otra vez para superarse a sí mismo… presente en toda la app»; `src/core/marks.ts`). No es otra moneda ni otro sitio donde mirar premios: es
+  el número que ya se veía, con el que se compara la ronda de ahora.
+  - **Qué es**: los puntos de tu mejor ronda **igual que esta** (el mismo modo, ejercicio, forma de jugarlo, rango y largo); colgado de la barra, los
+    segundos. La ronda pide las mismas repeticiones, así que más puntos es **hacerlas mejor**: más perfectas y sin romper la racha.
+  - **La carrera**: en cada décima parte de la oleada se compara lo que llevas con lo que llevabas ahí en tu mejor ronda. Por lo hecho, no por el
+    reloj: bajar despacio y bien no es ir perdiendo. El marcador lo dice en una línea («215 por delante de tu marca», turquesa; «630 por detrás de
+    tu marca», naranja) y la muesca de su rosco es tu mejor ronda.
+  - **Se celebra** adelantarla («¡Vas por delante!»), tenerla a tiro en la última oleada («¡Tu marca, a tiro!») y superarla: «¡NUEVA MARCA!», en el
+    aviso dorado. Lo que la partida pide o celebra en ese momento va antes. Al acabar, debajo de «¡VICTORIA!» o «DERROTA», cómo ha quedado; y,
+    superada, es el logro del resumen.
+  - **Anima, no riñe**: quedarse cerca se dice («te faltaron 140»); quedarse lejos, no. Terminar la ronda a medias no cuenta.
+  - **Dónde se ve**: en el menú, debajo de «Como la última vez»; en la cortinilla («A batir»); en el panel de cada oleada; en Progreso → «Meta,
+    racha y marca», tus últimas doce rondas iguales con la raya de tu marca; y en la página (el resumen de la ronda, la frase de «Hoy» y, en tu
+    progreso, las veces que te has superado).
+  - El taichí no tiene marca (se juega para relajarse). Colgado, si ya aguantaste todo lo que pide la ronda, no hay carrera: el menú propone
+    «Al fallo». Se quita con «Carrera contra tu marca» (en Progreso sigue estando) y viaja con la sincronización: de dos aparatos, la mejor.
 - El resumen de la ronda, lo esencial (opción A elegida): dónde acabó y el ejercicio, el número grande, la medalla y las
   perfectas, tres casillas (puntos, tiempo y kcal), un solo logro (el más importante) y dos botones, «Otra ronda» y «Menú
   principal» (y, **solo cuando toca, uno más encima: subir o bajar de rango**, elegido por el usuario; abajo). Nada de nivel,

@@ -4,6 +4,7 @@
  * pulso se suman aquí cuando llegan. Se crean la primera vez que se piden, para no gastar nada si no se usan.
  */
 import { BEAT, bpmExact } from '../core/beat-hub.js';
+import { MARK_KEY } from '../core/marks.js';
 import { setStoreHook, setSetting, store } from '../core/settings.js';
 import { HOOKS } from '../core/state.js';
 import { num } from '../core/values.js';
@@ -20,7 +21,7 @@ import { XR_COMBO_KEY, XR_STORE_KEY } from '../core/settings.js';
 /** Lo que se pasa y se sincroniza: lo de RepArena (las mismas claves) y lo de RepArena XR que tiene que llegar a los otros
  * aparatos: sus ajustes propios (el vuelo, la ciudad del mapa…) y la clave de Cesium ion (pedido del usuario: la pegó en el
  * móvil y no llegaba a las gafas). Todo va cifrado con tu código. */
-const SYNC_KEYS: readonly string[] = [...XFER_KEYS, XR_STORE_KEY, XR_COMBO_KEY, CESIUM_KEY, MAP_PLACE_KEY, PICK_KEY];
+const SYNC_KEYS: readonly string[] = [...XFER_KEYS, XR_STORE_KEY, XR_COMBO_KEY, CESIUM_KEY, MAP_PLACE_KEY, PICK_KEY, MARK_KEY];
 
 const xferEnv = (): XferEnv => ({
   keys: SYNC_KEYS,
