@@ -7,14 +7,16 @@ import { AdditiveBlending, Group, Vector3, type Mesh, type MeshBasicMaterial } f
 import { BODY_NOTE, EX_NAMES, EX_SHORT, MODE_COL, MODE_EX, MODE_NAMES, RANKS } from '../../core/catalog.js';
 import { FIELD, SCHEMA } from '../../core/schema.js';
 import { comboKnown, fieldShown, fieldVisible, menuFull, nLives, nWaves, rankIdx, rankName, setSetting, speedKey, devEye } from '../../core/settings.js';
-import { num, settings } from '../../core/values.js';
+import { num, on, settings } from '../../core/values.js';
+import { markName, markNow } from '../../core/mark-now.js';
+import { menuTxt } from '../../core/marks.js';
 import { GAME, HOOKS, MAPPILOT } from '../../core/state.js';
 import { tiltOfGaze } from '../../modes/bars/para.js';
 import { foeList, isCombat } from '../../core/rules.js';
 import { devFoe } from '../../combat/foes.js';
 import { DEV, devTap } from '../../core/dev.js';
 import { CAMP_N, CAMP_REG, CAMPAIGN, campId, LOOKS, PROG_COL, type LookKey } from '../../core/career.js';
-import { career, history, openChest, progressNow, setLook } from '../../combat/career-hub.js';
+import { career, openChest, progressNow, setLook } from '../../combat/career-hub.js';
 import type { Summary } from '../../core/run.js';
 import { PLAY_MODES, playableEx } from '../../core/playable.js';
 import { settingsGroups, groupName, NOT_HERE } from '../fields.js';
@@ -22,7 +24,7 @@ import { uiPrefs, uiSave } from '../../page/dom.js';
 import { resetGroup } from '../../page/form.js';
 import { musicScreen, spWideRows, tempoRows } from '../screens/music-screens.js';
 import { syncScreen, xferScreen } from '../screens/xfer-screens.js';
-import { chestTxt, drawCampMap, drawChestKey, drawHoy, drawWeek, drawXP, HOY_CHEST } from './career-draw.js';
+import { chestTxt, drawCampMap, drawChestKey, drawHoy, drawMark, drawWeek, drawXP, HOY_CHEST } from './career-draw.js';
 import { drawSummary, SUM_CHIP, SUM_H } from './summary-draw.js';
 import { MC, type FoeCard } from './kit.js';
 import { ENV, GAP, hideMenu, lowAnchor, menuClose, menuOccluder, MW, openMenu, RO, UI, upTex, type Menu, type Row, type RowItem } from './menu-core.js';
@@ -188,9 +190,9 @@ function topTabs(cur: string): Row {
   return { t: 'btns', h: 0.055, items };
 }
 
-// Cómo será la ronda, en pocas palabras: el rango, las oleadas (o tramos) y las vidas, y lo que cambia la forma de jugar
-// (volando, sobre qué mapa, la cuerda…): lo que se juega al pulsar EMPEZAR, como la última vez con este ejercicio
-function lastLines(): [string, string] {
+// Cómo será la ronda, en pocas palabras: el rango, las oleadas (o tramos) y las vidas y, debajo, lo que cambia la forma de jugar, si
+// algo la cambia (volando, sobre qué mapa, la cuerda…): lo que se juega al pulsar EMPEZAR, como la última vez con este ejercicio
+function lastLines(): string[] {
   const trek = settings.mode === 'trek', w = nWaves(), waves = num('toFail') ? 'al fallo' : w ? `${w} ${trek ? 'tramos' : 'oleadas'}` : trek ? 'tramos sin fin' : 'oleadas sin fin';
   const l1 = [rankName(), waves, ...(trek || settings.mode === 'flow' ? [] : [nLives() ? `${nLives()} vidas` : 'vidas sin límite'])].join(' · ');
   const extra: string[] = [];
@@ -201,18 +203,22 @@ function lastLines(): [string, string] {
   if (trek && num('trekHills')) extra.push('con cuestas');
   if (settings.mode === 'bars' && settings.exercise === 'row' && settings.barPara) extra.push(settings.barPara === 'sky' ? 'parapente: combate en el cielo' : 'parapente');
   else if (settings.mode === 'bars' && settings.exercise === 'row' && num('barRope') > 0) extra.push('aventura en la cuerda');
-  if (!extra.length) extra.push(`${exName(settings.exercise)} en ${MODE_NAMES[settings.mode]}`);
-  return [l1, extra.join(' · ')];
+  return extra.length ? [l1, extra.join(' · ')] : [l1];
+}
+// Tu marca en lo que tienes puesto: la que hay que batir ('' con «Carrera contra tu marca» quitada o si en eso no hay marca)
+function markLine(): string {
+  const K = on('ghost') ? markNow() : null;
+  return K ? menuTxt(K.mark, K.secs, K.full) : '';
 }
 
 // La columna de la derecha: EMPEZAR (siempre a la vista: elegir un ejercicio y pulsarlo juega con lo de la última vez), cómo
 // será la ronda, la dificultad (galones, «Al fallo» y lo que marca el ojo del desarrollador) y salir
 function lobbyPlayRows(again: () => void, start: () => void, last: string): Row[] {
-  const fail = fieldVisible(FIELD.toFail), [l1, l2] = lastLines(), vr = MENU_ENV.enterVR;
+  const fail = fieldVisible(FIELD.toFail), mark = markLine(), vr = MENU_ENV.enterVR;
   const rows: Row[] = [
     { t: 'btns', h: 0.12, items: [{ label: last ? 'OTRA RONDA' : 'EMPEZAR', style: 'primary', font: 0.42, onPress: start }] },
-    { t: 'text', text: l1, color: '#eeeaff' },
-    { t: 'text', text: l2, color: '#a49fc8' },
+    ...lastLines().map((text, i) => ({ t: 'text' as const, text, color: i ? '#a49fc8' : '#eeeaff' })),
+    ...(mark ? [{ t: 'text' as const, text: mark, color: '#ffd166' }] : []),
     ...(last ? [{ t: 'text' as const, text: last, color: '#a49fc8' }] : []),
     { t: 'btns', h: 0.05, items: RANKS.map(([v], i) => ({ label: '', badge: i, style: i === rankIdx() ? 'selected' : 'normal', tint: DIFF_COL, onPress: () => (setSetting('rank', v), again()) })) },
     ...(fail ? [{ t: 'btns' as const, h: 0.045, items: [{ label: 'Al fallo (sin fin)', font: 0.42, style: num('toFail') ? 'selected' : 'normal', tint: DIFF_COL, onPress: () => (setSetting('toFail', num('toFail') ? 0 : 1), again()) }] }] : []),
@@ -289,7 +295,7 @@ function foesRows(again: () => void, arms = false): Row[] {
 // La parte Progreso: el nivel con tus colores, y tu meta del día con la semana (y la campaña, si no estuviera escondida)
 function progRows(again: () => void): Row[] {
   const c = career(), rows: Row[] = [];
-  const tabs: [string, string][] = [['lvl', 'Nivel y colores'], ['week', 'Meta y racha'], ...(CAMPAIGN ? [['camp', 'Campaña'] as [string, string]] : [])];
+  const tabs: [string, string][] = [['lvl', 'Nivel y colores'], ['week', 'Meta, racha y marca'], ...(CAMPAIGN ? [['camp', 'Campaña'] as [string, string]] : [])];
   if (!tabs.some(([k]) => k === PROG.tab)) PROG.tab = 'lvl';
   rows.push({ t: 'tabs', items: tabs.map(([k, l]) => ({ label: l, on: k === PROG.tab, onPress: () => ((PROG.tab = k), uiSave('prog', k), again()) })) });
   if (PROG.tab === 'lvl') {
@@ -327,8 +333,9 @@ function progRows(again: () => void): Row[] {
     rows.push({ t: 'field', key: 'goalMin', after: again });
     rows.push({ t: 'canvas', h: 0.17, draw: drawWeek });
     rows.push({ t: 'text', text: P.streak ? `Racha: ${daysTxt(P.streak)} · la mejor, ${daysTxt(P.best)}. ${restsTxt(P)}` : 'Tu racha: los días que entrenas, con dos descansos por semana sin perderla', color: '#ffb36b' });
-    const b = c.bestRunOf(history(), settings.exercise, settings.mode);
-    rows.push({ t: 'text', text: b ? `Tu mejor ronda de ${exName(settings.exercise).toLowerCase()} en ${MODE_NAMES[settings.mode]}: ${b.reps} reps${b.reps ? ` · ${Math.round((100 * (b.perfect || 0)) / b.reps)} % perfectas` : ''}` : 'Aún no tienes ninguna ronda de este ejercicio en este modo', color: '#a49fc8' });
+    // tu marca en la ronda que tienes puesta, y cómo has ido mejorando
+    const K = markNow();
+    if (K) rows.push({ t: 'canvas', h: 0.15, text: JSON.stringify([K.id, K.mark?.s, K.mark?.up, K.mark?.h]), draw: (cc, x, y, w, h) => drawMark(cc, x, y, w, h, markName(K.id), K.mark, K.secs) });
   }
   void PROG_COL;
   return rows;

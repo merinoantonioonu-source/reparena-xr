@@ -3,6 +3,7 @@
 //
 //   npm run test:e2e            (construye y juega)
 //   E2E_SHOTS=carpeta npm run test:e2e   (guarda capturas en esa carpeta)
+//   E2E_PART=2 node tests/e2e/run.mjs    (ya construido: solo el trozo 2 de 3; los tres a la vez, en un ordenador con varios núcleos)
 //   E2E_TREK_BOSS=1 npm run test:e2e     (la Travesía, hasta derrotar al jefe del tercer tramo: unos 2 minutos más)
 //
 // Juega: EMPEZAR (Enter) → sale el primer zombi → sentadilla aguantada (flecha abajo) hasta ×2 (la carga se escribe en el
@@ -26,6 +27,8 @@ const BASE = '/reparena-xr/';
 const SHOTS = process.env.E2E_SHOTS || '';
 /** La semilla del recorrido de la Travesía (E2E_TREK_SEED para probar otra). */
 const SEED_TREK = +(process.env.E2E_TREK_SEED || 7);
+/** La partida va en tres trozos que no dependen unos de otros: seguidos o, con E2E_PART=1, 2 o 3, solo ese (para jugarlos a la vez). */
+const PART = +(process.env.E2E_PART || 0);
 /** Con E2E_TREK_BOSS, la Travesía no acaba al tener lo que busca: sigue hasta el jefe del tercer tramo y lo derrota. */
 const BOSS_TREK = !!process.env.E2E_TREK_BOSS;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.uikitml': 'text/plain', '.md': 'text/markdown', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
@@ -126,32 +129,8 @@ const shot = async (name) => {
   await page.screenshot({ path: path.join(SHOTS, name + '.png') });
 };
 
-let ok = false;
-try {
-  console.log(`Partida simulada en http://127.0.0.1:${port}${BASE}`);
-  await page.goto(`http://127.0.0.1:${port}${BASE}`);
-  await page.waitForFunction(() => !!window.__rx, null, { timeout: 90000 });
-  await until('el juego carga y espera en el menú principal', (s) => s.phase === 'menu' && s.menu === 'lobby', 30);
-  await stepper();
-  // la página (en el ordenador): sus apartados, el formulario de ajustes y los botones de entrar; «Probar en el ordenador»
-  // enseña la escena y esconde la página
-  await page.setViewportSize({ width: 1280, height: 900 });
-  // (agrandar el lienzo con la tarjeta gráfica simulada tarda: 5 s en local y más de 10 en GitHub, también en main)
-  await page.waitForFunction(() => !document.documentElement.classList.contains('app'), null, { timeout: 40000 });
-  const pg = await page.evaluate(() => ({ secs: [...document.querySelectorAll('.main > section')].map((x) => x.id), rest: !!document.querySelector('#f-rest'), vr: !!document.querySelector('#btnVR'), shown: !!document.querySelector('#page')?.offsetParent, toc: document.querySelectorAll('#toc .tocList li').length, today: !!document.querySelector('#todayBox .ring') }));
-  if (!pg.shown || !pg.rest || !pg.vr || pg.secs.length < 7 || pg.toc < 7 || !pg.today) throw new Error('la página no está bien: ' + JSON.stringify(pg));
-  console.log(`  ✓ la página: ${pg.secs.length} apartados, el índice, lo de hoy y el formulario de ajustes`);
-  await page.evaluate(() => { const r = document.querySelector('#f-rest'); if (r) { r.value = '20'; r.dispatchEvent(new Event('input', { bubbles: true })); } });
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('reparena3-settings') || '{}').rest);
-  if (stored !== 20) throw new Error('el formulario no guarda: rest = ' + stored);
-  console.log('  ✓ el formulario guarda en los ajustes de RepArena (rest = 20)');
-  await shot('0-pagina');
-  await page.click('#btnPreview');
-  if (!(await page.evaluate(() => document.documentElement.classList.contains('stage') && !document.querySelector('#page')?.offsetParent))) throw new Error('«Probar en el ordenador» no enseña la escena');
-  console.log('  ✓ «Probar en el ordenador» enseña la escena y esconde la página');
-  await page.setViewportSize({ width: 400, height: 250 });
-  await shot('1-menu');
-  await page.mouse.click(4, 4); // (abre el sonido; en una esquina, fuera del panel: en el centro hay botones)
+/** 1. Combate: una ronda con las sentadillas, desde EMPEZAR hasta el resumen. */
+async function combate() {
   await page.keyboard.press('Enter');
   await until('EMPEZAR: empieza la ronda y se quita el menú', (s) => s.phase === 'playing' && s.wave <= 1 && s.menu === 'none', 15);
   await until('sale el primer enemigo, con sus cuentas de vida encima', (s) => s.foes.length > 0 && s.life > 0, 90);
@@ -271,10 +250,29 @@ try {
   });
   await until('sale el dragón, el jefe de los voladores', (s) => s.foes.some((f) => f.kind === 'dragon' && f.boss), 60);
   await shot('8b-dragon');
+  // tu marca: con una puesta 500 puntos por encima, el marcador la dice; superada, la celebra, se guarda al acabar y es el logro del resumen
+  const race = await page.evaluate(() => {
+    const { GAME, game } = window.__rx, line = () => game.race.line()?.text ?? '', goal = GAME.score + 500, B = {};
+    for (let a = 5; a < 400; a++) B[`combat|squat||2|5x${a}`] = { s: goal, d: 1, t: [], n: 1, up: 0, h: [goal], ld: 1 };
+    localStorage.setItem('reparenaxr-marks', JSON.stringify(B));
+    game.race.begin();
+    const before = line();
+    GAME.score += 620;
+    game.race.step(game.waveDone, game.waveTarget);
+    return { goal, before, after: line() };
+  });
+  if (!/^Tu marca: [\d.]+$/.test(race.before) || race.after !== '¡Marca superada! +120') throw new Error('la carrera contra tu marca no va: ' + JSON.stringify(race));
   // terminar la ronda (como «Terminar ronda» en la pausa): fundido a negro, el resumen y la ronda en el historial (el de
   // RepArena: las dos versiones lo comparten)
-  await page.evaluate(() => window.__rx.game.endRound(false, true));
+  await page.evaluate(() => {
+    const H = window.__rx.HOOKS, show = H.showSummary;
+    H.showSummary = (s) => show((window.__sum = s)); // (para mirarlo luego)
+    window.__rx.game.endRound(false, true);
+  });
   await until('el resumen de la ronda', (s) => s.menu === 'summary' && s.phase === 'over', 20);
+  const mark = await page.evaluate(() => ({ chip: window.__sum?.chip, up: Object.values(JSON.parse(localStorage.getItem('reparenaxr-marks'))).filter((m) => m.up) }));
+  if (mark.up.length !== 1 || mark.up[0].s < race.goal + 120 || !/marca/.test(JSON.stringify(mark.chip ?? ''))) throw new Error('la marca nueva no se guarda o no sale en el resumen: ' + JSON.stringify(mark));
+  console.log(`  ✓ tu marca: «${race.before}», superada y guardada (${mark.up[0].s})`);
   // el negro del final, negro del todo (lo grabó el usuario: al agacharse se veía el suelo y el aro turquesa y, al apartarse,
   // el resumen desaparecía): con la cabeza a 40 cm del suelo y 2 m atrás, abajo todo es negro y el resumen sigue a la vista
   await page.waitForTimeout(800);
@@ -307,6 +305,10 @@ try {
   if (box.was !== 'ready' || !/ÁBRELO/.test(box.label) || box.now !== 'open' || box.got !== 1 || box.again) throw new Error('el cofre del día no se abre bien: ' + JSON.stringify(box));
   console.log(`  ✓ la carrera: ${car.xp} XP; el cofre del día se abre al tocarlo (${box.look})`);
   await shot('9-resumen');
+}
+
+/** 2. Los entornos, la hora, Arcos (de pie y con abdominales) y Toques. */
+async function modos() {
   // los entornos de día: el bosque y la isla se cargan y se ven (la fortaleza de siempre se esconde)
   for (const k of ['nature', 'island']) {
     await page.evaluate((e) => window.__rx.setSetting('scenery', e), k);
@@ -443,6 +445,11 @@ try {
   });
   if (!ink || ink.color !== '1b1222' || ink.map) throw new Error('la tinta de los contornos ha cambiado: ' + JSON.stringify(ink));
   console.log('  ✓ los contornos, con su tinta');
+}
+
+/** 3. Barras, el taichí de Flow, la Travesía, las cortinillas y la página. */
+async function barrasYTravesia() {
+  await page.evaluate(() => { const rx = window.__rx; for (const [k, v] of [['envVary', 0], ['cbTravel', 0], ['scenery', 'arena'], ['toFail', 0], ['lives', 0]]) rx.setSetting(k, v); });
   // Barras: con la barra colocada, la ronda empieza pidiendo colgarse (nadie se cuelga: sin manos, se queda en la cuenta)
   await page.evaluate(() => {
     const e = window.__rx.game.bars().eq.xr.door;
@@ -808,6 +815,35 @@ try {
   if (!(rows >= 5)) throw new Error('la app del móvil no tiene sus filas: ' + rows);
   console.log(`  ✓ en el móvil, la página es una app (${rows} filas en el inicio)`);
   await shot('10-app-movil');
+}
+
+let ok = false;
+try {
+  console.log(`Partida simulada en http://127.0.0.1:${port}${BASE}`);
+  await page.goto(`http://127.0.0.1:${port}${BASE}`);
+  await page.waitForFunction(() => !!window.__rx, null, { timeout: 90000 });
+  await until('el juego carga y espera en el menú principal', (s) => s.phase === 'menu' && s.menu === 'lobby', 30);
+  await stepper();
+  // la página (en el ordenador): sus apartados, el formulario de ajustes y los botones de entrar; «Probar en el ordenador»
+  // enseña la escena y esconde la página
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // (agrandar el lienzo con la tarjeta gráfica simulada tarda: 5 s en local y más de 10 en GitHub, también en main)
+  await page.waitForFunction(() => !document.documentElement.classList.contains('app'), null, { timeout: 40000 });
+  const pg = await page.evaluate(() => ({ secs: [...document.querySelectorAll('.main > section')].map((x) => x.id), rest: !!document.querySelector('#f-rest'), vr: !!document.querySelector('#btnVR'), shown: !!document.querySelector('#page')?.offsetParent, toc: document.querySelectorAll('#toc .tocList li').length, today: !!document.querySelector('#todayBox .ring') }));
+  if (!pg.shown || !pg.rest || !pg.vr || pg.secs.length < 7 || pg.toc < 7 || !pg.today) throw new Error('la página no está bien: ' + JSON.stringify(pg));
+  console.log(`  ✓ la página: ${pg.secs.length} apartados, el índice, lo de hoy y el formulario de ajustes`);
+  await page.evaluate(() => { const r = document.querySelector('#f-rest'); if (r) { r.value = '20'; r.dispatchEvent(new Event('input', { bubbles: true })); } });
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('reparena3-settings') || '{}').rest);
+  if (stored !== 20) throw new Error('el formulario no guarda: rest = ' + stored);
+  console.log('  ✓ el formulario guarda en los ajustes de RepArena (rest = 20)');
+  await shot('0-pagina');
+  await page.click('#btnPreview');
+  if (!(await page.evaluate(() => document.documentElement.classList.contains('stage') && !document.querySelector('#page')?.offsetParent))) throw new Error('«Probar en el ordenador» no enseña la escena');
+  console.log('  ✓ «Probar en el ordenador» enseña la escena y esconde la página');
+  await page.setViewportSize({ width: 400, height: 250 });
+  await shot('1-menu');
+  await page.mouse.click(4, 4); // (abre el sonido; en una esquina, fuera del panel: en el centro hay botones)
+  for (const [i, play] of [combate, modos, barrasYTravesia].entries()) if (!PART || PART === i + 1) await play();
   if (missing.length) throw new Error('faltan archivos: ' + missing.join(', '));
   if (errors.length) throw new Error('errores en la página:\n' + errors.join('\n'));
   ok = true;
@@ -818,7 +854,7 @@ try {
   const S = await snap().catch(() => null);
   if (S) console.error('la partida: ' + JSON.stringify({ mode: S.mode, ex: S.ex, phase: S.phase, wave: S.wave, menu: S.menu }));
   if (errors.length) console.error('errores en la página:\n' + errors.join('\n'));
-  await shot('fallo');
+  await shot('fallo' + (PART || ''));
 } finally {
   await browser.close();
   server.close();

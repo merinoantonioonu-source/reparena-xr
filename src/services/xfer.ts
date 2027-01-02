@@ -11,6 +11,8 @@
 // web, sin librerías) a los pocos segundos de cambiar algo. Al entrar, si el otro tiene algo más reciente, se pregunta si
 // importarlo. Al subir se juntan las partidas de los dos; de cada ajuste gana el que se cambió más tarde.
 
+import { MARK_KEY, marksMerge } from '../core/marks.js';
+
 /** Lo que se manda (las mismas claves que RepArena). ('reparena3-profiles': los perfiles de antes, que ya no se usan; va
  * para que una sesión guardada con ellos los encuentre.) */
 export const XFER_KEYS: readonly string[] = [
@@ -266,6 +268,7 @@ export class Xfer {
       const v = p.d[k];
       if (v === undefined) continue;
       if (k === HIST && !merged) st(k, histMerge((st(k) as unknown[]) || [], v as unknown[]));
+      else if (k === MARK_KEY) st(k, marksMerge(st(k), v)); // (tus marcas: de cada una, la mejor)
       else if (k === 'reparena3-spotify') {
         const s = v as Dict;
         st(k, Object.assign({}, st(k) || {}, s.clientId ? { clientId: s.clientId } : {}, s.lists ? { lists: s.lists } : {}, s.picks ? { picks: s.picks } : {}, s.favs ? { favs: s.favs } : {}, s.bpms ? { bpms: s.bpms } : {}));
@@ -300,6 +303,12 @@ export function syncMerge(L: Partial<SyncSide>, R: Partial<SyncSide>, preferR = 
     if (k === HIST) {
       d[k] = histMerge((a as unknown[]) || [], (b as unknown[]) || []);
       T['*'] = Math.max(syncKt(A), syncKt(B));
+      continue;
+    }
+    if (k === MARK_KEY && a !== undefined && b !== undefined) {
+      // (tus marcas: de cada una, la mejor, no la más nueva)
+      d[k] = marksMerge(a, b);
+      for (const f of new Set([...Object.keys(A), ...Object.keys(B)])) T[f] = Math.max(A[f] || 0, B[f] || 0);
       continue;
     }
     if (b === undefined) {
@@ -341,7 +350,7 @@ export function syncNews(L: Partial<SyncSide>, R: Partial<SyncSide>): SyncNews |
       games += ((b || []) as Dict[]).filter((r) => r && !seen.has(histId(r))).length;
       continue;
     }
-    if (JSON.stringify(a) === JSON.stringify(b)) continue;
+    if (k === MARK_KEY || JSON.stringify(a) === JSON.stringify(b)) continue; // (las marcas llegan con sus partidas: ya están contadas)
     if (isObj(a) && isObj(b)) {
       for (const f of new Set([...Object.keys(a), ...Object.keys(b)]))
         if (JSON.stringify(a[f]) !== JSON.stringify(b[f]) && (fresh || syncFt(B, f) > syncFt(A, f))) {

@@ -88,7 +88,7 @@ export function drawCharge(c: Ctx, W: number, H: number, text: string, color: st
 }
 
 /** El panel entre oleadas (1,2 × 0,5 m): la oleada que empieza, tus puntos y lo nuevo (RepArena: waveIntro). */
-export function drawWave(c: Ctx, W: number, H: number, t1: string, t2: string, t3: string, t3Color: string): void {
+export function drawWave(c: Ctx, W: number, H: number, t1: string, t2: string, t3: string, t3Color: string, race: [string, string] | null = null): void {
   c.clearRect(0, 0, W, H);
   c.textAlign = 'center';
   c.textBaseline = 'middle';
@@ -105,9 +105,16 @@ export function drawWave(c: Ctx, W: number, H: number, t1: string, t2: string, t
   c.fillStyle = '#ffd166';
   c.fillText(t1, W / 2, H * 0.3);
   c.restore();
-  fitFont(c, t2, W - 80, 84, '%px ' + FD);
+  // (tus puntos y, detrás, cómo vas frente a tu marca, en su color)
+  const r = race ? ' · ' + race[0] : '';
+  fitFont(c, t2 + r, W - 80, 84, '%px ' + FD);
+  const wr = r ? c.measureText(r).width : 0;
   c.fillStyle = '#eeeaff';
-  c.fillText(t2, W / 2, H * 0.62);
+  c.fillText(t2, W / 2 - wr / 2, H * 0.62);
+  if (race) {
+    c.fillStyle = race[1];
+    c.fillText(r, W / 2 + c.measureText(t2).width / 2, H * 0.62);
+  }
   if (t3) {
     fitFont(c, t3, W - 80, 48, '600 %px ' + FB);
     c.fillStyle = t3Color;
@@ -210,7 +217,13 @@ export function drawCenter(c: Ctx, W: number, H: number, d: CenterDraw): void {
     if (d.count) {
       c.fillStyle = '#ffffff';
       fitFont(c, d.count, W - 88, 120, '%px ' + FD);
-      c.fillText(d.count, W / 2, 230);
+      c.fillText(d.count, W / 2, d.lines[0] ? 212 : 230);
+    }
+    if (d.lines[0]) {
+      // (al acabar la ronda, cómo queda frente a tu marca)
+      c.fillStyle = '#ffd166';
+      fitFont(c, d.lines[0], W - 88, 52, '600 %px ' + FB);
+      c.fillText(d.lines[0], W / 2, H - 76);
     }
     return;
   }

@@ -24,8 +24,8 @@
  *   se esquiva con un paso al otro (elegido por el usuario). Si no, te muerden: frenas a la mitad y se rompe la racha.
  * - **Pasos**: solo el cofre al final del tramo: el mundo frena suave (`HALT_BRAKE`) hasta dejarte a `STOP_AT` (1 m). Dice
  *   al aparecer qué hay dentro (una llave —con tres, el tesoro— y una gema, como en la Travesía clásica) y al llegar se abre.
- * - **El fantasma**: cada `GHOST_DT` s se apunta dónde vas; al acabar, si llegaste más lejos que nunca, se guarda
- *   (`PLAT_GHOST`) y la ronda siguiente compara contigo (`ghostDiff`). La medalla, por las piezas superadas sin chocar.
+ * - **El fantasma**: cada `GHOST_DT` s se apunta dónde vas y, al acabar, si llegaste más lejos que nunca, se guarda
+ *   (`PLAT_GHOST`; cómo vas frente a tu mejor ronda, en tu marca: src/core/marks.ts). La medalla, por las piezas superadas sin chocar.
  * - **Más deprisa que la Travesía clásica** (`PLAT_SPEED`, pedido del usuario): la misma «Velocidad de avance», un 35 % más,
  *   y acelera antes.
  *
@@ -2695,14 +2695,6 @@ export class Runner {
   }
 
   /* ---------- el fantasma y la medalla ---------- */
-
-  /** Lo que llevas de más (m, positivo) o de menos que en tu mejor ronda a estas alturas; null sin fantasma. */
-  ghostDiff(): number | null {
-    const B = this.best;
-    if (!B || !B.tl.length) return null;
-    const i = Math.min(B.tl.length - 1, this.tl.length - 1);
-    return i < 0 ? 0 : this.tk.dist - (B.tl[i] || 0);
-  }
 
   /** Al acabar la ronda (`score`, tus puntos): la medalla, los metros y, si llegaste más lejos que nunca, el fantasma nuevo. */
   end(score: number): PlatEnd {

@@ -391,6 +391,11 @@ export class FlowSystem extends createSystem({}) {
     return true;
   }
 
+  /** Los pasos que quedan de la coreografía (los bastones): qué parte llevas hecha. */
+  left(): number {
+    return this.spanOn ? 0 : this.bat.left;
+  }
+
   /** ¿Queda algo de esta oleada? */
   waveLeft(): boolean {
     // (el taichí, sin oleadas: sigue hasta que lo acabas desde la pausa)

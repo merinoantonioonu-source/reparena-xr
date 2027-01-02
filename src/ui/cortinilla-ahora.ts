@@ -5,8 +5,10 @@
  */
 import { EX_NAMES, MODE_COL, MODE_NAMES } from '../core/catalog.js';
 import { autoAim, fistsOn, pistolOn, swordSet } from '../core/rules.js';
+import { markNow } from '../core/mark-now.js';
+import { markNum } from '../core/marks.js';
 import { hangSecs, nLives, nWaves, rankName, waveReps } from '../core/settings.js';
-import { num, settings, str } from '../core/values.js';
+import { num, on, settings, str } from '../core/values.js';
 import { ROPE } from '../modes/bars/rope.js';
 import { mapWanted, paraWanted } from '../modes/trek/map/map-key.js';
 import { tramoLen } from '../modes/trek/plat/runner.js';
@@ -60,6 +62,6 @@ export const cortArt = (): string | null => cortOf(cortIn())?.art ?? null;
 
 /** Todo lo que se escribe en la cortinilla de ahora. */
 export function cortNow(): CortText | null {
-  const cort = cortOf(cortIn()), { mode, exercise } = settings;
-  return cort && { cort, name: EX_NAMES[exercise] ?? exercise, mode: MODE_NAMES[mode] ?? mode, col: MODE_COL[mode] ?? '#8c86b4', rank: rankName(), facts: cortFacts(cortRound()) };
+  const cort = cortOf(cortIn()), { mode, exercise } = settings, K = on('ghost') ? markNow() : null;
+  return cort && { cort, name: EX_NAMES[exercise] ?? exercise, mode: MODE_NAMES[mode] ?? mode, col: MODE_COL[mode] ?? '#8c86b4', rank: rankName(), facts: cortFacts(cortRound()), mark: K?.mark && !K.full ? markNum(K.mark.s, K.secs) : '' };
 }

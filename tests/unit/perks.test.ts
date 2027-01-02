@@ -1,5 +1,5 @@
 // Los premios (src/combat/perks.ts): las cartas cada tres oleadas y solo ganadas, la oleada que espera, la que te toca al
-// azar, el escudo, el combo de hierro, el corazón, los puntos y la carrera contra tu récord.
+// azar, el escudo, el combo de hierro, el corazón y los puntos.
 import { describe, expect, it } from 'vitest';
 import { Ghost, Perks, rushIn, rushPlan } from '../../src/combat/perks.js';
 
@@ -52,21 +52,6 @@ describe('los premios', () => {
     expect(rushPlan(0, false, true, () => 0)).toBe(-1);
     expect(rushPlan(2, true, true, () => 0)).toBe(-1);
     expect(rushPlan(2, false, true, () => 0)).toBe(4);
-  });
-  it('la carrera contra tu récord: cuántas llevas de más o de menos, y se guarda si la superas', () => {
-    const g = new Ghost();
-    g.reset('combat', 'squat', true, { 'combat:squat': { n: 10, tl: [0, 2, 4, 6, 8, 10] } }, []);
-    for (let i = 0; i < 60; i++) g.step(1 / 30, 1, true);
-    expect(g.text(1, true)).toEqual(['RÉCORD −1', '#ff8a3d']);
-    expect(g.step(1 / 30, 11, true)).toBe(true);
-    expect(g.text(11, true)?.[0]).toBe('¡RÉCORD! +1');
-    expect(g.end(11, true, {})?.['combat:squat'].n).toBe(11);
-    expect(g.end(9, true, {})).toBe(null);
-    // (superar una ronda que se dejó a la segunda: el marcador lo dice, pero no se celebra hasta diez)
-    g.reset('combat', 'squat', true, { 'combat:squat': { n: 2, tl: null } }, []);
-    expect([3, 9].map((n) => g.step(1 / 30, n, true))).toEqual([false, false]);
-    expect(g.text(9, true)?.[0]).toBe('¡RÉCORD! +7');
-    expect([g.step(1 / 30, 10, true), g.step(1 / 30, 11, true)]).toEqual([true, false]);
   });
 });
 

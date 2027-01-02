@@ -4,21 +4,23 @@
  * carrera, tu meta y tu peso) y se anima: las cifras suben, el anillo se llena y las barras crecen.
  */
 import { career } from '../combat/career-hub.js';
+import { MARK_KEY, marksSum, type MarksSum } from '../core/marks.js';
 import { HIST_KEY } from '../core/run.js';
 import { store } from '../core/settings.js';
-import { num } from '../core/values.js';
+import { num, on } from '../core/values.js';
 import type { HistRow } from '../core/days.js';
 import { $ } from './dom.js';
 import { careerHTML, historyHTML, numTxt, todayHTML } from './today-html.js';
 
 const kg = (): number => num('weight') || 70;
 const hist = (): HistRow[] => store<HistRow[]>(HIST_KEY) || [];
+const marks = (now: number): MarksSum => marksSum(store(MARK_KEY), now);
 
 /** Lo de hoy en #todayBox (y en pequeño en #todayMini). host: dónde va el grande (de serie, #todayBox). */
 export function renderToday(host: HTMLElement | null = $('#todayBox'), h: HistRow[] = hist(), now = Date.now()): void {
   if (!host) return;
   const c = career();
-  const { box, mini } = todayHTML({ h, now, goalMin: num('goalMin'), kg: kg(), frozen: c.cr.frozen, career: careerHTML(c.lvlOf(), c.chest(now, h)) });
+  const { box, mini } = todayHTML({ h, now, goalMin: num('goalMin'), kg: kg(), frozen: c.cr.frozen, career: careerHTML(c.lvlOf(), c.chest(now, h)), marks: on('ghost') ? marks(now) : undefined });
   host.innerHTML = box;
   const m = $('#todayMini');
   if (m) m.innerHTML = mini;
@@ -56,7 +58,7 @@ export function renderHistory(): void {
   const h = hist(), now = Date.now();
   const frozen = career().cr.frozen;
   renderToday($('#todayBox'), h, now);
-  const { prog, body } = historyHTML({ h, now, kg: kg(), frozen });
+  const { prog, body } = historyHTML({ h, now, kg: kg(), frozen, up: marks(now).up });
   const p = $('#progBox'), b = $('#histBody');
   if (p) p.innerHTML = prog;
   if (b) b.innerHTML = body;

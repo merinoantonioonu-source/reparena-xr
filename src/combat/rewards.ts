@@ -6,14 +6,12 @@
  *  - el enemigo dorado (un halo dorado que se ve también por delante del cuerpo, y ×3 puntos);
  *  - el relámpago (20 s en los que llegan el doble de seguidos y todo vale el doble); con música, empieza con una frase de la canción,
  *    con su cuenta atrás al compás, y cada canción nueva trae uno («La música manda»);
- *  - el cofre del descanso (el del Pirate Kit), que se abre saltando: una mejora más, una vida o 300 puntos;
- *  - la carrera contra tu récord (en el marcador), que se guarda donde RepArena.
+ *  - el cofre del descanso (el del Pirate Kit), que se abre saltando: una mejora más, una vida o 300 puntos.
  */
 import { AdditiveBlending, AssetManager, CanvasTexture, Group, Object3D, Sprite, SpriteMaterial, Vector3, World } from '@iwsdk/core';
-import { chestRoll, Ghost, GHOST_KEY, goldRoll, HIST_KEY, Perks, PERKS, rushIn, rushPlan, RUSH_PHRASE, RUSH_SECS, RUSH_SONG, RUSH_SPAWN_K, type PerkNote } from './perks.js';
+import { chestRoll, goldRoll, Perks, PERKS, rushIn, rushPlan, RUSH_PHRASE, RUSH_SECS, RUSH_SONG, RUSH_SPAWN_K, type PerkNote } from './perks.js';
 import type { FoeTarget } from './enemies.js';
 import { BEAT } from '../core/beat-hub.js';
-import { store } from '../core/settings.js';
 import { num, on, settings } from '../core/values.js';
 import { GAME, HOOKS } from '../core/state.js';
 import { head } from '../input/hand-model.js';
@@ -54,7 +52,6 @@ function glowSprite(color: number, size: number, opacity: number): Sprite {
 
 export class Rewards {
   readonly perks = new Perks();
-  readonly ghost = new Ghost();
   /** El relámpago: si va, lo que le queda y cuándo empieza (-1: no toca); `wait`, espera a la frase de la canción que viene. */
   readonly rush = { on: false, left: 0, planT: -1, wait: false };
   private song = '';
@@ -93,7 +90,6 @@ export class Rewards {
 
   private perksOn = (): boolean => on('perks') && settings.mode === 'combat';
   private surpriseOn = (): boolean => on('surprises') && settings.mode === 'combat';
-  private ghostOn = (): boolean => on('ghost');
 
   private note(n: PerkNote, secs = 1.8): void {
     if (n) this.host.message(n[0], secs);
@@ -104,14 +100,11 @@ export class Rewards {
   roundStart(): void {
     this.perks.reset();
     this.clear();
-    this.ghost.reset(settings.mode, settings.exercise, this.ghostOn(), store(GHOST_KEY), store(HIST_KEY));
     this.standY = head.p.y;
   }
 
-  /** Al acabar la ronda: tu mejor ronda, guardada (la misma que en RepArena). */
+  /** Al acabar la ronda. */
   roundEnd(): void {
-    const g = this.ghost.end(GAME.reps, this.ghostOn(), store(GHOST_KEY));
-    if (g) store(GHOST_KEY, g);
     this.clear();
   }
 
@@ -163,7 +156,7 @@ export class Rewards {
     this.chestStep(dt, t);
   }
 
-  /** En plena oleada: el relámpago, el halo de los dorados, la escarcha y la carrera contra tu récord. */
+  /** En plena oleada: el relámpago, el halo de los dorados y la escarcha. */
   playStep(dt: number, t: number, playing: boolean): void {
     if (playing) this.rushStep(dt);
     else if (this.rush.on || this.rush.wait || this.rush.planT > 0) this.rushStop(true);
@@ -185,22 +178,6 @@ export class Rewards {
         if (Math.random() < dt * 6) this.host.sparks(e.center(this.v), 2, 0x9fe8ff, 0.6);
       }
     }
-    if (playing && this.ghost.step(dt, GAME.reps, this.ghostOn())) {
-      this.host.message('¡NUEVO RÉCORD!', 2.2); // (el cartel grande y su sonido los pone la carrera: «¡RÉCORD DE REPETICIONES!»)
-      haptic('left', 0.6, 120);
-      haptic('right', 0.6, 120);
-      this.host.sparks(this.v.copy(head.p).addScaledVector(GAME.fwd, 1.2), 40, 0xffd14d, 3);
-    }
-  }
-
-  /** Para el rosco: dónde ibas en tu mejor ronda en este momento. */
-  ghostAt(): { g: number; n: number; best: number; beat: boolean } | null {
-    return this.ghost.at(GAME.reps, this.ghostOn());
-  }
-
-  /** Para el marcador: cuántas llevas de más o de menos que tu récord. */
-  ghostText(): PerkNote {
-    return this.ghost.text(GAME.reps, this.ghostOn());
   }
 
   // ---------------------------------------------------------------- lo que cambian

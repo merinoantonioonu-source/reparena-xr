@@ -471,6 +471,9 @@ export const SND = {
   hurt: (): void => playSound('golpe-recibido'),
   /** Un logro: el trofeo, un récord, un mundo nuevo. */
   trophy: (): void => playSound('logro'),
+  /** Tu marca: te pones por delante de tu mejor ronda, y ya la tienes a tiro. */
+  lead: (): void => playSound('marca-delante'),
+  nearMark: (): void => playSound('marca-cerca'),
   /** Listo: calibrado, colocado, un paso del asistente. */
   ready: (): void => playSound('listo'),
   /** ¡Cambia de brazo! */

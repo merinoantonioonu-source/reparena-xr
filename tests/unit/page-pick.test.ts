@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { EX_NAMES, MODE_NAMES } from '../../src/core/catalog.js';
 import { playable, playableAnywhere, PLAY_MODES } from '../../src/core/playable.js';
 import { initSettings, setSetting } from '../../src/core/settings.js';
+import { markNow } from '../../src/core/mark-now.js';
+import { MARK_KEY } from '../../src/core/marks.js';
 import { renderPick, updateSummary } from '../../src/page/pick.js';
 
 const html = readFileSync('index.html', 'utf-8');
@@ -63,6 +65,14 @@ describe('el resumen de la ronda', () => {
     expect(says('flow', 'flowbat')).toMatch(/compases.*100 BPM/);
     // (el taichí no tiene oleadas: sigue hasta que lo acabas)
     expect(says('flow', 'flowtai')).toMatch(/sin oleadas/);
+  });
+  it('tu marca en la ronda que tienes puesta; en el taichí, o sin la carrera, nada', () => {
+    expect(says('combat', 'pushup', { ghost: 1 })).toMatch(/Aún sin marca: estrénala\.$/);
+    localStorage.setItem(MARK_KEY, JSON.stringify({ [markNow()!.id]: { s: 33170, d: 1, t: [], n: 2, up: 1, h: [33170, 33030], ld: 2 } }));
+    expect(says('combat', 'pushup')).toMatch(/Tu marca: 33\.170 · te faltaron 140\.$/);
+    expect(says('combat', 'pushup', { ghost: 0 })).not.toMatch(/marca/);
+    expect(says('flow', 'flowtai', { ghost: 1 })).not.toMatch(/marca/);
+    localStorage.removeItem(MARK_KEY);
   });
   it('sin nada raro en ninguno', () => {
     for (const m of PLAY_MODES) for (const ex of Object.keys(EX_NAMES)) if (playable(m, ex)) expect(says(m, ex), `${m} ${ex}`).not.toMatch(/undefined|NaN|null|unos 0 min/);

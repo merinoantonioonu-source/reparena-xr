@@ -796,9 +796,9 @@ export class TrekSystem extends createSystem({}) {
   }
 
   /** Lo que se enseña en el marcador. */
-  hud(): { dist: number; kmh: number; turbo: boolean; left: number; stop: string; tramo: number; energy: number; superT: number; ghost: number | null; gold: number; goldOf: number; boss: number } {
+  hud(): { dist: number; kmh: number; turbo: boolean; left: number; stop: string; tramo: number; energy: number; superT: number; gold: number; goldOf: number; boss: number } {
     const R = this.runner, i = Math.max(0, GAME.wave - 1);
-    return { dist: R.dist, kmh: R.v * 3.6, turbo: R.tk.turbo, left: R.toChest(i), stop: R.stop?.k ?? '', tramo: i, energy: R.energy, superT: R.superT, ghost: R.ghostDiff(), gold: R.golds[i] ?? 0, goldOf: R.goldsOf(i), boss: R.fight ? BOSS_HP - R.fight.p.got : 0 };
+    return { dist: R.dist, kmh: R.v * 3.6, turbo: R.tk.turbo, left: R.toChest(i), stop: R.stop?.k ?? '', tramo: i, energy: R.energy, superT: R.superT, gold: R.golds[i] ?? 0, goldOf: R.goldsOf(i), boss: R.fight ? BOSS_HP - R.fight.p.got : 0 };
   }
 
   /** Para la partida simulada: lo esencial en datos simples. */
@@ -806,7 +806,7 @@ export class TrekSystem extends createSystem({}) {
     const R = this.runner, nx = R.live.find((p) => !p.judged);
     // (para la partida simulada, que juega por lo que ve aquí y no por esperas: si lo que viene aún anda hacia ti —`walk`, con
     // su paso, `foeV`— y, del jefe, cuánto hace que avisó —`t`—, cuándo llega lo que lanza —`hit`— y sus mareos sin golpe)
-    return { next: nx ? { k: nx.k, rel: +(nx.at + nx.walk - R.dist).toFixed(2), side: nx.side, walk: +nx.walk.toFixed(2) } : null, foeV: R.foeV, dist: +R.dist.toFixed(2), v: +R.v.toFixed(2), turbo: R.tk.turbo, stop: R.stop?.k ?? '', energy: +R.energy.toFixed(2), superT: +R.superT.toFixed(1), plank: R.moves.plank, lev: +R.lev.toFixed(2), hop: !!R.hop, chest: R.chest?.tramo ?? -1, passed: R.passed, hits: R.hits, live: R.live.map((p) => p.k), ends: R.ends.map((e) => Math.round(e)), keys: R.keys, fruits: R.fruits, biome: this.biome, pano: this.pano, foes: this.foes.seen(), wind: this.wind.visible, ghost: R.ghostDiff(), last: this.last && { medal: this.last.medal?.[0] ?? null, dist: this.last.dist }, boss: R.fight ? { phase: R.fight.phase, shot: R.fight.shot, got: R.fight.p.got, t: +R.fight.t.toFixed(2), hit: R.bossWind + BOSS_FLY, misses: R.fight.misses } : null, bosses: R.bosses, world: R.world };
+    return { next: nx ? { k: nx.k, rel: +(nx.at + nx.walk - R.dist).toFixed(2), side: nx.side, walk: +nx.walk.toFixed(2) } : null, foeV: R.foeV, dist: +R.dist.toFixed(2), v: +R.v.toFixed(2), turbo: R.tk.turbo, stop: R.stop?.k ?? '', energy: +R.energy.toFixed(2), superT: +R.superT.toFixed(1), plank: R.moves.plank, lev: +R.lev.toFixed(2), hop: !!R.hop, chest: R.chest?.tramo ?? -1, passed: R.passed, hits: R.hits, live: R.live.map((p) => p.k), ends: R.ends.map((e) => Math.round(e)), keys: R.keys, fruits: R.fruits, biome: this.biome, pano: this.pano, foes: this.foes.seen(), wind: this.wind.visible, last: this.last && { medal: this.last.medal?.[0] ?? null, dist: this.last.dist }, boss: R.fight ? { phase: R.fight.phase, shot: R.fight.shot, got: R.fight.p.got, t: +R.fight.t.toFixed(2), hit: R.bossWind + BOSS_FLY, misses: R.fight.misses } : null, bosses: R.bosses, world: R.world };
   }
 
   /** Al acabar la ronda (`score`, tus puntos): la medalla, los metros, las frutas y, si llegaste más lejos que nunca (y no es

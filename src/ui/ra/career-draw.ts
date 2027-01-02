@@ -6,6 +6,7 @@
 import { CAMP_N, CAMP_REG, campId, nextTitle, PROG_COL, type ChestState, type Gain } from '../../core/career.js';
 import { RANKS } from '../../core/catalog.js';
 import { daysTxt, dayStats, restsTxt, WDAY } from '../../core/days.js';
+import { lastTxt, markNum, type Mark } from '../../core/marks.js';
 import { num, settings } from '../../core/values.js';
 import { career, history, progressNow } from '../../combat/career-hub.js';
 import { FB, FD, fitFont, rr, TAU } from '../canvas-kit.js';
@@ -147,6 +148,64 @@ export function drawWeek(c: Ctx, x: number, y: number, w: number, h: number): vo
   c.lineTo(x + w, gy);
   c.stroke();
   c.setLineDash([]);
+}
+
+/** Tu marca en una ronda (`name`): cuál es, cómo fue la última vez y tus últimas rondas iguales, con la raya de la marca. */
+export function drawMark(c: Ctx, x: number, y: number, w: number, h: number, name: string, M: Mark | null, secs: boolean): void {
+  const put = (t: string, px: number, py: number, max: number, size: number, font: string, col: string, al: CanvasTextAlign = 'left'): void => {
+    fitFont(c, t, max, Math.round(size), font);
+    c.textAlign = al;
+    c.fillStyle = col;
+    c.fillText(t, px, py);
+  };
+  const B6 = '600 %px ' + FB, soft = '#a49fc8', ink = '#eeeaff';
+  c.textBaseline = 'middle';
+  put(name, x, y + h * 0.08, w, h * 0.13, B6, soft);
+  if (!M) {
+    put('Aún sin marca: juégala una vez y aquí verás cómo mejoras', x, y + h * 0.5, w, h * 0.15, B6, ink);
+    return;
+  }
+  // a la izquierda, la marca en grande y cómo vas
+  const lw = w * 0.38;
+  put(markNum(M.s, secs), x, y + h * 0.37, lw, h * 0.28, '%px ' + FD, '#ffd166');
+  put(`tu marca, en ${secs ? 'segundos' : 'puntos'}`, x, y + h * 0.56, lw, h * 0.11, B6, soft);
+  put(lastTxt(M, secs), x, y + h * 0.77, lw, h * 0.125, B6, ink);
+  if (M.up) put(`Te has superado ${M.up === 1 ? 'una vez' : `${M.up} veces`}`, x, y + h * 0.93, lw, h * 0.11, B6, soft);
+  // a la derecha, las últimas rondas (de más antigua a más nueva), con la raya de la marca
+  const H = M.h, n = H.length, X0 = x + w * 0.46, X1 = x + w * 0.96, top = y + h * 0.36, base = y + h * 0.82;
+  if (!n) return;
+  const hi = Math.max(M.s, ...H), low = Math.min(...H), lo = Math.max(0, low - Math.max((hi - low) * 0.18, hi * 0.04)), at = (v: number): number => base - ((base - top) * (v - lo)) / Math.max(1e-6, hi - lo), px = (i: number): number => (n > 1 ? X0 + ((X1 - X0) * i) / (n - 1) : X1);
+  c.fillStyle = 'rgba(255,255,255,0.14)';
+  c.fillRect(X0 - h * 0.05, base + h * 0.05, X1 - X0 + h * 0.1, 1.5);
+  put(n > 1 ? `tus últimas ${n} rondas` : 'tu primera ronda', (X0 + X1) / 2, y + h * 0.95, X1 - X0, h * 0.11, B6, soft, 'center');
+  const my = at(M.s);
+  c.setLineDash([9, 6]);
+  c.lineWidth = 2;
+  c.strokeStyle = '#ffd166';
+  c.beginPath();
+  c.moveTo(X0 - h * 0.05, my);
+  c.lineTo(X1 + h * 0.05, my);
+  c.stroke();
+  c.setLineDash([]);
+  put('tu marca', X0 - h * 0.05, my - h * 0.09, w * 0.2, h * 0.11, B6, ink);
+  c.lineJoin = c.lineCap = 'round';
+  c.lineWidth = 4;
+  c.strokeStyle = '#5ab8ff';
+  c.beginPath();
+  H.forEach((v, i) => (i ? c.lineTo(px(i), at(v)) : c.moveTo(px(i), at(v))));
+  c.stroke();
+  // (cada ronda, su punto, con un aro del fondo; la última, más grande: cómo fue ya lo dice el texto de la izquierda)
+  H.forEach((v, i) => {
+    const last = i === n - 1, r = h * (last ? 0.05 : 0.032);
+    c.beginPath();
+    c.arc(px(i), at(v), r + 2.5, 0, TAU);
+    c.fillStyle = comicOn() ? '#3a2d5c' : '#22262f';
+    c.fill();
+    c.beginPath();
+    c.arc(px(i), at(v), r, 0, TAU);
+    c.fillStyle = last ? '#3cf0c6' : '#5ab8ff';
+    c.fill();
+  });
 }
 
 /** Una llama (la racha). */

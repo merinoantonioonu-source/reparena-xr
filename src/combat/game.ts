@@ -51,6 +51,7 @@ import { faunaOf, legOf, PLACE_NAME, placeAt, travelsAt, type Place } from './jo
 import { spiceWave, type Elite } from './elite.js';
 import { pickWaveEvent, WAVE_EVENT_NAME, type WaveEvent } from './wave-events.js';
 import { Rewards } from './rewards.js';
+import { RaceHud } from './race-hud.js';
 import { RUSH_SECS } from './perks.js';
 import { BoardRing } from '../ui/board-ring.js';
 import { PAUSE_INFO } from '../ui/ra/menu-system.js';
@@ -75,6 +76,7 @@ import { TempoRing } from './tempo-ring.js';
 import { bossWave, bucketWave, CUBS, DARE_PTS, darePlan, QUAKE_K, type Dare, type DareTold, type PlannedDare } from './tiny-dares.js';
 import { bodyDir } from '../input/body-dir.js';
 import { HIST_KEY, kcalOf, runRecord, summaryOf, type RunStats, type Summary } from '../core/run.js';
+import { endTxt, thou } from '../core/marks.js';
 import { FIT_KEY, fitAdd, type FitBook } from '../core/rankfit.js';
 import { career, history, progressNow } from './career-hub.js';
 import { CAMP, campBegin, campEnd, campLeave } from '../core/campaign.js';
@@ -258,8 +260,10 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private readonly obp = new Vector3();
   private workT = 0;
   private warnLog: string[] = [];
-  // los premios (cartas de mejora, dorado, relámpago, cofre y carrera contra tu récord) y si se está descansando
+  // los premios (cartas de mejora, dorado, relámpago y cofre) y si se está descansando
   private rw!: Rewards;
+  /** Tu marca: la carrera contra tu mejor ronda igual que esta (src/combat/race-hud.ts). */
+  private race!: RaceHud;
   private resting = false;
   // el lanzamiento con las manos (src/input/throw.ts), la diana y lo que le pasa
   private env!: ThrowEnv;
@@ -460,6 +464,15 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     blackOutHook(this.scene, () => this.black.parent, () => this.black.visible);
     this.veil.visible = false;
     this.world.createTransformEntity(this.veil);
+    this.race = new RaceHud({
+      left: () => this.raceLeft(),
+      free: () => this.mapFree(),
+      time: () => this.clock - GAME.startTime,
+      busy: () => this.msgT > 0,
+      message: (t, s, c) => this.message(t, s, c),
+      trophy: (t, s, c) => this.trophy(t, s, c),
+      sparks: (n, c) => this.fx.sparks.burst(this.tmpA.copy(head.p).addScaledVector(GAME.fwd, 1.2), n, c, 3, 0.04),
+    });
     this.rw = new Rewards(this.world, {
       message: (t, s) => this.message(t, s),
       sparks: (p, n, c, sp) => this.fx.sparks.burst(p, n, c, sp ?? 2.4, 0.04),
@@ -513,6 +526,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       // al menú principal en plena ronda: se guarda lo hecho (sin resumen), como en RepArena
       if (GAME.phase === 'playing') {
         this.saveRun(false, this.runStats(false));
+        this.race.end(true); // (tu marca, si ya la habías superado)
         campLeave();
         GAME.phase = 'over';
         this.rw.roundEnd();
@@ -746,17 +760,14 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     const N = nWaves(), playing = GAME.phase === 'playing', rush = this.rw?.rush;
     const teal = '#3cf0c6', gold = '#ffd166', minus = (t: string): string => t.replace(/−/g, '-');
     const t = playing ? Math.max(0, this.clock - GAME.startTime) : 0, d = new Date(), hr = pulse().board();
-    // el rosco: fuera, la oleada (en el descanso, la cuenta atrás) con la muesca de tu récord; dentro, la racha
+    // el rosco: fuera, la oleada (en el descanso, la cuenta atrás) con la muesca de tu marca; dentro, la racha
     let k = this.waveTarget ? Math.min(1, this.waveDone / this.waveTarget) : 0;
     if (this.resting && num('rest') > 0) k = Math.max(0, Math.min(1, 1 - this.restT / num('rest')));
-    const gh = playing && !this.resting ? this.rw?.ghostAt() : null;
-    let notch = -1, ahead = false;
-    if (gh && this.waveTarget) {
-      const kk = (gh.g - (GAME.reps - this.waveDone)) / this.waveTarget;
-      ahead = gh.beat || GAME.reps >= gh.g;
-      if (kk > 0) notch = Math.min(0.995, kk);
-    }
-    const ringNew = this.ring.draw({ k: playing ? k : 0, notch, ahead: ahead && k > 0, combo: GAME.combo, gold: !!rush?.on, big: String(GAME.reps) }, this.ringFont);
+    const run = playing && !this.resting && !!this.waveTarget;
+    const ringNew = this.ring.draw({ k: playing ? k : 0, notch: run ? this.race.notch(k) : -1, ahead: run && k > 0 && this.race.ahead(), combo: GAME.combo, gold: !!rush?.on, big: String(GAME.reps) }, this.ringFont);
+    // (cómo vas frente a tu marca, en su color: en una línea libre o, en corto, detrás de la que diga otra cosa)
+    const rc = playing ? this.race.line() : null;
+    let raceAt = -1;
     // a la derecha, un solo hueco para lo que pasa ahora (lo más importante)
     let msg = '', col = teal, fever = -1;
     const lines = ['', '', ''];
@@ -768,8 +779,8 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       msg = waits ? 'ELIGE MEJORA' : `DESCANSO ${Math.max(0, Math.ceil(this.restT))}`;
       col = waits ? gold : teal;
       lines[0] = `Siguiente: ${waveReps(GAME.wave)} repeticiones${this.rampNote ? (this.rampUp ? ' · un poco más difícil' : ' · igual') : ''}`;
-      const g = this.rw.ghostText(), D = this.dayNow(), goal = num('goalMin');
-      if (g) lines[1] = minus(g[0]);
+      const D = this.dayNow(), goal = num('goalMin');
+      if (rc) raceAt = 1;
       else if (D.best) lines[1] = `Tu mejor día: ${D.best}`;
       lines[2] = `Hoy: ${Math.floor(D.time / 60)} de ${goal} min${D.time >= goal * 60 ? ' ✓' : ''}`;
     } else if (!GAME.wave && this.restT > 0) {
@@ -784,11 +795,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     }
     if (playing && !this.resting) {
       if (settings.mode === 'arcs') {
-        // Arcos: metros, racha y la diferencia con tu mejor ronda (el fantasma); sin avisos de lo que viene
+        // Arcos: metros, racha y cómo vas frente a tu marca; sin avisos de lo que viene
         const h = this.arcs()?.hud();
         if (h) {
           lines[0] = `${Math.floor(h.dist)} m · racha ${h.streak}${h.bpm ? ` · ${String.fromCodePoint(0x266a)} ${h.bpm}` : ''}`; // (al compás: la nota y su ritmo, como en RepArena)
-          lines[1] = h.ghost == null ? '' : `Tu mejor: ${h.ghost >= 0 ? '+' : '-'}${Math.abs(Math.round(h.ghost))}`;
+          raceAt = 1;
           // (la fiebre es un rato: lo que le queda, en segundos y en la mecha del borde, como el relámpago)
           lines[2] = h.fever ? `Fiebre: ${Math.max(1, Math.ceil(h.feverT))} s` : h.got ? `Orbes: ${h.got}` : '';
           if (h.fever) fever = h.feverK;
@@ -814,9 +825,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
         } else if (h) {
           lines[0] = `${Math.floor(h.dist)} m · ${h.kmh.toFixed(1).replace('.', ',')} km/h${h.turbo ? ' · TURBO' : ''}`;
           lines[1] = (h.stop === 'chest' ? `Tramo ${h.tramo + 1}: ¡cofre!` : h.boss ? `Tramo ${h.tramo + 1}: ¡jefe! Le quedan ${h.boss}` : `Tramo ${h.tramo + 1}: faltan ${Math.ceil(h.left)} m`) + (h.goldOf ? ` · ★ ${h.gold}/${h.goldOf}` : '');
-          // la energía de las frutas (llena: supervelocidad) y lo que llevas de más o de menos que en tu mejor Travesía (el fantasma)
-          const gd = h.ghost == null ? '' : ` · tu mejor ${h.ghost >= 0 ? '+' : '-'}${Math.abs(Math.round(h.ghost))} m`;
-          lines[2] = (h.superT > 0 ? `¡SUPERVELOCIDAD! ${Math.ceil(h.superT)} s` : `Energía ${Math.round(h.energy * 100)} %`) + gd;
+          // la energía de las frutas (llena: supervelocidad) y, detrás, cómo vas frente a tu marca
+          lines[2] = h.superT > 0 ? `¡SUPERVELOCIDAD! ${Math.ceil(h.superT)} s` : `Energía ${Math.round(h.energy * 100)} %`;
+          raceAt = 2;
           if (!msg && h.turbo) { msg = '¡TURBO! ×2'; col = '#c8ff3a'; }
         }
       } else if (settings.mode === 'bars') {
@@ -829,6 +840,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
           lines[0] = h.mount ? 'Parapente: a las paralelas' : K.boss !== null ? `Dragón: le quedan ${K.boss}` : `Quedan ${h.paraLeft}`;
           lines[1] = `${Math.round(K.kmh)} km/h · a ${Math.round(K.alt)} m`;
           lines[2] = K.kills ? `Derribados: ${K.kills}` : 'Cada remo, un disparo';
+          if (K.kills) raceAt = 2;
         } else if (h && h.paraLeft !== null) {
           // el parapente sobre el mapa: los remos que faltan y, del vuelo, la velocidad, la altura y el aro (o por dónde vas)
           const far = (m: number): string => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`);
@@ -838,8 +850,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
             lines[2] = M.next ? `Aro: ${M.next} · ${far(M.dist)}${Math.abs(M.dy) > 25 ? ` · ${M.dy > 0 ? 'sube' : 'baja'} ${far(Math.abs(M.dy))}` : ''}` : placeText(M.lat, M.lon);
           }
         } else if (h) lines[0] = settings.exercise === 'hang' ? `Colgado ${Math.floor(h.hold)} de ${Math.round(h.need)} s` : h.bossLeft !== null ? `${h.bossName}: le quedan ${h.bossLeft}` : h.ropeLeft !== null ? `Faltan ${h.ropeLeft} m${h.turbo ? ' · TURBO ×2' : ''}` : `Quedan ${h.left}`;
-        const g = M || h?.paraSky ? null : this.rw.ghostText();
-        if (g) lines[1] = minus(g[0]);
+        if (!M && !h?.paraSky) raceAt = 1;
       } else if (settings.mode === 'flow') {
         // Flow: la racha y su multiplicador, lo roto y lo perdido (y, en el taichí, la figura)
         const h = this.flow()?.hud();
@@ -847,16 +858,15 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
           // (en el taichí, sin racha ni multiplicador: la figura y los pasos que fluyen)
           lines[0] = h.bat ? `Racha ${h.combo} · ×${h.mult}` : h.move || 'Taichí';
           lines[1] = h.bat ? h.move || `Rotas ${h.hits} · Perdidas ${h.misses}` : `Pasos ${h.hits}`;
+          raceAt = 2; // (en el taichí, sin carrera: no hay nada que ganar)
         }
       } else if (settings.mode === 'touch') {
         // Toques: cuántos quedan y de dónde vienen (la ayuda de cada tipo la dan los avisos al fallar)
         const h = this.touch()?.hud();
         if (h) lines[0] = `Quedan ${h.left}`;
-        const g = this.rw.ghostText();
-        if (g) lines[1] = minus(g[0]);
+        raceAt = 1;
       } else {
-        const g = this.rw.ghostText();
-        if (g) lines[1] = minus(g[0]);
+        raceAt = 1;
         lines[2] = this.idleText(this.stCfg.ex);
       }
     }
@@ -880,6 +890,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
       msgCol: col,
       lines: lines.map(minus),
       line0Gold: this.rampUp && this.resting,
+      race: rc && raceAt >= 0 ? { at: raceAt, text: lines[raceAt] ? rc.short : rc.text, col: rc.col } : null,
       rank: rankName().toUpperCase(),
       rankIdx: rankIdx(),
     };
@@ -1116,6 +1127,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.seen.clear();
     this.queue.length = 0;
     this.rw.roundStart();
+    this.race.begin(); // (contra tu marca en una ronda igual que esta)
     this.resting = false;
     this.workT = 0;
     this.warnLog.length = 0;
@@ -1217,6 +1229,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.taken0 = GAME.taken;
     this.waveDone = 0;
     this.rw.waveStart(i, isBossWave(i, nWaves()));
+    this.race.waveStart();
     if (i > 0) {
       this.waveIntro(i, w.fresh, rk);
       this.spawnT += WAVE_INTRO; // (llegan cuando se va el panel)
@@ -1244,9 +1257,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // (la Travesía, al empezar un mundo nuevo: su nombre y que hay que cruzar el portal)
     const travel = !trek && TRAVEL.on && travelsAt(TRAVEL.route as Place[], i, TRAVEL.per);
     const evName = !trek && WAVE_EV.kind ? WAVE_EVENT_NAME[WAVE_EV.kind as WaveEvent] : '';
+    const rc = this.race.line();
     const t3 = M ? (M.next ? `Sigue los aros · ${M.next}` : 'Vuelo libre') : newWorld ? `¡MUNDO ${worldNo(i, wl) + 1}: ${worldOf(i, wl).name}! Cruza el portal` : travel ? `¡Portal! Llegas a ${PLACE_NAME[this.placeOf(i)].toLowerCase()}${evName ? ' · ' + evName : ''}` : evName ? evName : nw ? `Entra en juego: ${nw}` : rk ? `Un poco más difícil: +${Math.round(rk * 100)} %` : last && N > 1 ? `Has superado ${i} de ${N}` : '';
     const W = trek ? 'TRAMO' : 'OLEADA', place = M ? ` · ${M.city}` : trek ? ` · ${tramoBiome(i, wl).name}` : '';
-    drawWave(p.ctx, p.W, p.H, (last ? (trek ? '¡ÚLTIMO TRAMO!' : '¡ÚLTIMA OLEADA!') : N ? `${W} ${i + 1} DE ${N}` : `${W} ${i + 1}`) + place, `${GAME.score} puntos`, t3, newWorld || travel ? '#bff4ff' : evName ? '#ffd166' : nw ? '#ff8a3d' : '#3cf0c6');
+    const pts = settings.exercise === 'hang' && settings.mode === 'bars' ? `${thou(GAME.reps)} segundos` : `${thou(GAME.score)} puntos`;
+    drawWave(p.ctx, p.W, p.H, (last ? (trek ? '¡ÚLTIMO TRAMO!' : '¡ÚLTIMA OLEADA!') : N ? `${W} ${i + 1} DE ${N}` : `${W} ${i + 1}`) + place, pts, t3, newWorld || travel ? '#bff4ff' : evName ? '#ffd166' : nw ? '#ff8a3d' : '#3cf0c6', rc ? [rc.short, rc.col] : null);
     p.tex.needsUpdate = true;
     // delante de ti y de cara, derecho (nunca se ladea con la cabeza); echado, donde se lee en esa postura
     this.waveNear = placeBig('wave', o.position, o.quaternion);
@@ -1284,8 +1299,9 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     if (r.up) this.rampLvl++;
     this.rampNote = r.note;
     this.rampUp = r.up;
-    const N = nWaves();
-    if (N && GAME.wave >= N) {
+    const N = nWaves(), last = !!N && GAME.wave >= N;
+    this.race.waveEnd(last);
+    if (last) {
       this.endRound(true);
       return;
     }
@@ -1475,7 +1491,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     // fundido a negro (RepArena: endRun y showOutcome; al terminarla tú, enseguida)
     const hist = history(), s = this.runStats(win), P0 = progressNow(hist);
     this.saveRun(win, s); // (con su experiencia y, si llegas a la meta del día, su cofre)
-    const fit = this.rankAsk(win, manual, s);
+    const end = this.race.end(manual), mk = on('ghost') ? end : null, mark = endTxt(mk), fit = this.rankAsk(win, manual, s);
     const P = progressNow(), gain = career().take();
     const AX = settings.mode === 'arcs' ? this.arcs()?.end(GAME.score, GAME.reps, GAME.taken) ?? null : null; // (medalla, metros, orbes y fantasma)
     const TX = settings.mode === 'trek' ? this.trek()?.end(GAME.score) ?? null : null; // (la Travesía: medalla, metros, frutas y fantasma)
@@ -1484,7 +1500,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.flow()?.clear();
     this.bars()?.clear();
     this.trek()?.clear();
-    const sum = summaryOf(s, manual, GAME.wave, nWaves(), EX_NAMES[settings.exercise] ?? settings.exercise, hist, { arcs: AX ? { medal: AX.medal, farther: AX.farther, orbs: AX.orbs } : TX && { medal: TX.medal, farther: TX.farther, orbs: 0, fruits: TX.fruits }, streakUp: P.streak > P0.streak && P.streak > 1 ? { n: P.streak, best: P.best } : null, notes: gain?.notes ?? null });
+    const sum = summaryOf(s, manual, GAME.wave, nWaves(), EX_NAMES[settings.exercise] ?? settings.exercise, hist, { arcs: AX ? { medal: AX.medal, farther: AX.farther, orbs: AX.orbs } : TX && { medal: TX.medal, farther: TX.farther, orbs: 0, fruits: TX.fruits }, streakUp: P.streak > P0.streak && P.streak > 1 ? { n: P.streak, best: P.best } : null, notes: gain?.notes ?? null, mark: mk });
     if (CAMP.run) {
       // en la campaña: el nivel con sus estrellas (y la medalla que dicen), y los botones de seguir
       const c = gain?.camp ?? { lv: CAMP.run.lv, stars: 0, next: null };
@@ -1499,10 +1515,11 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.outT = 0;
     // (RepArena: OUT_FADE y OUT_DELAY; el resumen sale ya en negro)
     this.outFade = manual ? 0.35 : win ? 0.8 : 1;
-    this.outAt = manual ? 0.4 : win ? 1.8 : 2.6;
+    this.outAt = manual ? 0.4 : (win ? 1.8 : 2.6) + (mark ? 0.7 : 0); // (con tu marca debajo, lo que se tarda en leerla)
     this.outTitle = !manual;
     this.cOut.title = win ? 'Has superado todas las oleadas' : 'Te han quitado todas las vidas';
     this.cOut.count = win ? '¡VICTORIA!' : 'DERROTA';
+    this.cOut.lines = mark ? [mark] : []; // (y debajo, cómo queda frente a tu marca)
   }
 
   // Tras la ronda: ¿toca proponer otro rango en este ejercicio? (pedido del usuario: src/core/rankfit.ts). Colgado no hay perfectas:
@@ -1540,7 +1557,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   private liveT = 0;
   private metDay: boolean | null = null;
   private liveStats(): LiveStats {
-    return { run: this.roundId, playing: GAME.phase === 'playing' && GAME.wave > 0 && !GAME.between && !this.resting && this.calibT < 0, session: false, exercise: settings.exercise, mode: settings.mode, toFail: num('toFail') > 0, reps: GAME.reps, hold: settings.exercise === 'hang' ? GAME.reps : 0, time: this.clock - GAME.startTime, perfect: GAME.perfect, bestCombo: GAME.bestCombo, score: GAME.score, dist: this.distNow() };
+    return { run: this.roundId, playing: GAME.phase === 'playing' && GAME.wave > 0 && !GAME.between && !this.resting && this.calibT < 0, session: false, exercise: settings.exercise, mode: settings.mode, toFail: num('toFail') > 0, reps: GAME.reps, hold: settings.exercise === 'hang' ? GAME.reps : 0, time: this.clock - GAME.startTime, perfect: GAME.perfect, bestCombo: GAME.bestCombo, score: GAME.score, dist: this.distNow(), mark: this.race.mark() };
   }
   // Cada segundo: los récords, en cuanto se baten, y la meta diaria al alcanzarla en plena ronda
   // (si ya la tenías al empezar, no)
@@ -1654,6 +1671,16 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
   /** ¿Esta ronda es el vuelo libre sobre el mapa? (Sin tramos ni cofres.) */
   private mapFree(): boolean {
     return settings.mode === 'trek' && !!this.trek()?.runner.mapMode;
+  }
+  /** Lo que queda de la oleada, en lo que se cuente en este modo (para saber qué parte llevas: la carrera contra tu marca); −1, por
+   * las repeticiones hechas. */
+  private raceLeft(): number {
+    const m = settings.mode, h = m === 'bars' ? this.bars()?.hud() : null;
+    if (m === 'arcs') return this.arcs()?.left() ?? -1;
+    if (m === 'touch') return this.touch()?.hud().left ?? -1;
+    if (m === 'flow') return this.flow()?.left() ?? -1;
+    if (m === 'trek') return this.trek()?.runner.toChest(GAME.wave - 1) ?? -1;
+    return h && settings.exercise !== 'hang' ? h.paraLeft ?? h.ropeLeft ?? h.left : -1;
   }
   /** ¿El taichí de Flow? (Sin oleadas: continuo, hasta acabarlo desde la pausa.) */
   private taiFree(): boolean {
@@ -2657,6 +2684,7 @@ export class GameSystem extends createSystem({ foes: { required: [Foe] } }, {}) 
     this.boardT -= dt;
     if (this.boardT <= 0) {
       this.boardT = 0.25;
+      if (playing && !GAME.between && !GAME.paused && !this.resting) this.race.step(this.waveDone, this.waveTarget);
       this.refreshBoard();
     }
   }

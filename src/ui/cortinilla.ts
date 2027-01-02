@@ -100,6 +100,8 @@ export interface CortText {
   /** La dificultad y los números de la ronda. */
   rank: string;
   facts: [string, string][];
+  /** Tu marca en esta ronda, la que hay que batir ('' o sin ella: la estrenas). */
+  mark?: string;
 }
 
 const INK = '#ffffff', SOFT = '#c4ecff', TEAL = '#3cf0c6', DARK = '#04121f', GOLD = '#ffd166', RIM = 'rgba(152,238,255,0.88)';
@@ -238,27 +240,31 @@ export function cortDraw(c: CanvasRenderingContext2D, W: number, H: number, img:
     end -= 30;
   }
   if (cort.tip) put(cort.tip, x, ty, end - x, 36, RUB, SOFT);
-  // los números de la ronda y cómo empezar ya
-  const fy = 836;
+  // los números de la ronda, tu marca (en dorado: la que hay que batir) y cómo empezar ya
+  const fy = 836, GO = ['Empezar ya: pulgar arriba o un botón', 'Empezar ya: pulgar arriba', 'Pulgar arriba: ya'], facts = T.mark ? [...T.facts, ['A batir', T.mark] as [string, string]] : T.facts;
+  const long = (t: string, size: number, font: string): number => ((c.font = font.replace('%', String(size))), c.measureText(t).width);
+  // (si no cabe todo, algo más pequeño, con «Reps», y la forma de empezar, en corto: nada por debajo de 30 px)
+  const SZ: [number, number, boolean][] = [[1, 24, false], [0.94, 24, false], [0.94, 17, true]], short = (k: string): string => (k === 'Repeticiones' ? 'Reps' : k);
+  const fits = ([k, p, r]: [number, number, boolean]): boolean => facts.reduce((a, [n, v]) => a + long(r ? short(n) : n, 32 * k, RUB) + long(v, 42 * k, BUN) + p * 3 + 12, 0) + long(GO[2], 32 * k, RUB) + 22 <= CORT_W - M * 2;
+  const [s1, pad, reps] = SZ.find(fits) ?? SZ[2], sk = 32 * s1, sv = 42 * s1;
   x = M;
-  for (const [k, v] of T.facts) {
-    c.font = RUB.replace('%', '32');
-    const kw = c.measureText(k).width;
-    c.font = BUN.replace('%', '42');
-    const vw = c.measureText(v).width, w = kw + vw + 64;
+  for (const [n, v] of facts) {
+    const k = reps ? short(n) : n, gold = v === T.mark && k === 'A batir', kw = long(k, sk, RUB), vw = long(v, sv, BUN), w = kw + vw + pad * 2 + 16;
     rr(c, x, fy - 36, w, 72, 18);
     c.fillStyle = 'rgba(8,30,48,0.88)';
     c.fill();
+    if (gold) {
+      c.fillStyle = 'rgba(255,209,102,0.14)';
+      c.fill();
+    }
     c.lineWidth = 2.5;
-    c.strokeStyle = 'rgba(140,235,255,0.45)';
+    c.strokeStyle = gold ? GOLD : 'rgba(140,235,255,0.45)';
     c.stroke();
-    put(k, x + 24, fy, kw + 4, 32, RUB, SOFT);
-    put(v, x + w - 24, fy + 1, vw + 4, 42, BUN, TEAL, 'right');
-    x += w + 20;
+    put(k, x + pad, fy, kw + 4, sk, RUB, gold ? GOLD : SOFT);
+    put(v, x + w - pad, fy + 1, vw + 4, sv, BUN, gold ? INK : TEAL, 'right');
+    x += w + pad - 4;
   }
-  // (si los números ocupan mucho, en corto: no se encoge)
-  const room = CORT_W - M - x - 16, go = 'Empezar ya: pulgar arriba', all = go + ' o un botón';
-  c.font = RUB.replace('%', '32');
-  put(c.measureText(all).width <= room ? all : go, CORT_W - M - 6, fy, room, 32, RUB, 'rgba(196,236,255,0.85)', 'right');
+  const room = CORT_W - M - x - 16;
+  put(GO.find((t) => long(t, sk, RUB) <= room) ?? GO[2], CORT_W - M - 6, fy, room, sk, RUB, 'rgba(196,236,255,0.85)', 'right');
   c.restore();
 }

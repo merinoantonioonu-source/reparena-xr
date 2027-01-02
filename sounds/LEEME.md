@@ -162,6 +162,8 @@ a su tono; los de serie están todos en la misma escala (Re mayor), para que no 
 | `menu-abre` | Sale un menú o una explicación. |
 | `menu-cierra` | Se recoge un menú. |
 | `logro` | Un logro: el trofeo dorado, un récord, un mundo nuevo, un jefe vencido. |
+| `marca-delante` | Te pones por delante de tu mejor ronda (tu marca), después de ir por detrás. |
+| `marca-cerca` | En la última oleada, tu marca ya está a tiro: «¡A 300 puntos de tu marca!». |
 | `listo` | Listo: calibrado, un paso del asistente hecho, el depósito lleno, un buen aterrizaje. |
 | `cambio` | «¡Cambia al brazo…!» (curl con una mancuerna). |
 | `tope` | Has llegado arriba del todo (curl y elevación frontal). |

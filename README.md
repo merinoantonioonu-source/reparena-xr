@@ -87,8 +87,10 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
   golpes, en el descanso salen **tres cartas de mejora** (escudo, escarcha, onda, corazón, doble o nada, combo de hierro,
   calma) y eliges una con el dedo o el rayo; la oleada siguiente espera a que elijas. **Sorpresas**: a veces un enemigo
   **dorado** (con su halo, ×3 puntos), un **relámpago** (20 s en los que llegan seguidos y todo vale el doble) y, en el
-  descanso, un **cofre** (el del Pirate Kit) que se abre **saltando**: una mejora más, una vida o 300 puntos. Y la
-  **carrera contra tu récord**: el marcador dice cuántas llevas de más o de menos que en tu mejor ronda (la de RepArena).
+  descanso, un **cofre** (el del Pirate Kit) que se abre **saltando**: una mejora más, una vida o 300 puntos.
+- **Tu marca** (en todos los modos menos el taichí): los puntos de tu mejor ronda igual que esta —el mismo ejercicio, rango y oleadas; colgado
+  de la barra, los segundos—. El menú y la cortinilla te la enseñan antes de empezar; jugando, el marcador dice cuánto vas por delante o por
+  detrás de ella en cada punto, y al superarla salta **«¡NUEVA MARCA!»**. En Progreso, tus últimas doce rondas con la raya de tu marca.
 - **Manos**: las de IWSDK tal cual (los modelos oficiales de Meta, con contorno). Con mandos y «Mandos como manos» (de
   serie), la mano de IWSDK que agarra el mando: el índice se dobla con el gatillo y los demás dedos con el agarre.
 - **El menú principal**, como el de RepArena: en las gafas sale delante de ti y a tu alcance («Distancia del menú»),
@@ -114,9 +116,9 @@ Por ahora, Combate con los ejercicios de pie, como en RepArena:
 - **El marcador** (el diseño C de RepArena), a un lado (Entorno → «Marcador»: a la izquierda o a la derecha): arriba, la
   oleada en puntos, los puntos (en el relámpago, «×2» y una mecha que se consume) y las vidas; debajo, lo que llevas
   entrenando y la hora; a la izquierda, el **rosco doble** (fuera, lo que llevas de la oleada —en el descanso, la cuenta
-  atrás— con la muesca de tu récord; dentro, la racha en 10 tramos; en medio, tus repeticiones); a la derecha, un solo
-  hueco grande para lo que pasa ahora (celebraciones, el descanso con la oleada siguiente y tu récord); abajo, tu rango.
-  Los **logros importantes** (un récord, el récord al fallo, el cofre) salen además en grande, en un **trofeo dorado**
+  atrás— con la muesca de tu marca; dentro, la racha en 10 tramos; en medio, tus repeticiones); a la derecha, un solo
+  hueco grande para lo que pasa ahora (celebraciones, el descanso con la oleada siguiente) y cómo vas frente a tu marca; abajo, tu rango.
+  Los **logros importantes** (una marca nueva, un récord, el cofre) salen además en grande, en un **trofeo dorado**
   arriba, por encima de lo que llega. Letras de RepArena (Rubik y Bungee), con tildes.
 - **Sonido** con el de IWSDK (en 3D: se oye de dónde viene): tus archivos de `sounds/` (sustituibles por nombre) y, donde no
   hay uno tuyo, los de serie: más de cien sonidos hechos para el juego, los que más se repiten con varias versiones que se
@@ -212,7 +214,8 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/combat/inch-look.ts` | Lo que se ve del inchworm en el suelo: el carril de luz con su regla, la línea adonde llega la cabeza y la onda expansiva |
 | `src/combat/waves.ts` | Las oleadas (de RepArena): quién sale en cada una, la escalera, los jefes, cada cuánto salen, la dificultad creciente y los puntos, sin IWSDK |
 | `src/combat/pace.ts` | El ritmo al que salen los enemigos, a la medida de quien juega: mide lo que tarda en cada repetición, reparte la oleada en tandas y no deja salir a nadie mientras no dé tiempo a derribar a los que hay (puro, con pruebas) |
-| `src/combat/perks.ts`, `src/combat/rewards.ts` | Los premios (de RepArena): cartas de mejora, dorado, relámpago, cofre y carrera contra tu récord; su lógica, sin IWSDK, y en la partida |
+| `src/combat/perks.ts`, `src/combat/rewards.ts` | Los premios (de RepArena): cartas de mejora, dorado, relámpago y cofre; su lógica, sin IWSDK, y en la partida |
+| `src/core/marks.ts`, `src/core/mark-now.ts`, `src/combat/race-hud.ts` | Tu marca: qué rondas son la misma, la carrera contra tu mejor ronda y lo que se guarda (puro); con lo que hay puesto, para el menú, la cortinilla y la página (sin IWSDK); y lo que dice en la partida |
 | `tests/vr/eval.mjs` | Para preparar pruebas en la VR simulada (ejecuta algo en la página) |
 | `src/combat/gait.ts` | Cómo andan los de tierra (de RepArena): el ritmo de la marcha, recto, zigzag, rachas, la amenaza y las esquivas, sin IWSDK |
 | `src/combat/flight.ts` | El vuelo de los voladores (el de RepArena: acercarse, bandazos, lanzarse a morder, empujones, salir por la compuerta; en el press de pecho, bajar del cielo: `skySpawn`, `Flight.toSky`), sin IWSDK |
@@ -268,7 +271,7 @@ Build and deployment → Source: **GitHub Actions**.
 | `src/audio/ambience.ts` | Lo que se oye de fondo en cada sitio y a cada hora: olas, brisa, grillos, el río, la lluvia, y quién canta (puro, con prueba) |
 | `sounds/` | Tus sonidos (la lista, en su `LEEME.md`) y los de serie (`de-serie/`; de dónde salen y con qué licencia, `CREDITOS.md`) |
 | `tools/sonidos/` | El taller: las recetas con las que se hacen los sonidos de serie (Python; no hace falta para jugar) |
-| `src/ui/board-ring.ts` | El rosco doble del marcador (la oleada, tu récord y la racha), pintado en un lienzo |
+| `src/ui/board-ring.ts` | El rosco doble del marcador (la oleada, la muesca de tu marca y la racha), pintado en un lienzo |
 | `src/ui/view.ts` | Dónde salen los avisos de la vista: siguen la mirada sin ladearse; tumbado, en el suelo bajo la cara; no tapan lo que viene |
 | `src/ui/view-slots.ts`, `src/ui/board-spot.ts` | Dónde va cada aviso y el marcador en cada postura (de pie, boca abajo, boca arriba, con los voladores bajando del cielo y de lado), para que se lean enteros: puro, con prueba |
 | `src/ui/hit-edge.ts` | El borde de la vista cuando algo te da (rojo) o se te escapa (ámbar): entra por los bordes y deja libre lo que miras |

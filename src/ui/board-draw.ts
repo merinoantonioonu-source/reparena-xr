@@ -4,13 +4,15 @@
  * panel de UIKit, que colocaba el texto a su manera y lo dejaba salirse; aquí cada texto se encoge hasta caber.
  *  - Arriba: la oleada en puntos (con muchas, «3/12»), los puntos (en el relámpago, ×2, y el borde es una mecha que se
  *    consume) y las vidas; debajo, lo que llevas entrenando y, discreta, la hora (y tu pulso, si hay pulsómetro).
- *  - A la izquierda, el rosco doble (src/ui/board-ring.ts); a la derecha, un solo hueco para lo que pasa ahora y sus líneas.
+ *  - A la izquierda, el rosco doble (src/ui/board-ring.ts); a la derecha, un solo hueco para lo que pasa ahora y sus líneas (en una,
+ *    o detrás de ella, cómo vas frente a tu marca, en su color).
  *  - Abajo a la derecha, tu rango con su escudo.
  * Solo dibuja: el juego le da lo que tiene que enseñar.
  */
 import { FB, FD, fitFont, rr } from './canvas-kit.js';
 import { glowText } from './ra/career-draw.js';
 import { drawRank } from './ra/kit.js';
+import { thou } from '../core/marks.js';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -47,6 +49,8 @@ export interface BoardView {
   msgCol: string;
   lines: string[];
   line0Gold: boolean;
+  /** Cómo vas frente a tu marca: en qué línea (sola o, si la línea ya dice algo, detrás), el texto y su color. */
+  race?: { at: number; text: string; col: string } | null;
   /** Tu rango (nombre e índice, 0-6). */
   rank: string;
   rankIdx: number;
@@ -126,9 +130,9 @@ function fuse(c: Ctx, W: number, H: number, k: number, comic: boolean, col: stri
   c.restore();
 }
 
-// una frase grande a la derecha; si no cabe a buen tamaño, en dos líneas (RepArena: boardSay)
-function say(c: Ctx, t: string, col: string, x: number, y: number, maxW: number, size: number, two?: [number, number]): void {
-  c.textAlign = 'right';
+// una frase grande a la derecha (o centrada, en la portada); si no cabe a buen tamaño, en dos líneas (RepArena: boardSay)
+function say(c: Ctx, t: string, col: string, x: number, y: number, maxW: number, size: number, two?: [number, number], align: CanvasTextAlign = 'right'): void {
+  c.textAlign = align;
   c.textBaseline = 'middle';
   if (!wraps(c, t, maxW, size)) {
     fitFont(c, t, maxW, size, '%px ' + FD);
@@ -138,12 +142,24 @@ function say(c: Ctx, t: string, col: string, x: number, y: number, maxW: number,
   // (en dos líneas, dentro de su hueco —`two`, de arriba abajo—: se pisaban con las líneas de debajo)
   const max = Math.min(size, 72, two ? (two[1] - two[0]) / 2.08 : 72);
   if (two) y = (two[0] + two[1]) / 2;
-  const sp = [...t.matchAll(/ /g)].map((m) => m.index ?? 0), mid = t.length / 2, cut = sp.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a));
-  const l1 = t.slice(0, cut), l2 = t.slice(cut + 1), f2 = Math.min(fitFont(c, l1, maxW, max, '%px ' + FD), fitFont(c, l2, maxW, max, '%px ' + FD));
+  const [l1, l2] = halves(t), f2 = Math.min(fitFont(c, l1, maxW, max, '%px ' + FD), fitFont(c, l2, maxW, max, '%px ' + FD));
   c.font = `${f2}px ${FD}`;
   const g = two ? 0.52 : 0.58;
   glowText(c, l1, x, y - f2 * g, col, 12);
   glowText(c, l2, x, y + f2 * g, col, 12);
+}
+/** Una frase, partida en dos: por un « · » que caiga cerca del medio (que entonces sobra) o por el espacio más al medio; nunca «+4» en una
+ * línea y «%» en la otra. */
+export function halves(t: string): [string, string] {
+  let out: [string, string] = [t, ''], best = Infinity;
+  for (const m of t.matchAll(/ · | (?![%·])/g)) {
+    const i = m.index ?? 0, n = m[0].length, d = Math.abs(i + n / 2 - t.length / 2) * (n > 1 ? 0.3 : 1);
+    if (d < best) {
+      best = d;
+      out = [t.slice(0, i), t.slice(i + n)];
+    }
+  }
+  return out;
 }
 /** ¿Hacen falta dos líneas para que la frase se lea a buen tamaño? */
 function wraps(c: Ctx, t: string, maxW: number, size: number): boolean {
@@ -216,8 +232,7 @@ export function drawBoard(c: Ctx, W: number, H: number, v: BoardView): void {
     const l0 = v.lines[0] ?? '';
     fitFont(c, l0, W - 120, 40, '500 %px ' + FB);
     c.fillText(l0, W / 2, 172);
-    say(c, v.msg, v.msgCol, W / 2 + Math.min(W - 120, 600) / 2, 262, Math.min(W - 120, 600), 64);
-    c.textAlign = 'center';
+    say(c, v.msg, v.msgCol, W / 2, 262, Math.min(W - 120, 600), 64, undefined, 'center');
     c.fillStyle = BC.lil;
     for (let i = 1; i < v.lines.length; i++) {
       if (!v.lines[i]) continue;
@@ -264,7 +279,7 @@ export function drawBoard(c: Ctx, W: number, H: number, v: BoardView): void {
   }
   c.textAlign = 'center';
   c.font = `60px ${FD}`;
-  const sc = String(v.score);
+  const sc = thou(v.score);
   fitFont(c, sc, 300, 60, '%px ' + FD);
   glowText(c, sc, W / 2 + 40, 56, v.rush ? '#ffffff' : BC.gold, 16);
   if (v.rush) {
@@ -309,14 +324,19 @@ export function drawBoard(c: Ctx, W: number, H: number, v: BoardView): void {
     c.drawImage(v.ring, 196 - S / 2, 272 - S / 2, S, S);
   }
   // a la derecha, un solo hueco para lo que pasa ahora, y sus líneas
-  const lines = v.lines.filter(Boolean);
+  const at = v.race?.at ?? -1, lines = v.lines.map((t, i) => ({ t, race: i === at, col: i === 0 && v.line0Gold ? BC.gold : BC.ink })).filter((l) => l.t || l.race);
   const size = lines.length ? 72 : 84, two = !!v.msg && lines.length > 0 && wraps(c, v.msg, 560, size), y0 = linesTop(lines.length, !!v.msg, two);
   if (v.msg) say(c, v.msg, v.msgCol, RX, lines.length ? 196 : 250, 560, size, two ? [141, y0 - 23] : undefined);
-  lines.forEach((t, i) => {
+  lines.forEach((l, i) => {
+    const y = y0 + i * 46, r = l.race ? v.race!.text : '', head = l.t && r ? l.t + ' · ' : l.t;
     c.textAlign = 'right';
-    c.fillStyle = i === 0 && v.line0Gold ? BC.gold : BC.ink;
-    fitFont(c, t, 560, 40, '600 %px ' + FB);
-    c.fillText(t, RX, y0 + i * 46);
+    fitFont(c, head + r, 560, 40, '600 %px ' + FB);
+    if (r) {
+      c.fillStyle = v.race!.col;
+      c.fillText(r, RX, y);
+    }
+    c.fillStyle = l.col;
+    if (head) c.fillText(head, RX - (r ? c.measureText(r).width : 0), y);
   });
   // abajo a la derecha, el rango: su nombre y su galón
   c.textAlign = 'right';

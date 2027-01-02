@@ -288,6 +288,12 @@ export class BatRun {
   get done(): boolean {
     return this.next >= this.chart.length && this.live.every((n) => n.done);
   }
+  /** Las que quedan, por salir o por pasar. */
+  get left(): number {
+    let n = this.chart.length - this.next;
+    for (const x of this.live) if (!x.done) n++;
+    return n;
+  }
   get mult(): number {
     return Math.min(BAT.comboMax, 1 + Math.floor(this.combo / BAT.comboStep));
   }

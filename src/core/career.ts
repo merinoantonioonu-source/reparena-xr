@@ -13,6 +13,7 @@
  */
 import { RANKS } from './catalog.js';
 import { dayKey, mmss, progress, type HistRow, type Progress } from './days.js';
+import { thou } from './marks.js';
 import { HIST_KEY } from './run.js';
 
 export const CAREER_KEY = 'reparena3-career', PROG_COL = '#c8f560';
@@ -60,8 +61,9 @@ export interface ChestState { state: 'ready' | 'open' | 'wait'; left: number; mi
 export interface ChestPrize { look: LookKey | null; label: string; hex: number; xp: number }
 /** Lo de la ronda al acabar (RepArena: lo que saveRun pasa a careerRun). */
 export interface RunInfo { reps: number; perfect: number; win: boolean; taken: number; falls: number; hang: boolean }
-/** La ronda en marcha (en RepArena, stats, score, settings, state, SES y las distancias). run cambia en cada ronda. */
-export interface LiveStats { run: number; playing: boolean; session: boolean; exercise: string; mode: string; toFail: boolean; reps: number; hold: number; time: number; perfect: number; bestCombo: number; score: number; dist: number }
+/** La ronda en marcha (en RepArena, stats, score, settings, state, SES y las distancias). run cambia en cada ronda; mark, tu marca en
+ * esta misma ronda, si se enseña su carrera (0: no): superarla ya se celebra allí (src/combat/race-hud.ts). */
+export interface LiveStats { run: number; playing: boolean; session: boolean; exercise: string; mode: string; toFail: boolean; reps: number; hold: number; time: number; perfect: number; bestCombo: number; score: number; dist: number; mark?: number }
 
 /* ---------- Nivel y título ---------- */
 /** De un nivel al siguiente: cada vez un poco más. */
@@ -87,7 +89,7 @@ export const REC_DEF: RecDef[] = [
   ['reps', 'REPETICIONES', (l) => (l.exercise === 'hang' ? 0 : l.reps), (r) => (r.ex === 'hang' ? 0 : (r.reps as number)), (v) => `${v} repeticiones`],
   ['hold', 'TIEMPO COLGADO', (l) => (l.exercise === 'hang' ? Math.floor(l.hold) : 0), (r) => (r.ex === 'hang' ? (r.reps as number) : 0), (v) => mmss(v)],
   ['time', 'TIEMPO', (l) => (l.toFail ? Math.floor(l.time) : 0), (r) => (r.fail ? (r.time as number) : 0), (v) => `${mmss(v)} aguantando`], // (al fallo: lo que aguantas)
-  ['score', 'PUNTOS', (l) => l.score, (r) => r.score as number, (v) => `${v} puntos`],
+  ['score', 'PUNTOS', (l) => l.score, (r) => r.score as number, (v) => `${thou(v)} puntos`],
   ['combo', 'COMBO', (l) => l.bestCombo, (r) => r.combo as number, (v) => `combo ×${v}`],
   ['perfect', 'PERFECTAS', (l) => l.perfect, (r) => r.perfect as number, (v) => `${v} perfectas`],
   ['dist', 'DISTANCIA', (l) => (l.mode === 'arcs' || l.mode === 'trek' ? Math.floor(l.dist || 0) : 0), (r) => r.dist as number, (v) => `${v} m`],
@@ -108,11 +110,6 @@ export const campLv = (lv: number) => {
   const r = Math.floor((lv - 1) / 5), k = (lv - 1) % 5;
   return { r, k, rank: RANKS[r][0], name: CAMP_REG[r][0], env: CAMP_REG[r][1], waves: CAMP_WAVES[k], boss: k === 4 };
 };
-
-/** Tu mejor ronda (en repeticiones) de un ejercicio en un modo. */
-export function bestRunOf(h: HistRow[], ex: string, mode: string): HistRow | null {
-  return h.filter((r) => r.ex === ex && r.mode === mode).reduce<HistRow | null>((b, r) => (!b || (r.reps as number) > (b.reps as number) ? r : b), null);
-}
 
 // lo guardado, tal como venga (puede ser de una versión vieja)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -259,6 +256,9 @@ export class Career {
       REC.run = l.run; REC.got = {}; REC.best = {};
       const H = this.hist().filter((r) => r.ex === l.exercise && r.mode === l.mode && !!r.fail === !!l.toFail);
       for (const [k, , , old] of REC_DEF) REC.best[k] = H.reduce((a, r) => Math.max(a, +old(r) || 0), 0);
+      // (si el récord de puntos —colgado, de tiempo— es tu marca en esta ronda, ya lo celebra su carrera: no sale dos veces)
+      const pts = l.exercise === 'hang' ? 'hold' : 'score';
+      if (l.mark && l.mark >= REC.best[pts]) REC.got[pts] = true;
     }
     const now1: [string, string, string][] = [];
     for (const [k, name, now, , txt] of REC_DEF) {
@@ -320,8 +320,5 @@ export class Career {
     if (stars > prev) C.stars[R.lv] = stars;
     if (o.win && R.lv >= C.at && R.lv < CAMP_N) C.at = R.lv + 1;
     return { lv: R.lv, stars, prev, newStars: Math.max(0, stars - prev), next: o.win && R.lv < CAMP_N ? R.lv + 1 : null };
-  }
-  bestRunOf(h: HistRow[], ex: string, mode: string): HistRow | null {
-    return bestRunOf(h, ex, mode);
   }
 }
